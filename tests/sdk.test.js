@@ -27,6 +27,34 @@ test('ArtPlayer remains the default UI adapter and headless mode remains availab
   assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1);
   assert.ok(sdk.indexOf('artplayerOptions')!==-1);
 });
+test('subtitle selection enables the chosen HLS track and disables competing tracks',function(){
+  var events=[];
+  var player=Object.create(contextlessEnginePrototype());
+  player.instance={subtitleDisplay:false,subtitleTrack:-1};
+  player.externalTrackElements=[];
+  player.externalTrackEntries=[];
+  player.onEvent=function(type,detail){events.push({type:type,detail:detail});};
+  player.emit=function(type,detail){this.onEvent(type,detail||{});};
+  player.setSubtitleTrack('hls:2');
+  assert.strictEqual(player.instance.subtitleDisplay,true);
+  assert.strictEqual(player.instance.subtitleTrack,2);
+  player.setSubtitleTrack('-1');
+  assert.strictEqual(player.instance.subtitleDisplay,false);
+  assert.strictEqual(player.instance.subtitleTrack,-1);
+  var externalTrack={mode:'disabled'};
+  player.externalTrackElements=[{track:externalTrack}];
+  player.externalTrackEntries=[{key:'external:0',index:0,name:'English',element:{track:externalTrack}}];
+  player.setSubtitleTrack('external:0');
+  assert.strictEqual(player.instance.subtitleDisplay,false);
+  assert.strictEqual(player.instance.subtitleTrack,-1);
+  assert.strictEqual(externalTrack.mode,'showing');
+  assert.ok(events.some(function(event){return event.type==='subtitle-selection'&&event.detail.kind==='hls';}));
+});
+function contextlessEnginePrototype(){
+  var context={window:{},URL:function(){},setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){}};
+  vm.runInNewContext(engine,context);
+  return context.window.YozoraHLSPlayer.prototype;
+}
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
 });
