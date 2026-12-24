@@ -1,12 +1,20 @@
 {
   "name": "yozora-playback-engine",
-  "version": "0.2.0",
-  "description": "Standalone browser HLS playback engine and customizable ArtPlayer SDK",
+  "version": "0.3.0",
+  "description": "Shared browser streaming orchestration and customizable ArtPlayer HLS SDK",
   "private": false,
   "type": "commonjs",
   "scripts": {
     "test": "node tests/sdk.test.js"
   },
-  "keywords": ["hls", "hls.js", "artplayer", "video-player", "playback-sdk", "yozora"],
+  "keywords": [
+    "hls",
+    "hls.js",
+    "artplayer",
+    "video-player",
+    "playback-sdk",
+    "stream-orchestration",
+    "yozora"
+  ],
   "license": "MIT"
 }
