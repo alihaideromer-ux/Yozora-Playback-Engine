@@ -20,7 +20,7 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   assert.strictEqual(typeof Player,'function');
   assert.strictEqual(typeof Stream,'function');
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
-  ['search','select','resolve','resolveAlternate','setMode','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
+  ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
@@ -57,22 +57,27 @@ async function runOrchestratorTests(){
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
     calls.push(url);
     if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:777,title:'Selected Series',path:'/selected-series'}]});}};
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.test/mega.m3u8'}]});}};
     if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://cdn.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){published.push(sources);}});
   await orchestrator.search('Selected Series');
   orchestrator.select({id:777,title:'Selected Series',path:'/selected-series'});
   var resolved=await orchestrator.resolve();
-  assert.strictEqual(resolved.provider,'Xanime');
+  assert.strictEqual(resolved.provider,'MegaPlay','MegaPlay must be the primary resolver');
+  assert.ok(calls[1].indexOf('/provider/megaplay?')!==-1);
   assert.ok(calls[1].indexOf('anilistId=777')!==-1);
   assert.ok(calls[1].indexOf('title=Selected+Series')!==-1);
-  assert.strictEqual(published[0][0].provider,'Xanime');
+  assert.strictEqual(published[0][0].provider,'MegaPlay');
   assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
   var fallbackCalls=[],fallbackPublished=[];
   var fallback=new Stream({workerBase:'https://worker.test',episode:2,fetch:async function(url){
     fallbackCalls.push(url);
     if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
     if(url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeParadise',results:[{id:0,title:'Rare Series',provider:'AnimeParadise',providerId:'ap-77'}]});}};
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No MegaPlay mapping'});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'No Xanime match'});}};
     if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){fallbackPublished.push(sources);}});
@@ -81,7 +86,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
   fallback.select(discovered.results[0]);
   var apResolved=await fallback.resolve();
-  assert.strictEqual(apResolved.provider,'AnimeParadise','a title found through AnimeParadise should resolve there first');
+  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the third provider after MegaPlay and Xanime');
   assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
   assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
 
@@ -95,6 +100,22 @@ async function runOrchestratorTests(){
   var mapped=await kitsuFallback.search('Mapped Series');
   assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should be the next discovery fallback after AnimeParadise');
   assert.strictEqual(mapped.results[0].id,88);
+
+  var priorityCalls=[],priorityPublished=[];
+  var priority=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    priorityCalls.push(url);
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
+    throw new Error('Unexpected request '+url);
+  },onSources:function(sources,detail){priorityPublished.push(detail.provider);}});
+  priority.select({id:44,title:'Priority Series'});
+  var first=await priority.resolve();
+  assert.strictEqual(first.provider,'MegaPlay');
+  assert.ok(priorityCalls[0].indexOf('/provider/megaplay?')!==-1,'MegaPlay must be attempted first');
+  var second=await priority.resolveNextProvider('MegaPlay playback failed');
+  assert.strictEqual(second.provider,'Xanime','Xanime must be the second provider after a playback-level failure');
+  assert.deepStrictEqual(priorityPublished,['MegaPlay','Xanime']);
   var missing=new Stream({workerBase:'https://worker.test',fetch:async function(){throw new Error('should not be called');}});
   var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
   assert.ok(rejected,'provider resolution requires an explicit selected title');
