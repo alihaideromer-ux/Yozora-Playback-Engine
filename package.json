@@ -1,0 +1,12 @@
+{
+  "name": "yozora-playback-engine",
+  "version": "0.1.0",
+  "description": "Standalone browser HLS playback engine and integration SDK",
+  "private": false,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": ["hls", "hls.js", "video-player", "playback-sdk", "yozora"],
+  "license": "MIT"
+}
