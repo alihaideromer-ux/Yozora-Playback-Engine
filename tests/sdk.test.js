@@ -51,8 +51,8 @@ async function runOrchestratorTests(){
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
   var noMatches=await empty.search('Made Up Series');
   assert.strictEqual(noMatches.results.length,0);
-  assert.strictEqual(calls.length,1,'empty search results must not launch fallback providers');
-  assert.ok(states[states.length-1].indexOf('No title matches')===0);
+  assert.strictEqual(calls.length,4,'empty Xanime results must trigger AnimeParadise, Kitsu and AniList title discovery');
+  assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
   calls=[];
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
     calls.push(url);
@@ -68,6 +68,33 @@ async function runOrchestratorTests(){
   assert.ok(calls[1].indexOf('title=Selected+Series')!==-1);
   assert.strictEqual(published[0][0].provider,'Xanime');
   assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
+  var fallbackCalls=[],fallbackPublished=[];
+  var fallback=new Stream({workerBase:'https://worker.test',episode:2,fetch:async function(url){
+    fallbackCalls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeParadise',results:[{id:0,title:'Rare Series',provider:'AnimeParadise',providerId:'ap-77'}]});}};
+    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
+    throw new Error('Unexpected request '+url);
+  },onSources:function(sources){fallbackPublished.push(sources);}});
+  var discovered=await fallback.search('Rare Series');
+  assert.strictEqual(discovered.provider,'AnimeParadise','title discovery should continue after an Xanime miss');
+  assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
+  fallback.select(discovered.results[0]);
+  var apResolved=await fallback.resolve();
+  assert.strictEqual(apResolved.provider,'AnimeParadise','a title found through AnimeParadise should resolve there first');
+  assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
+  assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
+
+  var kitsuCalls=[];
+  var kitsuFallback=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    kitsuCalls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:88,title:'Mapped Series',provider:'Kitsu'}]});}};
+    throw new Error('Unexpected request '+url);
+  }});
+  var mapped=await kitsuFallback.search('Mapped Series');
+  assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should be the next discovery fallback after AnimeParadise');
+  assert.strictEqual(mapped.results[0].id,88);
   var missing=new Stream({workerBase:'https://worker.test',fetch:async function(){throw new Error('should not be called');}});
   var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
   assert.ok(rejected,'provider resolution requires an explicit selected title');
