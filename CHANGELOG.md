@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 - 2026-12-25
+
+- Give MegaPlay's expanded AniList/MAL/Anikoto catalogue resolver a 35-second client timeout so the multi-step Anikoto lookup can complete.
+
 ## 0.5.1 - 2026-12-25
 
 - Give AnimeParadise title discovery and stream resolution longer provider-specific timeout budgets.
