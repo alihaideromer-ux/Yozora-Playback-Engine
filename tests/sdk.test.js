@@ -5,10 +5,8 @@ var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
 var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
-function test(name,fn){try{fn();process.stdout.write('✓ '+name+'
-');}catch(error){process.stderr.write('✗ '+name+'
-'+error.stack+'
-');process.exitCode=1;}}
+function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'
+'+error.stack+'\\n');process.exitCode=1;}}
 test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
@@ -120,5 +118,4 @@ async function runOrchestratorTests(){
 }
 runOrchestratorTests().then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff
 ');}).catch(function(error){process.stderr.write('✗ orchestrator tests
-'+error.stack+'
-');process.exitCode=1;});
+'+error.stack+'\\n');process.exitCode=1;});
