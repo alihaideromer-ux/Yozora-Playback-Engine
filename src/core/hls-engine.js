@@ -36,7 +36,20 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source){
     element.srclang=String(item.srclang||item.languageCode||'und').slice(0,20);
     element.src=self.resolveUrl({url:raw,proxyBase:source.proxyBase,referer:source.referer});
     element.default=false;element.track.mode='disabled';
-    element.addEventListener('error',function(){self.emit('external-subtitle-error',{label:element.label,url:raw});});
+    element.addEventListener('load',function(){self.emit('external-subtitle-loaded',{label:element.label,url:raw,readyState:element.readyState});});
+    element.addEventListener('error',function(){
+      self.emit('external-subtitle-error',{label:element.label,url:element.src||raw,readyState:element.readyState});
+      // TrackElement errors hide HTTP details; probe through the same proxy URL.
+      if(typeof fetch==='function'){
+        fetch(element.src||raw).then(function(response){
+          self.emit('external-subtitle-probe',{label:element.label,status:response.status,ok:response.ok,
+            contentType:response.headers.get('content-type')||'',url:response.url||element.src||raw});
+          return response.body&&response.body.cancel?response.body.cancel():null;
+        }).catch(function(error){
+          self.emit('external-subtitle-probe-error',{label:element.label,message:error.message||String(error),url:element.src||raw});
+        });
+      }
+    });
     self.video.appendChild(element);self.externalTrackElements.push(element);
     self.externalTrackEntries.push({key:'external:'+index,index:index,name:element.label,lang:element.srclang,element:element});
   });
