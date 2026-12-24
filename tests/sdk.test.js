@@ -57,7 +57,8 @@ async function runOrchestratorTests(){
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
     calls.push(url);
     if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:777,title:'Selected Series',path:'/selected-series'}]});}};
-    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.test/mega.m3u8'}]});}};\n    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://cdn.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.test/mega.m3u8'}]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://cdn.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){published.push(sources);}});
   await orchestrator.search('Selected Series');
@@ -73,7 +74,10 @@ async function runOrchestratorTests(){
     fallbackCalls.push(url);
     if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
     if(url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeParadise',results:[{id:0,title:'Rare Series',provider:'AnimeParadise',providerId:'ap-77'}]});}};
-    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No MegaPlay mapping'});}};\n    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};\n    if(url.indexOf('/provider/xanime?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'No Xanime match'});}};\n    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No MegaPlay mapping'});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'No Xanime match'});}};
+    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){fallbackPublished.push(sources);}});
   var discovered=await fallback.search('Rare Series');
