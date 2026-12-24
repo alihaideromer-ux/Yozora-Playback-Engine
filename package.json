@@ -1,6 +1,6 @@
 {
   "name": "yozora-playback-engine",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shared browser streaming orchestration and customizable ArtPlayer HLS SDK",
   "private": false,
   "type": "commonjs",
