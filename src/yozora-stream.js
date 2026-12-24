@@ -124,7 +124,9 @@ StreamOrchestrator.prototype.select=function(item){
     id:Number(item.id)||0,
     malId:Number(item.malId||item.mal_id)||0,
     title:String(item.title),
-    path:item.path||item.seriesPath||''
+    path:item.path||item.seriesPath||'',
+    provider:item.provider||'Xanime',
+    providerId:item.providerId||''
   };
   this.onSelected(this.selected);
   this.onState('Matched '+this.selected.title+'. Ready to resolve episode '+this.episode+'.','good');
