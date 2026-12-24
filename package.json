@@ -1,6 +1,6 @@
 {
   "name": "yozora-playback-engine",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Shared multi-provider streaming orchestration and customizable ArtPlayer HLS SDK",
   "private": false,
   "type": "commonjs",
