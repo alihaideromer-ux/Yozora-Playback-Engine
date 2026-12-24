@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 - 2026-12-25
+
+- Run Xanime, AnimeParadise, Kitsu and AniList title discovery concurrently to reduce serial lookup delays.
+- Auto-select a unique, high-confidence alternate-title match while preserving manual choice for ambiguous results.
+- Add regression coverage for English-to-romaji title alias selection.
+
 ## 0.5.2 - 2026-12-25
 
 - Give MegaPlay's expanded AniList/MAL/Anikoto catalogue resolver a 35-second client timeout so the multi-step Anikoto lookup can complete.
