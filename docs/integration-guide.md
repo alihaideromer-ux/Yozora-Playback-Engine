@@ -4,10 +4,11 @@ The SDK is deliberately separate from catalogue search and provider extraction. 
 
 ## 1. Load the scripts
 
-For a plain HTML/CSS/JS project, include the scripts in this order:
+For a plain HTML/CSS/JS project, include ArtPlayer first, followed by hls.js, the HLS core, and the SDK:
 
 ```html
 <link rel="stylesheet" href="path/to/src/yozora-playback.css">
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="path/to/src/core/hls-engine.js"></script>
 <script src="path/to/src/yozora-playback.js"></script>
@@ -19,6 +20,15 @@ For a plain HTML/CSS/JS project, include the scripts in this order:
 var playback = new YozoraPlayback({
   container: document.getElementById("player"),
   proxyBase: "https://YOUR-WORKER.example/proxy/stream",
+  artplayerOptions: {
+    theme: "#e5e5e5",
+    volume: 0.7,
+    setting: true,
+    playbackRate: true,
+    pip: true,
+    fullscreen: true,
+    fullscreenWeb: true
+  },
   onEvent: function (name, detail) {
     console.log("[playback]", name, detail);
   },
@@ -35,7 +45,9 @@ var playback = new YozoraPlayback({
 playback.mount();
 ```
 
-Set `ui: false` to use a project-owned interface. The SDK still creates or accepts the video element and exposes `getVideo()`.
+ArtPlayer is the default UI. Use `artplayerOptions` for per-project controls, theme, settings, and other supported ArtPlayer configuration. The SDK adds Quality, Audio, and Subtitles selectors to ArtPlayer and fills them from the HLS engine callbacks. Use `playback.getPlayer()` to access the ArtPlayer instance.
+
+Set `ui: false` to use a fully project-owned interface. The SDK exposes its video element through `getVideo()` and retains the same playback API. When supplying your own video element with the `video` option, set `ui: false`.
 
 ## 3. Normalize provider output
 
@@ -65,6 +77,7 @@ playback.setSubtitleTrack("hls:0");
 playback.recover();
 playback.reload();
 var video = playback.getVideo();
+var art = playback.getPlayer(); // ArtPlayer instance, or null in headless mode
 playback.destroy();
 ```
 
