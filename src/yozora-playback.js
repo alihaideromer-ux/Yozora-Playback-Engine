@@ -2,9 +2,8 @@
 'use strict';
 function YozoraPlayback(options){
   this.options=options||{};
-  this.container=null;this.video=null;this.engine=null;this.root=null;this.statusNode=null;
-  this.qualityNode=null;this.audioNode=null;this.subtitleNode=null;this.speedNode=null;
-  this.mounted=false;
+  this.container=null;this.video=null;this.engine=null;this.root=null;this.screen=null;
+  this.statusNode=null;this.art=null;this.mounted=false;
 }
 YozoraPlayback.prototype.emit=function(type,detail){
   var callback=this.options.onEvent;
@@ -14,67 +13,104 @@ YozoraPlayback.prototype.setStatus=function(message,kind){
   if(this.statusNode){this.statusNode.textContent=message||'';this.statusNode.setAttribute('data-state',kind||'');}
   if(typeof this.options.onState==='function')this.options.onState(message||'',kind||'');
 };
+YozoraPlayback.prototype.makeSelector=function(items,defaultValue){
+  return (items||[]).map(function(item){
+    return {value:item[0],html:item[1],default:String(item[0])===String(defaultValue)};
+  });
+};
+YozoraPlayback.prototype.makeArtControls=function(){
+  var self=this;
+  return [
+    {name:'yozora-quality',index:10,position:'right',html:'Quality',tooltip:'Streaming quality',
+      selector:[{value:-1,html:'Auto',default:true}],
+      onSelect:function(item){self.setQuality(Number(item.value));return 'Quality';}},
+    {name:'yozora-audio',index:11,position:'right',html:'Audio',tooltip:'Audio track',
+      selector:[{value:-1,html:'Default',default:true}],
+      onSelect:function(item){self.setAudioTrack(Number(item.value));return 'Audio';}},
+    {name:'yozora-subtitles',index:12,position:'right',html:'Subtitles',tooltip:'Subtitle track',
+      selector:[{value:'-1',html:'Off',default:true}],
+      onSelect:function(item){self.setSubtitleTrack(item.value);return 'Subtitles';}}
+  ];
+};
 YozoraPlayback.prototype.mount=function(target){
   if(this.mounted)return this;
   var container=typeof target==='string'?document.querySelector(target):(target||this.options.container);
   if(!container)throw new Error('YozoraPlayback.mount requires a container element.');
   this.container=container;
-  var doc=document,root=doc.createElement('div');root.className='yozora-playback';
+  var doc=document,rootNode=doc.createElement('div');rootNode.className='yozora-playback';
   var screen=doc.createElement('div');screen.className='yozora-playback__screen';
-  var video=this.options.video||doc.createElement('video');
-  video.setAttribute('playsinline','');video.setAttribute('controls','');video.setAttribute('preload','metadata');
-  if(!this.options.video)video.className='yozora-playback__video';
-  screen.appendChild(video);root.appendChild(screen);this.video=video;
-  if(this.options.ui!==false){
-    var controls=doc.createElement('div');controls.className='yozora-playback__controls';
-    this.qualityNode=this.makeSelect('Quality',[['-1','Auto']]);
-    this.audioNode=this.makeSelect('Audio',[['-1','Default']]);
-    this.subtitleNode=this.makeSelect('Subtitles',[['-1','Off']]);
-    this.speedNode=this.makeSelect('Speed',[['0.5','0.5×'],['0.75','0.75×'],['1','1×'],['1.25','1.25×'],['1.5','1.5×'],['1.75','1.75×'],['2','2×']]);
-    this.speedNode.value='1';
-    controls.appendChild(this.qualityNode.parentNode);controls.appendChild(this.audioNode.parentNode);
-    controls.appendChild(this.subtitleNode.parentNode);controls.appendChild(this.speedNode.parentNode);
-    root.appendChild(controls);
-    var self=this;
-    this.qualityNode.addEventListener('change',function(){self.setQuality(Number(this.value));});
-    this.audioNode.addEventListener('change',function(){self.setAudioTrack(Number(this.value));});
-    this.subtitleNode.addEventListener('change',function(){self.setSubtitleTrack(this.value);});
-    this.speedNode.addEventListener('change',function(){self.video.playbackRate=Number(this.value);});
+  rootNode.appendChild(screen);this.screen=screen;
+  var useArt=this.options.ui!==false;
+  if(useArt){
+    var Artplayer=rootWindow.Artplayer;
+    if(typeof Artplayer!=='function')throw new Error('ArtPlayer is the default Yozora UI. Load artplayer.js before yozora-playback.js.');
+    if(this.options.video)throw new Error('ArtPlayer owns its video element. Use ui:false when supplying a custom video element.');
+    screen.className+=' artplayer-app';
+    var controls=this.makeArtControls();
+    var supplied=this.options.artplayerOptions||{};
+    var artOptions={
+      container:screen,url:'',autoplay:false,autoSize:false,setting:true,playbackRate:true,
+      pip:true,fullscreen:true,fullscreenWeb:true,mutex:false,playsInline:true,hotkey:true,
+      moreVideoAttr:{controls:false,preload:'metadata',playsinline:true},
+      controls:controls.concat(Array.isArray(supplied.controls)?supplied.controls:[])
+    };
+    Object.keys(supplied).forEach(function(key){
+      if(key!=='container'&&key!=='url'&&key!=='controls')artOptions[key]=supplied[key];
+    });
+    this.art=new Artplayer(artOptions);
+    this.video=this.art.template&&this.art.template.$video;
+    if(!this.video)throw new Error('ArtPlayer initialized without exposing its video element.');
+  }else{
+    var video=this.options.video||doc.createElement('video');
+    video.setAttribute('playsinline','');video.setAttribute('preload','metadata');
+    if(!this.options.video)video.className='yozora-playback__video';
+    screen.appendChild(video);this.video=video;
   }
-  this.statusNode=doc.createElement('div');this.statusNode.className='yozora-playback__status';this.statusNode.setAttribute('role','status');root.appendChild(this.statusNode);
+  this.statusNode=doc.createElement('div');this.statusNode.className='yozora-playback__status';
+  this.statusNode.setAttribute('role','status');rootNode.appendChild(this.statusNode);
   if(this.options.injectStyles!==false)this.injectStyles();
-  container.appendChild(root);this.root=root;
+  container.appendChild(rootNode);this.root=rootNode;
   var self=this;
   this.engine=new rootWindow.YozoraHLSPlayer({
-    video:video,proxyBase:this.options.proxyBase||'',
+    video:this.video,proxyBase:this.options.proxyBase||'',
     onEvent:function(type,detail){self.emit(type,detail);},
     onState:function(message,kind){self.setStatus(message,kind);},
-    onLevels:function(levels){self.populate(self.qualityNode,[['-1','Auto']].concat((levels||[]).map(function(x){return [String(x.index),x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps'];})));if(typeof self.options.onLevels==='function')self.options.onLevels(levels||[]);},
-    onTracks:function(tracks){self.updateTracks(tracks);if(typeof self.options.onTracks==='function')self.options.onTracks(tracks);}
+    onLevels:function(levels){
+      self.updateArtControl('yozora-quality',[[-1,'Auto']].concat((levels||[]).map(function(x){return [x.index,x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps'];})),-1);
+      if(typeof self.options.onLevels==='function')self.options.onLevels(levels||[]);
+    },
+    onTracks:function(tracks){
+      self.updateArtControl('yozora-audio',[[-1,'Default']].concat((tracks.audio||[]).map(function(x){return [x.index,x.name||x.lang||('Audio '+(x.index+1))];})),-1);
+      self.updateArtControl('yozora-subtitles',[['-1','Off']].concat((tracks.subtitles||[]).map(function(x){return [x.key||('hls:'+x.index),x.name||x.lang||('Subtitle '+(x.index+1))];})),'-1');
+      if(typeof self.options.onTracks==='function')self.options.onTracks(tracks);
+    }
   });
   this.mounted=true;
-  this.emit('mounted',{video:video,container:container});
+  this.emit('mounted',{video:this.video,container:container,ui:useArt?'artplayer':'custom'});
   return this;
 };
-var rootWindow=typeof window!=='undefined'?window:root;
-YozoraPlayback.prototype.makeSelect=function(label,items){
-  var wrap=document.createElement('label');wrap.className='yozora-playback__control';
-  var caption=document.createElement('span');caption.textContent=label;
-  var select=document.createElement('select');this.populate(select,items);
-  wrap.appendChild(caption);wrap.appendChild(select);return select;
-};
-YozoraPlayback.prototype.populate=function(select,items){
-  if(!select)return;while(select.firstChild)select.removeChild(select.firstChild);
-  (items||[]).forEach(function(item){var option=document.createElement('option');option.value=item[0];option.textContent=item[1];select.appendChild(option);});
-};
-YozoraPlayback.prototype.updateTracks=function(tracks){
-  this.populate(this.audioNode,[['-1','Default']].concat((tracks.audio||[]).map(function(x){return [String(x.index),x.name||x.lang||('Audio '+(x.index+1))];})));
-  this.populate(this.subtitleNode,[['-1','Off']].concat((tracks.subtitles||[]).map(function(x){return [x.key||('hls:'+x.index),x.name||x.lang||('Subtitle '+(x.index+1))];})));
+YozoraPlayback.prototype.updateArtControl=function(name,items,defaultValue){
+  if(!this.art||!this.art.controls||typeof this.art.controls.update!=='function')return;
+  var labels={'yozora-quality':'Quality','yozora-audio':'Audio','yozora-subtitles':'Subtitles'};
+  var tooltips={'yozora-quality':'Streaming quality','yozora-audio':'Audio track','yozora-subtitles':'Subtitle track'};
+  var self=this;
+  try{
+    this.art.controls.update({
+      name:name,position:'right',html:labels[name],tooltip:tooltips[name],
+      selector:this.makeSelector(items,defaultValue),
+      onSelect:function(item){
+        if(name==='yozora-quality')self.setQuality(Number(item.value));
+        else if(name==='yozora-audio')self.setAudioTrack(Number(item.value));
+        else self.setSubtitleTrack(item.value);
+        return labels[name];
+      }
+    });
+  }catch(error){this.emit('ui-control-error',{name:name,message:error.message});}
 };
 YozoraPlayback.prototype.injectStyles=function(){
   if(document.getElementById('yozora-playback-styles'))return;
   var style=document.createElement('style');style.id='yozora-playback-styles';
-  style.textContent='.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.yozora-playback__control{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid #38383f;border-radius:7px;font-size:12px}.yozora-playback__control select{max-width:150px;background:#17171b;color:inherit;border:1px solid #444;padding:5px;border-radius:5px}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}';
+  style.textContent='.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
   document.head.appendChild(style);
 };
 YozoraPlayback.prototype.load=function(source,options){
@@ -89,11 +125,14 @@ YozoraPlayback.prototype.setSubtitleTrack=function(key){if(this.engine)this.engi
 YozoraPlayback.prototype.recover=function(){if(this.engine)this.engine.recover();return this;};
 YozoraPlayback.prototype.reload=function(){if(this.engine)this.engine.reload();return this;};
 YozoraPlayback.prototype.getVideo=function(){return this.video;};
+YozoraPlayback.prototype.getPlayer=function(){return this.art;};
 YozoraPlayback.prototype.destroy=function(){
   if(this.engine){this.engine.destroyAll();this.engine=null;}
+  if(this.art){try{this.art.destroy(false);}catch(error){this.emit('destroy-error',{message:error.message});}this.art=null;}
   if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
-  this.root=null;this.video=null;this.container=null;this.mounted=false;
+  this.root=null;this.screen=null;this.video=null;this.statusNode=null;this.container=null;this.mounted=false;
   this.emit('destroyed',{});
 };
+var rootWindow=typeof window!=='undefined'?window:root;
 root.YozoraPlayback=YozoraPlayback;
 })(typeof window!=='undefined'?window:this);
