@@ -55,7 +55,7 @@ await stream.resolve();
 await stream.resolveAlternate();
 ```
 
-The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery continues across Xanime, AnimeParadise, Kitsu identity mapping and AniList as needed. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. AnimeParadise has a longer dedicated timeout because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
+The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery continues across Xanime, AnimeParadise, Kitsu identity mapping and AniList as needed. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
 
 ## Playback SDK
 
@@ -93,4 +93,4 @@ npm test
 
 ## Version
 
-Version `0.5.1` adds a longer AnimeParadise timeout budget on top of MegaPlay-first resolution and playback-triggered provider failover. See [CHANGELOG.md](CHANGELOG.md).
+Version `0.5.2` adds provider-specific MegaPlay and AnimeParadise timeout budgets on top of MegaPlay-first resolution and playback-triggered provider failover. See [CHANGELOG.md](CHANGELOG.md).
