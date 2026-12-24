@@ -49,6 +49,12 @@ test('subtitle selection enables the chosen HLS track and disables competing tra
   assert.strictEqual(player.instance.subtitleTrack,-1);
   assert.strictEqual(externalTrack.mode,'showing');
   assert.ok(events.some(function(event){return event.type==='subtitle-selection'&&event.detail.kind==='hls';}));
+  player.instance.subtitleTracks=[{name:'Arabic'},{name:'English'},{name:'French'}];
+  player.setSubtitleTrack('hls:1');
+  assert.strictEqual(player.instance.subtitleTrack,1,'the selected HLS track index must be applied');
+  assert.strictEqual(player.instance.subtitleDisplay,true,'selecting a track must enable subtitle rendering');
+  player.setSubtitleTrack('hls:9');
+  assert.ok(events.some(function(event){return event.type==='subtitle-selection-error'&&/not present/.test(event.detail.reason);}));
 });
 function contextlessEnginePrototype(){
   var context={window:{},URL:function(){},setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){}};
