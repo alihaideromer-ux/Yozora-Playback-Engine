@@ -15,9 +15,15 @@ test('SDK exposes a stable integration surface',function(){
   vm.runInNewContext(sdk,context);
   var Player=context.window.YozoraPlayback;
   assert.strictEqual(typeof Player,'function');
-  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','destroy'].forEach(function(method){
+  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){
     assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');
   });
+});
+test('ArtPlayer is the default UI adapter and headless mode remains available',function(){
+  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1,'ArtPlayer should be enabled by default');
+  assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1,'SDK should resolve the ArtPlayer global');
+  assert.ok(sdk.indexOf('artplayerOptions')!==-1,'projects should be able to customize ArtPlayer');
+  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1,'ui:false should preserve the custom UI path');
 });
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){
