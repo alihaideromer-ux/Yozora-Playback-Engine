@@ -5,7 +5,7 @@
   "private": false,
   "type": "commonjs",
   "scripts": {
-    "test": "node --test"
+    "test": "node tests/sdk.test.js"
   },
   "keywords": ["hls", "hls.js", "video-player", "playback-sdk", "yozora"],
   "license": "MIT"
