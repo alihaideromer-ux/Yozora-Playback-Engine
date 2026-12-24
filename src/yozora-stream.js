@@ -178,7 +178,7 @@ StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
     anilistId:String(media.id||''),malId:String(media.malId||''),title:media.title,
     ep:String(this.episode),type:this.mode
   });
-  var data=await this.requestJson('/provider/megaplay?'+q.toString(),'MegaPlay provider');
+  var data=await this.requestJson('/provider/megaplay?'+q.toString(),'MegaPlay provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw new Error(data.message||'MegaPlay has no playable episode mapping.');
   if(data.anikotoId)this.selected.anikotoId=String(data.anikotoId);
