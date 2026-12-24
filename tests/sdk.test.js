@@ -35,6 +35,16 @@ async function runOrchestratorTests(){
   var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
   vm.runInNewContext(stream,context);
   var Stream=context.window.YozoraStreamOrchestrator;
+  var nativeFetchCalls=[];
+  context.window.fetch=function(url){
+    if(this!==context.window)throw new TypeError("Illegal invocation");
+    nativeFetchCalls.push(url);
+    return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[{id:12,title:'Native Fetch Test'}]}));}});
+  };
+  var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
+  var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test');
+  assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
+  assert.strictEqual(nativeFetchCalls.length,1,'native window.fetch should execute exactly once');
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime');
   assert.strictEqual(emptyResult.results.length,0);
