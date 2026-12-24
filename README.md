@@ -73,7 +73,7 @@ See [examples/basic-player](examples/basic-player) and [adapters](adapters).
 
 ## Development
 
-Requires Node.js with built-in test runner support (Node 18+ recommended).
+The browser SDK itself has no build step and works as classic scripts. The included test runner uses Node.js built-ins and is compatible with Node 13+.
 
 ```sh
 npm test
