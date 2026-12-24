@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 - 2026-12-25
+
+- Fix HLS subtitle selection by explicitly toggling subtitle display with the selected track.
+- Keep external subtitle tracks mutually exclusive with HLS subtitles and emit selection diagnostics.
+
+
 ## 0.5.3 - 2026-12-25
 
 - Run Xanime, AnimeParadise, Kitsu and AniList title discovery concurrently to reduce serial lookup delays.
