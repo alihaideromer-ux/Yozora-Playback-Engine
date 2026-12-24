@@ -4,29 +4,62 @@ var fs=require('fs');
 var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
-function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
-test('engine and SDK scripts parse as classic browser scripts',function(){
+var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
+test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
+  new vm.Script(stream,{filename:'yozora-stream.js'});
 });
-test('SDK exposes a stable integration surface',function(){
-  var context={window:{},document:{},console:console};
+test('SDK and orchestrator expose stable integration surfaces',function(){
+  var context={window:{},document:{},console:console,URLSearchParams:URLSearchParams};
   vm.runInNewContext(engine,context);
   vm.runInNewContext(sdk,context);
-  var Player=context.window.YozoraPlayback;
+  vm.runInNewContext(stream,context);
+  var Player=context.window.YozoraPlayback,Stream=context.window.YozoraStreamOrchestrator;
   assert.strictEqual(typeof Player,'function');
-  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){
-    assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');
-  });
+  assert.strictEqual(typeof Stream,'function');
+  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
+  ['search','select','resolve','resolveAlternate','setMode','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
-test('ArtPlayer is the default UI adapter and headless mode remains available',function(){
-  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1,'ArtPlayer should be enabled by default');
-  assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1,'SDK should resolve the ArtPlayer global');
-  assert.ok(sdk.indexOf('artplayerOptions')!==-1,'projects should be able to customize ArtPlayer');
-  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1,'ui:false should preserve the custom UI path');
+test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
+  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
+  assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1);
+  assert.ok(sdk.indexOf('artplayerOptions')!==-1);
 });
 test('core exposes HLS capabilities required by integrations',function(){
-  ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){
-    assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');
-  });
+  ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
 });
+async function runOrchestratorTests(){
+  var calls=[],states=[],published=[];
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
+  var emptyResult=await empty.search('Unknown anime');
+  assert.strictEqual(emptyResult.results.length,0);
+  assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
+  var noMatches=await empty.search('Made Up Series');
+  assert.strictEqual(noMatches.results.length,0);
+  assert.strictEqual(calls.length,1,'empty search results must not launch fallback providers');
+  assert.ok(states[states.length-1].indexOf('No title matches')===0);
+  calls=[];
+  var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
+    calls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:777,title:'Selected Series',path:'/selected-series'}]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://cdn.test/master.m3u8'}]});}};
+    throw new Error('Unexpected request '+url);
+  },onSources:function(sources){published.push(sources);}});
+  await orchestrator.search('Selected Series');
+  orchestrator.select({id:777,title:'Selected Series',path:'/selected-series'});
+  var resolved=await orchestrator.resolve();
+  assert.strictEqual(resolved.provider,'Xanime');
+  assert.ok(calls[1].indexOf('anilistId=777')!==-1);
+  assert.ok(calls[1].indexOf('title=Selected%20Series')!==-1);
+  assert.strictEqual(published[0][0].provider,'Xanime');
+  assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
+  var missing=new Stream({workerBase:'https://worker.test',fetch:async function(){throw new Error('should not be called');}});
+  var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
+  assert.ok(rejected,'provider resolution requires an explicit selected title');
+}
+runOrchestratorTests().then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
