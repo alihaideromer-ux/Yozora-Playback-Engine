@@ -55,7 +55,7 @@ async function runOrchestratorTests(){
   var resolved=await orchestrator.resolve();
   assert.strictEqual(resolved.provider,'Xanime');
   assert.ok(calls[1].indexOf('anilistId=777')!==-1);
-  assert.ok(calls[1].indexOf('title=Selected%20Series')!==-1);
+  assert.ok(calls[1].indexOf('title=Selected+Series')!==-1);
   assert.strictEqual(published[0][0].provider,'Xanime');
   assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
   var missing=new Stream({workerBase:'https://worker.test',fetch:async function(){throw new Error('should not be called');}});
