@@ -65,7 +65,8 @@ async function runOrchestratorTests(){
   orchestrator.select({id:777,title:'Selected Series',path:'/selected-series'});
   var resolved=await orchestrator.resolve();
   assert.strictEqual(resolved.provider,'MegaPlay','MegaPlay must be the primary resolver');
-  assert.ok(calls[1].indexOf('/provider/megaplay?')!==-1);\n  assert.ok(calls[1].indexOf('anilistId=777')!==-1);
+  assert.ok(calls[1].indexOf('/provider/megaplay?')!==-1);
+  assert.ok(calls[1].indexOf('anilistId=777')!==-1);
   assert.ok(calls[1].indexOf('title=Selected+Series')!==-1);
   assert.strictEqual(published[0][0].provider,'MegaPlay');
   assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
