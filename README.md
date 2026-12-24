@@ -79,6 +79,10 @@ A source is an object with `url` and optional `provider`, `referer`, `proxyBase`
 
 See [examples/basic-player](examples/basic-player) and [adapters](adapters).
 
+## Player customization studio
+
+Open [`examples/customization-studio`](examples/customization-studio) to preview the default ArtPlayer adapter and experiment with the accent color, corner radius, volume, settings, playback speed, PiP, fullscreen options, and a test HLS source. The studio is a browser-only demo and does not require a build step.
+
 ## Development
 
 The browser SDK itself has no build step and works as classic scripts. The included test runner uses Node.js built-ins and is compatible with Node 13+.

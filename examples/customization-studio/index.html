@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora Player Customization Studio</title>
+<link rel="stylesheet" href="../../src/yozora-playback.css">
+<style>
+:root{color-scheme:dark;--accent:#d5d5d5;--panel:#151518;--line:#29292e;--muted:#92929b}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0e;color:#f4f4f5;font:14px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}
+button,input{font:inherit}
+.shell{max-width:1320px;margin:auto;padding:30px 24px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:28px}
+.brand{font-size:13px;letter-spacing:.2em;font-weight:750}.brand span{color:var(--muted);font-weight:450}
+h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.04em;line-height:1.1;margin:8px 0}
+.lead{color:var(--muted);max-width:650px;margin:0}
+.tag{border:1px solid var(--line);border-radius:99px;padding:7px 11px;color:#b9b9c1;font-size:11px;white-space:nowrap}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+.preview,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.preview-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.preview-head strong{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.preview-head span{font-size:11px;color:var(--muted)}
+#player{width:100%;min-height:220px;background:#000;--art-theme:var(--accent)}
+#player .art-video-player{width:100%;aspect-ratio:16/9}
+#player .art-video-player .art-bottom .art-control .art-icon:hover{color:var(--accent)}
+#player .art-video-player .art-layer-played{background:var(--accent)}
+.preview-foot{padding:13px 16px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#status{color:var(--muted);font-size:12px}
+.panel{padding:17px}
+.panel h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 15px}
+.group{padding:14px 0;border-top:1px solid var(--line)}
+.group:first-of-type{border-top:0;padding-top:0}
+.label-line{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+label{font-size:12px;color:#d8d8dc}
+.value{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=color]{width:42px;height:30px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#222}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text]{width:100%;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:#0d0d10;color:#fff;outline:none}
+input[type=text]:focus{border-color:#777}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:11px 8px}
+.check{display:flex;align-items:center;gap:8px;font-size:12px;color:#c9c9cf}
+input[type=checkbox]{accent-color:#eee}
+.actions{display:flex;gap:8px;margin-top:10px}
+button{border:1px solid #3a3a42;border-radius:8px;background:#25252b;color:#f4f4f5;padding:9px 12px;cursor:pointer}
+button.primary{background:#ededed;color:#111;border-color:#ededed;font-weight:650}
+button:hover{filter:brightness(1.12)}
+.small{font-size:11px;color:var(--muted);margin:10px 0 0}
+.api{margin-top:20px;border:1px solid var(--line);border-radius:12px;padding:15px 17px;background:#101014}
+.api strong{font-size:12px}.api p{color:var(--muted);font-size:12px;margin:5px 0 0}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.panel{order:2}.shell{padding:22px 14px 40px}header{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><div class="brand">YOZORA <span>/ PLAYBACK ENGINE</span></div><div class="tag">PLAYER CUSTOMIZATION STUDIO · v0.2.0</div></header>
+<div style="margin-bottom:24px"><h1>Shape the player.<br>Keep the engine.</h1><p class="lead">Experiment with the ArtPlayer skin and controls used by every project. These settings belong to the UI layer; HLS playback and source handling remain in the shared engine.</p></div>
+<div class="workspace">
+<section class="preview">
+<div class="preview-head"><strong>Live preview</strong><span>ArtPlayer · Yozora adapter</span></div>
+<div id="player"></div>
+<div class="preview-foot"><span id="status">Player ready · Add an HLS URL to test playback.</span><span class="tag" id="skin-label">MONOCHROME</span></div>
+</section>
+<aside class="panel">
+<h2>Appearance</h2>
+<div class="group"><div class="label-line"><label for="theme">Player accent</label><input id="theme" type="color" value="#d5d5d5"></div><p class="small">ArtPlayer theme color and active playback accents.</p></div>
+<div class="group"><div class="label-line"><label for="radius">Player corner radius</label><span class="value" id="radius-value">0 px</span></div><input id="radius" type="range" min="0" max="22" value="0"></div>
+<div class="group"><div class="label-line"><label for="volume">Initial volume</label><span class="value" id="volume-value">70%</span></div><input id="volume" type="range" min="0" max="100" value="70"></div>
+<div class="group"><label style="display:block;margin-bottom:11px">Player features</label><div class="checks">
+<label class="check"><input id="setting" type="checkbox" checked> Settings</label>
+<label class="check"><input id="rate" type="checkbox" checked> Speed control</label>
+<label class="check"><input id="pip" type="checkbox" checked> Picture-in-picture</label>
+<label class="check"><input id="fullscreen" type="checkbox" checked> Fullscreen</label>
+<label class="check"><input id="fullscreenWeb" type="checkbox" checked> Web fullscreen</label>
+</div></div>
+<div class="group"><label for="source">HLS stream URL</label><input id="source" type="text" spellcheck="false" placeholder="https://example.com/master.m3u8"><div class="actions"><button class="primary" id="load">Load stream</button><button id="sample">Use sample</button></div><p class="small">Use a stream you are authorized to access. Provider-specific streams may require the correct proxy and referer.</p></div>
+<div class="actions"><button id="apply" class="primary" style="flex:1">Apply appearance</button><button id="reset">Reset</button></div>
+</aside>
+</div>
+<div class="api"><strong>Project integration</strong><p>Each watch page can pass its own <code>artplayerOptions</code> and CSS skin to <code>YozoraPlayback</code>. The same source contract, failover, HLS controls, and recovery API stay unchanged. Set <code>ui: false</code> only when a project wants to own the entire player interface.</p></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+<script src="../../src/core/hls-engine.js"></script>
+<script src="../../src/yozora-playback.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var playback=null,currentSource='',theme='#d5d5d5';
+var sample='https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+function config(){
+ return {theme:$('theme').value,volume:Number($('volume').value)/100,setting:$('setting').checked,playbackRate:$('rate').checked,pip:$('pip').checked,fullscreen:$('fullscreen').checked,fullscreenWeb:$('fullscreenWeb').checked,hotkey:true,mutex:false};
+}
+function mount(){
+ if(playback){playback.destroy();playback=null;}
+ theme=$('theme').value;
+ $('player').style.setProperty('--accent',theme);
+ $('player').style.borderRadius=$('radius').value+'px';
+ playback=new YozoraPlayback({
+   container:$('player'),
+   artplayerOptions:config(),
+   onState:function(message,kind){$('status').textContent=message||'Ready';$('status').style.color=kind==='bad'?'#f18c8c':kind==='good'?'#a8d8b0':'#92929b';},
+   onEvent:function(type,detail){if(type==='source-failover')$('status').textContent='Switching source · '+(detail.provider||'backup');}
+ });
+ playback.mount();
+ if(currentSource)playback.load({url:currentSource,provider:'Customization Studio'});
+ $('skin-label').textContent=theme.toLowerCase()==='#d5d5d5'?'MONOCHROME':'CUSTOM SKIN';
+}
+function load(){
+ var url=$('source').value.trim();
+ if(!url){$('status').textContent='Enter an HLS .m3u8 URL first.';return;}
+ if(!/^https?:\/\//i.test(url)){$('status').textContent='Please enter a valid HTTP(S) URL.';return;}
+ currentSource=url;
+ if(!playback)mount();
+ playback.load({url:url,provider:'Manual test source'});
+}
+$('apply').addEventListener('click',mount);
+$('load').addEventListener('click',load);
+$('sample').addEventListener('click',function(){$('source').value=sample;load();});
+$('reset').addEventListener('click',function(){
+ $('theme').value='#d5d5d5';$('radius').value='0';$('volume').value='70';
+ ['setting','rate','pip','fullscreen','fullscreenWeb'].forEach(function(id){$(id).checked=true;});
+ $('radius-value').textContent='0 px';$('volume-value').textContent='70%';mount();
+});
+$('radius').addEventListener('input',function(){$('radius-value').textContent=this.value+' px';$('player').style.borderRadius=this.value+'px';});
+$('volume').addEventListener('input',function(){$('volume-value').textContent=this.value+'%';});
+$('theme').addEventListener('input',function(){$('player').style.setProperty('--accent',this.value);});
+mount();
+window.yozoraCustomizationPlayer=function(){return playback;};
+})();
+</script>
+</body>
+</html>
