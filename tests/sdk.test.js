@@ -65,9 +65,10 @@ async function runOrchestratorTests(){
   orchestrator.select({id:777,title:'Selected Series',path:'/selected-series'});
   var resolved=await orchestrator.resolve();
   assert.strictEqual(resolved.provider,'MegaPlay','MegaPlay must be the primary resolver');
-  assert.ok(calls[1].indexOf('/provider/megaplay?')!==-1);
-  assert.ok(calls[1].indexOf('anilistId=777')!==-1);
-  assert.ok(calls[1].indexOf('title=Selected+Series')!==-1);
+  var megaRequest=calls.find(function(url){return url.indexOf('/provider/megaplay?')!==-1;});
+  assert.ok(megaRequest,'MegaPlay resolution should be requested after title discovery');
+  assert.ok(megaRequest.indexOf('anilistId=777')!==-1);
+  assert.ok(megaRequest.indexOf('title=Selected+Series')!==-1);
   assert.strictEqual(published[0][0].provider,'MegaPlay');
   assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
   var fallbackCalls=[],fallbackPublished=[];
@@ -101,6 +102,16 @@ async function runOrchestratorTests(){
   assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should be the next discovery fallback after AnimeParadise');
   assert.strictEqual(mapped.results[0].id,88);
 
+  var aliasStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:213805,malId:64534,title:'Koori no Jouheki 2nd Season',score:100,provider:'Kitsu'}]});}};
+    if(url.indexOf('/provider/anilist-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:213805,malId:64534,title:'Koori no Jouheki 2nd Season'}]});}};
+    throw new Error('Unexpected request '+url);
+  }});
+  var aliasMatch=await aliasStream.search('The Ramparts of Ice Season 2',{autoSelect:true});
+  assert.strictEqual(aliasMatch.autoSelected,true,'a unique high-confidence alternate-title match should auto-select');
+  assert.strictEqual(aliasMatch.selected.title,'Koori no Jouheki 2nd Season');
+  assert.strictEqual(aliasStream.selected.id,213805);
   var priorityCalls=[],priorityPublished=[];
   var priority=new Stream({workerBase:'https://worker.test',fetch:async function(url){
     priorityCalls.push(url);
