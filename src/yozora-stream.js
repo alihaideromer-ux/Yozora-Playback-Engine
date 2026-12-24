@@ -11,7 +11,7 @@ function StreamOrchestrator(options){
   options=options||{};
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
-  this.fetch=options.fetch||root.fetch;
+  this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
   this.resumeAt=Number(options.resumeAt)||0;
