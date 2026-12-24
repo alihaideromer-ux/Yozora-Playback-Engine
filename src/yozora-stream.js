@@ -30,7 +30,8 @@ StreamOrchestrator.prototype.current=function(sequence){return sequence===this.s
 StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
   var controller=typeof AbortController==='function'?new AbortController():null;
-  var timeout=Number(timeoutMs)||15000;\n  var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
+  var timeout=Number(timeoutMs)||15000;
+  var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
   var response,raw;
   try{
     response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
