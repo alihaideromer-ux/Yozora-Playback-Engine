@@ -1,11 +1,11 @@
 # Yozora Playback Engine
 
-A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It centralizes title search, anime identity selection, provider resolution, fallback, ArtPlayer, HLS playback, and diagnostics.
+A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It centralizes multi-provider title discovery, anime identity selection, episode resolution, provider fallback, ArtPlayer, HLS playback, and diagnostics.
 
 ## Ownership
 
 - **Consumer apps** own catalogue browsing, app-specific watch UI, the selected catalogue item, episode/season identity, and continue-watching storage.
-- **Yozora Stream Orchestrator** owns title search, title identity handoff, Xanime resolution, AnimeParadise/MegaPlay fallback, request sequencing, and normalized source output.
+- **Yozora Stream Orchestrator** owns title discovery across Xanime, AnimeParadise, Kitsu identity mapping and AniList; title identity handoff; provider resolution/fallback; request sequencing; and normalized source output.
 - **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, and playback diagnostics.
 - **Yozora HLS Proxy Worker** owns upstream provider requests, provider extraction, playlist rewriting, host policy, and stream proxying.
 
@@ -42,7 +42,7 @@ var stream = new YozoraStreamOrchestrator({
   onError: function(error) { console.error(error); }
 });
 
-// Manual search always uses the current input value.
+// Searches Xanime first, then AnimeParadise, Kitsu identity, and AniList as needed.
 await stream.search("Fullmetal Alchemist");
 
 // The app lets the user choose the correct result.
@@ -55,7 +55,7 @@ await stream.resolve();
 await stream.resolveAlternate();
 ```
 
-The orchestrator rejects blank and placeholder titles such as "Unknown anime". An empty search result does not launch provider fallback. Fallback is only available after a valid title has been selected, and all provider requests use that selected title/identity rather than a stale URL parameter. New searches invalidate older in-flight results.
+The orchestrator rejects blank and placeholder titles such as "Unknown anime". If a provider returns no matches or fails, discovery continues to the next configured provider. Search stops when the first provider returns usable title matches, preserving that provider's identity for the resolution stage. New searches invalidate older in-flight results.
 
 ## Playback SDK
 
@@ -93,4 +93,4 @@ npm test
 
 ## Version
 
-Version `0.3.0` adds shared streaming orchestration. See [CHANGELOG.md](CHANGELOG.md).
+Version `0.4.0` adds sequential multi-provider title discovery. See [CHANGELOG.md](CHANGELOG.md).
