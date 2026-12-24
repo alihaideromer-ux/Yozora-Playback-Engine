@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - 2026-12-25
+
+- Make MegaPlay the primary resolver, Xanime second, and AnimeParadise third.
+- Add provider-level failover after a source resolves but its manifest or media playback fails.
+- Keep the provider chain in the shared orchestrator; consumer apps forward playback exhaustion events.
+- Add provider-priority and playback-failover regression tests.
+
 ## 0.4.0 - 2026-12-25
 
 - Add sequential title discovery across Xanime, AnimeParadise, Kitsu identity mapping, and AniList.
