@@ -87,7 +87,14 @@ YozoraHLSPlayer.prototype.load=function(source,options){
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,function(){publishTracks('audio-tracks-updated');});
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,function(){publishTracks('subtitle-tracks-updated');});
     hls.on(Hls.Events.AUDIO_TRACK_SWITCHED,function(event,data){self.emit('audio-track-switched',{id:data.id});});
-    hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH,function(event,data){self.emit('subtitle-track-switched',{id:data.id});});
+    hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH,function(event,data){
+      self.emit('subtitle-track-switched',{id:data.id,name:(hls.subtitleTracks[data.id]||{}).name||'',lang:(hls.subtitleTracks[data.id]||{}).lang||''});
+    });
+    if(Hls.Events.SUBTITLE_TRACK_LOADED){
+      hls.on(Hls.Events.SUBTITLE_TRACK_LOADED,function(event,data){
+        self.emit('subtitle-track-loaded',{id:data.id,details:data.details||null});
+      });
+    }
     hls.on(Hls.Events.MANIFEST_PARSED,function(event,data){
       if(seq!==self.sequence)return;
       self.onLevels((data.levels||[]).map(function(level,index){return {index:index,height:level.height||0,bitrate:level.bitrate||0};}));
@@ -148,23 +155,45 @@ YozoraHLSPlayer.prototype.load=function(source,options){
 YozoraHLSPlayer.prototype.setQuality=function(level){if(!this.instance)return;this.instance.currentLevel=Number(level);};
 YozoraHLSPlayer.prototype.setAudioTrack=function(index){if(this.instance)this.instance.audioTrack=Number(index);};
 YozoraHLSPlayer.prototype.setSubtitleTrack=function(value){
-  var key=String(value==null?'-1':value),self=this;
+  var key=String(value==null?'-1':value);
   this.externalTrackElements.forEach(function(element){try{element.track.mode='disabled';}catch(e){}});
+  if(key==='-1'||key==='off'||key===''){
+    if(this.instance){
+      this.instance.subtitleTrack=-1;
+      this.instance.subtitleDisplay=false;
+    }
+    this.emit('subtitle-selection',{key:key,kind:'off',confirmed:true});
+    return;
+  }
   if(key.indexOf('external:')===0){
-    if(this.instance){this.instance.subtitleDisplay=false;this.instance.subtitleTrack=-1;}
-    var index=Number(key.split(':')[1]);
-    var entry=this.externalTrackEntries.find(function(t){return t.index===index;});
-    if(entry&&entry.element&&entry.element.track){entry.element.track.mode='showing';this.emit('subtitle-selection',{key:key,label:entry.name,kind:'external'});}
-    else this.emit('subtitle-selection-error',{key:key,reason:'External subtitle track was not found.'});
+    if(this.instance){
+      this.instance.subtitleTrack=-1;
+      this.instance.subtitleDisplay=false;
+    }
+    var externalIndex=Number(key.split(':')[1]);
+    var entry=this.externalTrackEntries.find(function(track){return track.index===externalIndex;});
+    if(entry&&entry.element&&entry.element.track){
+      entry.element.track.mode='showing';
+      this.emit('subtitle-selection',{key:key,label:entry.name,kind:'external',confirmed:true});
+    }else{
+      this.emit('subtitle-selection-error',{key:key,reason:'External subtitle track was not found.'});
+    }
     return;
   }
   var trackIndex=key.indexOf('hls:')===0?Number(key.split(':')[1]):Number(key);
+  if(!Number.isInteger(trackIndex)||trackIndex<0){
+    this.emit('subtitle-selection-error',{key:key,reason:'Invalid subtitle track selection.'});
+    return;
+  }
   if(this.instance){
-    this.instance.subtitleDisplay=trackIndex>=0;
+    var available=this.instance.subtitleTracks||[];
+    if(available.length&&trackIndex>=available.length){
+      this.emit('subtitle-selection-error',{key:key,reason:'Subtitle track '+trackIndex+' is not present in the current HLS manifest.'});
+      return;
+    }
     this.instance.subtitleTrack=trackIndex;
-    this.emit('subtitle-selection',{key:key,trackIndex:trackIndex,kind:trackIndex>=0?'hls':'off'});
-  }else if(trackIndex<0){
-    this.emit('subtitle-selection',{key:key,kind:'off'});
+    this.instance.subtitleDisplay=true;
+    this.emit('subtitle-selection',{key:key,trackIndex:trackIndex,kind:'hls',confirmed:false});
   }else{
     this.emit('subtitle-selection-error',{key:key,reason:'HLS subtitle tracks are unavailable in the current playback engine.'});
   }
