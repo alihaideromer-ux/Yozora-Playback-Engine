@@ -28,8 +28,17 @@ function StreamOrchestrator(options){
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.requestJson=async function(path,label){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
-  var response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store'});
-  var raw=await response.text(),data;
+  var controller=typeof AbortController==='function'?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort();},15000):null;
+  var response,raw;
+  try{
+    response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
+    raw=await response.text();
+  }catch(error){
+    if(error&&error.name==='AbortError')throw new Error(label+' timed out after 15 seconds');
+    throw new Error(label+' connection failed · '+(error&&error.message||'network error'));
+  }finally{if(timer)clearTimeout(timer);}
+  var data;
   try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status);}
   if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed'));
   return data;
