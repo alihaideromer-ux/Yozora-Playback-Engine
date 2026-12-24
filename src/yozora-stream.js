@@ -54,32 +54,66 @@ StreamOrchestrator.prototype.search=async function(query,options){
     this.onState(emptyError.message,'bad');this.onResults([],value);this.onError(emptyError);
     return {results:[],error:emptyError};
   }
-  this.onState('Searching title index…','');
+  var providers=[
+    {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index'},
+    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search'},
+    {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search'},
+    {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search'}
+  ];
+  var failures=[];
+  this.onState('Searching Xanime title index…','');
   this.onLog('Title search · '+value);
-  try{
-    var data=await this.requestJson('/provider/anime-search?q='+encodeURIComponent(value),'Xanime title search');
+  for(var i=0;i<providers.length;i++){
+    var provider=providers[i];
     if(!this.current(seq))return {stale:true,results:[]};
-    var items=Array.isArray(data.results)?data.results:[];
-    this.onResults(items,value);
-    if(!items.length){
-      this.onState('No title matches found for '+value+'. Search another title or choose a valid series first.','bad');
-      this.onLog('No title matches · '+value+' · provider fallback was not started.');
-      return {results:[],query:value};
+    if(i>0){
+      this.onState('No Xanime match. Checking '+provider.name+'…','');
+      this.onLog('Title discovery fallback · '+provider.name);
     }
-    if(options.autoSelect){
-      var key=normalize(value);
-      var exact=items.find(function(item){return normalize(item.title)===key;});
-      if(exact){this.select(exact);return {results:items,selected:exact};}
+    try{
+      var data=await this.requestJson(provider.path+encodeURIComponent(value),provider.label);
+      if(!this.current(seq))return {stale:true,results:[]};
+      var items=Array.isArray(data.results)?data.results:[];
+      items=items.filter(function(item){return item&&isUsableTitle(item.title);}).map(function(item){
+        return {
+          id:Number(item.id||item.anilistId)||0,
+          malId:Number(item.malId||item.mal_id)||0,
+          title:String(item.title),
+          path:item.path||item.seriesPath||'',
+          provider:item.provider||provider.name,
+          providerId:item.providerId||item.kitsuId||'',
+          score:Number(item.score)||0
+        };
+      });
+      if(items.length){
+        var unique=[],seen={};
+        items.forEach(function(item){
+          var key=item.id?'id:'+item.id:normalize(item.title);
+          if(!seen[key]){seen[key]=true;unique.push(item);}
+        });
+        this.onResults(unique,value);
+        this.onState(unique.length+' title match(es) found via '+provider.name+'. Choose the correct series.','good');
+        this.onLog('Title discovery · '+provider.name+' · '+unique.length+' match(es).');
+        if(options.autoSelect){
+          var key=normalize(value);
+          var exact=unique.find(function(item){return normalize(item.title)===key;});
+          if(exact){this.select(exact);return {results:unique,selected:exact,provider:provider.name};}
+        }
+        return {results:unique,query:value,provider:provider.name};
+      }
+      this.onLog(provider.name+' title search · no matches.');
+    }catch(error){
+      if(!this.current(seq))return {stale:true,results:[]};
+      failures.push(provider.name+': '+error.message);
+      this.onLog(provider.name+' title search unavailable · '+error.message);
     }
-    this.onState(items.length+' title match(es) found. Choose the correct series.','good');
-    return {results:items,query:value};
-  }catch(error){
-    if(!this.current(seq))return {stale:true,results:[]};
-    this.onState('Title search failed · '+error.message,'bad');
-    this.onLog('Title search error · '+error.message);
-    this.onError(error);
-    return {results:[],error:error};
   }
+  if(!this.current(seq))return {stale:true,results:[]};
+  var detail=failures.length?' Some searches were unavailable: '+failures.join(' · '):'';
+  this.onState('No title matches found across Xanime, AnimeParadise, Kitsu and AniList.'+detail,'bad');
+  this.onLog('Title discovery exhausted all configured providers.');
+  this.onResults([],value);
+  return {results:[],query:value,failures:failures};
 };
 StreamOrchestrator.prototype.select=function(item){
   if(!item||!item.title||!isUsableTitle(item.title)){
@@ -162,12 +196,19 @@ StreamOrchestrator.prototype.resolve=async function(options){
   var seq=++this.sequence;
   this.onState('Resolving '+this.mode.toUpperCase()+' · episode '+this.episode+'…','');
   try{
+    if(this.selected.provider==='AnimeParadise'){
+      return await this.resolveFallback(seq,'title was discovered through AnimeParadise');
+    }
+    if(this.selected.provider==='Kitsu'||this.selected.provider==='AniList'){
+      this.onLog('Xanime title index had no match; resolving through available stream providers.');
+      return await this.resolveFallback(seq,'title was discovered through '+this.selected.provider);
+    }
     var result=await this.resolveXanime(seq);
     if(result&&result.stale)return result;
     return result;
   }catch(error){
     if(!this.current(seq))return {stale:true};
-    this.onLog('Xanime unavailable · '+error.message);
+    this.onLog('Primary provider unavailable · '+error.message);
     try{return await this.resolveFallback(seq,error.message);}
     catch(fallbackError){
       if(!this.current(seq))return {stale:true};
