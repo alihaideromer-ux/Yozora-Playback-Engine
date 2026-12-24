@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 - 2026-12-25
+
+- Give AnimeParadise title discovery and stream resolution longer provider-specific timeout budgets.
+- Keep the 15-second default for other providers while allowing AnimeParadise resolution up to 35 seconds.
+
 ## 0.5.0 - 2026-12-25
 
 - Make MegaPlay the primary resolver, Xanime second, and AnimeParadise third.
