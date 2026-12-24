@@ -48,7 +48,7 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
 StreamOrchestrator.prototype.setMode=function(mode){this.mode=mode==='dub'?'dub':'sub';return this.mode;};
 StreamOrchestrator.prototype.search=async function(query,options){
   options=options||{};
-  var value=String(query||'').trim(),seq=++this.sequence;
+  var value=String(query||'').trim(),seq=++this.sequence,self=this;
   this.query=value;
   this.selected=null;
   this.onResults([],value);
@@ -59,59 +59,67 @@ StreamOrchestrator.prototype.search=async function(query,options){
   }
   var providers=[
     {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index'},
-    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search'},
+    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000},
     {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search'},
     {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search'}
   ];
-  var failures=[];
-  this.onState('Searching Xanime title index…','');
-  this.onLog('Title search · '+value);
-  for(var i=0;i<providers.length;i++){
-    var provider=providers[i];
-    if(!this.current(seq))return {stale:true,results:[]};
-    if(i>0){
-      this.onState('No Xanime match. Checking '+provider.name+'…','');
-      this.onLog('Title discovery fallback · '+provider.name);
-    }
+  this.onState('Searching Xanime, AnimeParadise, Kitsu and AniList in parallel…','');
+  this.onLog('Title search · '+value+' · 4 discovery sources');
+  var outcomes=await Promise.all(providers.map(async function(provider){
     try{
-      var data=await this.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.name==='AnimeParadise'?22000:15000);
-      if(!this.current(seq))return {stale:true,results:[]};
-      var items=Array.isArray(data.results)?data.results:[];
-      items=items.filter(function(item){return item&&isUsableTitle(item.title);}).map(function(item){
-        return {
-          id:Number(item.id||item.anilistId)||0,
-          malId:Number(item.malId||item.mal_id)||0,
-          title:String(item.title),
-          path:item.path||item.seriesPath||'',
-          provider:item.provider||provider.name,
-          providerId:item.providerId||item.kitsuId||'',
-          score:Number(item.score)||0
-        };
-      });
-      if(items.length){
-        var unique=[],seen={};
-        items.forEach(function(item){
-          var key=item.id?'id:'+item.id:normalize(item.title);
-          if(!seen[key]){seen[key]=true;unique.push(item);}
-        });
-        this.onResults(unique,value);
-        this.onState(unique.length+' title match(es) found via '+provider.name+'. Choose the correct series.','good');
-        this.onLog('Title discovery · '+provider.name+' · '+unique.length+' match(es).');
-        if(options.autoSelect){
-          var key=normalize(value);
-          var exact=unique.find(function(item){return normalize(item.title)===key;});
-          if(exact){this.select(exact);return {results:unique,selected:exact,provider:provider.name};}
-        }
-        return {results:unique,query:value,provider:provider.name};
-      }
-      this.onLog(provider.name+' title search · no matches.');
-    }catch(error){
-      if(!this.current(seq))return {stale:true,results:[]};
-      failures.push(provider.name+': '+error.message);
-      this.onLog(provider.name+' title search unavailable · '+error.message);
-    }
-  }
+      var data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout||15000);
+      return {provider:provider,data:data};
+    }catch(error){return {provider:provider,error:error};}
+  }));
   if(!this.current(seq))return {stale:true,results:[]};
+  var failures=[],unique=[],seen={};
+  outcomes.forEach(function(outcome){
+    var provider=outcome.provider;
+    if(outcome.error){
+      failures.push(provider.name+': '+outcome.error.message);
+      self.onLog(provider.name+' title search unavailable · '+outcome.error.message);
+      return;
+    }
+    var items=Array.isArray(outcome.data.results)?outcome.data.results:[];
+    items.filter(function(item){return item&&isUsableTitle(item.title);}).forEach(function(item){
+      var title=String(item.title),normalized=normalize(title),wanted=normalize(value);
+      var id=Number(item.id||item.anilistId)||0;
+      var score=Number(item.score)||0;
+      if(normalized===wanted)score=Math.max(score,100);
+      else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
+      var candidate={
+        id:id,
+        malId:Number(item.malId||item.mal_id)||0,
+        title:title,
+        path:item.path||item.seriesPath||'',
+        provider:item.provider||provider.name,
+        providerId:item.providerId||item.kitsuId||'',
+        score:score
+      };
+      var key=id?'id:'+id:'title:'+normalized;
+      if(!seen[key]){
+        seen[key]=candidate;
+        unique.push(candidate);
+      }else if(candidate.score>seen[key].score){
+        Object.keys(candidate).forEach(function(name){seen[key][name]=candidate[name];});
+      }
+    });
+    self.onLog(provider.name+' title search · '+items.length+' raw match(es).');
+  });
+  if(!this.current(seq))return {stale:true,results:[]};
+  if(unique.length){
+    unique.sort(function(a,b){return b.score-a.score;});
+    this.onResults(unique,value);
+    var top=unique[0],second=unique[1];
+    this.onState(unique.length+' title match(es) found across '+outcomes.filter(function(x){return !x.error&&Array.isArray(x.data.results)&&x.data.results.length;}).map(function(x){return x.provider.name;}).join(', ')+'. Choose the correct series.','good');
+    this.onLog('Title discovery complete · '+unique.length+' unique match(es).');
+    if(options.autoSelect&&top.score>=90&&(!second||top.score-second.score>=12)){
+      this.select(top);
+      this.onLog('High-confidence title match auto-selected · '+top.title+' · score '+top.score+'.');
+      return {results:unique,selected:top,provider:top.provider,autoSelected:true};
+    }
+    return {results:unique,query:value,provider:unique[0].provider,failures:failures};
+  }
   var detail=failures.length?' Some searches were unavailable: '+failures.join(' · '):'';
   this.onState('No title matches found across Xanime, AnimeParadise, Kitsu and AniList.'+detail,'bad');
   this.onLog('Title discovery exhausted all configured providers.');
