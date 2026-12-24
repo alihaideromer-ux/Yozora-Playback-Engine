@@ -197,20 +197,25 @@ StreamOrchestrator.prototype.resolve=async function(options){
   if(!this.selected)throw new Error('Search and select a valid anime title before resolving an episode.');
   var seq=++this.sequence;
   this.onState('Resolving '+this.mode.toUpperCase()+' · episode '+this.episode+'…','');
-  try{
-    if(this.selected.provider==='AnimeParadise'){
-      return await this.resolveFallback(seq,'title was discovered through AnimeParadise');
-    }
-    if(this.selected.provider==='Kitsu'||this.selected.provider==='AniList'){
-      this.onLog('Xanime title index had no match; resolving through available stream providers.');
+  var discoveredElsewhere=this.selected.provider==='AnimeParadise'||this.selected.provider==='Kitsu'||this.selected.provider==='AniList';
+  if(discoveredElsewhere){
+    try{
       return await this.resolveFallback(seq,'title was discovered through '+this.selected.provider);
+    }catch(error){
+      if(!this.current(seq))return {stale:true};
+      this.onState('No playable source · '+error.message,'bad');
+      this.onError(error);
+      if(options.throwOnError)throw error;
+      return {error:error};
     }
+  }
+  try{
     var result=await this.resolveXanime(seq);
     if(result&&result.stale)return result;
     return result;
   }catch(error){
     if(!this.current(seq))return {stale:true};
-    this.onLog('Primary provider unavailable · '+error.message);
+    this.onLog('Xanime unavailable · '+error.message);
     try{return await this.resolveFallback(seq,error.message);}
     catch(fallbackError){
       if(!this.current(seq))return {stale:true};
