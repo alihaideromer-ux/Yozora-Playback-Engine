@@ -150,8 +150,24 @@ YozoraHLSPlayer.prototype.setAudioTrack=function(index){if(this.instance)this.in
 YozoraHLSPlayer.prototype.setSubtitleTrack=function(value){
   var key=String(value==null?'-1':value),self=this;
   this.externalTrackElements.forEach(function(element){try{element.track.mode='disabled';}catch(e){}});
-  if(key.indexOf('external:')===0){if(this.instance)this.instance.subtitleTrack=-1;var index=Number(key.split(':')[1]);var entry=this.externalTrackEntries.find(function(t){return t.index===index;});if(entry&&entry.element.track)entry.element.track.mode='showing';return;}
-  if(this.instance)this.instance.subtitleTrack=key.indexOf('hls:')===0?Number(key.split(':')[1]):Number(key);
+  if(key.indexOf('external:')===0){
+    if(this.instance){this.instance.subtitleDisplay=false;this.instance.subtitleTrack=-1;}
+    var index=Number(key.split(':')[1]);
+    var entry=this.externalTrackEntries.find(function(t){return t.index===index;});
+    if(entry&&entry.element&&entry.element.track){entry.element.track.mode='showing';this.emit('subtitle-selection',{key:key,label:entry.name,kind:'external'});}
+    else this.emit('subtitle-selection-error',{key:key,reason:'External subtitle track was not found.'});
+    return;
+  }
+  var trackIndex=key.indexOf('hls:')===0?Number(key.split(':')[1]):Number(key);
+  if(this.instance){
+    this.instance.subtitleDisplay=trackIndex>=0;
+    this.instance.subtitleTrack=trackIndex;
+    this.emit('subtitle-selection',{key:key,trackIndex:trackIndex,kind:trackIndex>=0?'hls':'off'});
+  }else if(trackIndex<0){
+    this.emit('subtitle-selection',{key:key,kind:'off'});
+  }else{
+    this.emit('subtitle-selection-error',{key:key,reason:'HLS subtitle tracks are unavailable in the current playback engine.'});
+  }
 };
 YozoraHLSPlayer.prototype.recover=function(){
   if(this.instance){this.instance.stopLoad();this.instance.startLoad();this.instance.recoverMediaError();this.emit('manual-recovery',{});}
