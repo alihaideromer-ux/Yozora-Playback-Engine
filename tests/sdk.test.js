@@ -44,7 +44,7 @@ async function runOrchestratorTests(){
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test');
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
-  assert.strictEqual(nativeFetchCalls.length,1,'native window.fetch should execute exactly once');
+  assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime');
   assert.strictEqual(emptyResult.results.length,0);
