@@ -49,6 +49,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
   var value=String(query||'').trim(),seq=++this.sequence;
   this.query=value;
   this.selected=null;
+  this.onResults([],value);
   if(!isUsableTitle(value)){
     var emptyError=new Error('Enter an anime title before searching.');
     this.onState(emptyError.message,'bad');this.onResults([],value);this.onError(emptyError);
