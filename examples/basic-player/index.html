@@ -1,7 +1,27 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yozora Playback SDK demo</title><link rel="stylesheet" href="../../src/yozora-playback.css"><style>body{margin:0;padding:24px;background:#09090b;color:#eee;font:14px system-ui}main{max-width:900px;margin:auto}</style></head>
-<body><main><h1>Yozora Playback SDK</h1><div id="player"></div><p id="demo-status">Waiting for a source URL.</p><script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script><script src="../../src/core/hls-engine.js"></script><script src="../../src/yozora-playback.js"></script><script>
-var player=new YozoraPlayback({proxyBase:'' ,onState:function(message){document.getElementById('demo-status').textContent=message;}});
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora Playback SDK demo</title>
+<link rel="stylesheet" href="../../src/yozora-playback.css">
+<style>body{margin:0;padding:24px;background:#09090b;color:#eee;font:14px system-ui}main{max-width:1000px;margin:auto}#player{width:100%;aspect-ratio:16/9}</style>
+</head>
+<body>
+<main><h1>Yozora Playback SDK</h1><div id="player"></div><p id="demo-status">Waiting for a source URL.</p>
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+<script src="../../src/core/hls-engine.js"></script>
+<script src="../../src/yozora-playback.js"></script>
+<script>
+var player=new YozoraPlayback({
+  proxyBase:'',
+  artplayerOptions:{theme:'#e5e5e5',volume:0.7},
+  onState:function(message){document.getElementById('demo-status').textContent=message;}
+});
 player.mount('#player');
 window.playExample=function(url){player.load({url:url,provider:'manual'});};
-</script></main></body></html>
+window.yozoraPlayer=player;
+</script>
+</main>
+</body>
+</html>
