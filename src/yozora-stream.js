@@ -27,16 +27,16 @@ function StreamOrchestrator(options){
   this.sequence=0;
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
-StreamOrchestrator.prototype.requestJson=async function(path,label){
+StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
   var controller=typeof AbortController==='function'?new AbortController():null;
-  var timer=controller?setTimeout(function(){controller.abort();},15000):null;
+  var timeout=Number(timeoutMs)||15000;\n  var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
   var response,raw;
   try{
     response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
     raw=await response.text();
   }catch(error){
-    if(error&&error.name==='AbortError')throw new Error(label+' timed out after 15 seconds');
+    if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds');
     throw new Error(label+' connection failed · '+(error&&error.message||'network error'));
   }finally{if(timer)clearTimeout(timer);}
   var data;
@@ -73,7 +73,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
       this.onLog('Title discovery fallback · '+provider.name);
     }
     try{
-      var data=await this.requestJson(provider.path+encodeURIComponent(value),provider.label);
+      var data=await this.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.name==='AnimeParadise'?22000:15000);
       if(!this.current(seq))return {stale:true,results:[]};
       var items=Array.isArray(data.results)?data.results:[];
       items=items.filter(function(item){return item&&isUsableTitle(item.title);}).map(function(item){
@@ -164,7 +164,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   this.onState('Checking AnimeParadise…','');
   this.onLog('Fallback started · AnimeParadise · '+(reason||'Xanime unavailable'));
   var q=new URLSearchParams({title:this.selected.title,ep:String(this.episode),type:'sub'});
-  var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider');
+  var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
