@@ -9,15 +9,17 @@ A standalone browser playback engine extracted from the working Yozora HLS imple
 - Quality, audio-track, and subtitle-track controls.
 - External subtitle track support.
 - Recovery, reload, watchdog, and structured diagnostic events.
-- Optional default player UI, or bring your own UI.
+- ArtPlayer is the default player UI, with project-level skin and option overrides.
+- Headless mode (`ui: false`) for projects that provide their own watch-page interface.
 - Project-independent source contract.
 
 ## Quick start
 
-Load hls.js, then the engine and SDK scripts:
+Load ArtPlayer, hls.js, the playback core, and then the SDK in this order:
 
 ```html
 <link rel="stylesheet" href="src/yozora-playback.css">
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="src/core/hls-engine.js"></script>
 <script src="src/yozora-playback.js"></script>
@@ -26,6 +28,7 @@ Load hls.js, then the engine and SDK scripts:
   var playback = new YozoraPlayback({
     container: document.getElementById("player"),
     proxyBase: "https://YOUR-WORKER.example/proxy/stream",
+    artplayerOptions: { theme: "#e5e5e5", volume: 0.7, setting: true, playbackRate: true, pip: true },
     onEvent: function(type, detail) { console.log(type, detail); },
     onState: function(message, kind) { console.log(kind, message); }
   });
@@ -55,7 +58,11 @@ The SDK does not perform title search or provider scraping. The host project res
 - `getVideo()`
 - `destroy()`
 
-Options include `container`, `video`, `proxyBase`, `ui` (default enabled), `injectStyles` (default enabled), `onEvent`, `onState`, `onLevels`, and `onTracks`.
+Options include `container`, `proxyBase`, `ui` (ArtPlayer by default; `false` for headless mode), `artplayerOptions`, `injectStyles`, `onEvent`, `onState`, `onLevels`, and `onTracks`. Use `getPlayer()` to access the ArtPlayer instance. When supplying your own video element, set `ui: false`.
+
+## Player customization
+
+Pass supported ArtPlayer options through `artplayerOptions` and use project CSS to create a distinct watch-page skin. The SDK adds engine-backed Quality, Audio, and Subtitles selectors to the ArtPlayer control bar and populates them as stream levels and tracks become available. The host project can also set `ui: false` and build a completely custom interface around `getVideo()` while keeping the same playback core.
 
 ## Source contract
 
@@ -66,7 +73,8 @@ A source is an object with `url` and optional `provider`, `referer`, `proxyBase`
 1. Resolve catalogue identity and episode sources in the host project.
 2. Convert provider results into the source contract.
 3. Mount the SDK in the host project's player container.
-4. Pass source candidates to `load`.
+4. Customize ArtPlayer through `artplayerOptions` and project CSS, or use `ui: false` for a fully custom UI.
+5. Pass source candidates to `load`.
 5. Subscribe to events to update the host UI or diagnostics.
 
 See [examples/basic-player](examples/basic-player) and [adapters](adapters).
@@ -81,4 +89,4 @@ npm test
 
 ## Current status
 
-Initial extraction / SDK foundation: `0.1.0`. The engine is based on the proven Yozora implementation; cross-browser and provider-specific behavior should continue to be tested by each consuming project.
+Version `0.2.0`: ArtPlayer is the default UI adapter. The playback core remains separate and continues to own HLS loading, proxy handling, failover, recovery, and diagnostics. The engine is based on the proven Yozora implementation; cross-browser and provider-specific behavior should continue to be tested by each consuming project.
