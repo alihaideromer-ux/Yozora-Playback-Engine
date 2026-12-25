@@ -12,6 +12,7 @@
     "hls.js",
     "artplayer",
     "video-player",
+    "playback-sdk",
     "stream-orchestration",
     "multi-provider",
     "yozora"
