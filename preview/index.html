@@ -9,96 +9,183 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="./src/core/hls-engine.js"></script>
 <script src="./src/yozora-playback.js"></script>
+<script src="./src/yozora-stream.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0c0d10;color:#e9e9ec}
-*{box-sizing:border-box}body{margin:0;padding:28px;max-width:1200px;margin-inline:auto}
-header{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:24px}
-h1{font-size:clamp(24px,4vw,36px);margin:0}p{color:#a7a8b0;line-height:1.5}
-.tag{border:1px solid #41434c;border-radius:999px;padding:7px 12px;color:#c7c8ce;font-size:12px}
-.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:18px}
-.panel{background:#15171c;border:1px solid #292c34;border-radius:14px;padding:18px;min-width:0}
+*{box-sizing:border-box}body{margin:0;padding:24px;max-width:1440px;margin-inline:auto}
+header{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:22px}
+h1{font-size:clamp(24px,4vw,34px);margin:0}h2{font-size:15px;margin:0 0 12px}
+p{color:#a7a8b0;line-height:1.5}.tag{border:1px solid #41434c;border-radius:999px;padding:7px 12px;color:#c7c8ce;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:16px}
+.panel{background:#15171c;border:1px solid #292c34;border-radius:14px;padding:17px;min-width:0;margin-bottom:16px}
 #player{width:100%;aspect-ratio:16/9;background:#050505;border-radius:10px;overflow:hidden}
-.field{display:grid;gap:7px;margin:13px 0}label{font-size:12px;color:#b9bbc4}
-input,select{width:100%;background:#0d0f13;border:1px solid #353944;border-radius:8px;padding:11px;color:#eee;font:inherit}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-button{background:#252932;color:#eee;border:1px solid #424754;border-radius:8px;padding:10px 13px;font:inherit;cursor:pointer}
-button.primary{background:#e8e8eb;color:#111;border-color:#e8e8eb}
-button:disabled{opacity:.4;cursor:not-allowed}
-#log{height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:12px/1.55 ui-monospace,monospace;color:#c9d0d9}
-.small{font-size:12px;color:#8f929c}.section-title{font-size:14px;margin:0 0 12px}
-@media(max-width:800px){body{padding:16px}.layout{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+.field{display:grid;gap:7px;margin:12px 0}label{font-size:12px;color:#b9bbc4}
+input,select{width:100%;background:#0d0f13;border:1px solid #353944;border-radius:8px;padding:10px;color:#eee;font:inherit;min-width:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{background:#252932;color:#eee;border:1px solid #424754;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}
+button.primary{background:#e8e8eb;color:#111;border-color:#e8e8eb}button:disabled{opacity:.4;cursor:not-allowed}
+.small{font-size:12px;color:#8f929c}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#results{display:grid;gap:7px;max-height:270px;overflow:auto}
+.result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:#101217;padding:11px;border-radius:9px}
+.result.selected{border-color:#e8e8eb}.result-title{font-size:13px;color:#eee}.result-meta{font-size:11px;color:#9296a2;margin-top:4px}
+#status{font-size:12px;color:#c5c8d1;padding:10px;background:#101217;border-radius:8px;min-height:38px}
+#log{height:270px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:11px/1.55 ui-monospace,monospace;color:#c9d0d9}
+hr{border:0;border-top:1px solid #30333b;margin:17px 0}
+@media(max-width:900px){body{padding:14px}.layout{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
-<header><div><h1>Playback Engine Preview Lab</h1><p>Standalone SDK validation · independent from Tsukiro</p></div><span class="tag">Engine preview · branch preview-lab</span></header>
+<header><div><h1>Playback Engine Preview Lab</h1><p>Direct playback and live provider-orchestration testing · independent from Tsukiro</p></div><span class="tag">Development branch · provider-preview-lab-v1</span></header>
 <div class="layout">
+<main>
 <section class="panel">
-<div id="player"></div>
-<div class="field"><label for="testPlaylist">Built-in test playlists</label><select id="testPlaylist"><option value="">Choose a test playlist…</option><option value="https://test-streams.mux.dev/test_001/stream.m3u8">Mux test stream · test_001</option><option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Mux test stream · x36xhzz</option></select><span class="small">Public HLS samples for checking playback and adaptive quality switching.</span></div>\n<div class="field"><label for="mediaUrl">HLS / media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
-<div class="field"><label for="proxyBase">HLS proxy base URL (optional)</label><input id="proxyBase" placeholder="https://your-worker.example/proxy/stream"></div>
-<div class="field"><label for="provider">Provider label</label><input id="provider" value="Manual test"></div>
-<div class="field"><label for="referer">Referer (optional)</label><input id="referer" placeholder="https://provider.example/"></div>
-<div class="actions"><button class="primary" id="mount">Mount player</button><button class="primary" id="load">Load source</button><button id="recover">Recover</button><button id="reload">Reload</button><button id="destroy">Destroy</button></div>
-<p class="small">This lab tests the playback SDK with a supplied media URL. Provider discovery and provider-level orchestration remain outside this harness.</p>
+<h2>Playback</h2><div id="player"></div>
+<div class="field"><label for="testPlaylist">Built-in HLS test playlists</label><select id="testPlaylist"><option value="">Choose a test playlist…</option><option value="https://test-streams.mux.dev/test_001/stream.m3u8">Mux test stream · test_001</option><option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Mux test stream · x36xhzz</option></select></div>
+<div class="field"><label for="mediaUrl">Direct media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
+<div class="actions"><button id="loadDirect" class="primary">Load direct source</button><button id="recover">Recover</button><button id="reload">Reload</button><button id="destroy">Destroy player</button></div>
+<p class="small">Direct playback tests remain available independently of provider discovery.</p>
 </section>
-<aside class="panel">
-<h2 class="section-title">Playback controls</h2>
-<div class="field"><label for="quality">Quality level</label><select id="quality"><option value="-1">Auto</option></select></div>
-<div class="field"><label for="audio">Audio track index</label><select id="audio"><option value="0">Track 0</option></select></div>
+<section class="panel">
+<h2>Playback controls</h2>
+<div class="grid2">
+<div class="field"><label for="quality">Quality</label><select id="quality"><option value="-1">Auto</option></select></div>
+<div class="field"><label for="audio">Audio track</label><select id="audio"><option value="0">Track 0</option></select></div>
+</div>
 <div class="field"><label for="subtitle">Subtitle track</label><select id="subtitle"><option value="">Off</option></select></div>
 <div class="actions"><button id="applyQuality">Apply quality</button><button id="applyAudio">Apply audio</button><button id="applySubtitle">Apply subtitles</button></div>
-<hr style="border:0;border-top:1px solid #30333b;margin:18px 0">
-<h2 class="section-title">Live diagnostics</h2><div id="log" aria-live="polite">Preview lab ready. Mount the player, then load a test source.</div>
+</section>
+</main>
+<aside>
+<section class="panel">
+<h2>Provider orchestration</h2>
+<div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Uses the dedicated Worker preview endpoint. No Tsukiro code is involved.</span></div>
+<div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
+<div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
+<hr>
+<div id="status" aria-live="polite">Ready. Enter a title and search the configured providers.</div>
+<div class="field"><label>Title matches · choose the correct identity</label><div id="results"><p class="small">No search results yet.</p></div></div>
+<div class="grid2">
+<div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div>
+<div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
+</div>
+<div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
+<p class="small">Resolution order: MegaPlay → Xanime → AnimeParadise. Source-level failover is handled by the SDK; exhausted sources can advance the orchestrator to the next provider.</p>
+</section>
+<section class="panel">
+<h2>Live diagnostics</h2><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div>
 <div class="actions"><button id="clear">Clear log</button></div>
+</section>
 </aside>
 </div>
 <script>
 (function(){
-var playback=null;
+'use strict';
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false;
 var $=function(id){return document.getElementById(id)};
 function log(label,detail){
- var line=new Date().toLocaleTimeString()+"  "+label+(detail===undefined?"":" · "+(typeof detail==="string"?detail:JSON.stringify(detail)));
- $("log").textContent+="\n"+line;$("log").scrollTop=$("log").scrollHeight;
+ var line=new Date().toLocaleTimeString()+'  '+label+(detail===undefined?'':' · '+(typeof detail==='string'?detail:JSON.stringify(detail)));
+ $('log').textContent+='\n'+line;$('log').scrollTop=$('log').scrollHeight;
 }
-function mount(){
- if(playback){log("Player already mounted");return}
- if(typeof YozoraPlayback!=="function"){log("SDK unavailable","Check script loading and browser console");return}
+function status(message,kind){$('status').textContent=message;$('status').style.color=kind==='bad'?'#ff9c9c':kind==='good'?'#a8e6b4':'#c5c8d1';}
+function workerBase(){return $('workerBase').value.trim().replace(/\/$/,'');}
+function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;}
+function renderResults(items){
+ var host=$('results');host.innerHTML='';
+ if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
+ items.forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.className='result'+(selectedResult&&selectedResult.title===item.title&&selectedResult.id===item.id?' selected':'');
+  var left=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');
+  title.className='result-title';title.textContent=item.title;
+  meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'');
+  left.appendChild(title);left.appendChild(meta);button.appendChild(left);
+  var choose=document.createElement('span');choose.className='small';choose.textContent='Select';button.appendChild(choose);
+  button.onclick=function(){try{selectedResult=stream.select(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
+  host.appendChild(button);
+ });
+}
+function mountPlayer(){
+ if(playback)return true;
+ if(typeof YozoraPlayback!=='function'){log('Playback SDK unavailable');return false;}
  playback=new YozoraPlayback({
-  container:$("player"),
-  proxyBase:$("proxyBase").value.trim(),
-  artplayerOptions:{theme:"#e5e5e5",volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
-  onEvent:function(type,detail){log("event: "+type,detail)},
-  onState:function(message,kind){log("state: "+kind,message)},
-  onLevels:function(levels){
-   var s=$("quality");s.innerHTML='<option value="-1">Auto</option>';
-   (levels||[]).forEach(function(level,index){var o=document.createElement("option");o.value=String(index);o.textContent=(level.height||level.name||("Level "+index))+"p";s.appendChild(o)});
-   log("quality levels",levels);
+  container:$('player'),proxyBase:workerBase()+'/proxy/stream',
+  artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
+  onEvent:function(type,detail){
+   log('playback event: '+type,detail);
+   if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
+    stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
+     if(result&&result.error)status(result.error.message,'bad');
+    }).catch(function(error){status(error.message,'bad');}).finally(function(){providerRetryBusy=false;});
+   }
   },
+  onState:function(message,kind){log('playback state: '+kind,message);},
+  onLevels:function(levels){var s=$('quality');s.innerHTML='<option value="-1">Auto</option>';(levels||[]).forEach(function(level,index){var o=document.createElement('option');o.value=String(index);o.textContent=(level.height||level.name||('Level '+index))+'p';s.appendChild(o);});},
   onTracks:function(tracks){
-   log("tracks",tracks);
-   if(tracks&&tracks.audio){var a=$("audio");a.innerHTML="";tracks.audio.forEach(function(t,i){var o=document.createElement("option");o.value=String(i);o.textContent=t.name||t.lang||("Track "+i);a.appendChild(o)})}
-   if(tracks&&tracks.subtitles){var s=$("subtitle");s.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(t){var o=document.createElement("option");o.value=t.key;o.textContent=t.label||t.lang||t.key;s.appendChild(o)})}
+   if(tracks&&tracks.audio){var a=$('audio');a.innerHTML='';tracks.audio.forEach(function(t,i){var o=document.createElement('option');o.value=String(i);o.textContent=t.name||t.lang||('Track '+i);a.appendChild(o);});}
+   if(tracks&&tracks.subtitles){var s=$('subtitle');s.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(t){var o=document.createElement('option');o.value=t.key;o.textContent=t.label||t.lang||t.key;s.appendChild(o);});}
   }
  });
- playback.mount();log("Player mounted");
+ playback.mount();log('Playback SDK mounted');return true;
 }
-$("testPlaylist").onchange=function(){var url=this.value;if(!url)return;$("mediaUrl").value=url;$("provider").value="Mux test stream";log("Test playlist selected",url);$("load").click()};
-$("mount").onclick=mount;
-$("load").onclick=function(){
- if(!playback)mount();
- if(!playback)return;
- var url=$("mediaUrl").value.trim();if(!url){log("Load blocked","Enter a media URL first");return}
- var source={url:url,provider:$("provider").value.trim()||"Manual test",referer:$("referer").value.trim()||undefined,proxyBase:$("proxyBase").value.trim()||undefined};
- try{playback.load(source,{startTime:0});log("Load requested",{provider:source.provider,url:url})}catch(e){log("Load error",e.message||String(e))}
+function makeOrchestrator(){
+ var base=workerBase();if(!base){status('Enter the Worker base URL first.','bad');return false;}
+ if(stream)stream.cancel();
+ stream=new YozoraStreamOrchestrator({
+  workerBase:base,proxyBase:base+'/proxy/stream',
+  episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value,
+  restoreSession:false,sessionKey:'yozora_preview_provider_lab_v1',
+  onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);},
+  onLog:function(message){log('orchestrator',message);},
+  onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
+  onSelected:function(item){selectedResult=item;setProviderButtons();},
+  onSources:function(sources,detail){
+   log('Normalized sources ready',{provider:detail.provider,count:sources.length,episode:detail.episode});
+   if(!mountPlayer())return;
+   playback.load(sources,{startTime:detail.resumeAt||0});
+   status(detail.provider+' returned '+sources.length+' source(s). Loading playback.','good');
+  },
+  onError:function(error){status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
+ });
+ return true;
+}
+function ensureOrchestrator(){if(!stream||stream.workerBase!==workerBase())return makeOrchestrator();return true;}
+$('searchTitle').onclick=async function(){
+ if(!ensureOrchestrator())return;
+ selectedResult=null;setProviderButtons();renderResults([]);
+ var query=$('animeQuery').value.trim();if(!query){status('Enter an anime title before searching.','bad');return;}
+ try{log('Starting title discovery',query);var result=await stream.search(query);if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
+ catch(error){status(error.message,'bad');log('Search failed',error.message);}
 };
-$("recover").onclick=function(){if(playback)playback.recover();else log("Recover unavailable","Mount player first")};
-$("reload").onclick=function(){if(playback)playback.reload();else log("Reload unavailable","Mount player first")};
-$("destroy").onclick=function(){if(playback){playback.destroy();playback=null;log("Player destroyed")}};
-$("applyQuality").onclick=function(){if(playback)playback.setQuality(Number($("quality").value))};
-$("applyAudio").onclick=function(){if(playback)playback.setAudioTrack(Number($("audio").value))};
-$("applySubtitle").onclick=function(){if(playback)playback.setSubtitleTrack($("subtitle").value||null)};
-$("clear").onclick=function(){$("log").textContent="Diagnostics cleared."};
-mount();
+$('cancelSearch').onclick=function(){if(stream){stream.cancel();status('Current orchestrator request cancelled.','');log('Orchestrator request cancelled');}};
+$('resolve').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ try{log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode});var result=await stream.resolve();if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Resolution failed',error.message);}
+};
+$('alternate').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ try{var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Alternate provider failed',error.message);}
+};
+$('loadDirect').onclick=function(){
+ var url=$('mediaUrl').value.trim();if(!url){status('Enter a direct media URL first.','bad');return;}
+ if(!mountPlayer())return;
+ playback.load({url:url,provider:'Manual direct test',proxyBase:workerBase()+'/proxy/stream'},{startTime:0});
+ log('Direct source load requested',url);
+};
+$('testPlaylist').onchange=function(){if(!this.value)return;$('mediaUrl').value=this.value;log('Mux test playlist selected',this.value);};
+$('recover').onclick=function(){if(playback)playback.recover();else log('Mount playback first');};
+$('reload').onclick=function(){if(playback)playback.reload();else log('Mount playback first');};
+$('destroy').onclick=function(){if(playback){playback.destroy();playback=null;log('Playback instance destroyed');}};
+$('applyQuality').onclick=function(){if(playback)playback.setQuality(Number($('quality').value));};
+$('applyAudio').onclick=function(){if(playback)playback.setAudioTrack(Number($('audio').value));};
+$('applySubtitle').onclick=function(){if(playback)playback.setSubtitleTrack($('subtitle').value||null);};
+$('clear').onclick=function(){$('log').textContent='Diagnostics cleared.';};
+$('workerBase').onchange=function(){if(stream){stream.cancel();stream=null;selectedResult=null;renderResults([]);setProviderButtons();status('Worker changed. Search again to initialize the new endpoint.','');}};
+mountPlayer();
 })();
 </script>
-</body></html>
+</body>
+</html>
