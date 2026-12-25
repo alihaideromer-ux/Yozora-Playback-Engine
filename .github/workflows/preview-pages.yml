@@ -23,10 +23,6 @@ jobs:
     steps:
       - name: Checkout preview branch
         uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Prepare preview site
         run: |
           mkdir -p _site/src/core
@@ -34,6 +30,10 @@ jobs:
           cp src/yozora-playback.css _site/src/yozora-playback.css
           cp src/core/hls-engine.js _site/src/core/hls-engine.js
           cp src/yozora-playback.js _site/src/yozora-playback.js
+          test -s _site/index.html
+          test -s _site/src/core/hls-engine.js
+          test -s _site/src/yozora-playback.js
+          test -s _site/src/yozora-playback.css
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
