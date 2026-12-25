@@ -20,13 +20,13 @@ function build(options){
    url='https://aniembed.se/e/'+encodeURIComponent(id)+'/'+episode+'?lang='+track;
   }else if(provider==='anipm){
    url='https://ani.pm/embed/'+route+'/'+encodeURIComponent(id)+'/'+episode+'/'+track;
-  }else if(provider==='anixo'){
+  } else if (provider === 'anixo') {
    url='https://anixo.buzz/embed/'+route+'/'+encodeURIComponent(id)+'/'+episode+'?track='+track+'&autoSkipIntro=1&autoSkipOutro=1';
-  }else if(provider==='megavid'){
+  } else if (provider === 'megavid') {
    url='https://megavid.buzz/'+route+'/'+encodeURIComponent(id)+'/'+episode+'/'+track;
-  }else if(provider==='vidcloud'){
+  } else if (provider === 'vidcloud') {
    url='https://vidcloud.sbs/embed/'+route+'/'+encodeURIComponent(id)+'/'+episode+'?track='+track+'&autoSkip=1&autoPlay=1&autoNext=1';
-  }else if(provider==='framextv'){
+  } else if (provider === 'framextv') {
    if(route!=='ani')throw new Error('FramexTV uses AniList IDs.');
    var params=new URLSearchParams({id:id,type:mediaType,sub_type:track});
    if(mediaType!=='movie'){params.set('season',String(season));params.set('episode',String(episode));}
