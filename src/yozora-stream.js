@@ -148,6 +148,11 @@ StreamOrchestrator.prototype.search=async function(query,options){
         else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
       });
       var id=Number(item.id||item.anilistId)||0;
+      if(!id){
+        var aliasKeys=aliases.map(normalize);
+        var identityMatch=unique.find(function(existing){return existing.id&&existing.aliases.some(function(alias){return aliasKeys.indexOf(normalize(alias))!==-1;});});
+        if(identityMatch)id=identityMatch.id;
+      }
       var candidate={
         id:id,
         malId:Number(item.malId||item.mal_id)||0,
@@ -165,6 +170,9 @@ StreamOrchestrator.prototype.search=async function(query,options){
       }else{
         var existing=seen[key];
         candidate.aliases.forEach(function(alias){if(existing.aliases.indexOf(alias)===-1)existing.aliases.push(alias);});
+        if(candidate.path&&!existing.path){existing.path=candidate.path;existing.provider=candidate.provider;}
+        if(candidate.providerId&&!existing.providerId)existing.providerId=candidate.providerId;
+        if(candidate.malId&&!existing.malId)existing.malId=candidate.malId;
         if(candidate.score>existing.score){
           var mergedAliases=existing.aliases.slice();
           Object.keys(candidate).forEach(function(name){existing[name]=candidate[name];});
