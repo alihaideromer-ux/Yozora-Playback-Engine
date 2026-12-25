@@ -165,7 +165,8 @@ StreamOrchestrator.prototype.search=async function(query,options){
       if(!existing&&malId)existing=seen['mal:'+malId]||null;
       if(!existing){
         existing=unique.find(function(row){
-          return row.aliases.some(function(alias){return aliasKeys.indexOf(normalize(alias))!==-1;});
+          var identityCompatible=(!id||!row.id||id===row.id)&&(!malId||!row.malId||malId===row.malId);
+          return identityCompatible&&row.aliases.some(function(alias){return aliasKeys.indexOf(normalize(alias))!==-1;});
         })||null;
       }
       if(!existing){
