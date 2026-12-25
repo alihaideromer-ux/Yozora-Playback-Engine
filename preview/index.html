@@ -73,7 +73,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 <script>
 (function(){
-var playback=null,stream=null,results=[],selectedIndex=-1;
+var playback=null,stream=null,results=[],selectedKey='';
 var $=function(id){return document.getElementById(id)};
 function log(label,detail){
  var line=new Date().toLocaleTimeString()+"  "+label+(detail===undefined?"":" · "+(typeof detail==="string"?detail:JSON.stringify(detail)));
@@ -82,16 +82,16 @@ function log(label,detail){
 function setDiscoveryStatus(message){$("discoveryStatus").textContent=message||"";}
 function renderResults(items){
  results=Array.isArray(items)?items:[];
- if(selectedIndex>=results.length)selectedIndex=-1;
+ if(selectedKey&&!results.some(function(item){return (item.id?'id:'+item.id:'title:'+String(item.title||''))===selectedKey;}))selectedKey='';
  var host=$("results");host.innerHTML="";
  results.forEach(function(item,index){
   var button=document.createElement("button");button.type="button";button.className="result";
-  button.setAttribute("aria-pressed",String(index===selectedIndex));
+  var key=item.id?'id:'+item.id:'title:'+String(item.title||'');button.setAttribute('aria-pressed',String(key===selectedKey));
   var title=document.createElement("strong");title.textContent=item.title||"Untitled";
   var meta=document.createElement("small");meta.textContent=(item.provider||"Unknown source")+" · score "+(item.score||0)+(item.id?" · AniList "+item.id:"");
   button.appendChild(title);button.appendChild(meta);
   button.onclick=function(){
-   selectedIndex=index;
+   selectedKey=key;
    try{stream.select(results[index]);$("resolve").disabled=false;renderResults(results);setDiscoveryStatus("Selected · "+results[index].title);log("Title selected",results[index]);}
    catch(error){log("Selection failed",error.message);}
   };
@@ -160,7 +160,7 @@ $("search").onclick=async function(){
 };
 $("titleQuery").addEventListener("keydown",function(event){if(event.key==="Enter")$("search").click();});
 $("resolve").onclick=async function(){
- if(!stream||selectedIndex<0||!results[selectedIndex])return;
+ if(!stream||!stream.selected)return;
  stream.episode=Math.max(1,Number($("episode").value)||1);
  stream.setMode($("mode").value);
  try{
@@ -168,7 +168,7 @@ $("resolve").onclick=async function(){
   if(result&&result.error)log("No playable provider",result.failures||result.error.message);
  }catch(error){log("Resolve error",error.message||String(error));}
 };
-$("clearResults").onclick=function(){results=[];selectedIndex=-1;renderResults([]);setDiscoveryStatus("Results cleared.");};
+$("clearResults").onclick=function(){results=[];selectedKey='';renderResults([]);setDiscoveryStatus("Results cleared.");};
 $("recover").onclick=function(){if(playback)playback.recover();else log("Recover unavailable","Resolve a title first.");};
 $("reload").onclick=function(){if(playback)playback.reload();else log("Reload unavailable","Resolve a title first.");};
 $("destroy").onclick=function(){if(playback){playback.destroy();playback=null;log("Player destroyed");}};
