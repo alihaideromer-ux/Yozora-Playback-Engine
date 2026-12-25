@@ -16,7 +16,7 @@ button{background:#e8e8eb;color:#111;border:1px solid #e8e8eb;border-radius:8px;
 #result,#log{white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,monospace;color:#c9d0d9;margin-top:12px}
 .tag{display:inline-block;border:1px solid #41434c;border-radius:999px;padding:6px 10px;color:#c7c8ce;font-size:12px}
 </style>
-</head>
+<link rel="stylesheet" href="../src/yozora-playback.css">\n</head>
 <body>
 <header><span class="tag">Standalone Engine · isolated test harness</span><h1>Embed Source Adapter Lab</h1><p>Classifies supplied source URLs as direct HLS, direct video, or external player pages. External players are displayed as provider-hosted embeds; their own ads and access controls remain provider-managed.</p></header>
 <section class="panel">
@@ -28,10 +28,10 @@ button{background:#e8e8eb;color:#111;border:1px solid #e8e8eb;border-radius:8px;
 <div id="player"></div>
 <div id="log">Adapter lab ready.</div>
 </section>
-<script src="../src/core/embed-adapter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>\n<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>\n<script src="../src/core/hls-engine.js"></script>\n<script src="../src/yozora-playback.js"></script>\n<script src="../src/core/embed-adapter.js"></script>
 <script>
 (function(){
-var $=function(id){return document.getElementById(id)},prepared=null,frame=null;
+var $=function(id){return document.getElementById(id)},prepared=null,frame=null,playback=null;
 function log(message){$('log').textContent=new Date().toLocaleTimeString()+'  '+message;}
 function inspect(){
  try{
@@ -51,7 +51,7 @@ $('load').onclick=function(){
   log('Direct media source prepared; no network request was made.');
  }
 };
-$('clear').onclick=function(){YozoraEmbedAdapter.clearFrame($('player'));frame=null;log('Embed frame cleared.');};
+$('clear').onclick=function(){if(playback){playback.destroy();playback=null;}YozoraEmbedAdapter.clearFrame($('player'));frame=null;log('Player cleared.');};
 })();
 </script>
 </body></html>
