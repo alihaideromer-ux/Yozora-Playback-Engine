@@ -71,8 +71,28 @@ test('external WebVTT parser extracts valid timed cues and ignores metadata bloc
   assert.strictEqual(cues[1].start,1.02);
   assert.throws(function(){proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'not a subtitle file');},/not a WebVTT/);
 });
+test('provider resolvers are defined once and AnimeParadise keeps its extended timeout',function(){
+  assert.strictEqual((stream.match(/StreamOrchestrator\\.prototype\\.resolveXanime=async function/g)||[]).length,1,'Xanime resolver must have one active definition');
+  assert.strictEqual((stream.match(/StreamOrchestrator\\.prototype\\.resolveAnimeParadise=async function/g)||[]).length,1,'AnimeParadise resolver must have one active definition');
+  assert.ok(stream.indexOf("'AnimeParadise provider',35000")!==-1,'AnimeParadise resolution must retain its 35-second timeout');
+});
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
+});
+test('HLS source candidate failover advances and reports exhaustion',function(){
+  var events=[],loaded=[];
+  var proto=contextlessEnginePrototype();
+  var player=Object.create(proto);
+  player.candidates=[{url:'https://one.test/master.m3u8',provider:'One'},{url:'https://two.test/master.m3u8',provider:'Two'}];
+  player.candidateIndex=0;
+  player.emit=function(type,detail){events.push({type:type,detail:detail});};
+  player.load=function(source,options){loaded.push({source:source,options:options});};
+  assert.strictEqual(player.tryNextCandidate('fragment-http-403'),true);
+  assert.strictEqual(player.candidateIndex,1);
+  assert.strictEqual(loaded[0].source.provider,'Two');
+  assert.strictEqual(player.tryNextCandidate('fragment-http-403'),false);
+  assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
+  assert.ok(events.some(function(event){return event.type==='failover-exhausted';}));
 });
 async function runOrchestratorTests(){
   var calls=[],states=[],published=[];
