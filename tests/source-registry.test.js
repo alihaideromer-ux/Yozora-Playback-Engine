@@ -1,0 +1,13 @@
+'use strict';
+var assert=require('assert');
+var registry=require('../preview/source-registry');
+var profiles=registry.list();
+assert.strictEqual(profiles.length,14);
+assert.strictEqual(registry.build('https://re-1.echovideo.to/{slug}/{ep}/master.m3u8',{slug:'dorohedoro-s2',ep:'5'}),'https://re-1.echovideo.to/dorohedoro-s2/5/master.m3u8');
+assert.strictEqual(registry.build('https://cp.megavid.buzz/hls/60fc{ep}b76/playlist.m3u8',{ep:'0005'}),'https://cp.megavid.buzz/hls/60fc0005b76/playlist.m3u8');
+assert.strictEqual(registry.build('https://vidcloud.sbs/stream/manifest.m3u8?t={token}',{token:'fresh_token-123'}),'https://vidcloud.sbs/stream/manifest.m3u8?t=fresh_token-123');
+assert.deepStrictEqual(registry.placeholders('https://x.test/{slug}/{ep}/{ep}'),['slug','ep']);
+assert.throws(function(){registry.build('https://x.test/{ep}',{});},/Missing value/);
+assert.throws(function(){registry.build('javascript:alert(1)',{});},/HTTP/);
+assert.throws(function(){registry.build('https://user:pass@x.test/a',{});},/credentials/);
+console.log('Source Registry tests passed.');
