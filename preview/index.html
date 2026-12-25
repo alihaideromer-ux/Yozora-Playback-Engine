@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yozora Playback Engine · Preview Lab</title>
+<title>Yozora HLS Lab · Streaming Engineering Workspace</title>
 <link rel="stylesheet" href="./src/yozora-playback.css">
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
@@ -30,6 +30,10 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 @media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr)}.app-shell{padding-inline:18px}.intro-note{display:none}}
 @media(max-width:760px){.app-shell{padding:16px 12px 30px}.topbar{align-items:flex-start}.top-meta{gap:6px}.pill{font-size:10px;padding:6px 8px}.brand-mark{width:34px;height:34px}.brand h1{font-size:15px}.intro{padding:20px 2px 16px}.intro p{font-size:12px}.layout{grid-template-columns:1fr}.main-column,.side-column{display:contents}.player-panel{order:1}.provider-panel{order:2}.controls-panel{order:3}.diagnostics-panel{order:4;grid-column:auto}.workspace-nav{position:sticky;top:0;z-index:5;background:#0b0c0f;padding-top:2px}.panel{padding:14px;border-radius:13px}.diagnostics-panel #log{height:190px}}
 @media(max-width:430px){.topbar{gap:8px}.top-meta .pill:last-child{display:none}.intro h2{font-size:23px}.grid2{gap:8px}.actions button{flex:1 1 auto}.stage-caption{font-size:9px}.footer-note{font-size:9px}}
+
+.workspace-overview{margin:0 0 18px}.workspace-overview-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:11px}.workspace-overview-head h3{font-size:12px;margin:0;font-weight:650}.workspace-overview-head p{margin:4px 0 0;color:#858c99;font-size:10px}.tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.tool-card{display:block;min-width:0;padding:13px;border:1px solid #292e38;border-radius:11px;background:#11141a;color:inherit;text-decoration:none;transition:border-color .15s,background .15s}.tool-card:hover{border-color:#59616e;background:#171b22}.tool-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tool-card strong{font-size:11px;font-weight:650}.tool-state{font:9px ui-monospace,monospace;color:#c2c7d0;border:1px solid #343a45;border-radius:999px;padding:4px 6px;white-space:nowrap}.tool-state.planned{color:#858c99;border-color:#2d323b}.tool-card p{margin:8px 0 0;color:#858c99;font-size:10px;line-height:1.5}.workspace-nav a{border-bottom-color:transparent}.workspace-nav a[aria-current="page"]{color:#f0f1f4;border-color:#d9dce2}
+@media(max-width:760px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-overview-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:430px){.tool-grid{grid-template-columns:1fr}.tool-card{padding:12px}}
 </style>
 </head>
 <body>
@@ -38,8 +42,19 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="brand"><div class="brand-mark">Y.</div><div class="brand-copy"><div class="eyebrow">Yozora · Engineering</div><h1>Playback Engine</h1></div></div>
  <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
 </header>
-<section class="intro"><div><div class="eyebrow">Development workspace</div><h2>Preview Lab</h2><p>Test playback, inspect provider resolution, and trace failures in one place.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
-<nav class="workspace-nav" aria-label="Workspace sections"><a href="#player-panel">Playback</a><a href="#provider-panel">Providers</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<section class="intro"><div><div class="eyebrow">Development workspace</div><h2>HLS Lab</h2><p>A modular workspace for playback testing, provider orchestration, and stream diagnostics.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<section class="workspace-overview" id="workspace-overview" aria-labelledby="workspace-tools-title">
+ <div class="workspace-overview-head"><div><h3 id="workspace-tools-title">Engineering tools</h3><p>One workspace for stream testing, provider resolution, and source investigation.</p></div><span class="panel-hint">MODULE STATUS</span></div>
+ <div class="tool-grid">
+  <a class="tool-card" href="#player-panel"><div class="tool-card-top"><strong>Playback Studio</strong><span class="tool-state">AVAILABLE</span></div><p>Play direct HLS and normalized provider sources through the real playback SDK.</p></a>
+  <a class="tool-card" href="#provider-panel"><div class="tool-card-top"><strong>Provider Lab</strong><span class="tool-state">AVAILABLE</span></div><p>Search title identities, resolve episodes, switch providers, and test failover.</p></a>
+  <a class="tool-card" href="#diagnostics-panel"><div class="tool-card-top"><strong>Diagnostics</strong><span class="tool-state">AVAILABLE</span></div><p>Follow playback and orchestration events in the live event stream.</p></a>
+  <div class="tool-card"><div class="tool-card-top"><strong>Playlist Inspector</strong><span class="tool-state planned">PLANNED</span></div><p>Inspect master and media playlists, variants, segments, tracks, and manifest details.</p></div>
+  <div class="tool-card"><div class="tool-card-top"><strong>Embed Explorer</strong><span class="tool-state planned">ADAPTER DRAFT</span></div><p>Classify embed URLs and test supported external player pages. Provider validation is pending.</p></div>
+  <div class="tool-card"><div class="tool-card-top"><strong>Source Manager</strong><span class="tool-state planned">PLANNED</span></div><p>Organize reusable test URLs, provider cases, and import/export collections.</p></div>
+ </div>
+</section>
 <div class="layout">
  <main class="main-column">
   <section class="panel player-panel" id="player-panel">
