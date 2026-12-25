@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5 - 2026-12-25
+
+- Load external WebVTT subtitles with fetch, parse cue timing, and register cues through the video TextTrack API instead of native track elements.
+- Report subtitle HTTP, parsing, and browser API failures separately; add WebVTT parser and external selection regression tests.
+
+
 ## 0.5.4 - 2026-12-25
 
 - Fix HLS subtitle selection by explicitly toggling subtitle display with the selected track.
