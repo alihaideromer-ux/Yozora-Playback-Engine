@@ -383,7 +383,7 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',intro:source.intro||null,outro:source.outro||null,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
@@ -406,6 +406,12 @@ StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
   var data=await this.requestJson('/provider/megaplay?'+q.toString(),'MegaPlay provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw new Error(data.message||'MegaPlay has no playable episode mapping.');
+  if(data.resolution){
+    this.onLog('MegaPlay route discovery · '+Number(data.resolution.routesSucceeded||0)+'/'+Number(data.resolution.routesTried||0)+' route(s) resolved.');
+    (Array.isArray(data.resolution.failures)?data.resolution.failures:[]).forEach(function(failure){
+      this.onLog('MegaPlay route unavailable · '+(failure.route||'unknown route')+' · '+(failure.error||'unknown error'));
+    },this);
+  }
   if(data.anikotoId)this.selected.anikotoId=String(data.anikotoId);
   return this.publishSources(this.normalizeSources(data,'MegaPlay','https://megaplay.buzz/'),'MegaPlay',sequence);
 };
