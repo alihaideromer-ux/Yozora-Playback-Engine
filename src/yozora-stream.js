@@ -247,7 +247,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
       cacheKeys.sort(function(a,b){return self.discoveryCache[a].savedAt-self.discoveryCache[b].savedAt;});
       cacheKeys.slice(0,cacheKeys.length-self.discoveryCacheLimit).forEach(function(key){delete self.discoveryCache[key];});
     }
-    var result={results:finalResults,query:value,failures:failures.slice(),variants:variants.slice(),pending:false};
+    var result={results:finalResults,query:value,provider:finalResults[0]&&finalResults[0].provider,failures:failures.slice(),variants:variants.slice(),pending:false};
     if(self.current(seq)){
       self.onResults(finalResults,value);
       if(finalResults.length){
@@ -285,7 +285,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
       this.onState(first.results.length+' early title match(es) found · checking remaining sources in background…','good');
       this.onLog('Fast-path discovery returned early · remaining providers continue in background.');
     }
-    return {results:first.results,query:value,failures:first.failures,variants:first.variants,partial:true,pending:true};
+    return {results:first.results,query:value,provider:first.results[0]&&first.results[0].provider,failures:first.failures,variants:first.variants,partial:true,pending:true};
   }
   return first;
 };
