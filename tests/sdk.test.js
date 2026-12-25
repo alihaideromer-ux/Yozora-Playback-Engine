@@ -94,6 +94,29 @@ test('HLS source candidate failover advances and reports exhaustion',function(){
   assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
   assert.ok(events.some(function(event){return event.type==='failover-exhausted';}));
 });
+test('fatal HLS fragment network errors advance to the next source candidate',function(){
+  var activeHls=null,events=[];
+  function FakeHls(){this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
+  FakeHls.isSupported=function(){return true;};
+  FakeHls.Events={MEDIA_ATTACHED:'mediaAttached',MANIFEST_LOADING:'manifestLoading',AUDIO_TRACKS_UPDATED:'audioTracksUpdated',SUBTITLE_TRACKS_UPDATED:'subtitleTracksUpdated',AUDIO_TRACK_SWITCHED:'audioTrackSwitched',SUBTITLE_TRACK_SWITCH:'subtitleTrackSwitch',SUBTITLE_TRACK_LOADED:'subtitleTrackLoaded',MANIFEST_PARSED:'manifestParsed',LEVEL_SWITCHED:'levelSwitched',ERROR:'error'};
+  FakeHls.ErrorTypes={NETWORK_ERROR:'networkError',MEDIA_ERROR:'mediaError'};
+  FakeHls.prototype.on=function(name,callback){this.handlers[name]=callback;};
+  FakeHls.prototype.loadSource=function(url){this.url=url;};
+  FakeHls.prototype.attachMedia=function(){};
+  FakeHls.prototype.destroy=function(){};
+  FakeHls.prototype.startLoad=function(){};
+  FakeHls.prototype.recoverMediaError=function(){};
+  var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(){return 1;},clearTimeout:function(){},fetch:function(){}};
+  vm.runInNewContext(engine,context);
+  var video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
+  var player=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
+  player.loadCandidates([{url:'https://one.test/master.m3u8',provider:'One'},{url:'https://two.test/master.m3u8',provider:'Two'}]);
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:403},url:'https://one.test/segment.ts',frag:{url:'https://one.test/segment.ts',type:'main',sn:1}});
+  assert.strictEqual(player.candidateIndex,1,'fatal fragment failures should advance the candidate cursor');
+  assert.strictEqual(player.source.provider,'Two','the next source should become active');
+  assert.ok(events.some(function(event){return event.type==='media-request-failed'&&event.detail.status===403;}));
+  assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
+});
 async function runOrchestratorTests(){
   var calls=[],states=[],published=[];
   var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
