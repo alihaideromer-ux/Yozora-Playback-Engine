@@ -29,6 +29,8 @@ function StreamOrchestrator(options){
   this.providerCursor=-1;
   this.query='';
   this.sequence=0;
+  this.restoringSession=false;
+  this.restoringProvider=null;
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
@@ -195,17 +197,24 @@ StreamOrchestrator.prototype.restoreSession=async function(){
   this.onLog('Saved playback session found · '+this.selected.title+' · '+session.provider+' · episode '+this.episode+'.');
   this.onState('Restoring previous playback session…','');
   this.restoringSession=true;
+  this.restoringProvider=session.provider;
   var index=this.providerOrder.indexOf(session.provider);
   this.providerCursor=index-1;
   try{
     var result=await this.resolveNextProvider('saved session restore');
     if(result&&!result.error&&!result.stale){
-      this.onLog('Playback session restored · '+session.provider+'.');
-      return {restored:true,provider:session.provider,result:result,session:session};
+      var recoveredProvider=result.provider||session.provider;
+      var recoveredByAlternate=recoveredProvider!==session.provider;
+      this.restoringSession=false;
+      this.restoringProvider=null;
+      if(recoveredByAlternate)this.onLog('Playback session recovered via alternate provider · '+recoveredProvider+' (saved provider: '+session.provider+').');
+      else this.onLog('Playback session restored · '+recoveredProvider+'.');
+      return {restored:true,recovered:recoveredByAlternate,provider:recoveredProvider,savedProvider:session.provider,result:result,session:session};
     }
-    this.onLog('Saved provider route unavailable · running fresh title discovery.');
-  }catch(error){this.onLog('Saved provider route failed · '+error.message+' · running fresh title discovery.');}
+    this.onLog('Saved provider and remaining routes unavailable · running fresh title discovery.');
+  }catch(error){this.onLog('Saved provider recovery failed · '+error.message+' · running fresh title discovery.');}
   this.restoringSession=false;
+  this.restoringProvider=null;
   var discovered=await this.search(session.selected.title,{autoSelect:true});
   if(discovered&&discovered.selected){
     var fresh=await this.resolve();
@@ -307,7 +316,14 @@ StreamOrchestrator.prototype.resolveNextProvider=async function(reason){
     }catch(error){
       if(!this.current(seq))return {stale:true};
       failures.push(provider+': '+error.message);
-      this.onLog(provider+' unavailable · '+error.message);
+      if(this.restoringSession){
+        var savedRoute=provider===this.restoringProvider;
+        this.onLog((savedRoute?'Saved provider route unavailable':'Session recovery provider unavailable')+' · '+provider+' · '+error.message);
+        var nextProvider=this.providerOrder[this.providerCursor+1];
+        if(nextProvider)this.onLog('Session recovery · trying next provider · '+nextProvider+'.');
+      }else{
+        this.onLog(provider+' unavailable · '+error.message);
+      }
     }
   }
   if(!this.current(seq))return {stale:true};
