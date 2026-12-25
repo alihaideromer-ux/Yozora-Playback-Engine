@@ -10,6 +10,7 @@
 <script src="./src/core/hls-engine.js"></script>
 <script src="./src/yozora-playback.js"></script>
 <script src="./src/yozora-stream.js"></script>
+<script src="./playlist-inspector.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 48% -20%,#20232b 0,transparent 48%),var(--bg);color:#eceef2}
@@ -34,6 +35,9 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .workspace-overview{margin:0 0 18px}.workspace-overview-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:11px}.workspace-overview-head h3{font-size:12px;margin:0;font-weight:650}.workspace-overview-head p{margin:4px 0 0;color:#858c99;font-size:10px}.tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.tool-card{display:block;min-width:0;padding:13px;border:1px solid #292e38;border-radius:11px;background:#11141a;color:inherit;text-decoration:none;transition:border-color .15s,background .15s}.tool-card:hover{border-color:#59616e;background:#171b22}.tool-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tool-card strong{font-size:11px;font-weight:650}.tool-state{font:9px ui-monospace,monospace;color:#c2c7d0;border:1px solid #343a45;border-radius:999px;padding:4px 6px;white-space:nowrap}.tool-state.planned{color:#858c99;border-color:#2d323b}.tool-card p{margin:8px 0 0;color:#858c99;font-size:10px;line-height:1.5}.workspace-nav a{border-bottom-color:transparent}.workspace-nav a[aria-current="page"]{color:#f0f1f4;border-color:#d9dce2}
 @media(max-width:760px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-overview-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:430px){.tool-grid{grid-template-columns:1fr}.tool-card{padding:12px}}
+
+.inspector-panel{margin-top:16px}.inspector-inputs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}.inspector-status{margin:12px 0;padding:10px 12px;border:1px solid #292e37;border-radius:9px;background:#0d1015;color:#c5cbd4;font-size:11px;line-height:1.5}.inspector-status[data-state="bad"]{color:#ff9c9c}.inspector-status[data-state="good"]{color:#a8e6b4}.inspector-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.inspector-stat{padding:10px;border:1px solid #292e38;border-radius:9px;background:#0d1015;min-width:0}.inspector-stat span{display:block;color:#858c99;font-size:9px;text-transform:uppercase;letter-spacing:.08em}.inspector-stat strong{display:block;margin-top:5px;font:600 15px ui-monospace,monospace;color:#e6e9ee;overflow-wrap:anywhere}.inspector-results{display:grid;gap:12px;margin-top:12px}.inspector-subhead{font-size:11px;font-weight:650;color:#d7dbe2;margin:2px 0 7px}.inspector-table-wrap{overflow:auto;border:1px solid #292e38;border-radius:9px}.inspector-table{width:100%;border-collapse:collapse;min-width:580px;font-size:10px}.inspector-table th,.inspector-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #252a33;vertical-align:top}.inspector-table th{background:#0d1015;color:#9ba2af;font-weight:600;white-space:nowrap}.inspector-table td{color:#cbd0d9;overflow-wrap:anywhere;max-width:360px}.inspector-table tr:last-child td{border-bottom:0}.inspector-table a{color:#d8dce4;overflow-wrap:anywhere}.inspector-raw{margin-top:12px;border:1px solid #292e38;border-radius:9px;background:#0d1015}.inspector-raw summary{padding:10px 12px;color:#aeb5c0;font-size:10px;cursor:pointer}.inspector-raw pre{max-height:280px;overflow:auto;margin:0;padding:12px;border-top:1px solid #292e38;color:#c1c8d3;font:10px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tool-card[href="#playlist-inspector-panel"]{border-color:#59616e}.tool-card[href="#playlist-inspector-panel"]:hover{border-color:#aab0ba}
+@media(max-width:760px){.inspector-inputs{grid-template-columns:1fr}.inspector-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -43,14 +47,14 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
 </header>
 <section class="intro"><div><div class="eyebrow">Development workspace</div><h2>HLS Lab</h2><p>A modular workspace for playback testing, provider orchestration, and stream diagnostics.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
-<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <section class="workspace-overview" id="workspace-overview" aria-labelledby="workspace-tools-title">
  <div class="workspace-overview-head"><div><h3 id="workspace-tools-title">Engineering tools</h3><p>One workspace for stream testing, provider resolution, and source investigation.</p></div><span class="panel-hint">MODULE STATUS</span></div>
  <div class="tool-grid">
   <a class="tool-card" href="#player-panel"><div class="tool-card-top"><strong>Playback Studio</strong><span class="tool-state">AVAILABLE</span></div><p>Play direct HLS and normalized provider sources through the real playback SDK.</p></a>
   <a class="tool-card" href="#provider-panel"><div class="tool-card-top"><strong>Provider Lab</strong><span class="tool-state">AVAILABLE</span></div><p>Search title identities, resolve episodes, switch providers, and test failover.</p></a>
   <a class="tool-card" href="#diagnostics-panel"><div class="tool-card-top"><strong>Diagnostics</strong><span class="tool-state">AVAILABLE</span></div><p>Follow playback and orchestration events in the live event stream.</p></a>
-  <div class="tool-card"><div class="tool-card-top"><strong>Playlist Inspector</strong><span class="tool-state planned">PLANNED</span></div><p>Inspect master and media playlists, variants, segments, tracks, and manifest details.</p></div>
+  <a class="tool-card" href="#playlist-inspector-panel"><div class="tool-card-top"><strong>Playlist Inspector</strong><span class="tool-state">AVAILABLE</span></div><p>Inspect master and media playlists, variants, segments, tracks, and manifest details.</p></a>
   <div class="tool-card"><div class="tool-card-top"><strong>Embed Explorer</strong><span class="tool-state planned">ADAPTER DRAFT</span></div><p>Classify embed URLs and test supported external player pages. Provider validation is pending.</p></div>
   <div class="tool-card"><div class="tool-card-top"><strong>Source Manager</strong><span class="tool-state planned">PLANNED</span></div><p>Organize reusable test URLs, provider cases, and import/export collections.</p></div>
  </div>
@@ -93,6 +97,21 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <div class="log-wrap"><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div></div>
  </section>
 </div>
+
+<section class="panel inspector-panel" id="playlist-inspector-panel">
+ <div class="panel-head"><div class="panel-title"><span class="panel-index">05</span> Playlist Inspector</div><span class="panel-hint">HLS manifest analysis · read-only</span></div>
+ <p class="small">Paste a master or media playlist URL. The inspector retrieves it through the configured HLS Proxy Worker and analyzes the manifest without starting playback.</p>
+ <div class="inspector-inputs">
+  <div class="field"><label for="playlistUrl">Playlist URL</label><input id="playlistUrl" type="url" placeholder="https://example.com/master.m3u8"></div>
+  <div class="field"><label for="playlistReferer">Optional referer</label><input id="playlistReferer" type="url" placeholder="https://provider.example/"></div>
+ </div>
+ <div class="actions"><button id="inspectPlaylist" class="primary">Inspect playlist</button><button id="clearPlaylist">Clear results</button></div>
+ <div id="playlistStatus" class="inspector-status" aria-live="polite">Ready. Enter a playlist URL and inspect it through the configured Worker.</div>
+ <div id="playlistSummary" class="inspector-summary" hidden></div>
+ <div id="playlistResults" class="inspector-results"></div>
+ <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
+</section>
+
 <div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
 </div>
 <script>
@@ -202,6 +221,66 @@ $('applyAudio').onclick=function(){if(playback)playback.setAudioTrack(Number($('
 $('applySubtitle').onclick=function(){if(playback)playback.setSubtitleTrack($('subtitle').value||null);};
 $('clear').onclick=function(){$('log').textContent='Diagnostics cleared.';};
 $('workerBase').onchange=function(){if(stream){stream.cancel();stream=null;selectedResult=null;renderResults([]);setProviderButtons();status('Worker changed. Search again to initialize the new endpoint.','');}};
+
+function inspectorNode(tag,className,value){var node=document.createElement(tag);if(className)node.className=className;if(value!==undefined)node.textContent=String(value);return node;}
+function inspectorTable(title,headers,rows){
+ var section=inspectorNode('section','');section.appendChild(inspectorNode('div','inspector-subhead',title));
+ var wrap=inspectorNode('div','inspector-table-wrap'),table=inspectorNode('table','inspector-table'),thead=inspectorNode('thead',''),headRow=inspectorNode('tr','');
+ headers.forEach(function(label){headRow.appendChild(inspectorNode('th','',label));});thead.appendChild(headRow);table.appendChild(thead);
+ var tbody=inspectorNode('tbody','');
+ rows.forEach(function(row){var tr=inspectorNode('tr','');row.forEach(function(value){var td=inspectorNode('td','');if(value&&value.href){var a=inspectorNode('a','',value.label||value.href);a.href=value.href;a.target='_blank';a.rel='noopener noreferrer';td.appendChild(a);}else td.textContent=value===undefined||value===null?'—':String(value);tr.appendChild(td);});tbody.appendChild(tr);});
+ table.appendChild(tbody);wrap.appendChild(table);section.appendChild(wrap);return section;
+}
+function inspectorStat(label,value){var card=inspectorNode('div','inspector-stat');card.appendChild(inspectorNode('span','',label));card.appendChild(inspectorNode('strong','',value));return card;}
+function clearPlaylistResults(){
+ $('playlistSummary').innerHTML='';$('playlistSummary').hidden=true;$('playlistResults').innerHTML='';$('playlistRaw').textContent='No manifest loaded.';
+}
+function renderPlaylistInspection(result){
+ var summary=$('playlistSummary'),host=$('playlistResults');summary.innerHTML='';host.innerHTML='';
+ var duration=result.segments.reduce(function(total,item){return total+item.duration;},0);
+ summary.appendChild(inspectorStat('Playlist type',result.kind==='master'?'Master':'Media'));
+ summary.appendChild(inspectorStat('Variants',result.variants.length));
+ summary.appendChild(inspectorStat('Segments',result.segments.length));
+ summary.appendChild(inspectorStat('Duration',duration?duration.toFixed(1)+' s':(result.metadata.targetDuration?result.metadata.targetDuration+' s target':'—')));
+ summary.hidden=false;
+ if(result.kind==='master'){
+  host.appendChild(inspectorTable('Variant streams',['Resolution','Bandwidth','Average','Frame rate','Codecs','Playlist URL'],result.variants.map(function(v){return [v.resolution||'Unknown',v.bandwidth?Math.round(v.bandwidth/1000)+' kbps':'—',v.averageBandwidth?Math.round(v.averageBandwidth/1000)+' kbps':'—',v.frameRate||'—',v.codecs||'—',{href:v.uri,label:v.uri}];})));
+ }else{
+  host.appendChild(inspectorTable('Media playlist details',['Property','Value'],[['Target duration',result.metadata.targetDuration||'—'],['Media sequence',result.metadata.mediaSequence],['Playlist type',result.metadata.playlistType||'—'],['End list',result.metadata.endList?'Yes':'No'],['Encryption keys',result.keys.length],['Initialization maps',result.maps.length]]));
+  host.appendChild(inspectorTable('Segments',['Sequence','Duration','Title','Byte range','Discontinuity','Segment URL'],result.segments.map(function(item){return [item.sequence,item.duration.toFixed(3)+' s',item.title||'—',item.byterange||'—',item.discontinuityBefore?'Yes':'No',{href:item.uri,label:item.uri}];})));
+ }
+ if(result.renditions.length)host.appendChild(inspectorTable('Audio and subtitle renditions',['Type','Name','Language','Default','Forced','URI'],result.renditions.map(function(item){return [item.type,item.name||'—',item.language||'—',item.default?'Yes':'No',item.forced?'Yes':'No',item.uri?{href:item.uri,label:item.uri}:'—'];})));
+ if(result.keys.length)host.appendChild(inspectorTable('Encryption declarations',['Method','Key format','IV','Key URI'],result.keys.map(function(item){return [item.method,item.keyFormat||'—',item.iv||'—',item.uri?{href:item.uri,label:item.uri}:'—'];})));
+ if(result.maps.length)host.appendChild(inspectorTable('Initialization maps',['URI','Byte range'],result.maps.map(function(item){return [{href:item.uri,label:item.uri},item.byterange||'—'];})));
+}
+var playlistRequestSequence=0;
+$('inspectPlaylist').onclick=async function(){
+ var rawUrl=$('playlistUrl').value.trim(),referer=$('playlistReferer').value.trim(),base=workerBase();
+ if(!rawUrl){$('playlistStatus').textContent='Enter a playlist URL first.';$('playlistStatus').dataset.state='bad';return;}
+ if(!base){$('playlistStatus').textContent='Set the HLS Proxy Worker base URL in Provider Lab first.';$('playlistStatus').dataset.state='bad';return;}
+ var parsedUrl;try{parsedUrl=new URL(rawUrl);if(parsedUrl.protocol!=='http:'&&parsedUrl.protocol!=='https:')throw new Error('Only HTTP and HTTPS playlist URLs are supported.');}catch(error){$('playlistStatus').textContent=error.message||'Enter a valid HTTP(S) URL.';$('playlistStatus').dataset.state='bad';return;}
+ var sequence=++playlistRequestSequence,proxyUrl=base+'/proxy/stream?url='+encodeURIComponent(rawUrl);
+ if(referer)proxyUrl+='&referer='+encodeURIComponent(referer);
+ $('playlistStatus').textContent='Fetching playlist through the configured Worker…';$('playlistStatus').dataset.state='';
+ $('inspectPlaylist').disabled=true;clearPlaylistResults();
+ try{
+  var response=await fetch(proxyUrl,{method:'GET',headers:{Accept:'application/vnd.apple.mpegurl, application/x-mpegURL, text/plain'}});
+  if(!response.ok){var errorBody='';try{errorBody=await response.text();}catch(ignore){}throw new Error('Worker returned HTTP '+response.status+(errorBody?' · '+errorBody.slice(0,220):''));}
+  var body=await response.text();
+  if(sequence!==playlistRequestSequence)return;
+  var result=YozoraPlaylistInspector.parse(body,response.url||proxyUrl);
+  renderPlaylistInspection(result);$('playlistRaw').textContent=body;
+  $('playlistStatus').textContent='Inspection complete · '+(result.kind==='master'?'master playlist':'media playlist')+' · '+result.variants.length+' variant(s), '+result.segments.length+' segment(s).';
+  $('playlistStatus').dataset.state='good';
+  log('Playlist inspected',{kind:result.kind,variants:result.variants.length,segments:result.segments.length,renditions:result.renditions.length});
+ }catch(error){
+  if(sequence!==playlistRequestSequence)return;
+  $('playlistStatus').textContent=error.message||String(error);$('playlistStatus').dataset.state='bad';
+  log('Playlist inspection failed',error.message||String(error));
+ }finally{if(sequence===playlistRequestSequence)$('inspectPlaylist').disabled=false;}
+};
+$('clearPlaylist').onclick=function(){playlistRequestSequence++;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
+
 mountPlayer();
 })();
 </script>
