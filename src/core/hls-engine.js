@@ -9,7 +9,7 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];
+  this.instance=null;this.sequence=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.state=function(value,kind){this.onState(value,kind||'');};
@@ -59,6 +59,7 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source){
     var entry={key:'external:'+index,index:index,name:String(item.lang||item.label||('External subtitle '+(index+1))).slice(0,60),lang:String(item.srclang||item.languageCode||'und').slice(0,20),url:raw,proxyUrl:self.resolveUrl({url:raw,proxyBase:source.proxyBase,referer:source.referer}),textTrack:null,loaded:false};
     self.externalTrackEntries.push(entry);
   });
+  this.pendingExternalTrackKey='';
   this.externalTrackEntries.forEach(function(entry){
     if(typeof fetch!=='function'){self.emit('external-subtitle-error',{label:entry.name,url:entry.proxyUrl,message:'Fetch API unavailable'});return;}
     fetch(entry.proxyUrl).then(function(response){
@@ -74,7 +75,8 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source){
       cues.forEach(function(cue){track.addCue(new window.VTTCue(cue.start,cue.end,cue.text));});
       entry.textTrack=track;entry.loaded=true;
       self.generatedTextTracks.push(track);
-      self.emit('external-subtitle-loaded',{label:entry.name,url:entry.url,status:result.status,contentType:result.type,cueCount:cues.length});
+      if(self.pendingExternalTrackKey===entry.key)track.mode='showing';
+      self.emit('external-subtitle-loaded,{label:entry.name,url:entry.url,status:result.status,contentType:result.type,cueCount:cues.length});
     }).catch(function(error){
       self.emit('external-subtitle-error',{label:entry.name,url:entry.proxyUrl,message:error.message||String(error)});
     });
@@ -197,6 +199,7 @@ YozoraHLSPlayer.prototype.setSubtitleTrack=function(value){
   var key=String(value==null?'-1':value);
   this.externalTrackElements.forEach(function(element){try{element.track.mode='disabled';}catch(e){}});
   if(key==='-1'||key==='off'||key===''){
+    this.pendingExternalTrackKey='';
     if(this.instance){
       this.instance.subtitleTrack=-1;
       this.instance.subtitleDisplay=false;
@@ -205,6 +208,7 @@ YozoraHLSPlayer.prototype.setSubtitleTrack=function(value){
     return;
   }
   if(key.indexOf('external:')===0){
+    this.pendingExternalTrackKey=key;
     if(this.instance){
       this.instance.subtitleTrack=-1;
       this.instance.subtitleDisplay=false;
