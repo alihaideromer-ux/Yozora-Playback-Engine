@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 function normalize(value){
-  return String(value||'').toLowerCase().normalize('NFKC').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+  return String(value||'').toLowerCase().normalize('NFKC').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
 function titleVariants(item){
   if(!item||typeof item!=='object')return [];
