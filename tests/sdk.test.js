@@ -298,4 +298,34 @@ async function runOrchestratorTests(){
   var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
   assert.ok(rejected,'provider resolution requires an explicit selected title');
 }
-runOrchestratorTests().then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
+async function runBilingualTitleTests(){
+  var calls=[];
+  var stream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    calls.push(url);
+    var parsed=new URL(url),path=parsed.pathname,q=parsed.searchParams.get('q')||'';
+    if(path==='/provider/anime-search'){
+      if(q==='Attack on Titan'||q==='Shingeki no Kyojin')return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+        id:16498,malId:16498,title:'Attack on Titan',aliases:['Attack on Titan','Shingeki no Kyojin','進撃の巨人'],path:'/watch/attack-on-titan',provider:'Xanime'
+      }]});}};
+      return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    }
+    if(path==='/provider/animeparadise-search')return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(path==='/provider/anime-identity')return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{
+      id:16498,malId:16498,title:'Attack on Titan',englishTitle:'Attack on Titan',romajiTitle:'Shingeki no Kyojin',nativeTitle:'進撃の巨人',
+      aliases:['Attack on Titan','Shingeki no Kyojin','進撃の巨人'],score:100,provider:'Kitsu'
+    }]});}};
+    if(path==='/provider/anilist-search')return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+      id:16498,malId:16498,title:'Attack on Titan',english:'Attack on Titan',romaji:'Shingeki no Kyojin',native:'進撃の巨人',
+      aliases:['Attack on Titan','Shingeki no Kyojin','進撃の巨人']
+    }]});}};
+    throw new Error('Unexpected request '+url);
+  }});
+  var result=await stream.search('進撃の巨人');
+  assert.ok(result.results.length,'Japanese native title should be accepted as a usable search query');
+  assert.strictEqual(result.results[0].id,16498,'Japanese, English and romaji variants should resolve to one anime identity');
+  assert.ok(result.results[0].aliases.indexOf('Shingeki no Kyojin')!==-1,'romaji alias should be retained');
+  assert.ok(result.results[0].aliases.indexOf('進撃の巨人')!==-1,'Japanese native alias should be retained');
+  assert.ok(calls.some(function(url){return url.indexOf('q=Attack%20on%20Titan')!==-1||url.indexOf('q=Attack+on+Titan')!==-1;}),'English aliases should be searched against the streaming catalogue');
+  assert.ok(calls.some(function(url){return url.indexOf('q=Shingeki%20no%20Kyojin')!==-1||url.indexOf('q=Shingeki+no+Kyojin')!==-1;}),'romaji aliases should be searched against the streaming catalogue');
+}
+runOrchestratorTests().then(runBilingualTitleTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
