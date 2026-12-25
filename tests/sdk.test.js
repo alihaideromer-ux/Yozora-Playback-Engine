@@ -5,11 +5,20 @@ var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
 var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+var preview=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
 test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
   new vm.Script(stream,{filename:'yozora-stream.js'});
+});
+test('standalone discovery-to-stream preview inline script parses',function(){
+  var scripts=preview.match(/<script>([\\s\\S]*?)<\\/script>/g)||[];
+  assert.ok(scripts.length,'preview harness should include an inline application script');
+  scripts.forEach(function(block,index){
+    var code=block.replace(/^<script>/,'').replace(/<\\/script>$/,'');
+    new vm.Script(code,{filename:'preview-inline-'+index+'.js'});
+  });
 });
 test('SDK and orchestrator expose stable integration surfaces',function(){
   var context={window:{},document:{},console:console,URLSearchParams:URLSearchParams};
