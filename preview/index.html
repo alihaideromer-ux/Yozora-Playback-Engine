@@ -150,7 +150,7 @@ $("search").onclick=async function(){
  var query=$("titleQuery").value.trim();
  if(!query){setDiscoveryStatus("Enter an anime title first.");return;}
  try{
-  selectedIndex=-1;$("resolve").disabled=true;
+  selectedKey='';$("resolve").disabled=true;
   var engine=createStream();
   var result=await engine.search(query);
   if(result.error){setDiscoveryStatus(result.error.message);return;}
