@@ -1,0 +1,41 @@
+name: Playback Engine Preview
+
+on:
+  push:
+    branches: ["preview-lab"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: playback-engine-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare preview site
+        run: |
+          mkdir -p _site/src/core
+          cp preview/index.html _site/index.html
+          cp src/yozora-playback.css _site/src/yozora-playback.css
+          cp src/core/hls-engine.js _site/src/core/hls-engine.js
+          cp src/yozora-playback.js _site/src/yozora-playback.js
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
