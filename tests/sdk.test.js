@@ -4,29 +4,224 @@ var fs=require('fs');
 var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
-function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
-test('engine and SDK scripts parse as classic browser scripts',function(){
+var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
+test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
+  new vm.Script(stream,{filename:'yozora-stream.js'});
 });
-test('SDK exposes a stable integration surface',function(){
-  var context={window:{},document:{},console:console};
+test('SDK and orchestrator expose stable integration surfaces',function(){
+  var context={window:{},document:{},console:console,URLSearchParams:URLSearchParams};
   vm.runInNewContext(engine,context);
   vm.runInNewContext(sdk,context);
-  var Player=context.window.YozoraPlayback;
+  vm.runInNewContext(stream,context);
+  var Player=context.window.YozoraPlayback,Stream=context.window.YozoraStreamOrchestrator;
   assert.strictEqual(typeof Player,'function');
-  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){
-    assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');
-  });
+  assert.strictEqual(typeof Stream,'function');
+  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
+  ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
-test('ArtPlayer is the default UI adapter and headless mode remains available',function(){
-  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1,'ArtPlayer should be enabled by default');
-  assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1,'SDK should resolve the ArtPlayer global');
-  assert.ok(sdk.indexOf('artplayerOptions')!==-1,'projects should be able to customize ArtPlayer');
-  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1,'ui:false should preserve the custom UI path');
+test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
+  assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
+  assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1);
+  assert.ok(sdk.indexOf('artplayerOptions')!==-1);
+});
+test('subtitle selection enables the chosen HLS track and disables competing tracks',function(){
+  var events=[];
+  var player=Object.create(contextlessEnginePrototype());
+  player.instance={subtitleDisplay:false,subtitleTrack:-1};
+  player.externalTrackElements=[];
+  player.externalTrackEntries=[];
+  player.onEvent=function(type,detail){events.push({type:type,detail:detail});};
+  player.emit=function(type,detail){this.onEvent(type,detail||{});};
+  player.setSubtitleTrack('hls:2');
+  assert.strictEqual(player.instance.subtitleDisplay,true);
+  assert.strictEqual(player.instance.subtitleTrack,2);
+  player.setSubtitleTrack('-1');
+  assert.strictEqual(player.instance.subtitleDisplay,false);
+  assert.strictEqual(player.instance.subtitleTrack,-1);
+  var externalTrack={mode:'disabled',cues:[{startTime:0,endTime:2,text:'Hello'}]};
+  player.externalTrackElements=[];
+  player.externalTrackEntries=[{key:'external:0',index:0,name:'English',textTrack:externalTrack,loaded:true}];
+  player.setSubtitleTrack('external:0');
+  assert.strictEqual(player.instance.subtitleDisplay,false);
+  assert.strictEqual(player.instance.subtitleTrack,-1);
+  assert.strictEqual(externalTrack.mode,'showing');
+  assert.ok(events.some(function(event){return event.type==='subtitle-selection'&&event.detail.kind==='hls';}));
+  player.instance.subtitleTracks=[{name:'Arabic'},{name:'English'},{name:'French'}];
+  player.setSubtitleTrack('hls:1');
+  assert.strictEqual(player.instance.subtitleTrack,1,'the selected HLS track index must be applied');
+  assert.strictEqual(player.instance.subtitleDisplay,true,'selecting a track must enable subtitle rendering');
+  player.setSubtitleTrack('hls:9');
+  assert.ok(events.some(function(event){return event.type==='subtitle-selection-error'&&/not present/.test(event.detail.reason);}));
+});
+function contextlessEnginePrototype(){
+  var context={window:{},URL:function(){},setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){}};
+  vm.runInNewContext(engine,context);
+  return context.window.YozoraHLSPlayer.prototype;
+}
+test('external WebVTT parser extracts valid timed cues and ignores metadata blocks',function(){
+  var proto=contextlessEnginePrototype();
+  var cues=proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'WEBVTT\n\nNOTE sample\nignored\n\n00:00:01.000 --> 00:00:03.500\nHello world\n\n00:00:01.020 --> 00:00:02.040\nSecond cue');
+  assert.strictEqual(cues.length,2);
+  assert.strictEqual(cues[0].start,1);
+  assert.strictEqual(cues[0].end,3.5);
+  assert.strictEqual(cues[0].text,'Hello world');
+  assert.strictEqual(cues[1].start,1.02);
+  assert.throws(function(){proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'not a subtitle file');},/not a WebVTT/);
 });
 test('core exposes HLS capabilities required by integrations',function(){
-  ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){
-    assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');
-  });
+  ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
 });
+async function runOrchestratorTests(){
+  var calls=[],states=[],published=[];
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var nativeFetchCalls=[];
+  context.window.fetch=function(url){
+    if(this!==context.window)throw new TypeError("Illegal invocation");
+    nativeFetchCalls.push(url);
+    return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[{id:12,title:'Native Fetch Test'}]}));}});
+  };
+  var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
+  var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test');
+  assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
+  assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
+  var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
+  var emptyResult=await empty.search('Unknown anime');
+  assert.strictEqual(emptyResult.results.length,0);
+  assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
+  var noMatches=await empty.search('Made Up Series');
+  assert.strictEqual(noMatches.results.length,0);
+  assert.strictEqual(calls.length,4,'empty Xanime results must trigger AnimeParadise, Kitsu and AniList title discovery');
+  assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
+  calls=[];
+  var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
+    calls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:777,title:'Selected Series',path:'/selected-series'}]});}};
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.test/mega.m3u8'}]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://cdn.test/master.m3u8'}]});}};
+    throw new Error('Unexpected request '+url);
+  },onSources:function(sources){published.push(sources);}});
+  await orchestrator.search('Selected Series');
+  orchestrator.select({id:777,title:'Selected Series',path:'/selected-series'});
+  var resolved=await orchestrator.resolve();
+  assert.strictEqual(resolved.provider,'MegaPlay','MegaPlay must be the primary resolver');
+  var megaRequest=calls.find(function(url){return url.indexOf('/provider/megaplay?')!==-1;});
+  assert.ok(megaRequest,'MegaPlay resolution should be requested after title discovery');
+  assert.ok(megaRequest.indexOf('anilistId=777')!==-1);
+  assert.ok(megaRequest.indexOf('title=Selected+Series')!==-1);
+  assert.strictEqual(published[0][0].provider,'MegaPlay');
+  assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
+  var fallbackCalls=[],fallbackPublished=[];
+  var fallback=new Stream({workerBase:'https://worker.test',episode:2,fetch:async function(url){
+    fallbackCalls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeParadise',results:[{id:0,title:'Rare Series',provider:'AnimeParadise',providerId:'ap-77'}]});}};
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No MegaPlay mapping'});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'No Xanime match'});}};
+    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
+    throw new Error('Unexpected request '+url);
+  },onSources:function(sources){fallbackPublished.push(sources);}});
+  var discovered=await fallback.search('Rare Series');
+  assert.strictEqual(discovered.provider,'AnimeParadise','title discovery should continue after an Xanime miss');
+  assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
+  fallback.select(discovered.results[0]);
+  var apResolved=await fallback.resolve();
+  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the third provider after MegaPlay and Xanime');
+  assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
+  assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
+
+  var kitsuCalls=[];
+  var kitsuFallback=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    kitsuCalls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:88,title:'Mapped Series',provider:'Kitsu'}]});}};
+    throw new Error('Unexpected request '+url);
+  }});
+  var mapped=await kitsuFallback.search('Mapped Series');
+  assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should be the next discovery fallback after AnimeParadise');
+  assert.strictEqual(mapped.results[0].id,88);
+
+  var aliasStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:213805,malId:64534,title:'Koori no Jouheki 2nd Season',score:100,provider:'Kitsu'}]});}};
+    if(url.indexOf('/provider/anilist-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:213805,malId:64534,title:'Koori no Jouheki 2nd Season'}]});}};
+    throw new Error('Unexpected request '+url);
+  }});
+  var aliasMatch=await aliasStream.search('The Ramparts of Ice Season 2',{autoSelect:true});
+  assert.strictEqual(aliasMatch.autoSelected,true,'a unique high-confidence alternate-title match should auto-select');
+  assert.strictEqual(aliasMatch.selected.title,'Koori no Jouheki 2nd Season');
+  assert.strictEqual(aliasStream.selected.id,213805);
+  var priorityCalls=[],priorityPublished=[];
+  var priority=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    priorityCalls.push(url);
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
+    throw new Error('Unexpected request '+url);
+  },onSources:function(sources,detail){priorityPublished.push(detail.provider);}});
+  priority.select({id:44,title:'Priority Series'});
+  var first=await priority.resolve();
+  assert.strictEqual(first.provider,'MegaPlay');
+  assert.ok(priorityCalls[0].indexOf('/provider/megaplay?')!==-1,'MegaPlay must be attempted first');
+  var second=await priority.resolveNextProvider('MegaPlay playback failed');
+  assert.strictEqual(second.provider,'Xanime','Xanime must be the second provider after a playback-level failure');
+  assert.deepStrictEqual(priorityPublished,['MegaPlay','Xanime']);
+  var sessionData={};
+  var fakeStorage={getItem:function(key){return Object.prototype.hasOwnProperty.call(sessionData,key)?sessionData[key]:null;},setItem:function(key,value){sessionData[key]=value;},removeItem:function(key){delete sessionData[key];}};
+  var firstSession=new Stream({workerBase:'https://worker.test',episode:4,mode:'sub',sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/session.m3u8'}]});}};
+    throw new Error('Unexpected initial session request '+url);
+  }});
+  firstSession.select({id:901,malId:902,title:'Session Restore Series',path:'/session-series'});
+  await firstSession.resolve();
+  assert.ok(sessionData['session-test'],'successful playback must persist a session');
+  var saved=JSON.parse(sessionData['session-test']);
+  assert.strictEqual(saved.provider,'MegaPlay');
+  assert.strictEqual(saved.episode,4);
+  assert.ok(!JSON.stringify(saved).includes('session.m3u8'),'session storage must never retain expiring stream URLs');
+  var restoreCalls=[],restorePublished=[];
+  var restoredStream=new Stream({workerBase:'https://worker.test',episode:4,sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
+    restoreCalls.push(url);
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/fresh-session.m3u8'}]});}};
+    throw new Error('Unexpected restore request '+url);
+  },onSources:function(sources,detail){restorePublished.push(detail.provider);}});
+  var restored=await restoredStream.restoreSession();
+  assert.strictEqual(restored.restored,true,'valid saved sessions should restore');
+  assert.strictEqual(restored.provider,'MegaPlay');
+  assert.strictEqual(restoreCalls.length,1,'restore should request only the previously successful provider, without title discovery');
+  assert.ok(restoreCalls[0].indexOf('/provider/megaplay?')!==-1);
+  assert.deepStrictEqual(restorePublished,['MegaPlay']);
+  var recoveryCalls=[],recoveryLogs=[],recoveryPublished=[];
+  var recoveringStream=new Stream({workerBase:'https://worker.test',episode:4,sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
+    recoveryCalls.push(url);
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:false,status:503,text:async function(){return JSON.stringify({error:'MegaPlay temporarily unavailable'});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/recovered-session.m3u8'}]});}};
+    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/after-restore.m3u8'}]});}};
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)throw new Error('title discovery must not run before remaining saved-identity providers are attempted');
+    throw new Error('Unexpected recovery request '+url);
+  },onLog:function(message){recoveryLogs.push(message);},onSources:function(sources,detail){recoveryPublished.push({provider:detail.provider,restored:detail.restored});}});
+  var recovered=await recoveringStream.restoreSession();
+  assert.strictEqual(recovered.restored,true,'a saved session should recover when its original provider fails but a later provider works');
+  assert.strictEqual(recovered.recovered,true,'alternate-provider recovery should be identified separately');
+  assert.strictEqual(recovered.savedProvider,'MegaPlay');
+  assert.strictEqual(recovered.provider,'Xanime','the actual successful alternate provider must be returned');
+  assert.deepStrictEqual(recoveryCalls.map(function(url){return url.split('/provider/')[1].split('?')[0];}),['megaplay','xanime'],'remaining providers must be attempted before any fresh title discovery');
+  assert.ok(recoveryLogs.some(function(message){return message.indexOf('Saved provider route unavailable · MegaPlay')===0;}),'the saved route failure should be explicit in diagnostics');
+  assert.ok(recoveryLogs.some(function(message){return message.indexOf('Session recovery · trying next provider · Xanime')===0;}),'the next provider attempt should be explicit in diagnostics');
+  assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true}]);
+  var nextAfterRestore=await recoveringStream.resolveNextProvider('post-restore manual retry');
+  assert.strictEqual(nextAfterRestore.provider,'AnimeParadise','provider cursor should continue after the recovered provider');
+  assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true},{provider:'AnimeParadise',restored:false}],'normal retries must not be mislabeled as session restoration');
+  var wrongEpisode=new Stream({workerBase:'https://worker.test',episode:5,sessionKey:'session-test',storage:fakeStorage,fetch:async function(){throw new Error('wrong-episode session must not resolve');}});
+  var skipped=await wrongEpisode.restoreSession();
+  assert.strictEqual(skipped.restored,false,'a session from another episode must not be reused');
+  var missing=new Stream({workerBase:'https://worker.test',fetch:async function(){throw new Error('should not be called');}});
+  var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
+  assert.ok(rejected,'provider resolution requires an explicit selected title');
+}
+runOrchestratorTests().then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});

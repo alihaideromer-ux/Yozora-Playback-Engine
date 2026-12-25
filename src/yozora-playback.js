@@ -99,9 +99,11 @@ YozoraPlayback.prototype.updateArtControl=function(name,items,defaultValue){
       name:name,position:'right',html:labels[name],tooltip:tooltips[name],
       selector:this.makeSelector(items,defaultValue),
       onSelect:function(item){
-        if(name==='yozora-quality')self.setQuality(Number(item.value));
-        else if(name==='yozora-audio')self.setAudioTrack(Number(item.value));
-        else self.setSubtitleTrack(item.value);
+        var value=item&&item.value!==undefined?item.value:null;
+        if(name==='yozora-quality')self.setQuality(Number(value));
+        else if(name==='yozora-audio')self.setAudioTrack(Number(value));
+        else if(value!==null)self.setSubtitleTrack(value);
+        else self.emit('subtitle-selection-error',{reason:'ArtPlayer did not return the selected subtitle track value.'});
         return labels[name];
       }
     });
