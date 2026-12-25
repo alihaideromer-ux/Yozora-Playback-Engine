@@ -93,4 +93,4 @@ npm test
 
 ## Version
 
-Version `0.5.3` adds concurrent title discovery and high-confidence alternate-title auto-selection on top of provider-specific timeouts, MegaPlay-first resolution and playback-triggered provider failover. See [CHANGELOG.md](CHANGELOG.md).
+Version `0.5.7` adds saved-session recovery through the remaining providers before fresh title discovery, with accurate recovery diagnostics. It also includes concurrent title discovery, high-confidence alternate-title auto-selection, MegaPlay-first resolution, playback-triggered provider failover, and persistent session restoration. See [CHANGELOG.md](CHANGELOG.md).
