@@ -428,4 +428,34 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
+
+async function runProviderIdentityFastPathTests(){
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var xanimeCalls=[],xanime=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    xanimeCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/xanime.m3u8'}]});}};
+  }});
+  xanime.select({id:123,malId:456,title:'Example Series',path:'/title/example-series',provider:'Xanime'});
+  xanime.providerCursor=0;
+  var xResult=await xanime.resolveAlternate();
+  assert.strictEqual(xResult.provider,'Xanime','Xanime should resolve through its selected provider path');
+  var xUrl=new URL(xanimeCalls[0]);
+  assert.strictEqual(xUrl.pathname,'/provider/xanime');
+  assert.strictEqual(xUrl.searchParams.get('seriesPath'),'/title/example-series','the known Xanime series path must be reused');
+
+  var paradiseCalls=[],paradise=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    paradiseCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
+  }});
+  paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
+  paradise.providerCursor=1;
+  var pResult=await paradise.resolveAlternate();
+  assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
+  var pUrl=new URL(paradiseCalls[0]);
+  assert.strictEqual(pUrl.pathname,'/provider/animeparadise');
+  assert.strictEqual(pUrl.searchParams.get('providerId'),'anime-known-123','the known AnimeParadise provider ID must be reused');
+}
+
 runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
