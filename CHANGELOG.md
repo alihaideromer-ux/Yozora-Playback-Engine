@@ -5,7 +5,7 @@
 - Add engine-owned playback session persistence with episode-scoped keys and an expiry window.
 - Restore the last successful provider and title identity directly without repeating parallel title discovery.
 - Resolve fresh stream URLs on restore, then continue provider fallback and fresh discovery if the saved route fails.
-- Never persist expiring stream URLs; add regression tests for direct restore and episode isolation.
+- Never persist expiring stream URLs; add regression tests for direct restore and episode isolation, and normalize the WebVTT parser fixture to valid millisecond timestamps.
 
 
 ## 0.5.5 - 2026-12-25
