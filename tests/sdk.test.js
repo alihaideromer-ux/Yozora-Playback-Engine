@@ -456,6 +456,27 @@ async function runProviderIdentityFastPathTests(){
   var pUrl=new URL(paradiseCalls[0]);
   assert.strictEqual(pUrl.pathname,'/provider/animeparadise');
   assert.strictEqual(pUrl.searchParams.get('providerId'),'anime-known-123','the known AnimeParadise provider ID must be reused');
+
+  var mergedCalls=[],merged=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    mergedCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
+  }});
+  merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
+    providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
+  merged.providerCursor=1;
+  await merged.resolveAlternate();
+  assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
+    'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
+
+  var noParadiseCalls=[],noParadise=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    noParadiseCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
+  }});
+  noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
+  noParadise.providerCursor=1;
+  await noParadise.resolveAlternate();
+  assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
+    'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
 }
 
 runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(runProviderIdentityFastPathTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
