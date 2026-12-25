@@ -122,6 +122,19 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(player.tryNextCandidate('solo-source-failed'),false,'a direct source load must not retry stale candidates from an earlier episode');
 });
 async function runOrchestratorTests(){
+  var subtitleResolve,subtitleAdded=0,subtitleEvents=[];
+  var subtitleContext={window:{VTTCue:function(start,end,text){this.startTime=start;this.endTime=end;this.text=text;}},URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){return new Promise(function(resolve){subtitleResolve=resolve;});}};
+  vm.runInNewContext(engine,subtitleContext);
+  var subtitlePlayer=Object.create(subtitleContext.window.YozoraHLSPlayer.prototype);
+  subtitlePlayer.sequence=5;subtitlePlayer.externalTrackEntries=[];subtitlePlayer.externalTrackElements=[];subtitlePlayer.generatedTextTracks=[];subtitlePlayer.pendingExternalTrackKey='';subtitlePlayer.proxyBase='';
+  subtitlePlayer.video={addTextTrack:function(){subtitleAdded++;return {mode:'disabled',addCue:function(){},cues:[]};}};
+  subtitlePlayer.emit=function(type,detail){subtitleEvents.push({type:type,detail:detail});};
+  subtitlePlayer.prepareExternalTracks({subtitles:[{url:'https://subs.test/episode.vtt',label:'English'}]},5);
+  subtitlePlayer.sequence=6;
+  subtitleResolve({ok:true,status:200,headers:{get:function(){return 'text/vtt';}},text:function(){return Promise.resolve('WEBVTT\\n\\n00:00:01.000 --> 00:00:02.000\\nHello');}});
+  await new Promise(function(resolve){setTimeout(resolve,0);});
+  assert.strictEqual(subtitleAdded,0,'a subtitle request from an older playback sequence must not attach to the new source');
+  assert.strictEqual(subtitleEvents.length,0,'stale subtitle completions should not emit current-session events');
   var calls=[],states=[],published=[];
   var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
   vm.runInNewContext(stream,context);
