@@ -23,35 +23,61 @@ YozoraHLSPlayer.prototype.resolveUrl=function(source){
 YozoraHLSPlayer.prototype.stopWatchdog=function(){if(this.watchdog){clearTimeout(this.watchdog);this.watchdog=null;}};
 YozoraHLSPlayer.prototype.clearExternalTracks=function(){
   this.externalTrackElements.forEach(function(element){try{element.remove();}catch(e){}});
-  this.externalTrackElements=[];this.externalTrackEntries=[];
+  this.externalTrackElements=[];
+  (this.generatedTextTracks||[]).forEach(function(track){try{track.mode='disabled';while(track.cues&&track.cues.length)track.removeCue(track.cues[0]);}catch(e){}});
+  this.generatedTextTracks=[];
+  this.externalTrackEntries=[];
+};
+YozoraHLSPlayer.prototype.parseVttTime=function(value){
+  var parts=String(value||'').trim().replace(',', '.').split(':');
+  if(parts.length<2||parts.length>3)return NaN;
+  var seconds=Number(parts.pop()),minutes=Number(parts.pop()),hours=parts.length?Number(parts.pop()):0;
+  return hours*3600+minutes*60+seconds;
+};
+YozoraHLSPlayer.prototype.parseVttCues=function(text){
+  text=String(text||'').replace(/^\\uFEFF/,'').replace(/\\r/g,'');
+  if(!/^WEBVTT(?:\\s|$)/.test(text))throw new Error('Subtitle response is not a WebVTT document.');
+  var blocks=text.split(/\\n{2,}/),cues=[];
+  blocks.forEach(function(block){
+    var lines=block.split('\\n'),timingIndex=-1;
+    for(var i=0;i<lines.length;i++){if(lines[i].indexOf('-->')!==-1){timingIndex=i;break;}}
+    if(timingIndex<0)return;
+    var match=lines[timingIndex].match(/(\\d{2,}:\\d{2}:\\d{2}[.,]\\d{3}|\\d{2}:\\d{2}[.,]\\d{3})\\s+-->\\s+(\\d{2,}:\\d{2}:\\d{2}[.,]\\d{3}|\\d{2}:\\d{2}[.,]\\d{3})/);
+    if(!match)return;
+    var start=this.parseVttTime(match[1]),end=this.parseVttTime(match[2]);
+    var payload=lines.slice(timingIndex+1).join('\\n').trim();
+    if(isFinite(start)&&isFinite(end)&&end>start&&payload)cues.push({start:start,end:end,text:payload});
+  },this);
+  return cues;
 };
 YozoraHLSPlayer.prototype.prepareExternalTracks=function(source){
   this.clearExternalTracks();
   var self=this,items=source&&Array.isArray(source.subtitles)?source.subtitles:[];
   items.slice(0,12).forEach(function(item,index){
     var raw=typeof item==='string'?item:item&&item.url;
-    if(!raw||!/^https:\/\//i.test(raw))return;
-    var element=document.createElement('track');
-    element.kind='subtitles';element.label=String(item.lang||item.label||('External subtitle '+(index+1))).slice(0,60);
-    element.srclang=String(item.srclang||item.languageCode||'und').slice(0,20);
-    element.src=self.resolveUrl({url:raw,proxyBase:source.proxyBase,referer:source.referer});
-    element.default=false;element.track.mode='disabled';
-    element.addEventListener('load',function(){self.emit('external-subtitle-loaded',{label:element.label,url:raw,readyState:element.readyState});});
-    element.addEventListener('error',function(){
-      self.emit('external-subtitle-error',{label:element.label,url:element.src||raw,readyState:element.readyState});
-      // TrackElement errors hide HTTP details; probe through the same proxy URL.
-      if(typeof fetch==='function'){
-        fetch(element.src||raw).then(function(response){
-          self.emit('external-subtitle-probe',{label:element.label,status:response.status,ok:response.ok,
-            contentType:response.headers.get('content-type')||'',url:response.url||element.src||raw});
-          return response.body&&response.body.cancel?response.body.cancel():null;
-        }).catch(function(error){
-          self.emit('external-subtitle-probe-error',{label:element.label,message:error.message||String(error),url:element.src||raw});
-        });
-      }
+    if(!raw||!/^https?:\\/\\//i.test(raw))return;
+    var entry={key:'external:'+index,index:index,name:String(item.lang||item.label||('External subtitle '+(index+1))).slice(0,60),lang:String(item.srclang||item.languageCode||'und').slice(0,20),url:raw,proxyUrl:self.resolveUrl({url:raw,proxyBase:source.proxyBase,referer:source.referer}),textTrack:null,loaded:false};
+    self.externalTrackEntries.push(entry);
+  });
+  this.externalTrackEntries.forEach(function(entry){
+    if(typeof fetch!=='function'){self.emit('external-subtitle-error',{label:entry.name,url:entry.proxyUrl,message:'Fetch API unavailable'});return;}
+    fetch(entry.proxyUrl).then(function(response){
+      if(!response.ok)throw new Error('Subtitle HTTP '+response.status);
+      var type=response.headers.get('content-type')||'';
+      return response.text().then(function(body){return {body:body,type:type,status:response.status};});
+    }).then(function(result){
+      var cues=self.parseVttCues(result.body);
+      if(!cues.length)throw new Error('WebVTT response contains no usable cues.');
+      if(typeof self.video.addTextTrack!=='function'||typeof window.VTTCue!=='function')throw new Error('Browser TextTrack/VTTCue API unavailable.');
+      var track=self.video.addTextTrack('subtitles',entry.name,entry.lang);
+      track.mode='disabled';
+      cues.forEach(function(cue){track.addCue(new window.VTTCue(cue.start,cue.end,cue.text));});
+      entry.textTrack=track;entry.loaded=true;
+      self.generatedTextTracks.push(track);
+      self.emit('external-subtitle-loaded',{label:entry.name,url:entry.url,status:result.status,contentType:result.type,cueCount:cues.length});
+    }).catch(function(error){
+      self.emit('external-subtitle-error',{label:entry.name,url:entry.proxyUrl,message:error.message||String(error)});
     });
-    self.video.appendChild(element);self.externalTrackElements.push(element);
-    self.externalTrackEntries.push({key:'external:'+index,index:index,name:element.label,lang:element.srclang,element:element});
   });
 };
 YozoraHLSPlayer.prototype.destroy=function(){
@@ -185,9 +211,11 @@ YozoraHLSPlayer.prototype.setSubtitleTrack=function(value){
     }
     var externalIndex=Number(key.split(':')[1]);
     var entry=this.externalTrackEntries.find(function(track){return track.index===externalIndex;});
-    if(entry&&entry.element&&entry.element.track){
-      entry.element.track.mode='showing';
-      this.emit('subtitle-selection',{key:key,label:entry.name,kind:'external',confirmed:true});
+    if(entry&&entry.textTrack&&entry.loaded){
+      entry.textTrack.mode='showing';
+      this.emit('subtitle-selection',{key:key,label:entry.name,kind:'external',confirmed:true,cueCount:entry.textTrack.cues?entry.textTrack.cues.length:0});
+    }else if(entry){
+      this.emit('subtitle-selection-error',{key:key,reason:'External subtitle is still loading or failed to parse.'});
     }else{
       this.emit('subtitle-selection-error',{key:key,reason:'External subtitle track was not found.'});
     }
