@@ -385,4 +385,47 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(conflicts.results.map(function(item){return item.id;}).sort().join(','),'111,222');
 }
 
-runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
+
+async function runFastAutoSelectTests(){
+  var pending=[],calls=[];
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var fast=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    calls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1){
+      return Promise.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+        id:61014,malId:59741,title:'Toaru Anbu no ITEM',aliases:['Toaru Anbu no ITEM'],path:'/toaru-anbu-no-item',provider:'Xanime'
+      }]});}});
+    }
+    return new Promise(function(resolve){pending.push({url:url,resolve:resolve});});
+  }});
+  var started=Date.now();
+  var result=await fast.search('Toaru Anbu no ITEM',{autoSelect:true});
+  var elapsed=Date.now()-started;
+  assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
+  assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
+  assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
+  assert.strictEqual(pending.length,3,'the other discovery sources should already be running concurrently');
+  assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
+  pending.forEach(function(task){
+    task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
+  });
+  await new Promise(function(resolve){setTimeout(resolve,20);});
+  assert.strictEqual(calls.length,4,'a fast selected catalogue match must prevent a second alias-search round');
+
+  var kitsuPending=[];
+  var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    if(url.indexOf('/provider/anime-identity?')!==-1)return Promise.resolve({ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:186742,anilistId:186742,malId:61014,title:'Toaru Anbu no ITEM',score:100,kitsuId:'12345',provider:'Kitsu'}]});}});
+    if(url.indexOf('/provider/anime-search?')!==-1)return Promise.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}});
+    return new Promise(function(resolve){kitsuPending.push({url:url,resolve:resolve});});
+  }});
+  var kitsuResult=await kitsuFast.search('Toaru Anbu no ITEM',{autoSelect:true});
+  assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
+  assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
+  assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
+  assert.strictEqual(kitsuPending.length,2,'AnimeParadise and AniList may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
+}
+
+runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
