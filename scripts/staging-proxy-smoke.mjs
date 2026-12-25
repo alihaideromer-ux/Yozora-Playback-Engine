@@ -1,6 +1,7 @@
 'use strict';
 
-const base = (process.env.YOZORA_WORKER_BASE || 'https://yozora-hls-proxy-staging.alihaideromer.workers.dev').replace(/\\/$/, '');
+let base = process.env.YOZORA_WORKER_BASE || 'https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
+while (base.endsWith('/')) base = base.slice(0, -1);
 const timeoutMs = 20000;
 
 async function get(url, options = {}) {
@@ -24,7 +25,7 @@ function proxyUrl(source) {
 }
 
 function firstMediaLine(text) {
-  return text.split(/\\r?\\n/).map(line => line.trim()).find(line => line && !line.startsWith('#')) || '';
+  return text.split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith('#')) || '';
 }
 
 async function main() {
@@ -52,23 +53,29 @@ async function main() {
 
   const sample = 'https://test-streams.mux.dev/test_001/stream.m3u8';
   const masterResponse = await get(proxyUrl(sample));
-  assert(masterResponse.ok, 'Mux master request returned HTTP ' + masterResponse.status);
+  assert(masterResponse.ok, 'Mux playlist request returned HTTP ' + masterResponse.status);
   const masterText = await masterResponse.text();
-  assert(masterText.startsWith('#EXTM3U'), 'Mux master response is not an HLS playlist');
-  console.log('PASS proxied master playlist');
+  assert(masterText.startsWith('#EXTM3U'), 'Mux response is not an HLS playlist');
+  console.log('PASS proxied HLS playlist');
 
-  const childPath = firstMediaLine(masterText);
-  assert(childPath, 'Master playlist did not contain a child playlist URI');
-  const childUrl = new URL(childPath, masterResponse.url).toString();
-  const childResponse = await get(childUrl);
-  assert(childResponse.ok, 'Child playlist returned HTTP ' + childResponse.status);
-  const childText = await childResponse.text();
-  assert(childText.startsWith('#EXTM3U'), 'Child response is not an HLS playlist');
-  console.log('PASS proxied child playlist');
+  let mediaText = masterText;
+  let mediaResponse = masterResponse;
+  if (masterText.includes('#EXT-X-STREAM-INF')) {
+    const childPath = firstMediaLine(masterText);
+    assert(childPath, 'Master playlist did not contain a child playlist URI');
+    const childUrl = new URL(childPath, masterResponse.url).toString();
+    mediaResponse = await get(childUrl);
+    assert(mediaResponse.ok, 'Child playlist returned HTTP ' + mediaResponse.status);
+    mediaText = await mediaResponse.text();
+    assert(mediaText.startsWith('#EXTM3U'), 'Child response is not an HLS playlist');
+    console.log('PASS proxied child playlist');
+  } else {
+    console.log('INFO sample is a media playlist; child-variant check skipped');
+  }
 
-  const segmentPath = firstMediaLine(childText);
-  assert(segmentPath, 'Child playlist did not contain a media segment URI');
-  const segmentUrl = new URL(segmentPath, childResponse.url).toString();
+  const segmentPath = firstMediaLine(mediaText);
+  assert(segmentPath, 'Media playlist did not contain a segment URI');
+  const segmentUrl = new URL(segmentPath, mediaResponse.url).toString();
   const segmentResponse = await get(segmentUrl, { headers: { Range: 'bytes=0-1023' } });
   assert(segmentResponse.ok || segmentResponse.status === 206, 'Segment request returned HTTP ' + segmentResponse.status);
   const segmentBytes = await segmentResponse.arrayBuffer();
