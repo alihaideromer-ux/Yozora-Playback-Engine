@@ -5,7 +5,7 @@
   "private": false,
   "type": "commonjs",
   "scripts": {
-    "test": "node tests/sdk.test.js && node tests/playlist-inspector.test.js"
+    "test": "node tests/sdk.test.js && node tests/playlist-inspector.test.js && node tests/embed-explorer.test.js"
   },
   "keywords": [
     "hls",
