@@ -5,7 +5,7 @@
   "private": false,
   "type": "commonjs",
   "scripts": {
-    "test": "node tests/sdk.test.js"
+    "test": "node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs"
   },
   "keywords": [
     "hls",
