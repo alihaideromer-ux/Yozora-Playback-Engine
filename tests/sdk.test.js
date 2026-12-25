@@ -128,6 +128,12 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(watchdogPlayer.source.provider,'WatchTwo');
   assert.ok(watchdogEvents.some(function(event){return event.type==='watchdog';}));
   assert.ok(watchdogEvents.some(function(event){return event.type==='source-failover'&&event.detail.provider==='WatchTwo';}));
+  var reloadPlayer=new context.window.YozoraHLSPlayer({video:video});
+  reloadPlayer.loadCandidates([{url:'https://reload-one.test/master.m3u8',provider:'ReloadOne'},{url:'https://reload-two.test/master.m3u8',provider:'ReloadTwo'}]);
+  reloadPlayer.reload();
+  assert.strictEqual(reloadPlayer.candidates.length,2,'reload must preserve the source candidate chain');
+  assert.strictEqual(reloadPlayer.tryNextCandidate('reload-source-failed'),true,'fallback must remain available after reload');
+  assert.strictEqual(reloadPlayer.source.provider,'ReloadTwo');
 });
 async function runOrchestratorTests(){
   var subtitleResolve,subtitleAdded=0,subtitleEvents=[];
