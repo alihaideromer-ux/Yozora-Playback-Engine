@@ -18,7 +18,7 @@ function build(options){
   if(provider==='aniembed'){
    if(route!=='ani')throw new Error('AniEmbed uses AniList IDs.');
    url='https://aniembed.se/e/'+encodeURIComponent(id)+'/'+episode+'?lang='+track;
-  }else if(provider==='anipm){
+  } else if (provider === 'anipm') {
    url='https://ani.pm/embed/'+route+'/'+encodeURIComponent(id)+'/'+episode+'/'+track;
   } else if (provider === 'anixo') {
    url='https://anixo.buzz/embed/'+route+'/'+encodeURIComponent(id)+'/'+episode+'?track='+track+'&autoSkipIntro=1&autoSkipOutro=1';
