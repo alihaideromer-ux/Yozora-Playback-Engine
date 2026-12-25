@@ -2,7 +2,7 @@ name: Playback Engine Preview
 
 on:
   push:
-    branches: ["preview-lab"]
+    branches: ["preview-lab", "engine-discovery-v2"]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,7 @@ jobs:
           cp src/yozora-playback.css _site/src/yozora-playback.css
           cp src/core/hls-engine.js _site/src/core/hls-engine.js
           cp src/yozora-playback.js _site/src/yozora-playback.js
+          cp src/yozora-stream.js _site/src/yozora-stream.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
