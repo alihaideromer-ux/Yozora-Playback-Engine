@@ -95,7 +95,7 @@ test('HLS source candidate failover advances and reports exhaustion',function(){
   assert.ok(events.some(function(event){return event.type==='failover-exhausted';}));
 });
 test('fatal HLS fragment network errors advance to the next source candidate',function(){
-  var activeHls=null,events=[];
+  var activeHls=null,events=[],timers=[];
   function FakeHls(){this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
   FakeHls.isSupported=function(){return true;};
   FakeHls.Events={MEDIA_ATTACHED:'mediaAttached',MANIFEST_LOADING:'manifestLoading',AUDIO_TRACKS_UPDATED:'audioTracksUpdated',SUBTITLE_TRACKS_UPDATED:'subtitleTracksUpdated',AUDIO_TRACK_SWITCHED:'audioTrackSwitched',SUBTITLE_TRACK_SWITCH:'subtitleTrackSwitch',SUBTITLE_TRACK_LOADED:'subtitleTrackLoaded',MANIFEST_PARSED:'manifestParsed',LEVEL_SWITCHED:'levelSwitched',ERROR:'error'};
@@ -106,7 +106,7 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   FakeHls.prototype.destroy=function(){};
   FakeHls.prototype.startLoad=function(){};
   FakeHls.prototype.recoverMediaError=function(){};
-  var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(){return 1;},clearTimeout:function(){},fetch:function(){}};
+  var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(callback){timers.push(callback);return timers.length;},clearTimeout:function(){},fetch:function(){}};
   vm.runInNewContext(engine,context);
   var video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
   var player=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
@@ -120,6 +120,14 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(player.candidates.length,1,'a direct source load must replace any previous candidate list');
   assert.strictEqual(player.candidates[0].provider,'Solo');
   assert.strictEqual(player.tryNextCandidate('solo-source-failed'),false,'a direct source load must not retry stale candidates from an earlier episode');
+  var watchdogEvents=[];
+  var watchdogPlayer=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){watchdogEvents.push({type:type,detail:detail});}});
+  watchdogPlayer.loadCandidates([{url:'https://watch-one.test/master.m3u8',provider:'WatchOne'},{url:'https://watch-two.test/master.m3u8',provider:'WatchTwo'}]);
+  timers[timers.length-1]();
+  assert.strictEqual(watchdogPlayer.candidateIndex,1,'the watchdog should advance to the next candidate when playback never becomes ready');
+  assert.strictEqual(watchdogPlayer.source.provider,'WatchTwo');
+  assert.ok(watchdogEvents.some(function(event){return event.type==='watchdog';}));
+  assert.ok(watchdogEvents.some(function(event){return event.type==='source-failover'&&event.detail.provider==='WatchTwo';}));
 });
 async function runOrchestratorTests(){
   var subtitleResolve,subtitleAdded=0,subtitleEvents=[];
