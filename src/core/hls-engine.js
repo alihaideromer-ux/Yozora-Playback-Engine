@@ -35,17 +35,17 @@ YozoraHLSPlayer.prototype.parseVttTime=function(value){
   return hours*3600+minutes*60+seconds;
 };
 YozoraHLSPlayer.prototype.parseVttCues=function(text){
-  text=String(text||'').replace(/^\\uFEFF/,'').replace(/\\r/g,'');
-  if(!/^WEBVTT(?:\\s|$)/.test(text))throw new Error('Subtitle response is not a WebVTT document.');
-  var blocks=text.split(/\\n{2,}/),cues=[];
+  text=String(text||'').replace(/^\uFEFF/,'').replace(/\r/g,'');
+  if(!/^WEBVTT(?:\s|$)/.test(text))throw new Error('Subtitle response is not a WebVTT document.');
+  var blocks=text.split(/\n{2,}/),cues=[];
   blocks.forEach(function(block){
-    var lines=block.split('\\n'),timingIndex=-1;
+    var lines=block.split('\n'),timingIndex=-1;
     for(var i=0;i<lines.length;i++){if(lines[i].indexOf('-->')!==-1){timingIndex=i;break;}}
     if(timingIndex<0)return;
-    var match=lines[timingIndex].match(/(\\d{2,}:\\d{2}:\\d{2}[.,]\\d{3}|\\d{2}:\\d{2}[.,]\\d{3})\\s+-->\\s+(\\d{2,}:\\d{2}:\\d{2}[.,]\\d{3}|\\d{2}:\\d{2}[.,]\\d{3})/);
+    var match=lines[timingIndex].match(/(\d{2,}:\d{2}:\d{2}[.,]\d{3}|\d{2}:\d{2}[.,]\d{3})\s+-->\s+(\d{2,}:\d{2}:\d{2}[.,]\d{3}|\d{2}:\d{2}[.,]\d{3})/);
     if(!match)return;
     var start=this.parseVttTime(match[1]),end=this.parseVttTime(match[2]);
-    var payload=lines.slice(timingIndex+1).join('\\n').trim();
+    var payload=lines.slice(timingIndex+1).join('\n').trim();
     if(isFinite(start)&&isFinite(end)&&end>start&&payload)cues.push({start:start,end:end,text:payload});
   },this);
   return cues;
@@ -55,7 +55,7 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source){
   var self=this,items=source&&Array.isArray(source.subtitles)?source.subtitles:[];
   items.slice(0,12).forEach(function(item,index){
     var raw=typeof item==='string'?item:item&&item.url;
-    if(!raw||!/^https?:\\/\\//i.test(raw))return;
+    if(!raw||!/^https?:\/\//i.test(raw))return;
     var entry={key:'external:'+index,index:index,name:String(item.lang||item.label||('External subtitle '+(index+1))).slice(0,60),lang:String(item.srclang||item.languageCode||'und').slice(0,20),url:raw,proxyUrl:self.resolveUrl({url:raw,proxyBase:source.proxyBase,referer:source.referer}),textTrack:null,loaded:false};
     self.externalTrackEntries.push(entry);
   });
