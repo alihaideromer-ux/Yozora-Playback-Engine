@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7 - 2026-12-25
+
+- Recover saved playback sessions through the remaining providers before repeating title discovery.
+- Report the actual provider that restored playback, distinguish alternate-provider recovery in diagnostics, and reset restore state after success.
+- Add regression coverage for saved-provider failure, provider-chain recovery, and subsequent non-restore retries.
+
 ## 0.5.6 - 2026-12-25
 
 - Add engine-owned playback session persistence with episode-scoped keys and an expiry window.
