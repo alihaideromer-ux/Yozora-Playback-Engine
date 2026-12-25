@@ -383,7 +383,14 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    return {
+      url:source.url,referer:source.referer||data.referer||referer,
+      proxyBase:self.proxyBase,provider:provider,
+      subtitles:Array.isArray(source.subtitles)?source.subtitles:[],
+      subtitleDelivery:source.subtitleDelivery||(Array.isArray(source.subtitles)&&source.subtitles.length?'external-tracks':'no-external-tracks-reported'),
+      hardsubAvailable:source.hardsubAvailable||'unknown',
+      subtitleCapabilities:data.subtitleCapabilities||null
+    };
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
