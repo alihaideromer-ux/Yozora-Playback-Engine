@@ -374,6 +374,15 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(cached.cached,true,'completed title searches should be served from cache');
   assert.strictEqual(calls.length,count,'a cache hit should not issue more provider requests');
   assert.strictEqual(cached.results[0].id,99001,'cached results should preserve canonical identity');
+
+  var conflicting=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:111,title:'Shared Display Title',provider:'Xanime'}]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:222,title:'Shared Display Title',provider:'Kitsu'}]});}};
+    return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+  }});
+  var conflicts=await conflicting.search('Shared Display Title',{waitForAll:true});
+  assert.strictEqual(conflicts.results.length,2,'identical display titles with conflicting canonical IDs must remain separate anime identities');
+  assert.deepStrictEqual(conflicts.results.map(function(item){return item.id;}).sort(),[111,222]);
 }
 
 runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
