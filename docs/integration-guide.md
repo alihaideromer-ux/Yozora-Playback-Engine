@@ -1,6 +1,6 @@
 # Integration guide
 
-The SDK is deliberately separate from catalogue search and provider extraction. Each consuming app keeps its own design, identity mapping, episode list, provider resolver, and continue-watching model.
+The playback SDK is deliberately separate from catalogue browsing and provider extraction. Consumer apps own their design, catalogue UI, episode/season presentation, and continue-watching model. The shared Stream Orchestrator owns title discovery, identity handoff, provider resolution, and provider-level fallback. The HLS Proxy Worker owns upstream extraction and media delivery.
 
 ## 1. Load the scripts
 
