@@ -76,7 +76,7 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source){
       entry.textTrack=track;entry.loaded=true;
       self.generatedTextTracks.push(track);
       if(self.pendingExternalTrackKey===entry.key)track.mode='showing';
-      self.emit('external-subtitle-loaded,{label:entry.name,url:entry.url,status:result.status,contentType:result.type,cueCount:cues.length});
+      self.emit('external-subtitle-loaded',{label:entry.name,url:entry.url,status:result.status,contentType:result.type,cueCount:cues.length});
     }).catch(function(error){
       self.emit('external-subtitle-error',{label:entry.name,url:entry.proxyUrl,message:error.message||String(error)});
     });
