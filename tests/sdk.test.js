@@ -72,8 +72,8 @@ test('external WebVTT parser extracts valid timed cues and ignores metadata bloc
   assert.throws(function(){proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'not a subtitle file');},/not a WebVTT/);
 });
 test('provider resolvers are defined once and AnimeParadise keeps its extended timeout',function(){
-  assert.strictEqual((stream.match(/StreamOrchestrator\\.prototype\\.resolveXanime=async function/g)||[]).length,1,'Xanime resolver must have one active definition');
-  assert.strictEqual((stream.match(/StreamOrchestrator\\.prototype\\.resolveAnimeParadise=async function/g)||[]).length,1,'AnimeParadise resolver must have one active definition');
+  assert.strictEqual((stream.match(/StreamOrchestrator\.prototype\.resolveXanime=async function/g)||[]).length,1,'Xanime resolver must have one active definition');
+  assert.strictEqual((stream.match(/StreamOrchestrator\.prototype\.resolveAnimeParadise=async function/g)||[]).length,1,'AnimeParadise resolver must have one active definition');
   assert.ok(stream.indexOf("'AnimeParadise provider',35000")!==-1,'AnimeParadise resolution must retain its 35-second timeout');
 });
 test('core exposes HLS capabilities required by integrations',function(){
