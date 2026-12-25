@@ -43,7 +43,10 @@ var stream = new YozoraStreamOrchestrator({
 });
 
 // Search the title index and choose the correct result. MegaPlay is first for playback.
-await stream.search("Fullmetal Alchemist");\n// Japanese and romaji title searches use the same identity-resolution flow.\nawait stream.search("鋼の錬金術師");\nawait stream.search("Hagane no Renkinjutsushi");
+await stream.search("Fullmetal Alchemist");
+// Japanese and romaji title searches use the same identity-resolution flow.
+await stream.search("鋼の錬金術師");
+await stream.search("Hagane no Renkinjutsushi");
 
 // The app lets the user choose the correct result.
 stream.select({ id: 5114, malId: 5114, title: "Fullmetal Alchemist", path: "/..." });
