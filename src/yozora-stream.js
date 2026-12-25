@@ -175,10 +175,14 @@ StreamOrchestrator.prototype.search=async function(query,options){
       var malId=Number(item.malId||item.mal_id)||0;
       var providerName=item.provider||provider.name;
       var providerId=String(item.providerId||item.kitsuId||item.provider_id||'');
+      var providerIds={};
+      if(providerId)providerIds[String(providerName).toLowerCase()]=providerId;
+      var animeParadiseId=/anime\\s*paradise/i.test(String(providerName))?providerId:'';
       var candidate={
         id:id,malId:malId,title:title,aliases:aliases.slice(),
         path:item.path||item.seriesPath||item.series_path||'',
-        provider:providerName,providerId:providerId,
+        provider:providerName,providerId:providerId,providerIds:providerIds,
+        animeParadiseId:animeParadiseId,
         providers:[providerName],score:score
       };
       var aliasKeys=aliases.map(normalize),existing=null;
@@ -199,7 +203,10 @@ StreamOrchestrator.prototype.search=async function(query,options){
       if(malId&&!existing.malId)existing.malId=malId;
       aliases.forEach(function(alias){if(existing.aliases.indexOf(alias)===-1)existing.aliases.push(alias);});
       if(existing.providers.indexOf(providerName)===-1)existing.providers.push(providerName);
+      if(!existing.providerIds)existing.providerIds={};
+      if(providerId)existing.providerIds[String(providerName).toLowerCase()]=providerId;
       if(providerId&&!existing.providerId)existing.providerId=providerId;
+      if(animeParadiseId&&!existing.animeParadiseId)existing.animeParadiseId=animeParadiseId;
       if(candidate.path&&!existing.path){existing.path=candidate.path;existing.provider=providerName;}
       if(score>existing.score){existing.score=score;if(title)existing.title=title;}
       if(candidate.path&&existing.provider!==providerName&&existing.providers.indexOf(providerName)!==-1&&!existing.path){
@@ -337,7 +344,9 @@ StreamOrchestrator.prototype.select=function(item){
     title:String(item.title),
     path:item.path||item.seriesPath||'',
     provider:item.provider||'Xanime',
-    providerId:item.providerId||''
+    providerId:item.providerId||'',
+    providerIds:item.providerIds||{},
+    animeParadiseId:item.animeParadiseId||item.providerIds&&item.providerIds.animeparadise||''
   };
   this.onSelected(this.selected);
   this.onState('Matched '+this.selected.title+'. Ready to resolve episode '+this.episode+'.','good');
@@ -474,8 +483,11 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
   this.onLog('Provider attempt 3/3 · AnimeParadise · '+(reason||'Xanime unavailable'));
-  if(this.selected.providerId)this.onLog('AnimeParadise identity fast path · reusing selected provider ID · skipping catalogue search.');
-  var q=new URLSearchParams({title:this.selected.title,providerId:this.selected.providerId||'',ep:String(this.episode),type:'sub'});
+  var animeParadiseId=this.selected.animeParadiseId||
+    (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
+    (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
+  if(animeParadiseId)this.onLog('AnimeParadise identity fast path · reusing its provider-specific ID · skipping catalogue search.');
+  var q=new URLSearchParams({title:this.selected.title,providerId:animeParadiseId||'',ep:String(this.episode),type:'sub'});
   var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
