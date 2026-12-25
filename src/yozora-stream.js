@@ -1,7 +1,24 @@
 (function(root){
 'use strict';
 function normalize(value){
-  return String(value||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  return String(value||'').toLowerCase().normalize('NFKC').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+}
+function titleVariants(item){
+  if(!item||typeof item!=='object')return [];
+  var values=[],add=function(value){
+    if(typeof value==='string'&&value.trim())values.push(value.trim());
+  };
+  ['title','english','englishTitle','english_title','romaji','romajiTitle','romaji_title','native','nativeTitle','native_title','japanese','japaneseTitle','japanese_title','canonicalTitle','alternativeTitle'].forEach(function(key){
+    var value=item[key];
+    if(typeof value==='string')add(value);
+    else if(value&&typeof value==='object')Object.keys(value).forEach(function(n){add(value[n]);});
+  });
+  ['aliases','titles','synonyms'].forEach(function(key){
+    var list=item[key];
+    if(Array.isArray(list))list.forEach(add);
+    else if(list&&typeof list==='object')Object.keys(list).forEach(function(n){add(list[n]);});
+  });
+  return values.filter(function(value,index){return values.indexOf(value)===index;});
 }
 function isUsableTitle(value){
   var title=normalize(value);
@@ -69,68 +86,114 @@ StreamOrchestrator.prototype.search=async function(query,options){
     {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search'},
     {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search'}
   ];
-  this.onState('Searching Xanime, AnimeParadise, Kitsu and AniList in parallel…','');
+  this.onState('Resolving English, romaji and Japanese title variants across Xanime, AnimeParadise, Kitsu and AniList…','');
   this.onLog('Title search · '+value+' · 4 discovery sources');
   var outcomes=await Promise.all(providers.map(async function(provider){
     try{
       var data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout||15000);
-      return {provider:provider,data:data};
-    }catch(error){return {provider:provider,error:error};}
+      return {provider:provider,data:data,query:value};
+    }catch(error){return {provider:provider,error:error,query:value};}
   }));
   if(!this.current(seq))return {stale:true,results:[]};
+
+  // Identity sources expose alternate names. Use those names to query the
+  // streaming catalogues, so a Japanese query can still find an English-only index.
+  var variants=[value],variantSeen={};
+  variantSeen[normalize(value)]=true;
+  outcomes.forEach(function(outcome){
+    if(outcome.error||!outcome.data||!Array.isArray(outcome.data.results))return;
+    if(outcome.provider.name!=='Kitsu'&&outcome.provider.name!=='AniList')return;
+    outcome.data.results.forEach(function(item){
+      titleVariants(item).forEach(function(alias){
+        var key=normalize(alias);
+        if(key&&!variantSeen[key]&&variants.length<5){variantSeen[key]=true;variants.push(alias);}
+      });
+    });
+  });
+  var aliasQueries=variants.slice(1);
+  if(aliasQueries.length){
+    this.onLog('Title identity expanded · '+aliasQueries.length+' alternate title variant(s) found.');
+    var catalogueProviders=providers.slice(0,2);
+    var expanded=await Promise.all(aliasQueries.reduce(function(tasks,alias){
+      catalogueProviders.forEach(function(provider){
+        tasks.push((async function(){
+          try{
+            var data=await self.requestJson(provider.path+encodeURIComponent(alias),provider.label+' alias search',provider.timeout||15000);
+            return {provider:provider,data:data,query:alias};
+          }catch(error){return {provider:provider,error:error,query:alias};}
+        })());
+      });
+      return tasks;
+    },[]));
+    outcomes=outcomes.concat(expanded);
+  }
+  if(!this.current(seq))return {stale:true,results:[]};
+
   var failures=[],unique=[],seen={};
   outcomes.forEach(function(outcome){
     var provider=outcome.provider;
     if(outcome.error){
-      failures.push(provider.name+': '+outcome.error.message);
+      failures.push(provider.name+' ('+outcome.query+'): '+outcome.error.message);
       self.onLog(provider.name+' title search unavailable · '+outcome.error.message);
       return;
     }
     var items=Array.isArray(outcome.data.results)?outcome.data.results:[];
-    items.filter(function(item){return item&&isUsableTitle(item.title);}).forEach(function(item){
-      var title=String(item.title),normalized=normalize(title),wanted=normalize(value);
+    items.filter(function(item){return item&&titleVariants(item).some(isUsableTitle);}).forEach(function(item){
+      var aliases=titleVariants(item);
+      var title=typeof item.title==='string'?item.title:(aliases[0]||'');
+      var wanted=normalize(value),score=Number(item.score)||0;
+      aliases.forEach(function(alias){
+        var normalized=normalize(alias);
+        if(normalized===wanted)score=Math.max(score,100);
+        else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
+      });
       var id=Number(item.id||item.anilistId)||0;
-      var score=Number(item.score)||0;
-      if(normalized===wanted)score=Math.max(score,100);
-      else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
       var candidate={
         id:id,
         malId:Number(item.malId||item.mal_id)||0,
         title:title,
+        aliases:aliases,
         path:item.path||item.seriesPath||'',
         provider:item.provider||provider.name,
         providerId:item.providerId||item.kitsuId||'',
         score:score
       };
-      var key=id?'id:'+id:'title:'+normalized;
+      var key=id?'id:'+id:'provider:'+candidate.provider+':'+(candidate.providerId||normalize(title));
       if(!seen[key]){
         seen[key]=candidate;
         unique.push(candidate);
-      }else if(candidate.score>seen[key].score){
-        Object.keys(candidate).forEach(function(name){seen[key][name]=candidate[name];});
+      }else{
+        var existing=seen[key];
+        candidate.aliases.forEach(function(alias){if(existing.aliases.indexOf(alias)===-1)existing.aliases.push(alias);});
+        if(candidate.score>existing.score){
+          var mergedAliases=existing.aliases.slice();
+          Object.keys(candidate).forEach(function(name){existing[name]=candidate[name];});
+          existing.aliases=mergedAliases;
+        }
       }
     });
-    self.onLog(provider.name+' title search · '+items.length+' raw match(es).');
+    self.onLog(provider.name+' title search · '+items.length+' raw match(es)'+(outcome.query!==value?' · alias: '+outcome.query:'')+'.');
   });
   if(!this.current(seq))return {stale:true,results:[]};
   if(unique.length){
     unique.sort(function(a,b){return b.score-a.score;});
     this.onResults(unique,value);
     var top=unique[0],second=unique[1];
-    this.onState(unique.length+' title match(es) found across '+outcomes.filter(function(x){return !x.error&&Array.isArray(x.data.results)&&x.data.results.length;}).map(function(x){return x.provider.name;}).join(', ')+'. Choose the correct series.','good');
-    this.onLog('Title discovery complete · '+unique.length+' unique match(es).');
+    var usedProviders=outcomes.filter(function(x){return !x.error&&Array.isArray(x.data.results)&&x.data.results.length;}).map(function(x){return x.provider.name;}).filter(function(name,index,all){return all.indexOf(name)===index;});
+    this.onState(unique.length+' title match(es) found across '+usedProviders.join(', ')+'. Choose the correct series.','good');
+    this.onLog('Title discovery complete · '+unique.length+' unique match(es) · '+variants.length+' title variant(s) checked.');
     if(options.autoSelect&&top.score>=90&&(!second||top.score-second.score>=12)){
       this.select(top);
       this.onLog('High-confidence title match auto-selected · '+top.title+' · score '+top.score+'.');
-      return {results:unique,selected:top,provider:top.provider,autoSelected:true};
+      return {results:unique,selected:top,provider:top.provider,autoSelected:true,variants:variants};
     }
-    return {results:unique,query:value,provider:unique[0].provider,failures:failures};
+    return {results:unique,query:value,provider:unique[0].provider,failures:failures,variants:variants};
   }
   var detail=failures.length?' Some searches were unavailable: '+failures.join(' · '):'';
   this.onState('No title matches found across Xanime, AnimeParadise, Kitsu and AniList.'+detail,'bad');
   this.onLog('Title discovery exhausted all configured providers.');
   this.onResults([],value);
-  return {results:[],query:value,failures:failures};
+  return {results:[],query:value,failures:failures,variants:variants};
 };
 StreamOrchestrator.prototype.select=function(item){
   if(!item||!item.title||!isUsableTitle(item.title)){
