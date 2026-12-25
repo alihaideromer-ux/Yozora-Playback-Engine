@@ -63,7 +63,7 @@ function contextlessEnginePrototype(){
 }
 test('external WebVTT parser extracts valid timed cues and ignores metadata blocks',function(){
   var proto=contextlessEnginePrototype();
-  var cues=proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'WEBVTT\\n\\nNOTE sample\\nignored\\n\\n00:00:01.000 --> 00:00:03.500\\nHello world\\n\\n00:01.02 --> 00:02.04\\nSecond cue');
+  var cues=proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'WEBVTT\n\nNOTE sample\nignored\n\n00:00:01.000 --> 00:00:03.500\nHello world\n\n00:01.02 --> 00:02.04\nSecond cue');
   assert.strictEqual(cues.length,2);
   assert.strictEqual(cues[0].start,1);
   assert.strictEqual(cues[0].end,3.5);
