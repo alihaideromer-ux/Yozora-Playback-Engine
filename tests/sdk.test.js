@@ -13,10 +13,10 @@ test('engine, SDK and stream orchestrator parse as classic browser scripts',func
   new vm.Script(stream,{filename:'yozora-stream.js'});
 });
 test('standalone discovery-to-stream preview inline script parses',function(){
-  var scripts=preview.match(/<script>([\\s\\S]*?)<\\/script>/g)||[];
+  var scripts=preview.match(/<script>([\s\S]*?)<\/script>/g)||[];
   assert.ok(scripts.length,'preview harness should include an inline application script');
   scripts.forEach(function(block,index){
-    var code=block.replace(/^<script>/,'').replace(/<\\/script>$/,'');
+    var code=block.replace(/^<script>/,'').replace(/<\/script>$/,'');
     new vm.Script(code,{filename:'preview-inline-'+index+'.js'});
   });
 });
