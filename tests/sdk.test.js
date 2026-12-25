@@ -20,7 +20,7 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   assert.strictEqual(typeof Player,'function');
   assert.strictEqual(typeof Stream,'function');
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
-  ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
+  ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
@@ -171,6 +171,34 @@ async function runOrchestratorTests(){
   var second=await priority.resolveNextProvider('MegaPlay playback failed');
   assert.strictEqual(second.provider,'Xanime','Xanime must be the second provider after a playback-level failure');
   assert.deepStrictEqual(priorityPublished,['MegaPlay','Xanime']);
+  var sessionData={};
+  var fakeStorage={getItem:function(key){return Object.prototype.hasOwnProperty.call(sessionData,key)?sessionData[key]:null;},setItem:function(key,value){sessionData[key]=value;},removeItem:function(key){delete sessionData[key];}};
+  var firstSession=new Stream({workerBase:'https://worker.test',episode:4,mode:'sub',sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/session.m3u8'}]});}};
+    throw new Error('Unexpected initial session request '+url);
+  }});
+  firstSession.select({id:901,malId:902,title:'Session Restore Series',path:'/session-series'});
+  await firstSession.resolve();
+  assert.ok(sessionData['session-test'],'successful playback must persist a session');
+  var saved=JSON.parse(sessionData['session-test']);
+  assert.strictEqual(saved.provider,'MegaPlay');
+  assert.strictEqual(saved.episode,4);
+  assert.ok(!JSON.stringify(saved).includes('session.m3u8'),'session storage must never retain expiring stream URLs');
+  var restoreCalls=[],restorePublished=[];
+  var restoredStream=new Stream({workerBase:'https://worker.test',episode:4,sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
+    restoreCalls.push(url);
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/fresh-session.m3u8'}]});}};
+    throw new Error('Unexpected restore request '+url);
+  },onSources:function(sources,detail){restorePublished.push(detail.provider);}});
+  var restored=await restoredStream.restoreSession();
+  assert.strictEqual(restored.restored,true,'valid saved sessions should restore');
+  assert.strictEqual(restored.provider,'MegaPlay');
+  assert.strictEqual(restoreCalls.length,1,'restore should request only the previously successful provider, without title discovery');
+  assert.ok(restoreCalls[0].indexOf('/provider/megaplay?')!==-1);
+  assert.deepStrictEqual(restorePublished,['MegaPlay']);
+  var wrongEpisode=new Stream({workerBase:'https://worker.test',episode:5,sessionKey:'session-test',storage:fakeStorage,fetch:async function(){throw new Error('wrong-episode session must not resolve');}});
+  var skipped=await wrongEpisode.restoreSession();
+  assert.strictEqual(skipped.restored,false,'a session from another episode must not be reused');
   var missing=new Stream({workerBase:'https://worker.test',fetch:async function(){throw new Error('should not be called');}});
   var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
   assert.ok(rejected,'provider resolution requires an explicit selected title');
