@@ -256,9 +256,9 @@ YozoraHLSPlayer.prototype.setSubtitleTrack=function(value){
 };
 YozoraHLSPlayer.prototype.recover=function(){
   if(this.instance){this.instance.stopLoad();this.instance.startLoad();this.instance.recoverMediaError();this.emit('manual-recovery',{});}
-  else if(this.source)this.load(this.source,{startTime:this.video.currentTime||0});
+  else if(this.source)this.load(this.source,{startTime:this.video.currentTime||0},true);
 };
-YozoraHLSPlayer.prototype.reload=function(){if(this.source)this.load(this.source,{startTime:this.video.currentTime||0});};
+YozoraHLSPlayer.prototype.reload=function(){if(this.source)this.load(this.source,{startTime:this.video.currentTime||0},true);};
 YozoraHLSPlayer.prototype.destroyAll=function(){this.sequence++;this.destroy();};
 window.YozoraHLSPlayer=YozoraHLSPlayer;
 })();
