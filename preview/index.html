@@ -82,7 +82,8 @@ function mount(){
  });
  playback.mount();log("Player mounted");
 }
-$("testPlaylist").onchange=function(){var url=this.value;if(!url)return;$("mediaUrl").value=url;$("provider").value="Mux test stream";log("Test playlist selected",url)};\n$("mount").onclick=mount;
+$("testPlaylist").onchange=function(){var url=this.value;if(!url)return;$("mediaUrl").value=url;$("provider").value="Mux test stream";log("Test playlist selected",url);$("load").click()};
+$("mount").onclick=mount;
 $("load").onclick=function(){
  if(!playback)mount();
  if(!playback)return;
