@@ -141,10 +141,15 @@ StreamOrchestrator.prototype.search=async function(query,options){
       var exactCatalogueMatch=top.score>=100&&(
         top.providers.indexOf('Xanime')!==-1||top.providers.indexOf('AnimeParadise')!==-1
       );
+      // Kitsu is an identity source, but its Worker response already carries
+      // canonical AniList/MAL IDs. An exact Kitsu title identity can therefore
+      // start MegaPlay directly; waiting for a streaming catalogue alias adds
+      // latency without improving the ID used by the primary resolver.
+      var exactKitsuIdentity=top.score>=100&&top.id>0&&top.providers.indexOf('Kitsu')!==-1;
       var unambiguous=!second||top.score-second.score>=12;
-      if(exactCatalogueMatch&&unambiguous){
+      if((exactCatalogueMatch||exactKitsuIdentity)&&unambiguous){
         confidentResolved=true;
-        firstConfidentResolve({fastAuto:true,candidate:top,results:cloneResults(),query:value,failures:failures.slice(),variants:variants.slice()});
+        firstConfidentResolve({fastAuto:true,candidate:top,results:cloneResults(),query:value,failures:failures.slice(),variants:variants.slice(),matchSource:exactKitsuIdentity?'Kitsu identity':'streaming catalogue'});
       }
     }
   }
@@ -304,7 +309,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     var automatic=await Promise.race([firstConfident,allPromise]);
     if(automatic&&automatic.fastAuto&&this.current(seq)){
       this.select(automatic.candidate);
-      this.onLog('High-confidence title identity selected · '+this.selected.title+' · score '+automatic.candidate.score+' · fast catalogue match.');
+      this.onLog('High-confidence title identity selected · '+this.selected.title+' · score '+automatic.candidate.score+' · fast '+(automatic.matchSource||'match')+'.');
       this.onLog('Fast-path auto-selection · starting playback while remaining discovery requests are discarded.');
       return {results:automatic.results,query:value,provider:automatic.candidate.provider,failures:automatic.failures,variants:automatic.variants,selected:this.selected,autoSelected:true,partial:true,pending:false};
     }
