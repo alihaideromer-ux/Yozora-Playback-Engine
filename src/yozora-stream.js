@@ -462,6 +462,7 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
   }
   this.onState('Checking Xanime…','');
   this.onLog('Provider attempt 2/3 · Xanime · '+(reason||'MegaPlay unavailable'));
+  if(item.path)this.onLog('Xanime identity fast path · reusing selected provider series path · skipping catalogue search.');
   var q=new URLSearchParams({anilistId:String(item.id),malId:String(item.malId||''),title:item.title,
     ep:String(this.episode),type:this.mode,seriesPath:item.path||''});
   var data=await this.requestJson('/provider/xanime?'+q.toString(),'Xanime provider');
@@ -473,7 +474,8 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
   this.onLog('Provider attempt 3/3 · AnimeParadise · '+(reason||'Xanime unavailable'));
-  var q=new URLSearchParams({title:this.selected.title,ep:String(this.episode),type:'sub'});
+  if(this.selected.providerId)this.onLog('AnimeParadise identity fast path · reusing selected provider ID · skipping catalogue search.');
+  var q=new URLSearchParams({title:this.selected.title,providerId:this.selected.providerId||'',ep:String(this.episode),type:'sub'});
   var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
