@@ -196,6 +196,26 @@ async function runOrchestratorTests(){
   assert.strictEqual(restoreCalls.length,1,'restore should request only the previously successful provider, without title discovery');
   assert.ok(restoreCalls[0].indexOf('/provider/megaplay?')!==-1);
   assert.deepStrictEqual(restorePublished,['MegaPlay']);
+  var recoveryCalls=[],recoveryLogs=[],recoveryPublished=[];
+  var recoveringStream=new Stream({workerBase:'https://worker.test',episode:4,sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
+    recoveryCalls.push(url);
+    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:false,status:503,text:async function(){return JSON.stringify({error:'MegaPlay temporarily unavailable'});}};
+    if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/recovered-session.m3u8'}]});}};
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)throw new Error('title discovery must not run before remaining saved-identity providers are attempted');
+    throw new Error('Unexpected recovery request '+url);
+  },onLog:function(message){recoveryLogs.push(message);},onSources:function(sources,detail){recoveryPublished.push({provider:detail.provider,restored:detail.restored});}});
+  var recovered=await recoveringStream.restoreSession();
+  assert.strictEqual(recovered.restored,true,'a saved session should recover when its original provider fails but a later provider works');
+  assert.strictEqual(recovered.recovered,true,'alternate-provider recovery should be identified separately');
+  assert.strictEqual(recovered.savedProvider,'MegaPlay');
+  assert.strictEqual(recovered.provider,'Xanime','the actual successful alternate provider must be returned');
+  assert.deepStrictEqual(recoveryCalls.map(function(url){return url.split('/provider/')[1].split('?')[0];}),['megaplay','xanime'],'remaining providers must be attempted before any fresh title discovery');
+  assert.ok(recoveryLogs.some(function(message){return message.indexOf('Saved provider route unavailable · MegaPlay')===0;}),'the saved route failure should be explicit in diagnostics');
+  assert.ok(recoveryLogs.some(function(message){return message.indexOf('Session recovery · trying next provider · Xanime')===0;}),'the next provider attempt should be explicit in diagnostics');
+  assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true}]);
+  var nextAfterRestore=await recoveringStream.resolveNextProvider('post-restore manual retry');
+  assert.strictEqual(nextAfterRestore.provider,'AnimeParadise','provider cursor should continue after the recovered provider');
+  assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true},{provider:'AnimeParadise',restored:false}],'normal retries must not be mislabeled as session restoration');
   var wrongEpisode=new Stream({workerBase:'https://worker.test',episode:5,sessionKey:'session-test',storage:fakeStorage,fetch:async function(){throw new Error('wrong-episode session must not resolve');}});
   var skipped=await wrongEpisode.restoreSession();
   assert.strictEqual(skipped.restored,false,'a session from another episode must not be reused');
