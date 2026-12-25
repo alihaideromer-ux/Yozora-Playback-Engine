@@ -113,9 +113,10 @@ StreamOrchestrator.prototype.search=async function(query,options){
   ];
   var unique=[],seen=Object.create(null),failures=[],variants=[value],variantSeen=Object.create(null);
   variantSeen[normalizedQuery]=true;
-  var firstUsefulResolve;
+  var firstUsefulResolve,firstConfidentResolve;
   var firstUseful=new Promise(function(resolve){firstUsefulResolve=resolve;});
-  var earlyResolved=false,providerHits=[];
+  var firstConfident=new Promise(function(resolve){firstConfidentResolve=resolve;});
+  var earlyResolved=false,confidentResolved=false;
   this.onState('Fast discovery · checking title indexes and identity sources concurrently…','');
   this.onLog('Title discovery · '+value+' · parallel lookup across 4 sources.');
 
@@ -130,6 +131,21 @@ StreamOrchestrator.prototype.search=async function(query,options){
     if(unique.length&&!earlyResolved){
       earlyResolved=true;
       firstUsefulResolve({early:true,results:cloneResults(),query:value,failures:failures.slice(),variants:variants.slice()});
+    }
+    // For automatic playback, an exact match from a streaming catalogue is
+    // sufficient to start the primary provider while slower identity sources
+    // finish in the background. Weak/identity-only matches still wait for the
+    // complete merge so alternate-title ambiguity is preserved.
+    if(options.autoSelect&&!confidentResolved&&unique.length){
+      var top=unique[0],second=unique[1];
+      var exactCatalogueMatch=top.score>=100&&(
+        top.providers.indexOf('Xanime')!==-1||top.providers.indexOf('AnimeParadise')!==-1
+      );
+      var unambiguous=!second||top.score-second.score>=12;
+      if(exactCatalogueMatch&&unambiguous){
+        confidentResolved=true;
+        firstConfidentResolve({fastAuto:true,candidate:top,results:cloneResults(),query:value,failures:failures.slice(),variants:variants.slice()});
+      }
     }
   }
   function mergeOutcome(outcome){
@@ -203,6 +219,9 @@ StreamOrchestrator.prototype.search=async function(query,options){
   });
 
   var allPromise=Promise.all(initialTasks).then(async function(outcomes){
+    // A high-confidence catalogue match may already have started playback.
+    // Do not spend another round-trip expanding aliases after that selection.
+    if(!self.current(seq))return {cancelled:true,results:cloneResults(),query:value};
     // Identity sources provide English, romaji and native aliases. Only expand
     // catalogue searches when the first pass is weak or empty, keeping the
     // common path to four requests instead of multiplying every search.
@@ -239,6 +258,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
         await Promise.all(aliasTasks);
       }
     }
+    if(!self.current(seq))return {cancelled:true,results:cloneResults(),query:value};
     unique.sort(function(a,b){return b.score-a.score;});
     var finalResults=cloneResults();
     var ttl=finalResults.length?self.discoveryCacheTtlMs:Math.min(60000,self.discoveryCacheTtlMs);
@@ -279,7 +299,17 @@ StreamOrchestrator.prototype.search=async function(query,options){
   // alias lookups continue in the background and refresh onResults as they land.
   // Callers that need a definitive result (session restoration/auto-selection)
   // can request waitForAll.
-  if(options.waitForAll||options.autoSelect)return await allPromise;
+  if(options.waitForAll)return await allPromise;
+  if(options.autoSelect){
+    var automatic=await Promise.race([firstConfident,allPromise]);
+    if(automatic&&automatic.fastAuto&&this.current(seq)){
+      this.select(automatic.candidate);
+      this.onLog('High-confidence title identity selected · '+this.selected.title+' · score '+automatic.candidate.score+' · fast catalogue match.');
+      this.onLog('Fast-path auto-selection · starting playback while remaining discovery requests are discarded.');
+      return {results:automatic.results,query:value,provider:automatic.candidate.provider,failures:automatic.failures,variants:automatic.variants,selected:this.selected,autoSelected:true,partial:true,pending:false};
+    }
+    return automatic;
+  }
   var first=await Promise.race([firstUseful,allPromise]);
   if(first&&first.early){
     if(this.current(seq)){
