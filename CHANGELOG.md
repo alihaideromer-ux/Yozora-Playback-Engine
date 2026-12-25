@@ -3,7 +3,7 @@
 ## 0.6.0 - Unreleased
 
 - Remove duplicate provider resolver definitions and restore AnimeParadise's 35-second resolution timeout.
-- Advance to the next source and notify provider-level fallback after fatal HLS media-network failures or playback watchdog timeouts.
+- Advance to the next source and notify provider-level fallback after fatal HLS media-network failures or playback watchdog timeouts; reset candidate state on direct single-source loads to prevent stale retries.
 - Ignore external subtitle fetch completions and errors from superseded playback sessions.
 - Add regression coverage for unique resolver definitions and source-candidate failover exhaustion.
 - Align integration documentation around the shared Stream Orchestrator and Playback SDK ownership boundaries.
