@@ -9,7 +9,7 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';
+  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.state=function(value,kind){this.onState(value,kind||'');};
@@ -157,6 +157,26 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     hls.on(Hls.Events.ERROR,function(event,data){
       if(seq!==self.sequence)return;
       var frag=data.frag||null;self.emit('hls-error',{type:data.type,details:data.details,fatal:!!data.fatal,response:data.response||null,url:data.url||null,frag:frag?{url:frag.url||null,sn:frag.sn==null?null:frag.sn,level:frag.level==null?null:frag.level,type:frag.type||null,start:frag.start==null?null:frag.start,duration:frag.duration==null?null:frag.duration}:null,reason:data.reason||null});
+      var response=data.response||{},httpCode=Number(response.code)||Number(response.status)||0;
+      var deniedFragment=data.type===Hls.ErrorTypes.NETWORK_ERROR&&
+        /fragLoadError/.test(data.details||'')&&(httpCode===400||httpCode===403);
+      if(deniedFragment){
+        if(self.mediaFailureHandledSeq===seq)return;
+        self.mediaFailureHandledSeq=seq;
+        var deniedUrl=data.url||response.url||(frag&&frag.url)||'';
+        var deniedHost='';
+        try{deniedHost=new URL(deniedUrl||url).host;}catch(e){}
+        var deniedMessage='Media fragment denied · HTTP '+httpCode+(deniedHost?' · '+deniedHost:'');
+        self.emit('media-request-failed',{details:data.details,status:httpCode,url:deniedUrl||url,
+          fragment:frag?{url:frag.url||null,type:frag.type||null,sn:frag.sn==null?null:frag.sn}:null,
+          accessDenied:true});
+        self.state(deniedMessage,'bad');
+        if(!self.tryNextCandidate('fragment-http-'+httpCode)){
+          self.emit('media-access-denied',{status:httpCode,url:deniedUrl||url,details:data.details,
+            fragment:frag?{url:frag.url||null,type:frag.type||null,sn:frag.sn==null?null:frag.sn}:null});
+        }
+        return;
+      }
       if(!data.fatal)return;
       self.state('Recovering from '+(data.details||data.type),'bad');
       if(data.type===Hls.ErrorTypes.NETWORK_ERROR){
