@@ -382,7 +382,7 @@ async function runProgressiveDiscoveryTests(){
   }});
   var conflicts=await conflicting.search('Shared Display Title',{waitForAll:true});
   assert.strictEqual(conflicts.results.length,2,'identical display titles with conflicting canonical IDs must remain separate anime identities');
-  assert.deepStrictEqual(conflicts.results.map(function(item){return item.id;}).sort(),[111,222]);
+  assert.strictEqual(conflicts.results.map(function(item){return item.id;}).sort().join(','),'111,222');
 }
 
 runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
