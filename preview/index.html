@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yozora HLS Lab · Streaming Engineering Workspace</title>
-<link rel="stylesheet" href="./src/yozora-playback.css">
+<link rel="stylesheet" href="../src/yozora-playback.css">
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
-<script src="./src/core/hls-engine.js"></script>
-<script src="./src/yozora-playback.js"></script>
-<script src="./src/yozora-stream.js"></script>
+<script src="../src/core/hls-engine.js"></script>
+<script src="../src/yozora-playback.js"></script>
+<script src="../src/yozora-stream.js"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
 <style>
@@ -52,7 +52,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
 </header>
 <section class="intro"><div><div class="eyebrow">Development workspace</div><h2>HLS Lab</h2><p>A modular workspace for playback testing, provider orchestration, and stream diagnostics.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
-<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <section class="workspace-overview" id="workspace-overview" aria-labelledby="workspace-tools-title">
  <div class="workspace-overview-head"><div><h3 id="workspace-tools-title">Engineering tools</h3><p>One workspace for stream testing, provider resolution, and source investigation.</p></div><span class="panel-hint">MODULE STATUS</span></div>
  <div class="tool-grid">
@@ -62,6 +62,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <a class="tool-card" href="#playlist-inspector-panel"><div class="tool-card-top"><strong>Playlist Inspector</strong><span class="tool-state">AVAILABLE</span></div><p>Inspect master and media playlists, variants, segments, tracks, and manifest details.</p></a>
   <a class="tool-card" href="#embed-explorer-panel"><div class="tool-card-top"><strong>Embed Explorer</strong><span class="tool-state">AVAILABLE</span></div><p>Build and test the six historical AniVerse provider embed routes, plus its separate episode-ID source.</p></a>
   <a class="tool-card" href="./source-registry.html"><div class="tool-card-top"><strong>Source Registry</strong><span class="tool-state">AVAILABLE</span></div><p>Store reusable HLS URL patterns, fill episode and slug variables, inspect manifests, and test playback.</p></a>
+  <a class="tool-card" href="./proxy-compatibility.html"><div class="tool-card-top"><strong>Proxy Compatibility</strong><span class="tool-state">NEW</span></div><p>Compare direct and Worker delivery, inspect child variants, request media segments, and validate playback.</p></a>
  </div>
 </section>
 <div class="layout">
