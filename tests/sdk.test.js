@@ -116,6 +116,10 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(player.source.provider,'Two','the next source should become active');
   assert.ok(events.some(function(event){return event.type==='media-request-failed'&&event.detail.status===403;}));
   assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
+  player.load({url:'https://solo.test/master.m3u8',provider:'Solo'});
+  assert.strictEqual(player.candidates.length,1,'a direct source load must replace any previous candidate list');
+  assert.strictEqual(player.candidates[0].provider,'Solo');
+  assert.strictEqual(player.tryNextCandidate('solo-source-failed'),false,'a direct source load must not retry stale candidates from an earlier episode');
 });
 async function runOrchestratorTests(){
   var calls=[],states=[],published=[];
