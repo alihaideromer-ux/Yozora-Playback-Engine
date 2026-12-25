@@ -13,7 +13,7 @@ var movie=explorer.build({provider:'framextv',id:'21',mediaType:'movie',track:'d
 assert.strictEqual(movie.url,'https://framextv.xyz/embed/anime?id=21&type=movie&sub_type=dub');
 assert.strictEqual(build('anipm',{route:'mal',track:'dub'}),'https://ani.pm/embed/mal/21/2/dub');
 assert.strictEqual(explorer.build({provider:'supaplay',id:'episode_abc',track:'dub'}).url,'https://supaplay.fun/stream/s-2/episode_abc/dub');
-assert.throws(function(){explorer.build({provider:'supaplay',id:'21'});},/episode embed ID/);
+assert.throws(function(){explorer.build({provider:'supaplay',id:'bad id'});},/episode embed ID/);
 assert.throws(function(){explorer.build({provider:'aniembed',id:'21',route:'mal'});},/AniList IDs/);
 assert.throws(function(){explorer.build({provider:'framextv',id:'21',route:'mal'});},/AniList IDs/);
 assert.throws(function(){explorer.build({provider:'not-a-provider',id:'21'});},/Unknown AniVerse provider/);
