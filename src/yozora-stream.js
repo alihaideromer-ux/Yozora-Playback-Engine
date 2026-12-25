@@ -202,7 +202,6 @@ StreamOrchestrator.prototype.search=async function(query,options){
   });
 
   var allPromise=Promise.all(initialTasks).then(async function(outcomes){
-    if(!self.current(seq))return {stale:true,results:cloneResults()};
     // Identity sources provide English, romaji and native aliases. Only expand
     // catalogue searches when the first pass is weak or empty, keeping the
     // common path to four requests instead of multiplying every search.
