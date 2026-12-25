@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 - Unreleased
+
+- Return the first useful title-discovery result without waiting for the slowest provider; continue remaining searches in the background and progressively refresh results.
+- Add a bounded in-memory discovery cache, shorter title-search budgets for fast indexes, and conditional alias expansion when initial catalogue matches are weak or empty.
+- Preserve canonical AniList/MAL identity, alternate title aliases, and provider-specific paths while merging discovery results.
+- Add regression coverage for early discovery return, background result enrichment, and cache hits.
+
 ## 0.6.0 - Unreleased
 
 - Make title normalization Unicode-aware so Japanese native titles remain searchable.
