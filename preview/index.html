@@ -11,71 +11,74 @@
 <script src="./src/yozora-playback.js"></script>
 <script src="./src/yozora-stream.js"></script>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0c0d10;color:#e9e9ec}
-*{box-sizing:border-box}body{margin:0;padding:24px;max-width:1440px;margin-inline:auto}
-header{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:22px}
-h1{font-size:clamp(24px,4vw,34px);margin:0}h2{font-size:15px;margin:0 0 12px}
-p{color:#a7a8b0;line-height:1.5}.tag{border:1px solid #41434c;border-radius:999px;padding:7px 12px;color:#c7c8ce;font-size:12px}
-.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:16px}
-.panel{background:#15171c;border:1px solid #292c34;border-radius:14px;padding:17px;min-width:0;margin-bottom:16px}
-#player{width:100%;aspect-ratio:16/9;background:#050505;border-radius:10px;overflow:hidden}
-.field{display:grid;gap:7px;margin:12px 0}label{font-size:12px;color:#b9bbc4}
-input,select{width:100%;background:#0d0f13;border:1px solid #353944;border-radius:8px;padding:10px;color:#eee;font:inherit;min-width:0}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button{background:#252932;color:#eee;border:1px solid #424754;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}
-button.primary{background:#e8e8eb;color:#111;border-color:#e8e8eb}button:disabled{opacity:.4;cursor:not-allowed}
-.small{font-size:12px;color:#8f929c}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#results{display:grid;gap:7px;max-height:270px;overflow:auto}
-.result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:#101217;padding:11px;border-radius:9px}
-.result.selected{border-color:#e8e8eb}.result-title{font-size:13px;color:#eee}.result-meta{font-size:11px;color:#9296a2;margin-top:4px}
-#status{font-size:12px;color:#c5c8d1;padding:10px;background:#101217;border-radius:8px;min-height:38px}
-#log{height:270px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:11px/1.55 ui-monospace,monospace;color:#c9d0d9}
-hr{border:0;border-top:1px solid #30333b;margin:17px 0}
-@media(max-width:900px){body{padding:14px}.layout{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 48% -20%,#20232b 0,transparent 48%),var(--bg);color:#eceef2}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}
+.app-shell{width:min(1540px,100%);margin:0 auto;padding:26px clamp(14px,3vw,42px) 42px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 0 22px;border-bottom:1px solid #22252c}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border:1px solid #4a4e58;border-radius:12px;background:linear-gradient(145deg,#252932,#101216);font-size:17px;font-weight:800;letter-spacing:-2px}.brand-copy{min-width:0}.eyebrow{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:#858b98;font-weight:700}.brand h1{font-size:17px;letter-spacing:-.035em;margin:3px 0 0;font-weight:650}.top-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #30343e;border-radius:999px;background:#111318;color:#bfc4cd;font-size:11px;white-space:nowrap}.dot{width:6px;height:6px;border-radius:50%;background:#aeb4bf;box-shadow:0 0 0 3px #aeb4bf20}
+.intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:25px 0 20px}.intro h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.045em;margin:0;font-weight:650}.intro p{margin:7px 0 0;color:var(--muted);font-size:13px;line-height:1.55}.intro-note{font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#858b98;text-align:right}
+.workspace-nav{display:flex;gap:5px;border-bottom:1px solid #242730;margin-bottom:18px;overflow-x:auto}.workspace-nav a{padding:11px 13px;color:#8e94a0;text-decoration:none;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}.workspace-nav a:first-child{color:#f0f1f4;border-color:#d9dce2}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,.92fr);gap:16px;align-items:start}.main-column,.side-column{display:grid;gap:16px;min-width:0}.panel{background:linear-gradient(180deg,#15181e,#111318);border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0;box-shadow:0 12px 35px #00000014}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.panel-title{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650;letter-spacing:-.01em}.panel-index{font:10px ui-monospace,monospace;color:#747b88;border:1px solid #30343d;border-radius:6px;padding:4px 6px}.panel-hint{font-size:10px;color:#818895}
+#player{width:100%;aspect-ratio:16/9;background:#030405;border:1px solid #242831;border-radius:11px;overflow:hidden}.player-stage{position:relative}.stage-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;color:#838a97;font-size:10px}.stage-caption strong{font-weight:550;color:#c1c6cf}
+.field{display:grid;gap:7px;margin:13px 0}label{font-size:11px;color:#aeb4bf;font-weight:550}input,select{width:100%;background:#0c0e12;border:1px solid #303540;border-radius:8px;padding:10px 11px;color:#edf0f4;font-size:12px;min-width:0;min-height:38px}input::placeholder{color:#626977}input:hover,select:hover{border-color:#464c58}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}button{background:#20242c;color:#e4e7ec;border:1px solid #3a404b;border-radius:8px;padding:9px 12px;font-size:11px;font-weight:600;transition:background .15s,border-color .15s,transform .15s}button:hover:not(:disabled){background:#2a2f39;border-color:#5b626f}button:active:not(:disabled){transform:translateY(1px)}button.primary{background:#e7e9ed;color:#101216;border-color:#e7e9ed}button.primary:hover:not(:disabled){background:#fff;border-color:#fff}button:disabled{opacity:.38;cursor:not-allowed}
+.small{font-size:10px;color:#838a97;line-height:1.55}.helper{margin:10px 0 0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.control-actions{padding-top:4px;border-top:1px solid #272b34;margin-top:5px}
+#results{display:grid;gap:7px;max-height:245px;overflow:auto;padding-right:2px}.result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:#0d1015;padding:11px;border-radius:9px;border:1px solid #292e38}.result:hover{background:#171b22}.result.selected{border-color:#d6dae2;background:#1b1e25}.result-title{font-size:12px;color:#edf0f4;font-weight:600}.result-meta{font-size:10px;color:#858d9a;margin-top:4px}.result span.small{white-space:nowrap}
+#status{font-size:11px;color:#c5cbd4;padding:11px 12px;background:#0d1015;border:1px solid #292e37;border-radius:9px;min-height:40px;line-height:1.5}hr{border:0;border-top:1px solid #292d36;margin:16px 0}
+.diagnostics-panel{grid-column:1/-1}.diagnostics-toolbar{display:flex;align-items:center;gap:8px}.live-label{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:#aeb5c0}.live-label .dot{background:#bfc4ce}.log-wrap{position:relative}#log{height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090b0f;border:1px solid #252a33;border-radius:9px;padding:13px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c1c8d3;scrollbar-color:#353b46 #0b0d11}
+.footer-note{display:flex;justify-content:space-between;gap:12px;padding:17px 2px 0;color:#69717e;font-size:10px}.footer-note span:last-child{text-align:right}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr)}.app-shell{padding-inline:18px}.intro-note{display:none}}
+@media(max-width:760px){.app-shell{padding:16px 12px 30px}.topbar{align-items:flex-start}.top-meta{gap:6px}.pill{font-size:10px;padding:6px 8px}.brand-mark{width:34px;height:34px}.brand h1{font-size:15px}.intro{padding:20px 2px 16px}.intro p{font-size:12px}.layout{grid-template-columns:1fr}.main-column,.side-column{display:contents}.player-panel{order:1}.provider-panel{order:2}.controls-panel{order:3}.diagnostics-panel{order:4;grid-column:auto}.workspace-nav{position:sticky;top:0;z-index:5;background:#0b0c0f;padding-top:2px}.panel{padding:14px;border-radius:13px}.diagnostics-panel #log{height:190px}}
+@media(max-width:430px){.topbar{gap:8px}.top-meta .pill:last-child{display:none}.intro h2{font-size:23px}.grid2{gap:8px}.actions button{flex:1 1 auto}.stage-caption{font-size:9px}.footer-note{font-size:9px}}
 </style>
 </head>
 <body>
-<header><div><h1>Playback Engine Preview Lab</h1><p>Direct playback and live provider-orchestration testing · independent from Tsukiro</p></div><span class="tag">Development branch · provider-preview-lab-v1</span></header>
+<div class="app-shell">
+<header class="topbar">
+ <div class="brand"><div class="brand-mark">Y.</div><div class="brand-copy"><div class="eyebrow">Yozora · Engineering</div><h1>Playback Engine</h1></div></div>
+ <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
+</header>
+<section class="intro"><div><div class="eyebrow">Development workspace</div><h2>Preview Lab</h2><p>Test playback, inspect provider resolution, and trace failures in one place.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#player-panel">Playback</a><a href="#provider-panel">Providers</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <div class="layout">
-<main>
-<section class="panel">
-<h2>Playback</h2><div id="player"></div>
-<div class="field"><label for="testPlaylist">Built-in HLS test playlists</label><select id="testPlaylist"><option value="">Choose a test playlist…</option><option value="https://test-streams.mux.dev/test_001/stream.m3u8">Mux test stream · test_001</option><option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Mux test stream · x36xhzz</option></select></div>
-<div class="field"><label for="mediaUrl">Direct media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
-<div class="actions"><button id="loadDirect" class="primary">Load direct source</button><button id="recover">Recover</button><button id="reload">Reload</button><button id="destroy">Destroy player</button></div>
-<p class="small">Direct playback tests remain available independently of provider discovery.</p>
-</section>
-<section class="panel">
-<h2>Playback controls</h2>
-<div class="grid2">
-<div class="field"><label for="quality">Quality</label><select id="quality"><option value="-1">Auto</option></select></div>
-<div class="field"><label for="audio">Audio track</label><select id="audio"><option value="0">Track 0</option></select></div>
+ <main class="main-column">
+  <section class="panel player-panel" id="player-panel">
+   <div class="panel-head"><div class="panel-title"><span class="panel-index">01</span> Playback stage</div><span class="panel-hint">16:9 · HLS / direct media</span></div>
+   <div class="player-stage"><div id="player"></div></div>
+   <div class="stage-caption"><span><strong>Player instance</strong> · SDK-managed</span><span>Manual source and provider source</span></div>
+   <div class="field"><label for="testPlaylist">Built-in HLS test playlists</label><select id="testPlaylist"><option value="">Choose a test playlist…</option><option value="https://test-streams.mux.dev/test_001/stream.m3u8">Mux test stream · test_001</option><option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Mux test stream · x36xhzz</option></select></div>
+   <div class="field"><label for="mediaUrl">Direct media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
+   <div class="actions"><button id="loadDirect" class="primary">Load direct source</button><button id="recover">Recover</button><button id="reload">Reload</button><button id="destroy">Destroy</button></div>
+   <p class="small helper">Direct playback tests are independent of provider discovery.</p>
+  </section>
+  <section class="panel controls-panel" id="controls-panel">
+   <div class="panel-head"><div class="panel-title"><span class="panel-index">02</span> Playback controls</div><span class="panel-hint">Active stream</span></div>
+   <div class="grid2"><div class="field"><label for="quality">Quality</label><select id="quality"><option value="-1">Auto</option></select></div><div class="field"><label for="audio">Audio track</label><select id="audio"><option value="0">Track 0</option></select></div></div>
+   <div class="field"><label for="subtitle">Subtitle track</label><select id="subtitle"><option value="">Off</option></select></div>
+   <div class="actions control-actions"><button id="applyQuality">Apply quality</button><button id="applyAudio">Apply audio</button><button id="applySubtitle">Apply subtitles</button></div>
+  </section>
+ </main>
+ <aside class="side-column">
+  <section class="panel provider-panel" id="provider-panel">
+   <div class="panel-head"><div class="panel-title"><span class="panel-index">03</span> Provider orchestration</div><span class="panel-hint">Discovery → Resolve</span></div>
+   <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
+   <div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
+   <div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
+   <hr>
+   <div class="panel-head"><div class="panel-title">Resolution status</div><span class="panel-hint">Live</span></div>
+   <div id="status" aria-live="polite">Ready. Enter a title and search the configured providers.</div>
+   <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
+   <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
+   <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
+   <p class="small helper">Provider order: MegaPlay → Xanime → AnimeParadise. Source failover is handled by the SDK; exhausted sources can advance to another provider.</p>
+  </section>
+ </aside>
+ <section class="panel diagnostics-panel" id="diagnostics-panel">
+  <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="clear">Clear log</button></div></div>
+  <div class="log-wrap"><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div></div>
+ </section>
 </div>
-<div class="field"><label for="subtitle">Subtitle track</label><select id="subtitle"><option value="">Off</option></select></div>
-<div class="actions"><button id="applyQuality">Apply quality</button><button id="applyAudio">Apply audio</button><button id="applySubtitle">Apply subtitles</button></div>
-</section>
-</main>
-<aside>
-<section class="panel">
-<h2>Provider orchestration</h2>
-<div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Uses the dedicated Worker preview endpoint. No Tsukiro code is involved.</span></div>
-<div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
-<div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
-<hr>
-<div id="status" aria-live="polite">Ready. Enter a title and search the configured providers.</div>
-<div class="field"><label>Title matches · choose the correct identity</label><div id="results"><p class="small">No search results yet.</p></div></div>
-<div class="grid2">
-<div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div>
-<div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
-</div>
-<div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
-<p class="small">Resolution order: MegaPlay → Xanime → AnimeParadise. Source-level failover is handled by the SDK; exhausted sources can advance the orchestrator to the next provider.</p>
-</section>
-<section class="panel">
-<h2>Live diagnostics</h2><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div>
-<div class="actions"><button id="clear">Clear log</button></div>
-</section>
-</aside>
+<div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
 </div>
 <script>
 (function(){
