@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora Playback Engine · Preview Lab</title>
+<link rel="stylesheet" href="./src/yozora-playback.css">
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+<script src="./src/core/hls-engine.js"></script>
+<script src="./src/yozora-playback.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0c0d10;color:#e9e9ec}
+*{box-sizing:border-box}body{margin:0;padding:28px;max-width:1200px;margin-inline:auto}
+header{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:24px}
+h1{font-size:clamp(24px,4vw,36px);margin:0}p{color:#a7a8b0;line-height:1.5}
+.tag{border:1px solid #41434c;border-radius:999px;padding:7px 12px;color:#c7c8ce;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:18px}
+.panel{background:#15171c;border:1px solid #292c34;border-radius:14px;padding:18px;min-width:0}
+#player{width:100%;aspect-ratio:16/9;background:#050505;border-radius:10px;overflow:hidden}
+.field{display:grid;gap:7px;margin:13px 0}label{font-size:12px;color:#b9bbc4}
+input,select{width:100%;background:#0d0f13;border:1px solid #353944;border-radius:8px;padding:11px;color:#eee;font:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{background:#252932;color:#eee;border:1px solid #424754;border-radius:8px;padding:10px 13px;font:inherit;cursor:pointer}
+button.primary{background:#e8e8eb;color:#111;border-color:#e8e8eb}
+button:disabled{opacity:.4;cursor:not-allowed}
+#log{height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:12px/1.55 ui-monospace,monospace;color:#c9d0d9}
+.small{font-size:12px;color:#8f929c}.section-title{font-size:14px;margin:0 0 12px}
+@media(max-width:800px){body{padding:16px}.layout{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div><h1>Playback Engine Preview Lab</h1><p>Standalone SDK validation · independent from Tsukiro</p></div><span class="tag">Engine preview · branch preview-lab</span></header>
+<div class="layout">
+<section class="panel">
+<div id="player"></div>
+<div class="field"><label for="mediaUrl">HLS / media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
+<div class="field"><label for="proxyBase">HLS proxy base URL (optional)</label><input id="proxyBase" placeholder="https://your-worker.example/proxy/stream"></div>
+<div class="field"><label for="provider">Provider label</label><input id="provider" value="Manual test"></div>
+<div class="field"><label for="referer">Referer (optional)</label><input id="referer" placeholder="https://provider.example/"></div>
+<div class="actions"><button class="primary" id="mount">Mount player</button><button class="primary" id="load">Load source</button><button id="recover">Recover</button><button id="reload">Reload</button><button id="destroy">Destroy</button></div>
+<p class="small">This lab tests the playback SDK with a supplied media URL. Provider discovery and provider-level orchestration remain outside this harness.</p>
+</section>
+<aside class="panel">
+<h2 class="section-title">Playback controls</h2>
+<div class="field"><label for="quality">Quality level</label><select id="quality"><option value="-1">Auto</option></select></div>
+<div class="field"><label for="audio">Audio track index</label><select id="audio"><option value="0">Track 0</option></select></div>
+<div class="field"><label for="subtitle">Subtitle track</label><select id="subtitle"><option value="">Off</option></select></div>
+<div class="actions"><button id="applyQuality">Apply quality</button><button id="applyAudio">Apply audio</button><button id="applySubtitle">Apply subtitles</button></div>
+<hr style="border:0;border-top:1px solid #30333b;margin:18px 0">
+<h2 class="section-title">Live diagnostics</h2><div id="log" aria-live="polite">Preview lab ready. Mount the player, then load a test source.</div>
+<div class="actions"><button id="clear">Clear log</button></div>
+</aside>
+</div>
+<script>
+(function(){
+var playback=null;
+var $=function(id){return document.getElementById(id)};
+function log(label,detail){
+ var line=new Date().toLocaleTimeString()+"  "+label+(detail===undefined?"":" · "+(typeof detail==="string"?detail:JSON.stringify(detail)));
+ $("log").textContent+="\n"+line;$("log").scrollTop=$("log").scrollHeight;
+}
+function mount(){
+ if(playback){log("Player already mounted");return}
+ if(typeof YozoraPlayback!=="function"){log("SDK unavailable","Check script loading and browser console");return}
+ playback=new YozoraPlayback({
+  container:$("player"),
+  proxyBase:$("proxyBase").value.trim(),
+  artplayerOptions:{theme:"#e5e5e5",volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
+  onEvent:function(type,detail){log("event: "+type,detail)},
+  onState:function(message,kind){log("state: "+kind,message)},
+  onLevels:function(levels){
+   var s=$("quality");s.innerHTML='<option value="-1">Auto</option>';
+   (levels||[]).forEach(function(level,index){var o=document.createElement("option");o.value=String(index);o.textContent=(level.height||level.name||("Level "+index))+"p";s.appendChild(o)});
+   log("quality levels",levels);
+  },
+  onTracks:function(tracks){
+   log("tracks",tracks);
+   if(tracks&&tracks.audio){var a=$("audio");a.innerHTML="";tracks.audio.forEach(function(t,i){var o=document.createElement("option");o.value=String(i);o.textContent=t.name||t.lang||("Track "+i);a.appendChild(o)})}
+   if(tracks&&tracks.subtitles){var s=$("subtitle");s.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(t){var o=document.createElement("option");o.value=t.key;o.textContent=t.label||t.lang||t.key;s.appendChild(o)})}
+  }
+ });
+ playback.mount();log("Player mounted");
+}
+$("mount").onclick=mount;
+$("load").onclick=function(){
+ if(!playback)mount();
+ if(!playback)return;
+ var url=$("mediaUrl").value.trim();if(!url){log("Load blocked","Enter a media URL first");return}
+ var source={url:url,provider:$("provider").value.trim()||"Manual test",referer:$("referer").value.trim()||undefined,proxyBase:$("proxyBase").value.trim()||undefined};
+ try{playback.load(source,{startTime:0});log("Load requested",{provider:source.provider,url:url})}catch(e){log("Load error",e.message||String(e))}
+};
+$("recover").onclick=function(){if(playback)playback.recover();else log("Recover unavailable","Mount player first")};
+$("reload").onclick=function(){if(playback)playback.reload();else log("Reload unavailable","Mount player first")};
+$("destroy").onclick=function(){if(playback){playback.destroy();playback=null;log("Player destroyed")}};
+$("applyQuality").onclick=function(){if(playback)playback.setQuality(Number($("quality").value))};
+$("applyAudio").onclick=function(){if(playback)playback.setAudioTrack(Number($("audio").value))};
+$("applySubtitle").onclick=function(){if(playback)playback.setSubtitleTrack($("subtitle").value||null)};
+$("clear").onclick=function(){$("log").textContent="Diagnostics cleared."};
+mount();
+})();
+</script>
+</body></html>
