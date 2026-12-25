@@ -2,7 +2,7 @@ name: Playback Engine Preview
 
 on:
   push:
-    branches: ["preview-lab", "engine-discovery-v2"]
+    branches: ["preview-lab"]
   workflow_dispatch:
 
 permissions:
