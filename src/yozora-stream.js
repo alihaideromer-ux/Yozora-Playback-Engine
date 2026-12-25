@@ -237,26 +237,6 @@ StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
   return {sources:sources,provider:provider};
 };
-StreamOrchestrator.prototype.resolveXanime=async function(sequence){
-  var item=this.selected,q=new URLSearchParams({
-    anilistId:String(item.id),malId:String(item.malId||''),title:item.title,
-    ep:String(this.episode),type:this.mode,seriesPath:item.path||''
-  });
-  var data=await this.requestJson('/provider/xanime?'+q.toString(),'Xanime provider');
-  if(!this.current(sequence))return {stale:true};
-  if(!data.found&&(!Array.isArray(data.sources)||!data.sources.length))throw new Error(data.message||'Xanime did not find this episode.');
-  return this.publishSources(this.normalizeSources(data,'Xanime','https://xanime.me/'),'Xanime',sequence);
-};
-StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason){
-  if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
-  this.onState('Checking AnimeParadise…','');
-  this.onLog('Fallback started · AnimeParadise · '+(reason||'Xanime unavailable'));
-  var q=new URLSearchParams({title:this.selected.title,ep:String(this.episode),type:'sub'});
-  var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider',35000);
-  if(!this.current(sequence))return {stale:true};
-  if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
-  return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
-};
 StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
   this.onState('Checking MegaPlay…','');
   this.onLog('Provider attempt 1/3 · MegaPlay · '+(reason||'primary provider'));
@@ -295,7 +275,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   this.onState('Checking AnimeParadise…','');
   this.onLog('Provider attempt 3/3 · AnimeParadise · '+(reason||'Xanime unavailable'));
   var q=new URLSearchParams({title:this.selected.title,ep:String(this.episode),type:'sub'});
-  var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider');
+  var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
