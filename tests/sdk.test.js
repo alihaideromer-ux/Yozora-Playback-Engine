@@ -300,7 +300,10 @@ async function runOrchestratorTests(){
 }
 async function runBilingualTitleTests(){
   var calls=[];
-  var stream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var bilingualStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
     calls.push(url);
     var parsed=new URL(url),path=parsed.pathname,q=parsed.searchParams.get('q')||'';
     if(path==='/provider/anime-search'){
@@ -320,7 +323,7 @@ async function runBilingualTitleTests(){
     }]});}};
     throw new Error('Unexpected request '+url);
   }});
-  var result=await stream.search('進撃の巨人');
+  var result=await bilingualStream.search('進撃の巨人');
   assert.ok(result.results.length,'Japanese native title should be accepted as a usable search query');
   assert.strictEqual(result.results[0].id,16498,'Japanese, English and romaji variants should resolve to one anime identity');
   assert.ok(result.results[0].aliases.indexOf('Shingeki no Kyojin')!==-1,'romaji alias should be retained');
