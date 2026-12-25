@@ -18,9 +18,10 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function proxyUrl(source) {
+function proxyUrl(source, referer) {
   const url = new URL('/proxy/stream', base);
   url.searchParams.set('url', source);
+  if (referer) url.searchParams.set('referer', referer);
   return url.toString();
 }
 
@@ -49,6 +50,32 @@ async function main() {
     const result = await response.json();
     assert(result.allowed === true && result.valid === true, host + ' is not accepted: ' + (result.reason || JSON.stringify(result)));
     console.log('PASS allowlist:', host);
+  }
+
+  const providerProbes = [
+    {
+      name: 'Nexabloom',
+      source: 'https://fetch.nexabloom.top/anime/aabb29c2158c804b224ffa70bce9d99c/2050ed33b94343ae7b3211f2c7b7b350/master.m3u8',
+      referer: 'https://megaplay.buzz/stream/s-2/114712/sub?s=tcdn'
+    },
+    {
+      name: 'Krussdomi',
+      source: 'https://hls.krussdomi.com/manifest/6ac915db402141b0cbbdc619/master.m3u8',
+      referer: ''
+    }
+  ];
+  for (const probe of providerProbes) {
+    try {
+      const response = await get(proxyUrl(probe.source, probe.referer));
+      const body = await response.text();
+      if (response.ok && body.startsWith('#EXTM3U')) {
+        console.log('PROBE source reachable:', probe.name, 'HTTP', response.status, 'HLS playlist');
+      } else {
+        console.log('PROBE source not currently playable:', probe.name, 'HTTP', response.status, body.slice(0, 220).replace(/\\s+/g, ' '));
+      }
+    } catch (error) {
+      console.log('PROBE source request failed:', probe.name, error.message);
+    }
   }
 
   const sample = 'https://test-streams.mux.dev/test_001/stream.m3u8';
