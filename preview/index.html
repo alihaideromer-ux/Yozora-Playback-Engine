@@ -34,7 +34,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div class="layout">
 <section class="panel">
 <div id="player"></div>
-<div class="field"><label for="mediaUrl">HLS / media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
+<div class="field"><label for="testPlaylist">Built-in test playlists</label><select id="testPlaylist"><option value="">Choose a test playlist…</option><option value="https://test-streams.mux.dev/test_001/stream.m3u8">Mux test stream · test_001</option><option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Mux test stream · x36xhzz</option></select><span class="small">Public HLS samples for checking playback and adaptive quality switching.</span></div>\n<div class="field"><label for="mediaUrl">HLS / media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
 <div class="field"><label for="proxyBase">HLS proxy base URL (optional)</label><input id="proxyBase" placeholder="https://your-worker.example/proxy/stream"></div>
 <div class="field"><label for="provider">Provider label</label><input id="provider" value="Manual test"></div>
 <div class="field"><label for="referer">Referer (optional)</label><input id="referer" placeholder="https://provider.example/"></div>
@@ -82,7 +82,7 @@ function mount(){
  });
  playback.mount();log("Player mounted");
 }
-$("mount").onclick=mount;
+$("testPlaylist").onchange=function(){var url=this.value;if(!url)return;$("mediaUrl").value=url;$("provider").value="Mux test stream";log("Test playlist selected",url)};\n$("mount").onclick=mount;
 $("load").onclick=function(){
  if(!playback)mount();
  if(!playback)return;
