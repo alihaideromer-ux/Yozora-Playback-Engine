@@ -15,6 +15,10 @@ function StreamOrchestrator(options){
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
   this.resumeAt=Number(options.resumeAt)||0;
+  this.sessionKey=String(options.sessionKey||'yozora_playback_session_v1');
+  this.sessionTtlMs=Math.max(60000,Number(options.sessionTtlMs)||6*60*60*1000);
+  this.storage=options.storage||(root&&root.localStorage?root.localStorage:null);
+  this.restoreEnabled=options.restoreSession!==false;
   this.onState=options.onState||function(){};
   this.onLog=options.onLog||function(){};
   this.onResults=options.onResults||function(){};
@@ -144,6 +148,71 @@ StreamOrchestrator.prototype.select=function(item){
   this.onState('Matched '+this.selected.title+'. Ready to resolve episode '+this.episode+'.','good');
   return this.selected;
 };
+StreamOrchestrator.prototype.readSession=function(){
+  if(!this.storage||typeof this.storage.getItem!=='function')return null;
+  try{
+    var raw=this.storage.getItem(this.sessionKey);
+    if(!raw)return null;
+    var session=JSON.parse(raw);
+    if(!session||session.version!==1||!session.selected||!session.selected.title)return null;
+    if(Number(session.episode)!==this.episode)return null;
+    if(Date.now()-Number(session.savedAt||0)>this.sessionTtlMs)return null;
+    if(!this.providerOrder.includes(session.provider))return null;
+    return session;
+  }catch(error){this.onLog('Session restore unavailable · '+error.message);return null;}
+};
+StreamOrchestrator.prototype.saveSession=function(provider){
+  if(!this.storage||typeof this.storage.setItem!=='function'||!this.selected)return false;
+  var session={
+    version:1,savedAt:Date.now(),episode:this.episode,mode:this.mode,provider:provider,
+    selected:{
+      id:Number(this.selected.id)||0,malId:Number(this.selected.malId)||0,
+      title:String(this.selected.title),path:this.selected.path||'',
+      provider:this.selected.provider||provider,providerId:this.selected.providerId||'',
+      anikotoId:this.selected.anikotoId||''
+    }
+  };
+  try{this.storage.setItem(this.sessionKey,JSON.stringify(session));return true;}
+  catch(error){this.onLog('Session save unavailable · '+error.message);return false;}
+};
+StreamOrchestrator.prototype.clearSession=function(){
+  if(!this.storage||typeof this.storage.removeItem!=='function')return false;
+  try{this.storage.removeItem(this.sessionKey);return true;}catch(error){return false;}
+};
+StreamOrchestrator.prototype.restoreSession=async function(){
+  if(!this.restoreEnabled)return {restored:false,reason:'disabled'};
+  var session=this.readSession();
+  if(!session)return {restored:false,reason:'no-valid-session'};
+  this.mode=session.mode==='dub'?'dub':'sub';
+  this.selected={
+    id:Number(session.selected.id)||0,malId:Number(session.selected.malId)||0,
+    title:String(session.selected.title),path:session.selected.path||'',
+    provider:session.selected.provider||session.provider,
+    providerId:session.selected.providerId||'',
+    anikotoId:session.selected.anikotoId||''
+  };
+  this.onSelected(this.selected);
+  this.onLog('Saved playback session found · '+this.selected.title+' · '+session.provider+' · episode '+this.episode+'.');
+  this.onState('Restoring previous playback session…','');
+  this.restoringSession=true;
+  var index=this.providerOrder.indexOf(session.provider);
+  this.providerCursor=index-1;
+  try{
+    var result=await this.resolveNextProvider('saved session restore');
+    if(result&&!result.error&&!result.stale){
+      this.onLog('Playback session restored · '+session.provider+'.');
+      return {restored:true,provider:session.provider,result:result,session:session};
+    }
+    this.onLog('Saved provider route unavailable · running fresh title discovery.');
+  }catch(error){this.onLog('Saved provider route failed · '+error.message+' · running fresh title discovery.');}
+  this.restoringSession=false;
+  var discovered=await this.search(session.selected.title,{autoSelect:true});
+  if(discovered&&discovered.selected){
+    var fresh=await this.resolve();
+    return {restored:!!(fresh&&!fresh.error&&!fresh.stale),fallback:true,result:fresh};
+  }
+  return {restored:false,fallback:true,reason:'discovery-failed'};
+};
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
@@ -153,7 +222,8 @@ StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(!this.current(sequence))return {stale:true};
   if(!sources.length)throw new Error(provider+' returned no playable sources.');
-  this.onSources(sources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected});
+  this.saveSession(provider);
+  this.onSources(sources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
   this.onState(provider+' found '+sources.length+' source(s) for episode '+this.episode+'.','good');
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
   return {sources:sources,provider:provider};
