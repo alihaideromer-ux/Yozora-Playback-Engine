@@ -189,7 +189,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
       var providerId=String(item.providerId||item.kitsuId||item.provider_id||'');
       var providerIds={};
       if(providerId)providerIds[String(providerName).toLowerCase()]=providerId;
-      var animeParadiseId=/anime\\s*paradise/i.test(String(providerName))?providerId:'';
+      var animeParadiseId=/anime\s*paradise/i.test(String(providerName))?providerId:'';
       var candidate={
         id:id,malId:malId,title:title,aliases:aliases.slice(),
         path:item.path||item.seriesPath||item.series_path||'',
