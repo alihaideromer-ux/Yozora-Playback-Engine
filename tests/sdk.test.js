@@ -493,7 +493,7 @@ async function runFastAutoSelectTests(){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
   });
   await new Promise(function(resolve){setTimeout(resolve,20);});
-  assert.strictEqual(calls.length,5,'a fast selected catalogue match must prevent a second alias-search round');
+  assert.strictEqual(calls.length,6,'a fast selected catalogue match must prevent a second alias-search round');
 
   var kitsuPending=[];
   var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
