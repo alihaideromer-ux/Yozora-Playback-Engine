@@ -1,0 +1,24 @@
+name: Staging Proxy Smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-proxy-smoke:
+    name: Verify staging Worker transport
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      YOZORA_WORKER_BASE: ${{ vars.YOZORA_STAGING_WORKER_BASE }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test staging Worker health, HLS rewrite and segment delivery
+        run: node scripts/staging-proxy-smoke.mjs
