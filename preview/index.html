@@ -311,6 +311,7 @@ $('clearPlaylist').onclick=function(){playlistRequestSequence++;clearPlaylistRes
 var activeEmbedUrl='';
 function syncEmbedFields(){
  var provider=$('embedProvider').value,isFramex=provider==='framextv',isSupa=provider==='supaplay',isAniEmbed=provider==='aniembed';
+ $('embedAnimeId').inputMode=isSupa?'text':'numeric';
  $('embedIdTypeField').hidden=isFramex||isSupa||isAniEmbed;
  $('embedSeasonField').hidden=!isFramex||$('embedMediaType').value==='movie';
  $('embedMediaTypeField').hidden=!isFramex;
