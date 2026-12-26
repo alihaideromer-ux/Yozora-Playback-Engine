@@ -104,9 +104,9 @@ async function main() {
   assert(segmentPath, 'Media playlist did not contain a segment URI');
   const segmentUrl = new URL(segmentPath, mediaResponse.url).toString();
   const segmentResponse = await get(segmentUrl, { headers: { Range: 'bytes=0-1023' } });
-  assert(segmentResponse.ok || segmentResponse.status === 206, 'Segment request returned HTTP ' + segmentResponse.status);
+  assert(segmentResponse.status === 206, 'Range request must return HTTP 206, received ' + segmentResponse.status);
   const segmentBytes = await segmentResponse.arrayBuffer();
-  assert(segmentBytes.byteLength > 0, 'Segment response was empty');
+  assert(segmentBytes.byteLength === 1024, 'Range request must return exactly 1,024 bytes, received ' + segmentBytes.byteLength);
   console.log('PASS proxied media segment (' + segmentResponse.status + ', ' + segmentBytes.byteLength + ' bytes)');
   console.log('ALL STAGING PROXY SMOKE CHECKS PASSED');
 }
