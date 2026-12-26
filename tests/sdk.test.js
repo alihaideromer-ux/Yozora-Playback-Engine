@@ -88,6 +88,27 @@ test('provider resolvers are defined once and AnimeParadise keeps its extended t
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
 });
+test('MegaPlay source profile uses the measured HLS configuration only for MegaPlay',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({workerBase:'https://worker.test'});
+  var mega=orchestrator.normalizeSources({sources:[{url:'https://mega.test/master.m3u8'}]},'MegaPlay','https://megaplay.buzz/');
+  var xanime=orchestrator.normalizeSources({sources:[{url:'https://xanime.test/master.m3u8'}]},'Xanime','https://xanime.test/');
+  assert.strictEqual(mega[0].playbackProfile,'megaplay-reference');
+  assert.strictEqual(xanime[0].playbackProfile,undefined);
+  var proto=contextlessEnginePrototype();
+  var profile=proto.getHlsConfig.call({},mega[0]);
+  var baseline=proto.getHlsConfig.call({},xanime[0]);
+  assert.strictEqual(profile.lowLatencyMode,false);
+  assert.strictEqual(profile.enableWorker,true);
+  assert.strictEqual(profile.maxMaxBufferLength,45);
+  assert.strictEqual(profile.backBufferLength,15);
+  assert.strictEqual(profile.capLevelToPlayerSize,true);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(profile,'maxBufferLength'),false);
+  assert.strictEqual(baseline.maxBufferLength,20);
+  assert.strictEqual(baseline.capLevelToPlayerSize,undefined);
+});
 test('HLS source candidate failover advances and reports exhaustion',function(){
   var events=[],loaded=[];
   var proto=contextlessEnginePrototype();
@@ -104,7 +125,7 @@ test('HLS source candidate failover advances and reports exhaustion',function(){
   assert.ok(events.some(function(event){return event.type==='failover-exhausted';}));
 });
 test('fatal HLS fragment network errors advance to the next source candidate',function(){
-  var activeHls=null,events=[],timers=[];
+  var activeHls=null,events=[],timers=[],networkStarts=0;
   function FakeHls(){this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
   FakeHls.isSupported=function(){return true;};
   FakeHls.Events={MEDIA_ATTACHED:'mediaAttached',MANIFEST_LOADING:'manifestLoading',AUDIO_TRACKS_UPDATED:'audioTracksUpdated',SUBTITLE_TRACKS_UPDATED:'subtitleTracksUpdated',AUDIO_TRACK_SWITCHED:'audioTrackSwitched',SUBTITLE_TRACK_SWITCH:'subtitleTrackSwitch',SUBTITLE_TRACK_LOADED:'subtitleTrackLoaded',MANIFEST_PARSED:'manifestParsed',LEVEL_SWITCHED:'levelSwitched',ERROR:'error'};
@@ -113,7 +134,7 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   FakeHls.prototype.loadSource=function(url){this.url=url;};
   FakeHls.prototype.attachMedia=function(){};
   FakeHls.prototype.destroy=function(){};
-  FakeHls.prototype.startLoad=function(){};
+  FakeHls.prototype.startLoad=function(){networkStarts++;};
   FakeHls.prototype.recoverMediaError=function(){};
   var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(callback){timers.push(callback);return timers.length;},clearTimeout:function(){},fetch:function(){}};
   vm.runInNewContext(engine,context);
@@ -125,6 +146,18 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(player.source.provider,'Two','the next source should become active');
   assert.ok(events.some(function(event){return event.type==='media-request-failed'&&event.detail.status===403;}));
   assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
+  var retryEvents=[];
+  var retryPlayer=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){retryEvents.push({type:type,detail:detail});}});
+  retryPlayer.load({url:'https://mega.test/master.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
+  var startsBefore=networkStarts;
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:0},url:'https://mega.test/segment.ts',frag:{url:'https://mega.test/segment.ts',type:'main',sn:1}});
+  assert.strictEqual(networkStarts,startsBefore+1,'transient MegaPlay network failures should restart HLS loading');
+  assert.strictEqual(retryPlayer.candidateIndex,0,'a transient MegaPlay failure should not immediately advance provider failover');
+  assert.ok(retryEvents.some(function(event){return event.type==='recovery'&&event.detail.method==='network-restart';}));
+  retryPlayer.load({url:'https://mega.test/forbidden.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
+  startsBefore=networkStarts;
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:403},url:'https://mega.test/forbidden.ts',frag:{url:'https://mega.test/forbidden.ts',type:'main',sn:2}});
+  assert.strictEqual(networkStarts,startsBefore,'HTTP 403 must use fragment failover, not transient network restart');
   player.load({url:'https://solo.test/master.m3u8',provider:'Solo'});
   assert.strictEqual(player.candidates.length,1,'a direct source load must replace any previous candidate list');
   assert.strictEqual(player.candidates[0].provider,'Solo');
