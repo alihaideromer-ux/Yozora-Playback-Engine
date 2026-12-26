@@ -9,7 +9,7 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';
+  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.state=function(value,kind){this.onState(value,kind||'');};
@@ -86,6 +86,8 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source,sequence){
 };
 YozoraHLSPlayer.prototype.destroy=function(){
   this.stopWatchdog();
+  (this.nativeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
+  this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
   this.clearExternalTracks();
   if(this.instance){try{this.instance.destroy();}catch(e){}this.instance=null;}
   this.video.pause();this.video.removeAttribute('src');this.video.load();
@@ -233,6 +235,21 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(this.video.canPlayType('application/vnd.apple.mpegurl')){
     this.onTracks({audio:[],subtitles:this.externalTrackEntries.map(function(t){return {key:t.key,index:t.index,name:t.name,lang:t.lang,external:true};})});
     this.video.src=url;
+    // Native HLS hides fragment requests from JavaScript; report media lifecycle and buffer progress.
+    ['loadedmetadata','loadeddata','canplay','playing','waiting','stalled','suspend','progress','timeupdate','error','emptied'].forEach(function(type){
+      var handler=function(){
+        if(seq!==self.sequence)return;
+        var now=Date.now();
+        if((type==='timeupdate'||type==='progress')&&now-self.nativeLastDiagnosticAt<4000)return;
+        if(type==='timeupdate'||type==='progress')self.nativeLastDiagnosticAt=now;
+        var ranges=[];
+        try{for(var i=0;i<self.video.buffered.length;i++)ranges.push({start:Number(self.video.buffered.start(i).toFixed(2)),end:Number(self.video.buffered.end(i).toFixed(2))});}catch(e){}
+        var mediaError=self.video.error;
+        self.emit('native-media',{event:type,currentTime:Number((self.video.currentTime||0).toFixed(2)),duration:isFinite(self.video.duration)?Number(self.video.duration.toFixed(2)):null,readyState:self.video.readyState,networkState:self.video.networkState,paused:!!self.video.paused,seeking:!!self.video.seeking,buffered:ranges,error:mediaError?{code:mediaError.code,message:mediaError.message||''}:null});
+      };
+      self.video.addEventListener(type,handler);
+      self.nativeMediaHandlers.push({video:self.video,type:type,handler:handler});
+    });
     this.video.addEventListener('loadedmetadata',function onMeta(){self.video.removeEventListener('loadedmetadata',onMeta);ready();},{once:true});
     this.emit('engine',{name:'Native HLS fallback'});
     return;
