@@ -1,6 +1,6 @@
 'use strict';
 
-const base = String(process.env.YOZORA_WORKER_BASE || '').replace(/\\/+$/, '');
+const base = String(process.env.YOZORA_WORKER_BASE || '').replace(/\/+$/, '');
 const timeoutMs = 20000;
 
 function assert(condition, message) {
@@ -24,7 +24,7 @@ function proxyUrl(source) {
 }
 
 function firstMediaLine(text) {
-  return text.split(/\\r?\\n/).map(line => line.trim())
+  return text.split(/\r?\n/).map(line => line.trim())
     .find(line => line && !line.startsWith('#')) || '';
 }
 
