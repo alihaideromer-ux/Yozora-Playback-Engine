@@ -23,6 +23,26 @@ function createHarness(){
   player.loadCandidates([{url:'https://mega.example/master.m3u8',provider:'MegaPlay'},{url:'https://backup.example/master.m3u8',provider:'Backup'}]);
   return {player,events,get hls(){return activeHls;}};
 }
+{
+  const h=createHarness();
+  h.player.video.currentTime=42;
+  h.player.video.duration=600;
+  h.player.video.readyState=4;
+  h.player.video.networkState=2;
+  h.player.video.buffered={length:1,start:function(){return 42;},end:function(){return 110;}};
+  h.hls.handlers.error(null,{type:'mediaError',details:'bufferFullError',fatal:false,
+    reason:'SourceBuffer append rejected',error:{message:'QuotaExceededError'},
+    bufferLen:68,sourceBufferName:'video',mimeType:'video/mp4',
+    frag:{url:'https://cdn.example/segment-9.m4s',type:'main',sn:9,level:1}});
+  const event=h.events.find(function(x){return x.type==='hls-error';});
+  assert.ok(event,'nonfatal HLS buffer errors should be emitted');
+  assert.strictEqual(event.detail.errorMessage,'QuotaExceededError');
+  assert.strictEqual(event.detail.reason,'SourceBuffer append rejected');
+  assert.strictEqual(event.detail.bufferLen,68);
+  assert.strictEqual(event.detail.sourceBufferName,'video');
+  assert.strictEqual(event.detail.video.bufferAheadSeconds,68);
+  assert.strictEqual(event.detail.video.bufferedEnd,110);
+}
 for(const status of [400,403]){
   const h=createHarness();
   h.hls.handlers.error(null,{type:'networkError',details:'fragLoadError',fatal:false,
