@@ -128,7 +128,9 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(!this.Hls)this.Hls=window.Hls||null;
   if(this.Hls&&this.Hls.isSupported()){
     var Hls=this.Hls;
-    var hlsConfig=this.getHlsConfig(source);\n    var hls=new Hls(hlsConfig);\n    this.emit('hls-config',{profile:source&&source.playbackProfile||'default',config:hlsConfig});
+    var hlsConfig=this.getHlsConfig(source);
+    var hls=new Hls(hlsConfig);
+    this.emit('hls-config',{profile:source&&source.playbackProfile||'default',config:hlsConfig});
     this.instance=hls;
     hls.on(Hls.Events.MEDIA_ATTACHED,function(){self.emit('media-attached',{});});
     hls.on(Hls.Events.MANIFEST_LOADING,function(event,data){self.emit('manifest-loading',{url:data.url});});
