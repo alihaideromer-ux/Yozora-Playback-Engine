@@ -37,11 +37,6 @@ function classify(evidence){
   if(evidence.referer===true)return 'referer-hls';
   return 'direct-hls';
  }
- if(evidence.manifest===true){
-  if(evidence.session===true||evidence.cookies===true)return 'session-cookie-hls';
-  if(evidence.referer===true)return 'referer-hls';
-  return 'direct-hls';
- }
  if(evidence.embed===true)return 'embed-only';
  if(Number(evidence.status)===401||Number(evidence.status)===403||evidence.blocked===true)return 'unavailable-blocked';
  return 'not-tested';
