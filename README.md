@@ -7,6 +7,7 @@ A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It
 - **Consumer apps** own catalogue browsing, app-specific watch UI, the selected catalogue item, episode/season identity, and continue-watching storage.
 - **Yozora Stream Orchestrator** owns title discovery across Xanime, AnimeParadise, Kitsu identity mapping and AniList; title identity handoff; provider resolution in the order MegaPlay → Xanime → AnimeParadise; playback-triggered provider fallback; request sequencing; and normalized source output.
 - **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, and playback diagnostics.
+- **Yozora Embed Adapter** classifies supplied HTTP(S) links and prepares either a normalized direct-media source or a provider-hosted iframe configuration. It does not fetch or rewrite third-party embed pages.
 - **Yozora HLS Proxy Worker** owns upstream provider requests, provider extraction, playlist rewriting, host policy, and stream proxying.
 
 Consumer apps should not reimplement provider search or fallback logic. They pass the user's search query and selected catalogue identity to the orchestrator, then load the normalized sources through the playback SDK.
@@ -22,6 +23,7 @@ Load scripts in this order:
 <script src="src/core/hls-engine.js"></script>
 <script src="src/yozora-playback.js"></script>
 <script src="src/yozora-stream.js"></script>
+<script src="src/core/embed-adapter.js"></script>
 ```
 
 ## Stream orchestration
@@ -60,6 +62,28 @@ await stream.resolveAlternate();
 
 The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery is Unicode-aware and accepts English, Japanese native, romaji, and alternate/synonym titles. It queries Kitsu identity mapping and AniList alongside Xanime and AnimeParadise, expands identity results into alternate search queries for the streaming catalogues, then merges matches by AniList identity and title aliases. It auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
 
+## Embed source adapter
+
+The adapter is deliberately independent of the provider resolver until concrete embed URLs are available. It never guesses hidden media URLs from an iframe page.
+
+```js
+var prepared = YozoraEmbedAdapter.prepare(embedUrl, {
+  provider: "Embed provider",
+  referer: "https://provider.example/"
+});
+
+if (prepared.kind === "hls" || prepared.kind === "media") {
+  playback.load(prepared.source, { startTime: 0 });
+} else if (prepared.kind === "embed") {
+  YozoraEmbedAdapter.mountFrame(document.getElementById("player"), prepared);
+}
+```
+
+- `.m3u8` URLs are classified as HLS; common direct video extensions are classified as media.
+- Other valid HTTP(S) URLs are treated as external player pages and mounted in an iframe with fullscreen, autoplay, encrypted-media and picture-in-picture permissions.
+- The adapter does not strip advertisements, evade provider access controls, or promise that a provider permits iframe embedding. The provider may reject framing through its own security headers or require cookies/session state.
+- Use the standalone [Embed Source Adapter Lab](preview/embed-adapter.html) to inspect sample URLs before adding a provider-specific integration.
+
 ## Playback SDK
 
 ```js
@@ -96,4 +120,4 @@ npm test
 
 ## Version
 
-Version `0.6.0` focuses on playback reliability: provider resolver cleanup, media-network and watchdog failover, stale subtitle request protection, and expanded regression coverage. See [CHANGELOG.md](CHANGELOG.md).
+Version `0.6.0` focuses on playback reliability. The embed adapter is currently an isolated feature branch awaiting validation with real provider links. See [CHANGELOG.md](CHANGELOG.md).
