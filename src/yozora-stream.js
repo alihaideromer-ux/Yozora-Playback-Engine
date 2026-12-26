@@ -71,47 +71,48 @@ StreamOrchestrator.prototype.search=async function(query,options){
   ];
   this.onState('Searching Xanime, AnimeParadise, Kitsu and AniList in parallel…','');
   this.onLog('Title search · '+value+' · 4 discovery sources');
-  var outcomes=await Promise.all(providers.map(async function(provider){
+  var failures=[],unique=[],seen={},completed=0;
+  function publishPartial(){
+    if(!self.current(seq))return;
+    if(unique.length){
+      unique.sort(function(a,b){return b.score-a.score;});
+      self.onResults(unique.slice(),value);
+      var available=outcomes.filter(function(x){return x.done&&!x.error&&Array.isArray(x.data.results)&&x.data.results.length;}).map(function(x){return x.provider.name;});
+      self.onState(unique.length+' title match(es) found so far across '+available.join(', ')+'. Still checking '+(providers.length-completed)+' source(s)…','good');
+    }
+  }
+  var outcomes=providers.map(function(provider){return {provider:provider,done:false};});
+  await Promise.all(providers.map(async function(provider,index){
+    var outcome=outcomes[index];
     try{
-      var data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout||15000);
-      return {provider:provider,data:data};
-    }catch(error){return {provider:provider,error:error};}
+      outcome.data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout||15000);
+      if(!self.current(seq))return;
+      var items=Array.isArray(outcome.data.results)?outcome.data.results:[];
+      items.filter(function(item){return item&&isUsableTitle(item.title);}).forEach(function(item){
+        var title=String(item.title),normalized=normalize(title),wanted=normalize(value);
+        var id=Number(item.id||item.anilistId)||0;
+        var score=Number(item.score)||0;
+        if(normalized===wanted)score=Math.max(score,100);
+        else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
+        var candidate={id:id,malId:Number(item.malId||item.mal_id)||0,title:title,path:item.path||item.seriesPath||'',
+          provider:item.provider||provider.name,providerId:item.providerId||item.kitsuId||'',score:score};
+        var key=id?'id:'+id:'title:'+normalized;
+        if(!seen[key]){seen[key]=candidate;unique.push(candidate);}
+        else if(candidate.score>seen[key].score){Object.keys(candidate).forEach(function(name){seen[key][name]=candidate[name];});}
+      });
+      self.onLog(provider.name+' title search · '+items.length+' raw match(es).');
+    }catch(error){
+      outcome.error=error;
+      if(self.current(seq)){
+        failures.push(provider.name+': '+error.message);
+        self.onLog(provider.name+' title search unavailable · '+error.message);
+      }
+    }finally{
+      outcome.done=true;completed++;
+      if(self.current(seq))publishPartial();
+    }
   }));
   if(!this.current(seq))return {stale:true,results:[]};
-  var failures=[],unique=[],seen={};
-  outcomes.forEach(function(outcome){
-    var provider=outcome.provider;
-    if(outcome.error){
-      failures.push(provider.name+': '+outcome.error.message);
-      self.onLog(provider.name+' title search unavailable · '+outcome.error.message);
-      return;
-    }
-    var items=Array.isArray(outcome.data.results)?outcome.data.results:[];
-    items.filter(function(item){return item&&isUsableTitle(item.title);}).forEach(function(item){
-      var title=String(item.title),normalized=normalize(title),wanted=normalize(value);
-      var id=Number(item.id||item.anilistId)||0;
-      var score=Number(item.score)||0;
-      if(normalized===wanted)score=Math.max(score,100);
-      else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
-      var candidate={
-        id:id,
-        malId:Number(item.malId||item.mal_id)||0,
-        title:title,
-        path:item.path||item.seriesPath||'',
-        provider:item.provider||provider.name,
-        providerId:item.providerId||item.kitsuId||'',
-        score:score
-      };
-      var key=id?'id:'+id:'title:'+normalized;
-      if(!seen[key]){
-        seen[key]=candidate;
-        unique.push(candidate);
-      }else if(candidate.score>seen[key].score){
-        Object.keys(candidate).forEach(function(name){seen[key][name]=candidate[name];});
-      }
-    });
-    self.onLog(provider.name+' title search · '+items.length+' raw match(es).');
-  });
   if(!this.current(seq))return {stale:true,results:[]};
   if(unique.length){
     unique.sort(function(a,b){return b.score-a.score;});
@@ -225,7 +226,7 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){

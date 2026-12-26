@@ -76,6 +76,26 @@ test('provider resolvers are defined once and AnimeParadise keeps its extended t
   assert.strictEqual((stream.match(/StreamOrchestrator\.prototype\.resolveAnimeParadise=async function/g)||[]).length,1,'AnimeParadise resolver must have one active definition');
   assert.ok(stream.indexOf("'AnimeParadise provider',35000")!==-1,'AnimeParadise resolution must retain its 35-second timeout');
 });
+test('MegaPlay sources select the measured standalone HLS playback profile only',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({workerBase:'https://worker.test'});
+  var mega=orchestrator.normalizeSources({sources:[{url:'https://mega.test/master.m3u8'}]},'MegaPlay','https://megaplay.buzz/');
+  var xanime=orchestrator.normalizeSources({sources:[{url:'https://xanime.test/master.m3u8'}]},'Xanime','https://xanime.test/');
+  assert.strictEqual(mega[0].playbackProfile,'megaplay-reference');
+  assert.strictEqual(xanime[0].playbackProfile,undefined);
+  var prototype=contextlessEnginePrototype();
+  var profile=prototype.getHlsConfig.call({},mega[0]);
+  var baseline=prototype.getHlsConfig.call({},xanime[0]);
+  assert.strictEqual(profile.lowLatencyMode,false);
+  assert.strictEqual(profile.enableWorker,true);
+  assert.strictEqual(profile.backBufferLength,30);
+  assert.strictEqual(profile.capLevelToPlayerSize,true);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(profile,'maxBufferLength'),false);
+  assert.strictEqual(baseline.maxBufferLength,30);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(baseline,'capLevelToPlayerSize'),false);
+});
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
 });
@@ -95,7 +115,7 @@ test('HLS source candidate failover advances and reports exhaustion',function(){
   assert.ok(events.some(function(event){return event.type==='failover-exhausted';}));
 });
 test('fatal HLS fragment network errors advance to the next source candidate',function(){
-  var activeHls=null,events=[],timers=[];
+  var activeHls=null,events=[],timers=[],networkStarts=0;
   function FakeHls(){this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
   FakeHls.isSupported=function(){return true;};
   FakeHls.Events={MEDIA_ATTACHED:'mediaAttached',MANIFEST_LOADING:'manifestLoading',AUDIO_TRACKS_UPDATED:'audioTracksUpdated',SUBTITLE_TRACKS_UPDATED:'subtitleTracksUpdated',AUDIO_TRACK_SWITCHED:'audioTrackSwitched',SUBTITLE_TRACK_SWITCH:'subtitleTrackSwitch',SUBTITLE_TRACK_LOADED:'subtitleTrackLoaded',MANIFEST_PARSED:'manifestParsed',LEVEL_SWITCHED:'levelSwitched',ERROR:'error'};
@@ -104,7 +124,7 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   FakeHls.prototype.loadSource=function(url){this.url=url;};
   FakeHls.prototype.attachMedia=function(){};
   FakeHls.prototype.destroy=function(){};
-  FakeHls.prototype.startLoad=function(){};
+  FakeHls.prototype.startLoad=function(){networkStarts++;};
   FakeHls.prototype.recoverMediaError=function(){};
   var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(callback){timers.push(callback);return timers.length;},clearTimeout:function(){},fetch:function(){}};
   vm.runInNewContext(engine,context);
@@ -116,6 +136,18 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(player.source.provider,'Two','the next source should become active');
   assert.ok(events.some(function(event){return event.type==='media-request-failed'&&event.detail.status===403;}));
   assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
+  var recoveryPlayer=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
+  recoveryPlayer.load({url:'https://mega.test/master.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
+  var startsBefore=networkStarts;
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:0},url:'https://mega.test/segment.ts',frag:{url:'https://mega.test/segment.ts',type:'main',sn:1}});
+  assert.strictEqual(networkStarts,startsBefore+1,'MegaPlay should restart HLS loading after a transient network failure');
+  assert.strictEqual(recoveryPlayer.candidateIndex,0,'transient MegaPlay network recovery should not immediately advance provider failover');
+  assert.ok(events.some(function(event){return event.type==='recovery'&&event.detail.method==='network-restart';}));
+  recoveryPlayer.load({url:'https://mega.test/forbidden.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
+  startsBefore=networkStarts;
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:403},url:'https://mega.test/forbidden.ts',frag:{url:'https://mega.test/forbidden.ts',type:'main',sn:1}});
+  assert.strictEqual(networkStarts,startsBefore,'permanent HTTP 403 must not enter transient network retry');
+  recoveryPlayer.load({url:'https://mega.test/master.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
   player.load({url:'https://solo.test/master.m3u8',provider:'Solo'});
   assert.strictEqual(player.candidates.length,1,'a direct source load must replace any previous candidate list');
   assert.strictEqual(player.candidates[0].provider,'Solo');
@@ -163,6 +195,16 @@ async function runOrchestratorTests(){
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test');
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
   assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
+  var slowResolvers=[],progressiveUpdates=[];
+  var progressive=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1)return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[{id:55,title:'Fast Match'}]}));}});
+    return new Promise(function(resolve){slowResolvers.push(function(){resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[]}));}});});});
+  },onResults:function(items){if(items.length)progressiveUpdates.push(items.slice());}});
+  var progressiveSearch=progressive.search('Fast Match');
+  await new Promise(function(resolve){setTimeout(resolve,0);});
+  assert.ok(progressiveUpdates.length>0,'fast title matches should be published before slower discovery sources finish');
+  slowResolvers.forEach(function(resolve){resolve();});
+  await progressiveSearch;
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime');
   assert.strictEqual(emptyResult.results.length,0);
