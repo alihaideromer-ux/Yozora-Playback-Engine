@@ -169,22 +169,20 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     });
     hls.on(Hls.Events.ERROR,function(event,data){
       if(seq!==self.sequence)return;
-      var frag=data.frag||null,buffered=[];
-      try{
-        if(self.video&&self.video.buffered){
-          for(var rangeIndex=0;rangeIndex<self.video.buffered.length;rangeIndex++){
-            buffered.push({start:Number(self.video.buffered.start(rangeIndex).toFixed(2)),end:Number(self.video.buffered.end(rangeIndex).toFixed(2))});
-          }
-        }
-      }catch(_){}
-      var videoState=self.video?{
-        currentTime:Number((self.video.currentTime||0).toFixed(2)),
-        duration:isFinite(self.video.duration)?Number(self.video.duration.toFixed(2)):null,
-        readyState:self.video.readyState,
-        networkState:self.video.networkState,
-        buffered:buffered
-      }:null;
-      self.emit('hls-error',{type:data.type,details:data.details,fatal:!!data.fatal,response:data.response||null,url:data.url||null,frag:frag?{url:frag.url||null,sn:frag.sn==null?null:frag.sn,level:frag.level==null?null:frag.level,type:frag.type||null,start:frag.start==null?null:frag.start,duration:frag.duration==null?null:frag.duration}:null,reason:data.reason||null,video:videoState});
+      var frag=data.frag||null;
+      var videoState=self.video?self.nativeSnapshot('hls-error'):null;
+      var hlsError=data.error||null;
+      var errorMessage=hlsError&&hlsError.message?hlsError.message:(typeof hlsError==='string'?hlsError:'');
+      self.emit('hls-error',{
+        type:data.type,details:data.details,fatal:!!data.fatal,response:data.response||null,
+        url:data.url||null,
+        frag:frag?{url:frag.url||null,sn:frag.sn==null?null:frag.sn,level:frag.level==null?null:frag.level,type:frag.type||null,start:frag.start==null?null:frag.start,duration:frag.duration==null?null:frag.duration}:null,
+        reason:data.reason||null,errorMessage:errorMessage,
+        parent:data.parent||null,event:data.event||null,sourceBufferName:data.sourceBufferName||null,
+        mimeType:data.mimeType||null,bufferLen:data.bufferLen==null?null:data.bufferLen,
+        bufferInfo:data.bufferInfo||data.buffer||null,appendError:data.appendError||null,
+        errorAction:data.errorAction||null,video:videoState
+      });
       var response=data.response||{},httpCode=Number(response.code)||Number(response.status)||0;
       var deniedFragment=data.type===Hls.ErrorTypes.NETWORK_ERROR&&
         /fragLoadError/.test(data.details||'')&&(httpCode===400||httpCode===403);
