@@ -115,7 +115,7 @@ test('HLS source candidate failover advances and reports exhaustion',function(){
   assert.ok(events.some(function(event){return event.type==='failover-exhausted';}));
 });
 test('fatal HLS fragment network errors advance to the next source candidate',function(){
-  var activeHls=null,events=[],timers=[];
+  var activeHls=null,events=[],timers=[],networkStarts=0;
   function FakeHls(){this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
   FakeHls.isSupported=function(){return true;};
   FakeHls.Events={MEDIA_ATTACHED:'mediaAttached',MANIFEST_LOADING:'manifestLoading',AUDIO_TRACKS_UPDATED:'audioTracksUpdated',SUBTITLE_TRACKS_UPDATED:'subtitleTracksUpdated',AUDIO_TRACK_SWITCHED:'audioTrackSwitched',SUBTITLE_TRACK_SWITCH:'subtitleTrackSwitch',SUBTITLE_TRACK_LOADED:'subtitleTrackLoaded',MANIFEST_PARSED:'manifestParsed',LEVEL_SWITCHED:'levelSwitched',ERROR:'error'};
@@ -124,7 +124,7 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   FakeHls.prototype.loadSource=function(url){this.url=url;};
   FakeHls.prototype.attachMedia=function(){};
   FakeHls.prototype.destroy=function(){};
-  FakeHls.prototype.startLoad=function(){};
+  FakeHls.prototype.startLoad=function(){networkStarts++;};
   FakeHls.prototype.recoverMediaError=function(){};
   var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(callback){timers.push(callback);return timers.length;},clearTimeout:function(){},fetch:function(){}};
   vm.runInNewContext(engine,context);
@@ -136,6 +136,18 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(player.source.provider,'Two','the next source should become active');
   assert.ok(events.some(function(event){return event.type==='media-request-failed'&&event.detail.status===403;}));
   assert.ok(events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='Two';}));
+  var recoveryPlayer=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
+  recoveryPlayer.load({url:'https://mega.test/master.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
+  var startsBefore=networkStarts;
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:0},url:'https://mega.test/segment.ts',frag:{url:'https://mega.test/segment.ts',type:'main',sn:1}});
+  assert.strictEqual(networkStarts,startsBefore+1,'MegaPlay should restart HLS loading after a transient network failure');
+  assert.strictEqual(recoveryPlayer.candidateIndex,0,'transient MegaPlay network recovery should not immediately advance provider failover');
+  assert.ok(events.some(function(event){return event.type==='recovery'&&event.detail.method==='network-restart';}));
+  recoveryPlayer.load({url:'https://mega.test/forbidden.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
+  startsBefore=networkStarts;
+  activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:403},url:'https://mega.test/forbidden.ts',frag:{url:'https://mega.test/forbidden.ts',type:'main',sn:1}});
+  assert.strictEqual(networkStarts,startsBefore,'permanent HTTP 403 must not enter transient network retry');
+  recoveryPlayer.load({url:'https://mega.test/master.m3u8',provider:'MegaPlay',playbackProfile:'megaplay-reference'});
   player.load({url:'https://solo.test/master.m3u8',provider:'Solo'});
   assert.strictEqual(player.candidates.length,1,'a direct source load must replace any previous candidate list');
   assert.strictEqual(player.candidates[0].provider,'Solo');
