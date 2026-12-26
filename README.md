@@ -5,7 +5,7 @@ A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It
 ## Ownership
 
 - **Consumer apps** own catalogue browsing, app-specific watch UI, the selected catalogue item, episode/season identity, and continue-watching storage.
-- **Yozora Stream Orchestrator** owns title discovery across Xanime, AnimeParadise, Kitsu identity mapping and AniList; title identity handoff; provider resolution in the order MegaPlay → Xanime → AnimeParadise; playback-triggered provider fallback; request sequencing; and normalized source output.
+- **Yozora Stream Orchestrator** owns title discovery across Xanime, AniZone, AnimeParadise, Kitsu identity mapping and AniList; title identity handoff; provider resolution in the order MegaPlay → Xanime → AniZone → AnimeParadise; playback-triggered provider fallback; request sequencing; and normalized source output.
 - **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, and playback diagnostics.
 - **Yozora HLS Proxy Worker** owns upstream provider requests, provider extraction, playlist rewriting, host policy, and stream proxying.
 
@@ -55,7 +55,7 @@ await stream.resolve();
 await stream.resolveAlternate();
 ```
 
-The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery queries Xanime, AnimeParadise, Kitsu identity mapping and AniList concurrently, ranks and deduplicates matches, and auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
+The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery queries Xanime, AniZone, AnimeParadise, Kitsu identity mapping and AniList concurrently, ranks and deduplicates matches, and auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution tries MegaPlay first, then Xanime, AniZone, and finally AnimeParadise. AniZone currently supports Sub only; AnimeParadise remains a deferred, currently non-working fallback. MegaPlay has a 35-second budget for its multi-step catalogue lookup, AniZone has a 35-second budget for series and episode resolution, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
 
 ## Playback SDK
 
@@ -81,7 +81,7 @@ ArtPlayer is the default UI. Use `ui: false` for a project-owned interface. When
 
 ## Normalized source contract
 
-Each source contains `url` and optional `provider`, `referer`, `proxyBase`, and `subtitles`. The orchestrator returns this shape for Xanime, AnimeParadise, and MegaPlay. The playback SDK handles HLS and proxy playback.
+Each source contains `url` and optional `provider`, `referer`, `proxyBase`, and `subtitles`. The orchestrator returns this shape for MegaPlay, Xanime, AniZone, and AnimeParadise. The playback SDK handles HLS and proxy playback.
 
 ## Development
 

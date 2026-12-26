@@ -119,6 +119,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
 
   var providers=[
     {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index',timeout:12000},
+    {name:'AniZone',path:'/provider/anizone-search?q=',label:'AniZone title index',timeout:18000},
     {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000},
     {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search',timeout:12000},
     {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search',timeout:12000}
@@ -130,7 +131,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
   var firstConfident=new Promise(function(resolve){firstConfidentResolve=resolve;});
   var earlyResolved=false,confidentResolved=false;
   this.onState('Fast discovery · checking title indexes and identity sources concurrently…','');
-  this.onLog('Title discovery · '+value+' · parallel lookup across 4 sources.');
+  this.onLog('Title discovery · '+value+' · parallel lookup across 5 sources.');
 
   function cloneResults(){
     return unique.map(function(item){
@@ -151,7 +152,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     if(options.autoSelect&&!confidentResolved&&unique.length){
       var top=unique[0],second=unique[1];
       var exactCatalogueMatch=top.score>=100&&(
-        top.providers.indexOf('Xanime')!==-1||top.providers.indexOf('AnimeParadise')!==-1
+        top.providers.indexOf('Xanime')!==-1||top.providers.indexOf('AniZone')!==-1||top.providers.indexOf('AnimeParadise')!==-1
       );
       // Kitsu is an identity source, but its Worker response already carries
       // canonical AniList/MAL IDs. An exact Kitsu title identity can therefore
@@ -266,7 +267,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
       var aliasQueries=variants.slice(1);
       if(aliasQueries.length){
         if(self.current(seq))self.onLog('Identity expansion · '+aliasQueries.length+' alternate title(s) · catalogue retry.');
-        var catalogueProviders=providers.slice(0,2),aliasTasks=[];
+        var catalogueProviders=providers.slice(0,3),aliasTasks=[];
         aliasQueries.forEach(function(alias){
           catalogueProviders.forEach(function(provider){
             aliasTasks.push((async function(){
@@ -488,7 +489,7 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
     item.id=Number(mapped.id)||0;item.malId=Number(mapped.malId)||item.malId||0;
   }
   this.onState('Checking Xanime…','');
-  this.onLog('Provider attempt 2/3 · Xanime · '+(reason||'MegaPlay unavailable'));
+  this.onLog('Provider attempt 2/4 · Xanime · '+(reason||'MegaPlay unavailable'));
   if(item.path)this.onLog('Xanime identity fast path · reusing selected provider series path · skipping catalogue search.');
   var q=new URLSearchParams({anilistId:String(item.id),malId:String(item.malId||''),title:item.title,
     ep:String(this.episode),type:this.mode,seriesPath:item.path||''});
@@ -497,10 +498,29 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
   if(!data.found&&(!Array.isArray(data.sources)||!data.sources.length))throw new Error(data.message||'Xanime did not find this episode.');
   return this.publishSources(this.normalizeSources(data,'Xanime','https://xanime.me/'),'Xanime',sequence);
 };
+StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
+  if(this.mode!=='sub')throw new Error('AniZone supports Sub only.');
+  this.onState('Checking AniZone…','');
+  this.onLog('Provider attempt 3/4 · AniZone · '+(reason||'Xanime unavailable'));
+  var aniZoneId=this.selected.providerIds&&this.selected.providerIds.anizone||
+    (String(this.selected.provider||'').toLowerCase()==='anizone'?this.selected.providerId:'');
+  if(aniZoneId)this.onLog('AniZone identity fast path · reusing selected provider series slug · skipping catalogue search.');
+  var q=new URLSearchParams({
+    anilistId:String(this.selected.id||''),
+    title:this.selected.title,
+    providerId:aniZoneId||'',
+    ep:String(this.episode),
+    type:'sub'
+  });
+  var data=await this.requestJson('/provider/anizone?'+q.toString(),'AniZone provider',35000);
+  if(!this.current(sequence))return {stale:true};
+  if(!data.found||!data.available)throw new Error(data.message||'AniZone has no playable Sub episode.');
+  return this.publishSources(this.normalizeSources(data,'AniZone','https://anizone.to/'),'AniZone',sequence);
+};
 StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
-  this.onLog('Provider attempt 3/3 · AnimeParadise · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 4/4 · AnimeParadise · '+(reason||'Xanime unavailable'));
   var animeParadiseId=this.selected.animeParadiseId||
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
@@ -511,7 +531,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
 };
-StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeParadise'];
+StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AniZone','AnimeParadise'];
 StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   if(this.providerResolutionPromise)return this.providerResolutionPromise;
   var self=this;
@@ -524,6 +544,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
+        else if(provider==='AniZone')result=await self.resolveAniZone(seq,reason);
         else result=await self.resolveAnimeParadise(seq,reason);
         if(result&&result.stale)return result;
         return result;
@@ -543,7 +564,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
     if(!self.current(seq))return {stale:true};
     var error=new Error('All configured providers failed · '+failures.join(' · '));
     self.onState('All providers exhausted. No playable source was found.','bad');
-    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeParadise.');
+    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AniZone → AnimeParadise.');
     self.onError(error);
     return {error:error,failures:failures};
   })().finally(function(){
