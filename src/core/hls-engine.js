@@ -133,7 +133,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(!this.Hls)this.Hls=window.Hls||null;
   if(this.Hls&&this.Hls.isSupported()){
     var Hls=this.Hls;
-    var hls=new Hls({lowLatencyMode:false,enableWorker:true,maxBufferLength:30,backBufferLength:30});
+    var hls=new Hls({lowLatencyMode:false,enableWorker:true,maxBufferLength:20,maxMaxBufferLength:45,backBufferLength:15});
     this.instance=hls;
     hls.on(Hls.Events.MEDIA_ATTACHED,function(){self.emit('media-attached',{});});
     hls.on(Hls.Events.MANIFEST_LOADING,function(event,data){self.emit('manifest-loading',{url:data.url});});
