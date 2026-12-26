@@ -53,26 +53,50 @@ async function main() {
     storage: null,
     onLog: message => console.log('[search]', message)
   });
-  const japanese = await stream.search('進撃の巨人');
-  assert(
-    japanese.results.some(item => Number(item.id) === 16498 ||
-      (Array.isArray(item.aliases) && item.aliases.includes('進撃の巨人'))),
-    'Japanese native-title search did not return Attack on Titan / 進撃の巨人.'
-  );
-  console.log('PASS candidate SDK Japanese native-title search');
+  const outcomes = [];
 
-  const params = new URLSearchParams({ title, ep: episode, type: 'sub' });
-  const megaResponse = await get(base + '/provider/megaplay?' + params.toString());
-  assert(megaResponse.ok, 'Title-only MegaPlay route returned HTTP ' + megaResponse.status);
-  const mega = await megaResponse.json();
-  assert(mega.provider === 'MegaPlay', 'MegaPlay route returned an unexpected provider payload.');
-  assert(mega.found === true && mega.available === true &&
-    Array.isArray(mega.sources) && mega.sources.length > 0,
-    'Title-only MegaPlay lookup did not resolve a playable source: ' +
-      (mega.message || mega.reason || JSON.stringify(mega).slice(0, 500)));
-  assert(/^https?:\/\//i.test(mega.sources[0].url), 'MegaPlay returned a non-HTTP source URL.');
-  console.log('PASS MegaPlay title-only direct lookup · ' + title + ' · episode ' + episode);
-  console.log('ALL STAGING PROVIDER CHECKS PASSED');
+  try {
+    const japanese = await stream.search('進撃の巨人');
+    assert(
+      japanese.results.some(item => Number(item.id) === 16498 ||
+        (Array.isArray(item.aliases) && item.aliases.includes('進撃の巨人'))),
+      'Japanese native-title search did not return Attack on Titan / 進撃の巨人.'
+    );
+    console.log('PASS candidate SDK Japanese native-title search');
+    outcomes.push({ name: 'Japanese native-title search', passed: true });
+  } catch (error) {
+    console.error('FAIL Japanese native-title search:', error && error.message || error);
+    outcomes.push({ name: 'Japanese native-title search', passed: false });
+  }
+
+  try {
+    const params = new URLSearchParams({ title, ep: episode, type: 'sub' });
+    const megaResponse = await get(base + '/provider/megaplay?' + params.toString());
+    assert(megaResponse.ok, 'Title-only MegaPlay route returned HTTP ' + megaResponse.status);
+    const mega = await megaResponse.json();
+    assert(mega.provider === 'MegaPlay', 'MegaPlay route returned an unexpected provider payload.');
+    assert(mega.found === true && mega.available === true &&
+      Array.isArray(mega.sources) && mega.sources.length > 0,
+      'Title-only MegaPlay lookup did not resolve a playable source: ' +
+        (mega.message || mega.reason || JSON.stringify(mega).slice(0, 500)));
+    assert(/^https?:\\/\\//i.test(mega.sources[0].url), 'MegaPlay returned a non-HTTP source URL.');
+    console.log('PASS MegaPlay title-only direct lookup · ' + title + ' · episode ' + episode);
+    outcomes.push({ name: 'MegaPlay title-only direct lookup', passed: true });
+  } catch (error) {
+    console.error('FAIL MegaPlay title-only direct lookup:', error && error.message || error);
+    outcomes.push({ name: 'MegaPlay title-only direct lookup', passed: false });
+  }
+
+  console.log('\\nStaging provider test summary:');
+  for (const outcome of outcomes) {
+    console.log((outcome.passed ? 'PASS ' : 'FAIL ') + outcome.name);
+  }
+  if (outcomes.every(outcome => outcome.passed)) {
+    console.log('ALL STAGING PROVIDER CHECKS PASSED');
+  } else {
+    throw new Error(outcomes.filter(outcome => !outcome.passed).length +
+      ' of ' + outcomes.length + ' staging provider checks failed.');
+  }
 }
 
 main().catch(error => {
