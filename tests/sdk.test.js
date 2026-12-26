@@ -260,12 +260,14 @@ async function runOrchestratorTests(){
     if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/session.m3u8'}]});}};
     throw new Error('Unexpected initial session request '+url);
   }});
-  firstSession.select({id:901,malId:902,title:'Session Restore Series',path:'/session-series'});
+  firstSession.select({id:901,malId:902,title:'Session Restore Series',path:'/session-series',provider:'MegaPlay',providerId:'mega-generic',providerIds:{kitsu:'kitsu-123',animeparadise:'ap-session-456'},animeParadiseId:'ap-session-456'});
   await firstSession.resolve();
   assert.ok(sessionData['session-test'],'successful playback must persist a session');
   var saved=JSON.parse(sessionData['session-test']);
   assert.strictEqual(saved.provider,'MegaPlay');
   assert.strictEqual(saved.episode,4);
+  assert.strictEqual(saved.selected.providerIds.animeparadise,'ap-session-456','provider-specific identities must survive session storage');
+  assert.strictEqual(saved.selected.animeParadiseId,'ap-session-456','the direct AnimeParadise identity must survive session storage');
   assert.ok(!JSON.stringify(saved).includes('session.m3u8'),'session storage must never retain expiring stream URLs');
   var restoreCalls=[],restorePublished=[];
   var restoredStream=new Stream({workerBase:'https://worker.test',episode:4,sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
@@ -276,6 +278,8 @@ async function runOrchestratorTests(){
   var restored=await restoredStream.restoreSession();
   assert.strictEqual(restored.restored,true,'valid saved sessions should restore');
   assert.strictEqual(restored.provider,'MegaPlay');
+  assert.strictEqual(restoredStream.selected.providerIds.animeparadise,'ap-session-456','restored selection must retain provider-specific IDs');
+  assert.strictEqual(restoredStream.selected.animeParadiseId,'ap-session-456','restored selection must retain AnimeParadise fast-path identity');
   assert.strictEqual(restoreCalls.length,1,'restore should request only the previously successful provider, without title discovery');
   assert.ok(restoreCalls[0].indexOf('/provider/megaplay?')!==-1);
   assert.deepStrictEqual(restorePublished,['MegaPlay']);
@@ -299,6 +303,8 @@ async function runOrchestratorTests(){
   assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true}]);
   var nextAfterRestore=await recoveringStream.resolveNextProvider('post-restore manual retry');
   assert.strictEqual(nextAfterRestore.provider,'AnimeParadise','provider cursor should continue after the recovered provider');
+  var apRecoveryUrl=recoveryCalls[recoveryCalls.length-1];
+  assert.strictEqual(new URL(apRecoveryUrl).searchParams.get('providerId'),'ap-session-456','AnimeParadise fallback after session restore must reuse its persisted provider ID');
   assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true},{provider:'AnimeParadise',restored:false}],'normal retries must not be mislabeled as session restoration');
   var wrongEpisode=new Stream({workerBase:'https://worker.test',episode:5,sessionKey:'session-test',storage:fakeStorage,fetch:async function(){throw new Error('wrong-episode session must not resolve');}});
   var skipped=await wrongEpisode.restoreSession();
