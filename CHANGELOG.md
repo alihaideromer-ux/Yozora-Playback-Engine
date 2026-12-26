@@ -1,18 +1,6 @@
 # Changelog
 
-## 0.7.0 - Unreleased
-
-- Return the first useful title-discovery result without waiting for the slowest provider; continue remaining searches in the background and progressively refresh results.
-- Add a bounded in-memory discovery cache, shorter title-search budgets for fast indexes, and conditional alias expansion when initial catalogue matches are weak or empty.
-- Preserve canonical AniList/MAL identity, alternate title aliases, and provider-specific paths while merging discovery results.
-- Add regression coverage for early discovery return, background result enrichment, and cache hits.
-
 ## 0.6.0 - Unreleased
-
-- Make title normalization Unicode-aware so Japanese native titles remain searchable.
-- Preserve English, romaji, Japanese, and synonym aliases from Kitsu and AniList; expand those variants into Xanime and AnimeParadise searches and merge results by shared anime identity.
-- Add the missing AnimeParadise title-search Worker route and return alternate title metadata from all identity/catalogue endpoints.
-- Add regression coverage for Japanese-to-English/romaji title discovery and Kitsu native-title matching.
 
 - Remove duplicate provider resolver definitions and restore AnimeParadise's 35-second resolution timeout.
 - Advance to the next source and notify provider-level fallback after fatal HLS media-network failures or playback watchdog timeouts; reset candidate state on direct single-source loads to prevent stale retries, while preserving the candidate chain through reload and recovery.

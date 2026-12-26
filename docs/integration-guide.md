@@ -1,6 +1,6 @@
 # Integration guide
 
-The playback SDK is deliberately separate from catalogue browsing and provider extraction. Consumer apps own their design, catalogue UI, episode/season presentation, and continue-watching model. The shared Stream Orchestrator owns progressive title discovery, identity handoff, provider resolution, and provider-level fallback. The HLS Proxy Worker owns upstream extraction and media delivery.
+The playback SDK is deliberately separate from catalogue browsing and provider extraction. Consumer apps own their design, catalogue UI, episode/season presentation, and continue-watching model. The shared Stream Orchestrator owns title discovery, identity handoff, provider resolution, and provider-level fallback. The HLS Proxy Worker owns upstream extraction and media delivery.
 
 ## 1. Load the scripts
 
@@ -14,36 +14,7 @@ For a plain HTML/CSS/JS project, include ArtPlayer first, followed by hls.js, th
 <script src="path/to/src/yozora-playback.js"></script>
 ```
 
-## 2. Use the Stream Orchestrator for discovery
-
-Load `src/yozora-stream.js` after the playback SDK, then create one orchestrator instance per watch/search flow:
-
-```js
-var stream = new YozoraStreamOrchestrator({
-  workerBase: "https://YOUR-WORKER.example",
-  episode: 1,
-  mode: "sub",
-  onResults: function (items, query) {
-    // Render or replace the current results each time this fires.
-    // The first callback can arrive before all discovery sources finish.
-  },
-  onSources: function (sources, detail) {
-    playback.load(sources, { startTime: detail.resumeAt });
-  },
-  onLog: console.log,
-  onState: function (message, kind) { console.log(kind, message); }
-});
-
-var result = await stream.search("Frieren");
-// result.partial may be true: show these results immediately.
-// onResults fires again as remaining providers return.
-stream.select(result.results[0]);
-await stream.resolve();
-```
-
-The normal search path checks Xanime, AnimeParadise, Kitsu and AniList concurrently and returns the first useful match without waiting for the slowest provider. Remaining lookups continue in the background and update `onResults`. Completed searches are kept in a bounded, instance-local cache. If a caller needs a definitive result, use `await stream.search(title, { waitForAll: true })`; `autoSelect: true` also waits for completion before making a high-confidence selection. Search results preserve alternate title aliases and provider-specific paths/IDs. The engine keeps the existing MegaPlay → Xanime → AnimeParadise stream-resolution order and playback failover behavior.
-
-## 3. Mount the player
+## 2. Mount the player
 
 ```js
 var playback = new YozoraPlayback({
@@ -78,7 +49,7 @@ ArtPlayer is the default UI. Use `artplayerOptions` for per-project controls, th
 
 Set `ui: false` to use a fully project-owned interface. The SDK exposes its video element through `getVideo()` and retains the same playback API. When supplying your own video element with the `video` option, set `ui: false`.
 
-## 4. Normalize provider output
+## 3. Normalize provider output
 
 Provider resolvers return provider-specific data. Convert it to this common shape before passing it to the engine:
 
@@ -97,7 +68,7 @@ playback.load(sources, { startTime: savedPosition || 0 });
 
 A source can be a URL string or an object. Object properties: `url` (required), `provider`, `referer`, `proxyBase`, and `subtitles`. Each subtitle may be a URL string or an object containing `url`, `lang`, `label`, and `srclang`.
 
-## 5. Use the public controls
+## 4. Use the public controls
 
 ```js
 playback.setQuality(-1);       // automatic
@@ -112,7 +83,7 @@ playback.destroy();
 
 Quality and audio indices are supplied by the engine callbacks. Subtitle keys are `hls:N` for HLS subtitles and `external:N` for external VTT tracks.
 
-## 6. Integration boundaries
+## 5. Integration boundaries
 
 - The SDK does not search AniList, Kitsu, Xanime, AnimeParadise, MegaPlay, or any catalogue.
 - The SDK does not own continue-watching storage.
