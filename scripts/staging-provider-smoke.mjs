@@ -87,7 +87,7 @@ async function main() {
     outcomes.push({ name: 'MegaPlay title-only direct lookup', passed: false });
   }
 
-  console.log('\\nStaging provider test summary:');
+  console.log('\nStaging provider test summary:');
   for (const outcome of outcomes) {
     console.log((outcome.passed ? 'PASS ' : 'FAIL ') + outcome.name);
   }
