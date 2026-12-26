@@ -55,21 +55,32 @@ function StreamOrchestrator(options){
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
-  var controller=typeof AbortController==='function'?new AbortController():null;
   var timeout=Number(timeoutMs)||15000;
-  var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
-  var response,raw;
-  try{
-    response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
-    raw=await response.text();
-  }catch(error){
-    if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds');
-    throw new Error(label+' connection failed · '+(error&&error.message||'network error'));
-  }finally{if(timer)clearTimeout(timer);}
-  var data;
-  try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status);}
-  if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed'));
-  return data;
+  for(var attempt=0;attempt<2;attempt++){
+    var controller=typeof AbortController==='function'?new AbortController():null;
+    var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
+    var response,raw;
+    try{
+      response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
+      raw=await response.text();
+      var data;
+      try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status);}
+      if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed'));
+      return data;
+    }catch(error){
+      if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds');
+      var message=String(error&&error.message||'network error');
+      var transient=!!error&&(error.name==='TypeError'||error.name==='NetworkError'||/failed to fetch|networkerror|load failed|network request failed|connection reset/i.test(message));
+      if(transient&&attempt===0){
+        this.onLog(label+' transient connection failure · retrying once…');
+        await new Promise(function(resolve){setTimeout(resolve,250);});
+        continue;
+      }
+      if(transient)throw new Error(label+' connection failed after retry · '+message);
+      throw error;
+    }finally{if(timer)clearTimeout(timer);}
+  }
+  throw new Error(label+' connection failed · network error');
 };
 StreamOrchestrator.prototype.setMode=function(mode){this.mode=mode==='dub'?'dub':'sub';return this.mode;};
 StreamOrchestrator.prototype.search=async function(query,options){
