@@ -9,10 +9,21 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
+  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.state=function(value,kind){this.onState(value,kind||'');};
+YozoraHLSPlayer.prototype.nativeSnapshot=function(eventName){
+  var video=this.video,ranges=[],time=Number((video.currentTime||0).toFixed(2));
+  try{for(var i=0;i<video.buffered.length;i++)ranges.push({start:Number(video.buffered.start(i).toFixed(2)),end:Number(video.buffered.end(i).toFixed(2))});}catch(e){}
+  var ahead=0,bufferedEnd=null;
+  for(var j=0;j<ranges.length;j++){
+    if(time>=ranges[j].start-0.15&&time<=ranges[j].end+0.15){ahead=Math.max(0,Number((ranges[j].end-time).toFixed(2)));bufferedEnd=ranges[j].end;break;}
+    if(ranges[j].start>time){bufferedEnd=ranges[j].end;break;}
+  }
+  var mediaError=video.error;
+  return {event:eventName,currentTime:time,duration:isFinite(video.duration)?Number(video.duration.toFixed(2)):null,readyState:video.readyState,networkState:video.networkState,paused:!!video.paused,seeking:!!video.seeking,buffered:ranges,bufferedEnd:bufferedEnd,bufferAheadSeconds:ahead,error:mediaError?{code:mediaError.code,message:mediaError.message||''}:null};
+};
 YozoraHLSPlayer.prototype.resolveUrl=function(source){
   var url=typeof source==='string'?source:source.url;
   var proxy=(source&&source.proxyBase)||this.proxyBase;
@@ -239,13 +250,29 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     ['loadedmetadata','loadeddata','canplay','playing','waiting','stalled','suspend','progress','timeupdate','error','emptied'].forEach(function(type){
       var handler=function(){
         if(seq!==self.sequence)return;
-        var now=Date.now();
+        var now=Date.now(),current=Number(self.video.currentTime)||0;
+        if(type==='playing')self.nativeHasPlayed=true;
+        if((type==='waiting'||type==='stalled')&&(self.nativeHasPlayed||current>0)&&!self.nativeStallStartedAt){
+          self.nativeStallStartedAt=now;self.nativeStallReported=false;
+          self.emit('native-stall-start',self.nativeSnapshot(type));
+          self.nativeStallTimer=setTimeout(function(){
+            if(seq!==self.sequence||!self.nativeStallStartedAt||self.nativeStallReported)return;
+            self.nativeStallReported=true;
+            var sustained=self.nativeSnapshot('sustained-stall');
+            sustained.stallDurationMs=Date.now()-self.nativeStallStartedAt;
+            self.emit('native-stall-sustained',sustained);
+          },8000);
+        }
+        if((type==='playing'||type==='timeupdate'||type==='progress')&&self.nativeStallStartedAt){
+          var stallDuration=now-self.nativeStallStartedAt;
+          if(self.nativeStallTimer){clearTimeout(self.nativeStallTimer);self.nativeStallTimer=null;}
+          self.nativeStallStartedAt=0;
+          self.emit('native-stall-recovered',{event:type,stallDurationMs:stallDuration,sustained:self.nativeStallReported,buffer:self.nativeSnapshot(type)});
+          self.nativeStallReported=false;
+        }
         if((type==='timeupdate'||type==='progress')&&now-self.nativeLastDiagnosticAt<4000)return;
         if(type==='timeupdate'||type==='progress')self.nativeLastDiagnosticAt=now;
-        var ranges=[];
-        try{for(var i=0;i<self.video.buffered.length;i++)ranges.push({start:Number(self.video.buffered.start(i).toFixed(2)),end:Number(self.video.buffered.end(i).toFixed(2))});}catch(e){}
-        var mediaError=self.video.error;
-        self.emit('native-media',{event:type,currentTime:Number((self.video.currentTime||0).toFixed(2)),duration:isFinite(self.video.duration)?Number(self.video.duration.toFixed(2)):null,readyState:self.video.readyState,networkState:self.video.networkState,paused:!!self.video.paused,seeking:!!self.video.seeking,buffered:ranges,error:mediaError?{code:mediaError.code,message:mediaError.message||''}:null});
+        self.emit('native-media',self.nativeSnapshot(type));
       };
       self.video.addEventListener(type,handler);
       self.nativeMediaHandlers.push({video:self.video,type:type,handler:handler});
