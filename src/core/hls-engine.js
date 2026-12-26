@@ -12,6 +12,14 @@ function YozoraHLSPlayer(options){
   this.instance=null;this.sequence=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
+YozoraHLSPlayer.prototype.getHlsConfig=function(source){
+  var config={lowLatencyMode:false,enableWorker:true,maxBufferLength:30,backBufferLength:30};
+  if(source&&source.playbackProfile==='megaplay-reference'){
+    delete config.maxBufferLength;
+    config.capLevelToPlayerSize=true;
+  }
+  return config;
+};
 YozoraHLSPlayer.prototype.state=function(value,kind){this.onState(value,kind||'');};
 YozoraHLSPlayer.prototype.resolveUrl=function(source){
   var url=typeof source==='string'?source:source.url;
@@ -120,7 +128,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(!this.Hls)this.Hls=window.Hls||null;
   if(this.Hls&&this.Hls.isSupported()){
     var Hls=this.Hls;
-    var hls=new Hls({lowLatencyMode:false,enableWorker:true,maxBufferLength:30,backBufferLength:30});
+    var hlsConfig=this.getHlsConfig(source);\n    var hls=new Hls(hlsConfig);\n    this.emit('hls-config',{profile:source&&source.playbackProfile||'default',config:hlsConfig});
     this.instance=hls;
     hls.on(Hls.Events.MEDIA_ATTACHED,function(){self.emit('media-attached',{});});
     hls.on(Hls.Events.MANIFEST_LOADING,function(event,data){self.emit('manifest-loading',{url:data.url});});
