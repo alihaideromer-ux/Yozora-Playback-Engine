@@ -211,7 +211,7 @@ async function runOrchestratorTests(){
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
-  assert.strictEqual(nativeFetchCalls.length,5,'native window.fetch should query all five discovery sources concurrently');
+  assert.strictEqual(nativeFetchCalls.length,6,'native window.fetch should query all six discovery sources concurrently');
   var transientCalls=0,transientLogs=[];
   var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
     transientCalls++;
