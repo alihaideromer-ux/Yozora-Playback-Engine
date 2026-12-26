@@ -76,6 +76,26 @@ test('provider resolvers are defined once and AnimeParadise keeps its extended t
   assert.strictEqual((stream.match(/StreamOrchestrator\.prototype\.resolveAnimeParadise=async function/g)||[]).length,1,'AnimeParadise resolver must have one active definition');
   assert.ok(stream.indexOf("'AnimeParadise provider',35000")!==-1,'AnimeParadise resolution must retain its 35-second timeout');
 });
+test('MegaPlay sources select the measured standalone HLS playback profile only',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({workerBase:'https://worker.test'});
+  var mega=orchestrator.normalizeSources({sources:[{url:'https://mega.test/master.m3u8'}]},'MegaPlay','https://megaplay.buzz/');
+  var xanime=orchestrator.normalizeSources({sources:[{url:'https://xanime.test/master.m3u8'}]},'Xanime','https://xanime.test/');
+  assert.strictEqual(mega[0].playbackProfile,'megaplay-reference');
+  assert.strictEqual(xanime[0].playbackProfile,undefined);
+  var prototype=contextlessEnginePrototype();
+  var profile=prototype.getHlsConfig.call({},mega[0]);
+  var baseline=prototype.getHlsConfig.call({},xanime[0]);
+  assert.strictEqual(profile.lowLatencyMode,false);
+  assert.strictEqual(profile.enableWorker,true);
+  assert.strictEqual(profile.backBufferLength,30);
+  assert.strictEqual(profile.capLevelToPlayerSize,true);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(profile,'maxBufferLength'),false);
+  assert.strictEqual(baseline.maxBufferLength,30);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(baseline,'capLevelToPlayerSize'),false);
+});
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
 });
