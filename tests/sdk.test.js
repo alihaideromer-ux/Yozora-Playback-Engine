@@ -159,7 +159,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(subtitleAdded,0,'a subtitle request from an older playback sequence must not attach to the new source');
   assert.strictEqual(subtitleEvents.length,0,'stale subtitle completions should not emit current-session events');
   var calls=[],states=[],published=[];
-  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent,setTimeout:setTimeout,clearTimeout:clearTimeout};
   vm.runInNewContext(stream,context);
   var Stream=context.window.YozoraStreamOrchestrator;
   var nativeFetchCalls=[];
