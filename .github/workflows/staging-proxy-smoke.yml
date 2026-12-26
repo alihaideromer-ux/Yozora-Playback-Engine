@@ -1,6 +1,9 @@
 name: Staging Proxy Smoke
 
 on:
+  push:
+    branches:
+      - consolidation-integration-v1
   workflow_dispatch:
     inputs:
       megaplay_test_title:
