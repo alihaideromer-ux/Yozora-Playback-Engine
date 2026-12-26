@@ -5,7 +5,7 @@
   "private": false,
   "type": "commonjs",
   "scripts": {
-    "test": "node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs"
+    "test": "node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs && node tests/playlist-inspector.test.js && node tests/embed-explorer.test.js && node tests/source-registry.test.js && node tests/proxy-compatibility.test.js && node tests/provider-compatibility.test.js && node tests/embed-adapter.test.js"
   },
   "keywords": [
     "hls",
