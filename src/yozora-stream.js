@@ -249,7 +249,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     if(!self.current(seq))return {cancelled:true,results:cloneResults(),query:value};
     // Identity sources provide English, romaji and native aliases. Only expand
     // catalogue searches when the first pass is weak or empty, keeping the
-    // common path to four requests instead of multiplying every search.
+    // common path to five configured sources instead of multiplying every search.
     var hasStrongCatalogue=unique.some(function(item){
       return item.providers.indexOf('Xanime')!==-1||item.providers.indexOf('AnimeGG')!==-1||item.providers.indexOf('AnimeParadise')!==-1;
     })&&unique.some(function(item){return item.score>=84;});
@@ -446,7 +446,7 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||'',intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
@@ -532,7 +532,7 @@ StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
-  this.onLog('Provider attempt 4/4 · AnimeParadise · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 4/4 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
   var animeParadiseId=this.selected.animeParadiseId||
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
