@@ -5,11 +5,20 @@ var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
 var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+var preview=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
 test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
   new vm.Script(stream,{filename:'yozora-stream.js'});
+});
+test('standalone discovery-to-stream preview inline script parses',function(){
+  var scripts=preview.match(/<script>([\s\S]*?)<\/script>/g)||[];
+  assert.ok(scripts.length,'preview harness should include an inline application script');
+  scripts.forEach(function(block,index){
+    var code=block.replace(/^<script>/,'').replace(/<\/script>$/,'');
+    new vm.Script(code,{filename:'preview-inline-'+index+'.js'});
+  });
 });
 test('SDK and orchestrator expose stable integration surfaces',function(){
   var context={window:{},document:{},console:console,URLSearchParams:URLSearchParams};
@@ -160,14 +169,14 @@ async function runOrchestratorTests(){
     return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[{id:12,title:'Native Fetch Test'}]}));}});
   };
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
-  var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test');
+  var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
   assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
-  var emptyResult=await empty.search('Unknown anime');
+  var emptyResult=await empty.search('Unknown anime',{waitForAll:true});
   assert.strictEqual(emptyResult.results.length,0);
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
-  var noMatches=await empty.search('Made Up Series');
+  var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
   assert.strictEqual(calls.length,4,'empty Xanime results must trigger AnimeParadise, Kitsu and AniList title discovery');
   assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
@@ -179,7 +188,7 @@ async function runOrchestratorTests(){
     if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://cdn.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){published.push(sources);}});
-  await orchestrator.search('Selected Series');
+  await orchestrator.search('Selected Series',{waitForAll:true});
   orchestrator.select({id:777,title:'Selected Series',path:'/selected-series'});
   var resolved=await orchestrator.resolve();
   assert.strictEqual(resolved.provider,'MegaPlay','MegaPlay must be the primary resolver');
@@ -200,7 +209,7 @@ async function runOrchestratorTests(){
     if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){fallbackPublished.push(sources);}});
-  var discovered=await fallback.search('Rare Series');
+  var discovered=await fallback.search('Rare Series',{waitForAll:true});
   assert.strictEqual(discovered.provider,'AnimeParadise','title discovery should continue after an Xanime miss');
   assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
   fallback.select(discovered.results[0]);
@@ -216,7 +225,7 @@ async function runOrchestratorTests(){
     if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:88,title:'Mapped Series',provider:'Kitsu'}]});}};
     throw new Error('Unexpected request '+url);
   }});
-  var mapped=await kitsuFallback.search('Mapped Series');
+  var mapped=await kitsuFallback.search('Mapped Series',{waitForAll:true});
   assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should be the next discovery fallback after AnimeParadise');
   assert.strictEqual(mapped.results[0].id,88);
 
@@ -298,4 +307,82 @@ async function runOrchestratorTests(){
   var rejected=false;try{await missing.resolve();}catch(error){rejected=/select a valid anime title/i.test(error.message);}
   assert.ok(rejected,'provider resolution requires an explicit selected title');
 }
-runOrchestratorTests().then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
+async function runBilingualTitleTests(){
+  var calls=[];
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var bilingualStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    calls.push(url);
+    var parsed=new URL(url),path=parsed.pathname,q=parsed.searchParams.get('q')||'';
+    if(path==='/provider/anime-search'){
+      if(q==='Attack on Titan'||q==='Shingeki no Kyojin')return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+        id:16498,malId:16498,title:'Attack on Titan',aliases:['Attack on Titan','Shingeki no Kyojin','進撃の巨人'],path:'/watch/attack-on-titan',provider:'Xanime'
+      }]});}};
+      return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    }
+    if(path==='/provider/animeparadise-search')return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(path==='/provider/anime-identity')return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{
+      id:16498,malId:16498,title:'Attack on Titan',englishTitle:'Attack on Titan',romajiTitle:'Shingeki no Kyojin',nativeTitle:'進撃の巨人',
+      aliases:['Attack on Titan','Shingeki no Kyojin','進撃の巨人'],score:100,provider:'Kitsu'
+    }]});}};
+    if(path==='/provider/anilist-search')return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+      id:16498,malId:16498,title:'Attack on Titan',english:'Attack on Titan',romaji:'Shingeki no Kyojin',native:'進撃の巨人',
+      aliases:['Attack on Titan','Shingeki no Kyojin','進撃の巨人']
+    }]});}};
+    throw new Error('Unexpected request '+url);
+  }});
+  var result=await bilingualStream.search('進撃の巨人',{waitForAll:true});
+  assert.ok(result.results.length,'Japanese native title should be accepted as a usable search query');
+  assert.strictEqual(result.results[0].id,16498,'Japanese, English and romaji variants should resolve to one anime identity');
+  assert.ok(result.results[0].aliases.indexOf('Shingeki no Kyojin')!==-1,'romaji alias should be retained');
+  assert.ok(result.results[0].aliases.indexOf('進撃の巨人')!==-1,'Japanese native alias should be retained');
+  assert.ok(calls.some(function(url){return url.indexOf('q=Attack%20on%20Titan')!==-1||url.indexOf('q=Attack+on+Titan')!==-1;}),'English aliases should be searched against the streaming catalogue');
+  assert.ok(calls.some(function(url){return url.indexOf('q=Shingeki%20no%20Kyojin')!==-1||url.indexOf('q=Shingeki+no+Kyojin')!==-1;}),'romaji aliases should be searched against the streaming catalogue');
+}
+
+async function runProgressiveDiscoveryTests(){
+  var pending=[],calls=[],updates=[];
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var progressive=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    calls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1){
+      return Promise.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+        id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime'],path:'/fast-path',provider:'Xanime'
+      }]});}});
+    }
+    return new Promise(function(resolve){pending.push({url:url,resolve:resolve});});
+  },onResults:function(items){updates.push(items.map(function(item){return item.title;}));}});
+  var early=await progressive.search('Fast Path Anime');
+  assert.strictEqual(early.partial,true,'search should return as soon as a useful provider result is available');
+  assert.strictEqual(early.pending,true,'early results must identify that enrichment is still running');
+  assert.strictEqual(early.results[0].title,'Fast Path Anime');
+  assert.strictEqual(pending.length,3,'remaining discovery sources should continue in the background');
+  pending.forEach(function(task,index){
+    var name=index===0?'AnimeParadise':(index===1?'Kitsu':'AniList');
+    task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
+      id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
+    }]});}});
+  });
+  await new Promise(function(resolve){setTimeout(resolve,20);});
+  assert.ok(updates.length>=2,'late provider results should progressively refresh the result callback');
+  assert.ok(updates[updates.length-1].length>=1,'final merged results should remain available');
+  var count=calls.length;
+  var cached=await progressive.search('Fast Path Anime',{waitForAll:true});
+  assert.strictEqual(cached.cached,true,'completed title searches should be served from cache');
+  assert.strictEqual(calls.length,count,'a cache hit should not issue more provider requests');
+  assert.strictEqual(cached.results[0].id,99001,'cached results should preserve canonical identity');
+
+  var conflicting=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:111,title:'Shared Display Title',provider:'Xanime'}]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:222,title:'Shared Display Title',provider:'Kitsu'}]});}};
+    return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+  }});
+  var conflicts=await conflicting.search('Shared Display Title',{waitForAll:true});
+  assert.strictEqual(conflicts.results.length,2,'identical display titles with conflicting canonical IDs must remain separate anime identities');
+  assert.strictEqual(conflicts.results.map(function(item){return item.id;}).sort().join(','),'111,222');
+}
+
+runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});

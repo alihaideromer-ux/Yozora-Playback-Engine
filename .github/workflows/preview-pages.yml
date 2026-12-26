@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout preview branch
         uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
       - name: Prepare preview site
         run: |
           mkdir -p _site/src/core

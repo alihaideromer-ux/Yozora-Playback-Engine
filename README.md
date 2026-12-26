@@ -44,6 +44,9 @@ var stream = new YozoraStreamOrchestrator({
 
 // Search the title index and choose the correct result. MegaPlay is first for playback.
 await stream.search("Fullmetal Alchemist");
+// Japanese and romaji title searches use the same identity-resolution flow.
+await stream.search("鋼の錬金術師");
+await stream.search("Hagane no Renkinjutsushi");
 
 // The app lets the user choose the correct result.
 stream.select({ id: 5114, malId: 5114, title: "Fullmetal Alchemist", path: "/..." });
@@ -55,7 +58,7 @@ await stream.resolve();
 await stream.resolveAlternate();
 ```
 
-The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery queries Xanime, AnimeParadise, Kitsu identity mapping and AniList concurrently, ranks and deduplicates matches, and auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
+The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery is Unicode-aware and accepts English, Japanese native, romaji, and alternate/synonym titles. It queries Xanime, AnimeParadise, Kitsu identity mapping and AniList concurrently. The first useful result is returned immediately while remaining sources continue in the background and progressively refresh onResults; the default search() promise therefore may return partial:true and pending:true. Completed results are cached in memory for 10 minutes (empty results for up to 60 seconds), with a bounded cache. If initial provider matches are weak or empty, identity aliases are expanded into a small second-pass catalogue search. Matches are merged by AniList/MAL identity and title aliases. Auto-selection waits for the complete search and only selects a unique high-confidence match; use await stream.search(title, { waitForAll: true }) when a definitive result is required. Ambiguous matches remain available for manual selection. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
 
 ## Playback SDK
 
