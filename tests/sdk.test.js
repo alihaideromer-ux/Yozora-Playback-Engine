@@ -159,7 +159,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(subtitleAdded,0,'a subtitle request from an older playback sequence must not attach to the new source');
   assert.strictEqual(subtitleEvents.length,0,'stale subtitle completions should not emit current-session events');
   var calls=[],states=[],published=[];
-  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent,setTimeout:setTimeout,clearTimeout:clearTimeout};
   vm.runInNewContext(stream,context);
   var Stream=context.window.YozoraStreamOrchestrator;
   var nativeFetchCalls=[];
@@ -172,6 +172,39 @@ async function runOrchestratorTests(){
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
   assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
+  var transientCalls=0,transientLogs=[];
+  var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
+    transientCalls++;
+    if(transientCalls===1)throw new TypeError('Failed to fetch');
+    return {ok:true,status:200,text:async function(){return JSON.stringify({status:'ok'});}};
+  },onLog:function(message){transientLogs.push(message);}});
+  var transientResult=await transientStream.requestJson('/health','Worker health',1000);
+  assert.strictEqual(transientResult.status,'ok','a transient browser fetch failure should recover on the bounded retry');
+  assert.strictEqual(transientCalls,2,'a transient network failure should be retried exactly once');
+  assert.ok(transientLogs.some(function(message){return message.indexOf('transient connection failure · retrying once')!==-1;}),'the retry should be visible in playback diagnostics');
+  var httpCalls=0,httpStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
+    httpCalls++;
+    return {ok:false,status:502,text:async function(){return JSON.stringify({error:'upstream unavailable'});}};
+  }});
+  var httpFailure=null;
+  try{await httpStream.requestJson('/provider/megaplay','MegaPlay provider',1000);}catch(error){httpFailure=error;}
+  assert.ok(httpFailure&&httpFailure.message.indexOf('HTTP 502')!==-1,'HTTP errors should preserve their status and message');
+  assert.strictEqual(httpCalls,1,'provider HTTP errors must not be retried as browser network failures');
+  var overlapCalls=[],completeMega;
+  var overlap=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    overlapCalls.push(url);
+    return new Promise(function(resolve){completeMega=resolve;});
+  }});
+  overlap.select({id:61014,malId:59741,title:'Overlap Guard Series'});
+  var initialAttempt=overlap.resolve();
+  var duplicateAttempt=overlap.resolveAlternate();
+  assert.strictEqual(overlap.providerCursor,0,'a repeated alternate-provider click must not advance the active provider cursor');
+  assert.strictEqual(overlapCalls.length,1,'concurrent resolve actions must share one in-flight provider request');
+  completeMega({ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.test/overlap.m3u8'}]});}});
+  var overlapResults=await Promise.all([initialAttempt,duplicateAttempt]);
+  assert.strictEqual(overlapResults[0].provider,'MegaPlay','the original provider attempt should complete normally');
+  assert.strictEqual(overlapResults[1].provider,'MegaPlay','a duplicate click should receive the existing provider-chain result');
+  assert.strictEqual(overlapCalls.length,1,'a duplicate click must not start Xanime or consume another provider slot');
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime',{waitForAll:true});
   assert.strictEqual(emptyResult.results.length,0);
@@ -260,12 +293,14 @@ async function runOrchestratorTests(){
     if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://mega.test/session.m3u8'}]});}};
     throw new Error('Unexpected initial session request '+url);
   }});
-  firstSession.select({id:901,malId:902,title:'Session Restore Series',path:'/session-series'});
+  firstSession.select({id:901,malId:902,title:'Session Restore Series',path:'/session-series',provider:'MegaPlay',providerId:'mega-generic',providerIds:{kitsu:'kitsu-123',animeparadise:'ap-session-456'},animeParadiseId:'ap-session-456'});
   await firstSession.resolve();
   assert.ok(sessionData['session-test'],'successful playback must persist a session');
   var saved=JSON.parse(sessionData['session-test']);
   assert.strictEqual(saved.provider,'MegaPlay');
   assert.strictEqual(saved.episode,4);
+  assert.strictEqual(saved.selected.providerIds.animeparadise,'ap-session-456','provider-specific identities must survive session storage');
+  assert.strictEqual(saved.selected.animeParadiseId,'ap-session-456','the direct AnimeParadise identity must survive session storage');
   assert.ok(!JSON.stringify(saved).includes('session.m3u8'),'session storage must never retain expiring stream URLs');
   var restoreCalls=[],restorePublished=[];
   var restoredStream=new Stream({workerBase:'https://worker.test',episode:4,sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
@@ -276,6 +311,8 @@ async function runOrchestratorTests(){
   var restored=await restoredStream.restoreSession();
   assert.strictEqual(restored.restored,true,'valid saved sessions should restore');
   assert.strictEqual(restored.provider,'MegaPlay');
+  assert.strictEqual(restoredStream.selected.providerIds.animeparadise,'ap-session-456','restored selection must retain provider-specific IDs');
+  assert.strictEqual(restoredStream.selected.animeParadiseId,'ap-session-456','restored selection must retain AnimeParadise fast-path identity');
   assert.strictEqual(restoreCalls.length,1,'restore should request only the previously successful provider, without title discovery');
   assert.ok(restoreCalls[0].indexOf('/provider/megaplay?')!==-1);
   assert.deepStrictEqual(restorePublished,['MegaPlay']);
@@ -299,6 +336,8 @@ async function runOrchestratorTests(){
   assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true}]);
   var nextAfterRestore=await recoveringStream.resolveNextProvider('post-restore manual retry');
   assert.strictEqual(nextAfterRestore.provider,'AnimeParadise','provider cursor should continue after the recovered provider');
+  var apRecoveryUrl=recoveryCalls[recoveryCalls.length-1];
+  assert.strictEqual(new URL(apRecoveryUrl).searchParams.get('providerId'),'ap-session-456','AnimeParadise fallback after session restore must reuse its persisted provider ID');
   assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true},{provider:'AnimeParadise',restored:false}],'normal retries must not be mislabeled as session restoration');
   var wrongEpisode=new Stream({workerBase:'https://worker.test',episode:5,sessionKey:'session-test',storage:fakeStorage,fetch:async function(){throw new Error('wrong-episode session must not resolve');}});
   var skipped=await wrongEpisode.restoreSession();
@@ -428,4 +467,55 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
-runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
+
+async function runProviderIdentityFastPathTests(){
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var xanimeCalls=[],xanime=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    xanimeCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/xanime.m3u8'}]});}};
+  }});
+  xanime.select({id:123,malId:456,title:'Example Series',path:'/title/example-series',provider:'Xanime'});
+  xanime.providerCursor=0;
+  var xResult=await xanime.resolveAlternate();
+  assert.strictEqual(xResult.provider,'Xanime','Xanime should resolve through its selected provider path');
+  var xUrl=new URL(xanimeCalls[0]);
+  assert.strictEqual(xUrl.pathname,'/provider/xanime');
+  assert.strictEqual(xUrl.searchParams.get('seriesPath'),'/title/example-series','the known Xanime series path must be reused');
+
+  var paradiseCalls=[],paradise=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    paradiseCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
+  }});
+  paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
+  paradise.providerCursor=1;
+  var pResult=await paradise.resolveAlternate();
+  assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
+  var pUrl=new URL(paradiseCalls[0]);
+  assert.strictEqual(pUrl.pathname,'/provider/animeparadise');
+  assert.strictEqual(pUrl.searchParams.get('providerId'),'anime-known-123','the known AnimeParadise provider ID must be reused');
+
+  var mergedCalls=[],merged=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    mergedCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
+  }});
+  merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
+    providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
+  merged.providerCursor=1;
+  await merged.resolveAlternate();
+  assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
+    'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
+
+  var noParadiseCalls=[],noParadise=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    noParadiseCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
+  }});
+  noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
+  noParadise.providerCursor=1;
+  await noParadise.resolveAlternate();
+  assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
+    'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
+}
+
+runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(runProviderIdentityFastPathTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
