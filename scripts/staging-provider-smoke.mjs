@@ -79,7 +79,8 @@ async function main() {
       Array.isArray(mega.sources) && mega.sources.length > 0,
       'Title-only MegaPlay lookup did not resolve a playable source: ' +
         (mega.message || mega.reason || JSON.stringify(mega).slice(0, 500)));
-    assert(/^https?:\\/\\//i.test(mega.sources[0].url), 'MegaPlay returned a non-HTTP source URL.');
+    const sourceUrl = new URL(mega.sources[0].url);
+    assert(sourceUrl.protocol === 'http:' || sourceUrl.protocol === 'https:', 'MegaPlay returned a non-HTTP source URL.');
     console.log('PASS MegaPlay title-only direct lookup · ' + title + ' · episode ' + episode);
     outcomes.push({ name: 'MegaPlay title-only direct lookup', passed: true });
   } catch (error) {
