@@ -71,6 +71,12 @@ YozoraHLSPlayer.prototype.prepareExternalTracks=function(source,sequence){
     self.externalTrackEntries.push(entry);
   });
   this.pendingExternalTrackKey='';
+  this.externalTracksStartedSequence=0;
+};
+YozoraHLSPlayer.prototype.loadExternalTracks=function(sequence){
+  if(sequence!==this.sequence||this.externalTracksStartedSequence===sequence)return;
+  this.externalTracksStartedSequence=sequence;
+  var self=this;
   this.externalTrackEntries.forEach(function(entry){
     if(typeof fetch!=='function'){self.emit('external-subtitle-error',{label:entry.name,url:entry.proxyUrl,message:'Fetch API unavailable'});return;}
     fetch(entry.proxyUrl).then(function(response){
@@ -128,6 +134,9 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     if(seq!==self.sequence)return;
     if(resume>0){try{self.video.currentTime=resume;}catch(e){}}
     var p=self.video.play();
+    // Start optional external subtitle downloads only after the manifest is ready
+    // and playback has been requested, so they cannot compete with startup media.
+    self.loadExternalTracks(seq);
     if(p&&p.then)p.then(function(){self.state('Playing','good');}).catch(function(){self.state('Ready — press play','good');});
   }
   // Prefer hls.js where available. Some Android browsers report native HLS capability
