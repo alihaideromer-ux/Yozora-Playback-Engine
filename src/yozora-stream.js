@@ -373,6 +373,9 @@ StreamOrchestrator.prototype.saveSession=function(provider){
       id:Number(this.selected.id)||0,malId:Number(this.selected.malId)||0,
       title:String(this.selected.title),path:this.selected.path||'',
       provider:this.selected.provider||provider,providerId:this.selected.providerId||'',
+      providerIds:this.selected.providerIds&&typeof this.selected.providerIds==='object'?Object.assign({},this.selected.providerIds):{},
+      animeParadiseId:this.selected.animeParadiseId||
+        (this.selected.providerIds&&this.selected.providerIds.animeparadise)||'',
       anikotoId:this.selected.anikotoId||''
     }
   };
@@ -393,6 +396,9 @@ StreamOrchestrator.prototype.restoreSession=async function(){
     title:String(session.selected.title),path:session.selected.path||'',
     provider:session.selected.provider||session.provider,
     providerId:session.selected.providerId||'',
+    providerIds:session.selected.providerIds&&typeof session.selected.providerIds==='object'?Object.assign({},session.selected.providerIds):{},
+    animeParadiseId:session.selected.animeParadiseId||
+      (session.selected.providerIds&&session.selected.providerIds.animeparadise)||'',
     anikotoId:session.selected.anikotoId||''
   };
   this.onSelected(this.selected);
