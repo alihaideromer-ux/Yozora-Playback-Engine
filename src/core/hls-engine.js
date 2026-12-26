@@ -99,6 +99,8 @@ YozoraHLSPlayer.prototype.destroy=function(){
   this.stopWatchdog();
   (this.nativeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
   this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
+  if(this.nativeStallTimer){clearTimeout(this.nativeStallTimer);this.nativeStallTimer=null;}
+  this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
   this.clearExternalTracks();
   if(this.instance){try{this.instance.destroy();}catch(e){}this.instance=null;}
   this.video.pause();this.video.removeAttribute('src');this.video.load();
