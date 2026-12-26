@@ -8,6 +8,7 @@ assert.strictEqual(registry.build('https://cp.megavid.buzz/hls/60fc{ep}b76/playl
 assert.strictEqual(registry.build('https://vidcloud.sbs/stream/manifest.m3u8?t={token}',{token:'fresh_token-123'}),'https://vidcloud.sbs/stream/manifest.m3u8?t=fresh_token-123');
 assert.strictEqual(registry.build('https://megavid.buzz/vid/{token}/{signature}/master.m3u8',{token:'token-a',signature:'token-b'}),'https://megavid.buzz/vid/token-a/token-b/master.m3u8');
 assert.deepStrictEqual(registry.placeholders('https://x.test/{slug}/{ep}/{ep}'),['slug','ep']);
+assert.strictEqual(registry.build('https://x.test/{slug}?token={token}',{slug:'part/one two',token:'a&admin=true#frag'}),'https://x.test/part%2Fone%20two?token=a%26admin%3Dtrue%23frag');
 assert.throws(function(){registry.build('https://x.test/{ep}',{});},/Missing value/);
 assert.throws(function(){registry.build('javascript:alert(1)',{});},/HTTP/);
 assert.throws(function(){registry.build('https://user:pass@x.test/a',{});},/credentials/);
