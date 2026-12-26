@@ -172,6 +172,24 @@ async function runOrchestratorTests(){
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
   assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
+  var transientCalls=0,transientLogs=[];
+  var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
+    transientCalls++;
+    if(transientCalls===1)throw new TypeError('Failed to fetch');
+    return {ok:true,status:200,text:async function(){return JSON.stringify({status:'ok'});}};
+  },onLog:function(message){transientLogs.push(message);}});
+  var transientResult=await transientStream.requestJson('/health','Worker health',1000);
+  assert.strictEqual(transientResult.status,'ok','a transient browser fetch failure should recover on the bounded retry');
+  assert.strictEqual(transientCalls,2,'a transient network failure should be retried exactly once');
+  assert.ok(transientLogs.some(function(message){return message.indexOf('transient connection failure · retrying once')!==-1;}),'the retry should be visible in playback diagnostics');
+  var httpCalls=0,httpStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
+    httpCalls++;
+    return {ok:false,status:502,text:async function(){return JSON.stringify({error:'upstream unavailable'});}};
+  }});
+  var httpFailure=null;
+  try{await httpStream.requestJson('/provider/megaplay','MegaPlay provider',1000);}catch(error){httpFailure=error;}
+  assert.ok(httpFailure&&httpFailure.message.indexOf('HTTP 502')!==-1,'HTTP errors should preserve their status and message');
+  assert.strictEqual(httpCalls,1,'provider HTTP errors must not be retried as browser network failures');
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime',{waitForAll:true});
   assert.strictEqual(emptyResult.results.length,0);
