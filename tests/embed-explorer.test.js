@@ -1,0 +1,20 @@
+'use strict';
+var assert=require('assert');
+var explorer=require('../preview/embed-explorer');
+function build(provider,extra){return explorer.build(Object.assign({provider:provider,id:'21',episode:2,season:1,track:'sub',route:'ani'},extra||{})).url;}
+assert.strictEqual(build('aniembed'),'https://aniembed.se/e/21/2?lang=sub');
+assert.strictEqual(build('anipm'),'https://ani.pm/embed/ani/21/2/sub');
+assert.strictEqual(build('anixo'),'https://anixo.buzz/embed/ani/21/2?track=sub&autoSkipIntro=1&autoSkipOutro=1');
+assert.strictEqual(build('megavid'),'https://megavid.buzz/ani/21/2/sub');
+assert.strictEqual(build('vidcloud'),'https://vidcloud.sbs/embed/ani/21/2?track=sub&autoSkip=1&autoPlay=1&autoNext=1');
+var frame=explorer.build({provider:'framextv',id:'21',episode:2,season:1,track:'sub',route:'ani'});
+assert.strictEqual(frame.url,'https://framextv.xyz/embed/anime?id=21&type=tv&sub_type=sub&season=1&episode=2');
+var movie=explorer.build({provider:'framextv',id:'21',mediaType:'movie',track:'dub'});
+assert.strictEqual(movie.url,'https://framextv.xyz/embed/anime?id=21&type=movie&sub_type=dub');
+assert.strictEqual(build('anipm',{route:'mal',track:'dub'}),'https://ani.pm/embed/mal/21/2/dub');
+assert.strictEqual(explorer.build({provider:'supaplay',id:'episode_abc',track:'dub'}).url,'https://supaplay.fun/stream/s-2/episode_abc/dub');
+assert.throws(function(){explorer.build({provider:'supaplay',id:'bad id'});},/episode embed ID/);
+assert.throws(function(){explorer.build({provider:'aniembed',id:'21',route:'mal'});},/AniList IDs/);
+assert.throws(function(){explorer.build({provider:'framextv',id:'21',route:'mal'});},/AniList IDs/);
+assert.throws(function(){explorer.build({provider:'not-a-provider',id:'21'});},/Unknown AniVerse provider/);
+console.log('Embed Explorer provider URL tests passed.');

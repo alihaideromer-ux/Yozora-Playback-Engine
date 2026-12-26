@@ -1,0 +1,16 @@
+'use strict';
+var assert=require('assert');
+var proxy=require('../preview/proxy-compatibility');
+assert.strictEqual(proxy.normalizeBase('https://worker.example/'),'https://worker.example');
+assert.strictEqual(proxy.buildProxyUrl('https://worker.example','https://cdn.example/master.m3u8','https://site.example/watch'), 'https://worker.example/proxy/stream?url=https%3A%2F%2Fcdn.example%2Fmaster.m3u8&referer=https%3A%2F%2Fsite.example%2Fwatch');
+assert.throws(function(){proxy.normalizeBase('javascript:alert(1)');},/HTTP/);
+assert.throws(function(){proxy.normalizeBase('https://user:pass@worker.example');},/credentials/);
+assert.throws(function(){proxy.buildProxyUrl('https://worker.example','file:///etc/passwd');},/HTTP/);
+assert.throws(function(){proxy.buildProxyUrl('https://worker.example','https://cdn.example/a','javascript:alert(1)');},/HTTP/);
+var good=proxy.classifyResponse(200,'application/vnd.apple.mpegurl','#EXTM3U\n#EXT-X-ENDLIST');
+assert.strictEqual(good.ok,true);assert.strictEqual(good.isPlaylist,true);assert.strictEqual(good.looksLikeHtml,false);
+var html=proxy.classifyResponse(200,'text/html','<!doctype html><html></html>');
+assert.strictEqual(html.looksLikeHtml,true);assert.strictEqual(html.isPlaylist,false);
+var summary=proxy.summarizePlaylist({kind:'master',variants:[{},{}],segments:[],renditions:[{}],keys:[],metadata:{}});
+assert.deepStrictEqual(summary,{kind:'master',variants:2,segments:0,renditions:1,encrypted:false,endList:false});
+console.log('Proxy Compatibility tests passed.');
