@@ -185,6 +185,28 @@ async function runOrchestratorTests(){
   var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
   vm.runInNewContext(stream,context);
   var Stream=context.window.YozoraStreamOrchestrator;
+  var japaneseCalls=[];
+  var japaneseStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    japaneseCalls.push(url);
+    if(url.indexOf('/provider/anime-search?')!==-1){
+      if(decodeURIComponent(url.split('?q=')[1]||'').indexOf('Attack on Titan')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:16498,title:'Attack on Titan',aliases:['進撃の巨人','Shingeki no Kyojin']}]});}};
+      return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    }
+    if(url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:16498,title:'Attack on Titan',romaji:'Shingeki no Kyojin',native:'進撃の巨人',aliases:['進撃の巨人']}]});}};
+    if(url.indexOf('/provider/anilist-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AniList',results:[]});}};
+    throw new Error('Unexpected Japanese title request '+url);
+  }});
+  var japaneseResult=await japaneseStream.search('進撃の巨人');
+  assert.ok(japaneseCalls.some(function(url){return url.indexOf(encodeURIComponent('Attack on Titan'))!==-1;}),'Japanese native title should expand into an English catalogue query');
+  assert.ok(japaneseResult.results.some(function(item){return item.id===16498;}),'Japanese native title should resolve to the expected AniList identity');
+  assert.ok(japaneseResult.results.some(function(item){return item.aliases&&item.aliases.indexOf('進撃の巨人')!==-1;}),'Japanese and romaji aliases should be preserved on the result');
+  var nativeTitleStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:16498,title:'進撃の巨人'}]});}};
+    return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
+  }});
+  var nativeTitleResult=await nativeTitleStream.search('進撃の巨人');
+  assert.ok(nativeTitleResult.results.some(function(item){return item.title==='進撃の巨人';}),'Japanese native catalogue titles must remain usable');
   var nativeFetchCalls=[];
   context.window.fetch=function(url){
     if(this!==context.window)throw new TypeError("Illegal invocation");
