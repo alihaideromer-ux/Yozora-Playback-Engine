@@ -120,7 +120,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     finally{
       outcome.done=true;completed++;
       if(!outcome.error)self.onLog(provider.name+' title search · '+(outcome.data&&Array.isArray(outcome.data.results)?outcome.data.results.length:0)+' raw match(es).');
-      else self.onLog(provider.name+' title search unavailable · '+error.message);
+      else self.onLog(provider.name+' title search unavailable · '+outcome.error.message);
       publishPartial();
     }
   }));
