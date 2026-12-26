@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yozora · Discovery & Playback Lab</title>
+<title>Yozora Playback Engine · Preview Lab</title>
 <link rel="stylesheet" href="./src/yozora-playback.css">
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
@@ -11,172 +11,183 @@
 <script src="./src/yozora-playback.js"></script>
 <script src="./src/yozora-stream.js"></script>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0c0d10;color:#e9e9ec}
-*{box-sizing:border-box}body{margin:0;padding:24px;max-width:1280px;margin-inline:auto}
-header{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:20px}
-h1{font-size:clamp(24px,4vw,34px);margin:0}p{color:#a7a8b0;line-height:1.5}
-.tag{border:1px solid #41434c;border-radius:999px;padding:7px 12px;color:#c7c8ce;font-size:12px}
-.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px}
-.panel{background:#15171c;border:1px solid #292c34;border-radius:14px;padding:17px;min-width:0}
-.discovery{grid-column:1/-1}.discovery-grid{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr) 110px 120px auto;gap:9px;align-items:end}
-.field{display:grid;gap:7px;margin:10px 0}label{font-size:12px;color:#b9bbc4}
-input,select{width:100%;background:#0d0f13;border:1px solid #353944;border-radius:8px;padding:11px;color:#eee;font:inherit;min-width:0}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button{background:#252932;color:#eee;border:1px solid #424754;border-radius:8px;padding:10px 13px;font:inherit;cursor:pointer}
-button.primary{background:#e8e8eb;color:#111;border-color:#e8e8eb}
-button:disabled{opacity:.4;cursor:not-allowed}
-#results{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
-.result{display:grid;text-align:left;gap:3px;min-width:180px;max-width:260px}
-.result[aria-pressed="true"]{border-color:#e8e8eb;background:#30343e}
-.result small{font-size:11px;color:#a7a8b0}
-#player{width:100%;aspect-ratio:16/9;background:#050505;border-radius:10px;overflow:hidden}
-#log{height:310px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:12px/1.55 ui-monospace,monospace;color:#c9d0d9}
-.small{font-size:12px;color:#8f929c}.section-title{font-size:14px;margin:0 0 12px}
-.status{font-size:12px;color:#b9bbc4;min-height:18px;margin-top:8px}
-@media(max-width:850px){body{padding:14px}.layout{grid-template-columns:1fr}.discovery{grid-column:auto}.discovery-grid{grid-template-columns:1fr 1fr}.discovery-grid .wide{grid-column:1/-1}header{align-items:flex-start;flex-direction:column}}
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 48% -20%,#20232b 0,transparent 48%),var(--bg);color:#eceef2}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}
+.app-shell{width:min(1540px,100%);margin:0 auto;padding:26px clamp(14px,3vw,42px) 42px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 0 22px;border-bottom:1px solid #22252c}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border:1px solid #4a4e58;border-radius:12px;background:linear-gradient(145deg,#252932,#101216);font-size:17px;font-weight:800;letter-spacing:-2px}.brand-copy{min-width:0}.eyebrow{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:#858b98;font-weight:700}.brand h1{font-size:17px;letter-spacing:-.035em;margin:3px 0 0;font-weight:650}.top-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #30343e;border-radius:999px;background:#111318;color:#bfc4cd;font-size:11px;white-space:nowrap}.dot{width:6px;height:6px;border-radius:50%;background:#aeb4bf;box-shadow:0 0 0 3px #aeb4bf20}
+.intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:25px 0 20px}.intro h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.045em;margin:0;font-weight:650}.intro p{margin:7px 0 0;color:var(--muted);font-size:13px;line-height:1.55}.intro-note{font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#858b98;text-align:right}
+.workspace-nav{display:flex;gap:5px;border-bottom:1px solid #242730;margin-bottom:18px;overflow-x:auto}.workspace-nav a{padding:11px 13px;color:#8e94a0;text-decoration:none;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}.workspace-nav a:first-child{color:#f0f1f4;border-color:#d9dce2}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,.92fr);gap:16px;align-items:start}.main-column,.side-column{display:grid;gap:16px;min-width:0}.panel{background:linear-gradient(180deg,#15181e,#111318);border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0;box-shadow:0 12px 35px #00000014}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.panel-title{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650;letter-spacing:-.01em}.panel-index{font:10px ui-monospace,monospace;color:#747b88;border:1px solid #30343d;border-radius:6px;padding:4px 6px}.panel-hint{font-size:10px;color:#818895}
+#player{width:100%;aspect-ratio:16/9;background:#030405;border:1px solid #242831;border-radius:11px;overflow:hidden}.player-stage{position:relative}.stage-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;color:#838a97;font-size:10px}.stage-caption strong{font-weight:550;color:#c1c6cf}
+.field{display:grid;gap:7px;margin:13px 0}label{font-size:11px;color:#aeb4bf;font-weight:550}input,select{width:100%;background:#0c0e12;border:1px solid #303540;border-radius:8px;padding:10px 11px;color:#edf0f4;font-size:12px;min-width:0;min-height:38px}input::placeholder{color:#626977}input:hover,select:hover{border-color:#464c58}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}button{background:#20242c;color:#e4e7ec;border:1px solid #3a404b;border-radius:8px;padding:9px 12px;font-size:11px;font-weight:600;transition:background .15s,border-color .15s,transform .15s}button:hover:not(:disabled){background:#2a2f39;border-color:#5b626f}button:active:not(:disabled){transform:translateY(1px)}button.primary{background:#e7e9ed;color:#101216;border-color:#e7e9ed}button.primary:hover:not(:disabled){background:#fff;border-color:#fff}button:disabled{opacity:.38;cursor:not-allowed}
+.small{font-size:10px;color:#838a97;line-height:1.55}.helper{margin:10px 0 0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.control-actions{padding-top:4px;border-top:1px solid #272b34;margin-top:5px}
+#results{display:grid;gap:7px;max-height:245px;overflow:auto;padding-right:2px}.result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:#0d1015;padding:11px;border-radius:9px;border:1px solid #292e38}.result:hover{background:#171b22}.result.selected{border-color:#d6dae2;background:#1b1e25}.result-title{font-size:12px;color:#edf0f4;font-weight:600}.result-meta{font-size:10px;color:#858d9a;margin-top:4px}.result span.small{white-space:nowrap}
+#status{font-size:11px;color:#c5cbd4;padding:11px 12px;background:#0d1015;border:1px solid #292e37;border-radius:9px;min-height:40px;line-height:1.5}hr{border:0;border-top:1px solid #292d36;margin:16px 0}
+.diagnostics-panel{grid-column:1/-1}.diagnostics-toolbar{display:flex;align-items:center;gap:8px}.live-label{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:#aeb5c0}.live-label .dot{background:#bfc4ce}.log-wrap{position:relative}#log{height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090b0f;border:1px solid #252a33;border-radius:9px;padding:13px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c1c8d3;scrollbar-color:#353b46 #0b0d11}
+.footer-note{display:flex;justify-content:space-between;gap:12px;padding:17px 2px 0;color:#69717e;font-size:10px}.footer-note span:last-child{text-align:right}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr)}.app-shell{padding-inline:18px}.intro-note{display:none}}
+@media(max-width:760px){.app-shell{padding:16px 12px 30px}.topbar{align-items:flex-start}.top-meta{gap:6px}.pill{font-size:10px;padding:6px 8px}.brand-mark{width:34px;height:34px}.brand h1{font-size:15px}.intro{padding:20px 2px 16px}.intro p{font-size:12px}.layout{grid-template-columns:1fr}.main-column,.side-column{display:contents}.player-panel{order:1}.provider-panel{order:2}.controls-panel{order:3}.diagnostics-panel{order:4;grid-column:auto}.workspace-nav{position:sticky;top:0;z-index:5;background:#0b0c0f;padding-top:2px}.panel{padding:14px;border-radius:13px}.diagnostics-panel #log{height:190px}}
+@media(max-width:430px){.topbar{gap:8px}.top-meta .pill:last-child{display:none}.intro h2{font-size:23px}.grid2{gap:8px}.actions button{flex:1 1 auto}.stage-caption{font-size:9px}.footer-note{font-size:9px}}
 </style>
 </head>
 <body>
-<header><div><h1>Yozora Discovery & Playback Lab</h1><p>Standalone engine validation · title identity → provider resolution → HLS playback</p></div><span class="tag">engine-discovery-v2</span></header>
+<div class="app-shell">
+<header class="topbar">
+ <div class="brand"><div class="brand-mark">Y.</div><div class="brand-copy"><div class="eyebrow">Yozora · Engineering</div><h1>Playback Engine</h1></div></div>
+ <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
+</header>
+<section class="intro"><div><div class="eyebrow">Development workspace</div><h2>Preview Lab</h2><p>Test playback, inspect provider resolution, and trace failures in one place.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#player-panel">Playback</a><a href="#provider-panel">Providers</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <div class="layout">
-<section class="panel discovery">
-<h2 class="section-title">1 · Title discovery</h2>
-<div class="discovery-grid">
-  <div class="field wide"><label for="titleQuery">Anime title · English, Japanese, romaji or synonym</label><input id="titleQuery" placeholder="Search an anime title…"></div>
-  <div class="field"><label for="workerBase">Yozora Worker</label><input id="workerBase" value="https://yozora-hls-proxy.alihaideromer.workers.dev"></div>
-  <div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" value="1"></div>
-  <div class="field"><label for="mode">Audio</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
-  <div class="field"><button class="primary" id="search">Search titles</button></div>
+ <main class="main-column">
+  <section class="panel player-panel" id="player-panel">
+   <div class="panel-head"><div class="panel-title"><span class="panel-index">01</span> Playback stage</div><span class="panel-hint">16:9 · HLS / direct media</span></div>
+   <div class="player-stage"><div id="player"></div></div>
+   <div class="stage-caption"><span><strong>Player instance</strong> · SDK-managed</span><span>Manual source and provider source</span></div>
+   <div class="field"><label for="testPlaylist">Built-in HLS test playlists</label><select id="testPlaylist"><option value="">Choose a test playlist…</option><option value="https://test-streams.mux.dev/test_001/stream.m3u8">Mux test stream · test_001</option><option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Mux test stream · x36xhzz</option></select></div>
+   <div class="field"><label for="mediaUrl">Direct media URL</label><input id="mediaUrl" placeholder="Paste a test .m3u8 or direct media URL"></div>
+   <div class="actions"><button id="loadDirect" class="primary">Load direct source</button><button id="recover">Recover</button><button id="reload">Reload</button><button id="destroy">Destroy</button></div>
+   <p class="small helper">Direct playback tests are independent of provider discovery.</p>
+  </section>
+  <section class="panel controls-panel" id="controls-panel">
+   <div class="panel-head"><div class="panel-title"><span class="panel-index">02</span> Playback controls</div><span class="panel-hint">Active stream</span></div>
+   <div class="grid2"><div class="field"><label for="quality">Quality</label><select id="quality"><option value="-1">Auto</option></select></div><div class="field"><label for="audio">Audio track</label><select id="audio"><option value="0">Track 0</option></select></div></div>
+   <div class="field"><label for="subtitle">Subtitle track</label><select id="subtitle"><option value="">Off</option></select></div>
+   <div class="actions control-actions"><button id="applyQuality">Apply quality</button><button id="applyAudio">Apply audio</button><button id="applySubtitle">Apply subtitles</button></div>
+  </section>
+ </main>
+ <aside class="side-column">
+  <section class="panel provider-panel" id="provider-panel">
+   <div class="panel-head"><div class="panel-title"><span class="panel-index">03</span> Provider orchestration</div><span class="panel-hint">Discovery → Resolve</span></div>
+   <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
+   <div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
+   <div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
+   <hr>
+   <div class="panel-head"><div class="panel-title">Resolution status</div><span class="panel-hint">Live</span></div>
+   <div id="status" aria-live="polite">Ready. Enter a title and search the configured providers.</div>
+   <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
+   <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
+   <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
+   <p class="small helper">Provider order: MegaPlay → Xanime → AnimeParadise. Source failover is handled by the SDK; exhausted sources can advance to another provider.</p>
+  </section>
+ </aside>
+ <section class="panel diagnostics-panel" id="diagnostics-panel">
+  <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="clear">Clear log</button></div></div>
+  <div class="log-wrap"><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div></div>
+ </section>
 </div>
-<div class="status" id="discoveryStatus">Ready. Search a title to discover provider availability.</div>
-<div id="results" aria-live="polite"></div>
-<div class="actions"><button class="primary" id="resolve" disabled>Resolve & play selected title</button><button id="clearResults">Clear results</button></div>
-<p class="small">Search returns the first useful match immediately. Other discovery sources continue in the background and enrich the list as they respond.</p>
-</section>
-<section class="panel">
-<h2 class="section-title">2 · Player</h2>
-<div id="player"></div>
-<div class="field"><label for="proxyBase">Stream proxy base</label><input id="proxyBase" value="https://yozora-hls-proxy.alihaideromer.workers.dev/proxy/stream"></div>
-<div class="actions"><button id="recover">Recover playback</button><button id="reload">Reload stream</button><button id="destroy">Destroy player</button></div>
-<p class="small">Provider order remains MegaPlay → Xanime → AnimeParadise. Playback failures advance to the next provider.</p>
-</section>
-<aside class="panel">
-<h2 class="section-title">Playback controls</h2>
-<div class="field"><label for="quality">Quality level</label><select id="quality"><option value="-1">Auto</option></select></div>
-<div class="field"><label for="audio">Audio track</label><select id="audio"><option value="0">Track 0</option></select></div>
-<div class="field"><label for="subtitle">Subtitle track</label><select id="subtitle"><option value="">Off</option></select></div>
-<div class="actions"><button id="applyQuality">Apply quality</button><button id="applyAudio">Apply audio</button><button id="applySubtitle">Apply subtitles</button></div>
-<hr style="border:0;border-top:1px solid #30333b;margin:18px 0">
-<h2 class="section-title">Live diagnostics</h2><div id="log" aria-live="polite">Preview ready. Search a title to test discovery and stream resolution.</div>
-<div class="actions"><button id="clear">Clear log</button></div>
-</aside>
+<div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
 </div>
 <script>
 (function(){
-var playback=null,stream=null,results=[],selectedKey='';
+'use strict';
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false;
 var $=function(id){return document.getElementById(id)};
 function log(label,detail){
- var line=new Date().toLocaleTimeString()+"  "+label+(detail===undefined?"":" · "+(typeof detail==="string"?detail:JSON.stringify(detail)));
- $("log").textContent+="\n"+line;$("log").scrollTop=$("log").scrollHeight;
+ var line=new Date().toLocaleTimeString()+'  '+label+(detail===undefined?'':' · '+(typeof detail==='string'?detail:JSON.stringify(detail)));
+ $('log').textContent+='\n'+line;$('log').scrollTop=$('log').scrollHeight;
 }
-function setDiscoveryStatus(message){$("discoveryStatus").textContent=message||"";}
+function status(message,kind){$('status').textContent=message;$('status').style.color=kind==='bad'?'#ff9c9c':kind==='good'?'#a8e6b4':'#c5c8d1';}
+function workerBase(){return $('workerBase').value.trim().replace(/\/$/,'');}
+function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;}
 function renderResults(items){
- results=Array.isArray(items)?items:[];
- if(selectedKey&&!results.some(function(item){return (item.id?'id:'+item.id:'title:'+String(item.title||''))===selectedKey;}))selectedKey='';
- var host=$("results");host.innerHTML="";
- results.forEach(function(item,index){
-  var button=document.createElement("button");button.type="button";button.className="result";
-  var key=item.id?'id:'+item.id:'title:'+String(item.title||'');button.setAttribute('aria-pressed',String(key===selectedKey));
-  var title=document.createElement("strong");title.textContent=item.title||"Untitled";
-  var meta=document.createElement("small");meta.textContent=(item.provider||"Unknown source")+" · score "+(item.score||0)+(item.id?" · AniList "+item.id:"");
-  button.appendChild(title);button.appendChild(meta);
-  button.onclick=function(){
-   selectedKey=key;
-   try{stream.select(results[index]);$("resolve").disabled=false;renderResults(results);setDiscoveryStatus("Selected · "+results[index].title);log("Title selected",results[index]);}
-   catch(error){log("Selection failed",error.message);}
-  };
+ var host=$('results');host.innerHTML='';
+ if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
+ items.forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.className='result'+(selectedResult&&selectedResult.title===item.title&&selectedResult.id===item.id?' selected':'');
+  var left=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');
+  title.className='result-title';title.textContent=item.title;
+  meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'');
+  left.appendChild(title);left.appendChild(meta);button.appendChild(left);
+  var choose=document.createElement('span');choose.className='small';choose.textContent='Select';button.appendChild(choose);
+  button.onclick=function(){try{selectedResult=stream.select(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
   host.appendChild(button);
  });
- if(!results.length)$("resolve").disabled=true;
 }
-function mount(){
- if(playback)return playback;
+function mountPlayer(){
+ if(playback)return true;
+ if(typeof YozoraPlayback!=='function'){log('Playback SDK unavailable');return false;}
  playback=new YozoraPlayback({
-  container:$("player"),proxyBase:$("proxyBase").value.trim(),
-  artplayerOptions:{theme:"#e5e5e5",volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
+  container:$('player'),proxyBase:workerBase()+'/proxy/stream',
+  artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
   onEvent:function(type,detail){
-   log("playback event: "+type,detail);
-   if(type==="failover-exhausted"&&stream){
-    log("Provider fallback requested","Trying next configured provider");
-    stream.resolveNextProvider("playback source failed").then(function(result){
-     if(result&&result.error)log("Provider fallback exhausted",result.failures||result.error.message);
-    }).catch(function(error){log("Provider fallback error",error.message||String(error));});
+   log('playback event: '+type,detail);
+   if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
+    stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
+     if(result&&result.error)status(result.error.message,'bad');
+    }).catch(function(error){status(error.message,'bad');}).finally(function(){providerRetryBusy=false;});
    }
   },
-  onState:function(message,kind){log("playback state: "+kind,message);},
-  onLevels:function(levels){
-   var select=$("quality");select.innerHTML='<option value="-1">Auto</option>';
-   (levels||[]).forEach(function(level,index){var option=document.createElement("option");option.value=String(index);option.textContent=(level.height||level.name||("Level "+index))+"p";select.appendChild(option);});
-  },
+  onState:function(message,kind){log('playback state: '+kind,message);},
+  onLevels:function(levels){var s=$('quality');s.innerHTML='<option value="-1">Auto</option>';(levels||[]).forEach(function(level,index){var o=document.createElement('option');o.value=String(index);o.textContent=(level.height||level.name||('Level '+index))+'p';s.appendChild(o);});},
   onTracks:function(tracks){
-   if(tracks&&tracks.audio){var a=$("audio");a.innerHTML="";tracks.audio.forEach(function(track,index){var option=document.createElement("option");option.value=String(index);option.textContent=track.name||track.lang||("Track "+index);a.appendChild(option);});}
-   if(tracks&&tracks.subtitles){var sub=$("subtitle");sub.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(track){var option=document.createElement("option");option.value=track.key;option.textContent=track.label||track.lang||track.key;sub.appendChild(option);});}
+   if(tracks&&tracks.audio){var a=$('audio');a.innerHTML='';tracks.audio.forEach(function(t,i){var o=document.createElement('option');o.value=String(i);o.textContent=t.name||t.lang||('Track '+i);a.appendChild(o);});}
+   if(tracks&&tracks.subtitles){var s=$('subtitle');s.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(t){var o=document.createElement('option');o.value=t.key;o.textContent=t.label||t.lang||t.key;s.appendChild(o);});}
   }
  });
- playback.mount();log("Player mounted");
- return playback;
+ playback.mount();log('Playback SDK mounted');return true;
 }
-function createStream(){
- if(stream)return stream;
+function makeOrchestrator(){
+ var base=workerBase();if(!base){status('Enter the Worker base URL first.','bad');return false;}
+ if(stream)stream.cancel();
  stream=new YozoraStreamOrchestrator({
-  workerBase:$("workerBase").value.trim(),
-  episode:Number($("episode").value)||1,
-  mode:$("mode").value,
-  proxyBase:$("proxyBase").value.trim(),
-  onState:function(message,kind){setDiscoveryStatus(message);log("discovery state: "+kind,message);},
-  onLog:function(message){log("discovery",message);},
-  onResults:function(items,query){renderResults(items);log("discovery results",items.length+" match(es) for "+query);},
-  onSelected:function(item){log("identity selected",item.title+" · AniList "+(item.id||"unmapped"));},
+  workerBase:base,proxyBase:base+'/proxy/stream',
+  episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value,
+  restoreSession:false,sessionKey:'yozora_preview_provider_lab_v1',
+  onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);},
+  onLog:function(message){log('orchestrator',message);},
+  onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
+  onSelected:function(item){selectedResult=item;setProviderButtons();},
   onSources:function(sources,detail){
-   mount();
-   log("stream resolved",detail.provider+" · "+sources.length+" source(s)");
+   log('Normalized sources ready',{provider:detail.provider,count:sources.length,episode:detail.episode});
+   if(!mountPlayer())return;
    playback.load(sources,{startTime:detail.resumeAt||0});
+   status(detail.provider+' returned '+sources.length+' source(s). Loading playback.','good');
   },
-  onError:function(error){log("orchestrator error",error.message||String(error));}
+  onError:function(error){status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
  });
- return stream;
+ return true;
 }
-$("search").onclick=async function(){
- var query=$("titleQuery").value.trim();
- if(!query){setDiscoveryStatus("Enter an anime title first.");return;}
- try{
-  selectedKey='';$("resolve").disabled=true;
-  var engine=createStream();
-  var result=await engine.search(query);
-  if(result.error){setDiscoveryStatus(result.error.message);return;}
-  if(result.partial)setDiscoveryStatus("Early result returned · remaining sources are still searching.");
-  else setDiscoveryStatus(result.results.length+" result(s) found.");
- }catch(error){setDiscoveryStatus(error.message||String(error));log("Search error",error.message||String(error));}
+function ensureOrchestrator(){if(!stream||stream.workerBase!==workerBase())return makeOrchestrator();return true;}
+$('searchTitle').onclick=async function(){
+ if(!ensureOrchestrator())return;
+ selectedResult=null;setProviderButtons();renderResults([]);
+ var query=$('animeQuery').value.trim();if(!query){status('Enter an anime title before searching.','bad');return;}
+ try{log('Starting title discovery',query);var result=await stream.search(query);if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
+ catch(error){status(error.message,'bad');log('Search failed',error.message);}
 };
-$("titleQuery").addEventListener("keydown",function(event){if(event.key==="Enter")$("search").click();});
-$("resolve").onclick=async function(){
- if(!stream||!stream.selected)return;
- stream.episode=Math.max(1,Number($("episode").value)||1);
- stream.setMode($("mode").value);
- try{
-  var result=await stream.resolve();
-  if(result&&result.error)log("No playable provider",result.failures||result.error.message);
- }catch(error){log("Resolve error",error.message||String(error));}
+$('cancelSearch').onclick=function(){if(stream){stream.cancel();status('Current orchestrator request cancelled.','');log('Orchestrator request cancelled');}};
+$('resolve').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ try{log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode});var result=await stream.resolve();if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Resolution failed',error.message);}
 };
-$("clearResults").onclick=function(){results=[];selectedKey='';renderResults([]);setDiscoveryStatus("Results cleared.");};
-$("recover").onclick=function(){if(playback)playback.recover();else log("Recover unavailable","Resolve a title first.");};
-$("reload").onclick=function(){if(playback)playback.reload();else log("Reload unavailable","Resolve a title first.");};
-$("destroy").onclick=function(){if(playback){playback.destroy();playback=null;log("Player destroyed");}};
-$("applyQuality").onclick=function(){if(playback)playback.setQuality(Number($("quality").value));};
-$("applyAudio").onclick=function(){if(playback)playback.setAudioTrack(Number($("audio").value));};
-$("applySubtitle").onclick=function(){if(playback)playback.setSubtitleTrack($("subtitle").value||null);};
-$("clear").onclick=function(){$("log").textContent="Diagnostics cleared.";};
-mount();
+$('alternate').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ try{var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Alternate provider failed',error.message);}
+};
+$('loadDirect').onclick=function(){
+ var url=$('mediaUrl').value.trim();if(!url){status('Enter a direct media URL first.','bad');return;}
+ if(!mountPlayer())return;
+ playback.load({url:url,provider:'Manual direct test',proxyBase:workerBase()+'/proxy/stream'},{startTime:0});
+ log('Direct source load requested',url);
+};
+$('testPlaylist').onchange=function(){if(!this.value)return;$('mediaUrl').value=this.value;log('Mux test playlist selected',this.value);};
+$('recover').onclick=function(){if(playback)playback.recover();else log('Mount playback first');};
+$('reload').onclick=function(){if(playback)playback.reload();else log('Mount playback first');};
+$('destroy').onclick=function(){if(playback){playback.destroy();playback=null;log('Playback instance destroyed');}};
+$('applyQuality').onclick=function(){if(playback)playback.setQuality(Number($('quality').value));};
+$('applyAudio').onclick=function(){if(playback)playback.setAudioTrack(Number($('audio').value));};
+$('applySubtitle').onclick=function(){if(playback)playback.setSubtitleTrack($('subtitle').value||null);};
+$('clear').onclick=function(){$('log').textContent='Diagnostics cleared.';};
+$('workerBase').onchange=function(){if(stream){stream.cancel();stream=null;selectedResult=null;renderResults([]);setProviderButtons();status('Worker changed. Search again to initialize the new endpoint.','');}};
+mountPlayer();
 })();
 </script>
 </body>
