@@ -16,13 +16,14 @@ function createHarness(){
   FakeHls.prototype.destroy=function(){};
   FakeHls.prototype.startLoad=function(){};
   FakeHls.prototype.recoverMediaError=function(){};
-  const context={window:{Hls:FakeHls},URL,setTimeout:function(){return 1;},clearTimeout:function(){},fetch:function(){}};
+  const clearedTimers=[];
+  const context={window:{Hls:FakeHls},URL,setTimeout:function(){return 1;},clearTimeout:function(id){clearedTimers.push(id);},fetch:function(){}};
   vm.runInNewContext(engine,context);
   const events=[];
   const video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
   const player=new context.window.YozoraHLSPlayer({video,onEvent:function(type,detail){events.push({type,detail});}});
   player.loadCandidates([{url:'https://mega.example/master.m3u8',provider:'MegaPlay'},{url:'https://backup.example/master.m3u8',provider:'Backup'}]);
-  return {player,events,get hls(){return activeHls;},get hlsConfig(){return hlsConfig;}};
+  return {player,events,clearedTimers,get hls(){return activeHls;},get hlsConfig(){return hlsConfig;}};
 }
 {
   const h=createHarness();
@@ -46,6 +47,16 @@ function createHarness(){
   assert.strictEqual(event.detail.sourceBufferName,'video');
   assert.strictEqual(event.detail.video.bufferAheadSeconds,68);
   assert.strictEqual(event.detail.video.bufferedEnd,110);
+  h.player.nativeStallTimer=77;
+  h.player.nativeStallStartedAt=Date.now()-1000;
+  h.player.nativeStallReported=true;
+  h.player.nativeHasPlayed=true;
+  h.player.destroy();
+  assert.ok(h.clearedTimers.indexOf(77)!==-1,'destroy should clear the pending native stall timer');
+  assert.strictEqual(h.player.nativeStallTimer,null,'destroy should release the native stall timer reference');
+  assert.strictEqual(h.player.nativeStallStartedAt,0,'destroy should reset the previous native stall start');
+  assert.strictEqual(h.player.nativeStallReported,false,'destroy should reset the previous sustained-stall flag');
+  assert.strictEqual(h.player.nativeHasPlayed,false,'destroy should reset native playback state');
 }
 for(const status of [400,403]){
   const h=createHarness();
