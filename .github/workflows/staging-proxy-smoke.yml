@@ -2,17 +2,30 @@ name: Staging Proxy Smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      megaplay_test_title:
+        description: 'Known MegaPlay title for title-only direct lookup'
+        required: false
+        default: 'Code Geass: Akito the Exiled'
+        type: string
+      megaplay_test_episode:
+        description: 'Episode number for the MegaPlay direct lookup'
+        required: false
+        default: '1'
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   staging-proxy-smoke:
-    name: Verify staging Worker transport
+    name: Verify staging Worker transport and providers
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     env:
       YOZORA_WORKER_BASE: ${{ vars.YOZORA_STAGING_WORKER_BASE }}
+      YOZORA_STAGING_TEST_TITLE: ${{ inputs.megaplay_test_title }}
+      YOZORA_STAGING_TEST_EPISODE: ${{ inputs.megaplay_test_episode }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -22,3 +35,5 @@ jobs:
           node-version: 20
       - name: Test staging Worker health, HLS rewrite and segment delivery
         run: node scripts/staging-proxy-smoke.mjs
+      - name: Test candidate Japanese title search and MegaPlay direct lookup
+        run: node scripts/staging-provider-smoke.mjs
