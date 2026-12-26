@@ -145,14 +145,19 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   assert.strictEqual(reloadPlayer.source.provider,'ReloadTwo');
 });
 async function runOrchestratorTests(){
-  var subtitleResolve,subtitleAdded=0,subtitleEvents=[];
-  var subtitleContext={window:{VTTCue:function(start,end,text){this.startTime=start;this.endTime=end;this.text=text;}},URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){return new Promise(function(resolve){subtitleResolve=resolve;});}};
+  var subtitleResolve,subtitleAdded=0,subtitleEvents=[],subtitleFetchCalls=0;
+  var subtitleContext={window:{VTTCue:function(start,end,text){this.startTime=start;this.endTime=end;this.text=text;}},URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){subtitleFetchCalls++;return new Promise(function(resolve){subtitleResolve=resolve;});}};
   vm.runInNewContext(engine,subtitleContext);
   var subtitlePlayer=Object.create(subtitleContext.window.YozoraHLSPlayer.prototype);
   subtitlePlayer.sequence=5;subtitlePlayer.externalTrackEntries=[];subtitlePlayer.externalTrackElements=[];subtitlePlayer.generatedTextTracks=[];subtitlePlayer.pendingExternalTrackKey='';subtitlePlayer.proxyBase='';
   subtitlePlayer.video={addTextTrack:function(){subtitleAdded++;return {mode:'disabled',addCue:function(){},cues:[]};}};
   subtitlePlayer.emit=function(type,detail){subtitleEvents.push({type:type,detail:detail});};
   subtitlePlayer.prepareExternalTracks({subtitles:[{url:'https://subs.test/episode.vtt',label:'English'}]},5);
+  assert.strictEqual(subtitleFetchCalls,0,'external subtitles must not download while the manifest is still starting');
+  subtitlePlayer.loadExternalTracks(5);
+  assert.strictEqual(subtitleFetchCalls,1,'external subtitle downloads should begin after playback startup is requested');
+  subtitlePlayer.loadExternalTracks(5);
+  assert.strictEqual(subtitleFetchCalls,1,'external subtitle downloads must start only once per source');
   subtitlePlayer.sequence=6;
   subtitleResolve({ok:true,status:200,headers:{get:function(){return 'text/vtt';}},text:function(){return Promise.resolve('WEBVTT\\n\\n00:00:01.000 --> 00:00:02.000\\nHello');}});
   await new Promise(function(resolve){setTimeout(resolve,0);});
