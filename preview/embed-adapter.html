@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora · Embed Source Adapter Lab</title>
+<link rel="stylesheet" href="../src/yozora-playback.css">
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0c0d10;color:#e9e9ec}
+*{box-sizing:border-box}body{margin:0;padding:24px;max-width:1050px;margin-inline:auto}
+header{margin-bottom:22px}h1{font-size:clamp(24px,4vw,34px);margin:0 0 8px}p,.muted{color:#a7a8b0;line-height:1.5}
+.panel{background:#15171c;border:1px solid #292c34;border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;font-size:12px;color:#b9bbc4;margin:12px 0 7px}
+input{width:100%;background:#0d0f13;border:1px solid #353944;border-radius:8px;padding:12px;color:#eee;font:inherit}
+button{background:#e8e8eb;color:#111;border:1px solid #e8e8eb;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer;margin:12px 8px 0 0}
+#player{width:100%;aspect-ratio:16/9;background:#050505;border-radius:10px;overflow:hidden;margin-top:16px}
+#result,#log{white-space:pre-wrap;overflow-wrap:anywhere;background:#090a0d;border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,monospace;color:#c9d0d9;margin-top:12px}
+.tag{display:inline-block;border:1px solid #41434c;border-radius:999px;padding:6px 10px;color:#c7c8ce;font-size:12px}
+</style>
+</head>
+<body>
+<header><span class="tag">Standalone Engine · isolated test harness</span><h1>Embed Source Adapter Lab</h1><p>Classifies supplied source URLs as direct HLS, direct video, or external player pages. External players are displayed as provider-hosted embeds; their own ads and access controls remain provider-managed.</p></header>
+<section class="panel">
+<label for="sourceUrl">Embed or media URL</label><input id="sourceUrl" type="url" placeholder="https://provider.example/embed/episode">
+<label for="providerName">Provider label</label><input id="providerName" value="Manual embed source">
+<label for="referer">Referer (direct media only, optional)</label><input id="referer" type="url" placeholder="https://provider.example/">
+<button id="inspect">Inspect source</button><button id="load">Load source</button><button id="clear">Clear player</button>
+<div id="result">Paste a URL and inspect it. The classifier itself does not fetch the source URL.</div>
+<div id="player"></div>
+<div id="log">Adapter lab ready.</div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+<script src="../src/core/hls-engine.js"></script>
+<script src="../src/yozora-playback.js"></script>
+<script src="../src/core/embed-adapter.js"></script>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)},prepared=null,playback=null;
+function log(message){$('log').textContent=new Date().toLocaleTimeString()+'  '+message;}
+function inspect(){
+ try{
+  prepared=YozoraEmbedAdapter.prepare($('sourceUrl').value,{provider:$('providerName').value,referer:$('referer').value||undefined});
+  $('result').textContent='Type: '+prepared.kind.toUpperCase()+'\nReason: '+prepared.reason+'\nURL: '+prepared.url+(prepared.kind==='embed'?'\nDisplay mode: external iframe player':'\nPlayback mode: existing Yozora playback SDK');
+  log('Classified source as '+prepared.kind+'.');
+ }catch(error){prepared=null;$('result').textContent='Invalid source: '+error.message;log('Inspection failed · '+error.message);}
+}
+function destroyCurrent(){
+ if(playback){playback.destroy();playback=null;}
+ YozoraEmbedAdapter.clearFrame($('player'));
+}
+$('inspect').onclick=inspect;
+$('load').onclick=function(){
+ if(!prepared)inspect();
+ if(!prepared)return;
+ destroyCurrent();
+ if(prepared.kind==='embed'){
+  try{YozoraEmbedAdapter.mountFrame($('player'),prepared);log('External player mounted in iframe. Provider controls playback and advertising.');}
+  catch(error){log('Embed mount failed · '+error.message);}
+ }else{
+  try{
+   playback=new YozoraPlayback({container:$('player'),proxyBase:'',onEvent:function(type,detail){log('Playback event · '+type+' · '+JSON.stringify(detail||{}));},onState:function(message,kind){log('Playback state · '+kind+' · '+message);}});
+   playback.mount();
+   playback.load(prepared.source,{startTime:0});
+   log('Direct '+prepared.kind+' source sent to Yozora Playback SDK.');
+  }catch(error){log('Direct playback setup failed · '+error.message);}
+ }
+};
+$('clear').onclick=function(){destroyCurrent();log('Player cleared.');};
+})();
+</script>
+</body></html>
