@@ -13,7 +13,7 @@ function YozoraHLSPlayer(options){
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.getHlsConfig=function(source){
-  var config={lowLatencyMode:false,enableWorker:true,maxBufferLength:30,backBufferLength:30};
+  var config={lowLatencyMode:false,enableWorker:true,maxBufferLength:20,maxMaxBufferLength:45,backBufferLength:15};
   if(source&&source.playbackProfile==='megaplay-reference'){
     delete config.maxBufferLength;
     config.capLevelToPlayerSize=true;

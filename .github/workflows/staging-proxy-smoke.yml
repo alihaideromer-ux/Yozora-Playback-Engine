@@ -38,5 +38,8 @@ jobs:
           node-version: 20
       - name: Test staging Worker health, HLS rewrite and segment delivery
         run: node scripts/staging-proxy-smoke.mjs
+      # External provider availability varies; run this compatibility probe manually
+      # with a known-good title after confirming upstream catalogues are reachable.
       - name: Test candidate Japanese title search and MegaPlay direct lookup
+        if: github.event_name == 'workflow_dispatch'
         run: node scripts/staging-provider-smoke.mjs

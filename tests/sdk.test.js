@@ -90,10 +90,12 @@ test('MegaPlay sources select the measured standalone HLS playback profile only'
   var baseline=prototype.getHlsConfig.call({},xanime[0]);
   assert.strictEqual(profile.lowLatencyMode,false);
   assert.strictEqual(profile.enableWorker,true);
-  assert.strictEqual(profile.backBufferLength,30);
+  assert.strictEqual(profile.backBufferLength,15);
   assert.strictEqual(profile.capLevelToPlayerSize,true);
   assert.strictEqual(Object.prototype.hasOwnProperty.call(profile,'maxBufferLength'),false);
-  assert.strictEqual(baseline.maxBufferLength,30);
+  assert.strictEqual(baseline.maxBufferLength,20);
+  assert.strictEqual(baseline.maxMaxBufferLength,45);
+  assert.strictEqual(baseline.backBufferLength,15);
   assert.strictEqual(Object.prototype.hasOwnProperty.call(baseline,'capLevelToPlayerSize'),false);
 });
 test('core exposes HLS capabilities required by integrations',function(){
