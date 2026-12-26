@@ -190,6 +190,21 @@ async function runOrchestratorTests(){
   try{await httpStream.requestJson('/provider/megaplay','MegaPlay provider',1000);}catch(error){httpFailure=error;}
   assert.ok(httpFailure&&httpFailure.message.indexOf('HTTP 502')!==-1,'HTTP errors should preserve their status and message');
   assert.strictEqual(httpCalls,1,'provider HTTP errors must not be retried as browser network failures');
+  var overlapCalls=[],completeMega;
+  var overlap=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    overlapCalls.push(url);
+    return new Promise(function(resolve){completeMega=resolve;});
+  }});
+  overlap.select({id:61014,malId:59741,title:'Overlap Guard Series'});
+  var initialAttempt=overlap.resolve();
+  var duplicateAttempt=overlap.resolveAlternate();
+  assert.strictEqual(overlap.providerCursor,0,'a repeated alternate-provider click must not advance the active provider cursor');
+  assert.strictEqual(overlapCalls.length,1,'concurrent resolve actions must share one in-flight provider request');
+  completeMega({ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.test/overlap.m3u8'}]});}});
+  var overlapResults=await Promise.all([initialAttempt,duplicateAttempt]);
+  assert.strictEqual(overlapResults[0].provider,'MegaPlay','the original provider attempt should complete normally');
+  assert.strictEqual(overlapResults[1].provider,'MegaPlay','a duplicate click should receive the existing provider-chain result');
+  assert.strictEqual(overlapCalls.length,1,'a duplicate click must not start Xanime or consume another provider slot');
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime',{waitForAll:true});
   assert.strictEqual(emptyResult.results.length,0);
