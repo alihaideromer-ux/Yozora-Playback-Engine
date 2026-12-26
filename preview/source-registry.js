@@ -26,7 +26,7 @@ function build(template,values){
  values=values||{};
  var url=template.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g,function(all,key){
   if(values[key]===undefined||String(values[key]).trim()==='')throw new Error('Missing value for {'+key+'}.');
-  return String(values[key]).trim();
+  return encodeURIComponent(String(values[key]).trim());
  });
  if(/\{[^{}]+\}/.test(url))throw new Error('The template still contains unresolved placeholders.');
  var parsed;try{parsed=new URL(url);}catch(e){throw new Error('Generated URL is invalid.');}
