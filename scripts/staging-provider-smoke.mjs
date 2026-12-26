@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-const base = String(process.env.YOZORA_WORKER_BASE || '').replace(/\\/+$/, '');
+const base = String(process.env.YOZORA_WORKER_BASE || '').replace(/\/+$/, '');
 const title = String(process.env.YOZORA_STAGING_TEST_TITLE || 'Code Geass: Akito the Exiled').trim();
 const episode = String(process.env.YOZORA_STAGING_TEST_EPISODE || '1').trim();
 const timeoutMs = 45000;
@@ -25,7 +25,7 @@ async function get(url) {
 async function main() {
   assert(base, 'Set YOZORA_WORKER_BASE to the dedicated staging Worker URL.');
   assert(title, 'Set YOZORA_STAGING_TEST_TITLE to a title known to be available on MegaPlay.');
-  assert(/^\\d+$/.test(episode) && Number(episode) > 0, 'MegaPlay test episode must be a positive integer.');
+  assert(/^\d+$/.test(episode) && Number(episode) > 0, 'MegaPlay test episode must be a positive integer.');
   const parsed = new URL(base);
   assert(parsed.protocol === 'https:', 'The staging Worker URL must use HTTPS.');
 
@@ -70,7 +70,7 @@ async function main() {
     Array.isArray(mega.sources) && mega.sources.length > 0,
     'Title-only MegaPlay lookup did not resolve a playable source: ' +
       (mega.message || mega.reason || JSON.stringify(mega).slice(0, 500)));
-  assert(/^https?:\\/\\//i.test(mega.sources[0].url), 'MegaPlay returned a non-HTTP source URL.');
+  assert(/^https?:\/\//i.test(mega.sources[0].url), 'MegaPlay returned a non-HTTP source URL.');
   console.log('PASS MegaPlay title-only direct lookup · ' + title + ' · episode ' + episode);
   console.log('ALL STAGING PROVIDER CHECKS PASSED');
 }
