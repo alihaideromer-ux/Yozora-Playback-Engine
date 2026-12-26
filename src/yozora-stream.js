@@ -88,11 +88,41 @@ StreamOrchestrator.prototype.search=async function(query,options){
   ];
   this.onState('Resolving English, romaji and Japanese title variants across Xanime, AnimeParadise, Kitsu and AniList…','');
   this.onLog('Title search · '+value+' · 4 discovery sources');
-  var outcomes=await Promise.all(providers.map(async function(provider){
+  var outcomes=providers.map(function(provider){return {provider:provider,query:value,done:false};});
+  var completed=0;
+  function publishPartial(){
+    if(!self.current(seq))return;
+    var partial=[],partialSeen={};
+    outcomes.forEach(function(outcome){
+      if(!outcome.done||outcome.error||!outcome.data||!Array.isArray(outcome.data.results))return;
+      outcome.data.results.filter(function(item){return item&&titleVariants(item).some(isUsableTitle);}).forEach(function(item){
+        var aliases=titleVariants(item),title=typeof item.title==='string'?item.title:(aliases[0]||'');
+        var id=Number(item.id||item.anilistId)||0,key=id?'id:'+id:'title:'+normalize(title);
+        var score=Number(item.score)||0,wanted=normalize(value);
+        aliases.forEach(function(alias){var normalized=normalize(alias);if(normalized===wanted)score=Math.max(score,100);else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);});
+        var candidate={id:id,malId:Number(item.malId||item.mal_id)||0,title:title,aliases:aliases,path:item.path||item.seriesPath||'',provider:item.provider||outcome.provider.name,providerId:item.providerId||item.kitsuId||'',score:score};
+        if(!partialSeen[key]){partialSeen[key]=candidate;partial.push(candidate);}
+        else aliases.forEach(function(alias){if(partialSeen[key].aliases.indexOf(alias)===-1)partialSeen[key].aliases.push(alias);});
+      });
+    });
+    if(partial.length){
+      partial.sort(function(a,b){return b.score-a.score;});
+      self.onResults(partial,value);
+      var available=outcomes.filter(function(x){return x.done&&!x.error&&x.data&&Array.isArray(x.data.results)&&x.data.results.length;}).map(function(x){return x.provider.name;});
+      self.onState(partial.length+' title match(es) found so far across '+available.join(', ')+'. Still checking '+(providers.length-completed)+' source(s)…','good');
+    }
+  }
+  await Promise.all(providers.map(async function(provider,index){
+    var outcome=outcomes[index];
     try{
-      var data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout||15000);
-      return {provider:provider,data:data,query:value};
-    }catch(error){return {provider:provider,error:error,query:value};}
+      outcome.data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout||15000);
+    }catch(error){outcome.error=error;}
+    finally{
+      outcome.done=true;completed++;
+      if(!outcome.error)self.onLog(provider.name+' title search · '+(outcome.data&&Array.isArray(outcome.data.results)?outcome.data.results.length:0)+' raw match(es).');
+      else self.onLog(provider.name+' title search unavailable · '+error.message);
+      publishPartial();
+    }
   }));
   if(!this.current(seq))return {stale:true,results:[]};
 
