@@ -195,6 +195,16 @@ async function runOrchestratorTests(){
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test');
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
   assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
+  var slowResolvers=[],progressiveUpdates=[];
+  var progressive=new Stream({workerBase:'https://worker.test',fetch:function(url){
+    if(url.indexOf('/provider/anime-search?')!==-1)return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[{id:55,title:'Fast Match'}]}));}});
+    return new Promise(function(resolve){slowResolvers.push(function(){resolve({ok:true,status:200,text:function(){return Promise.resolve(JSON.stringify({results:[]}));}});});});
+  },onResults:function(items){if(items.length)progressiveUpdates.push(items.slice());}});
+  var progressiveSearch=progressive.search('Fast Match');
+  await new Promise(function(resolve){setTimeout(resolve,0);});
+  assert.ok(progressiveUpdates.length>0,'fast title matches should be published before slower discovery sources finish');
+  slowResolvers.forEach(function(resolve){resolve();});
+  await progressiveSearch;
   var empty=new Stream({workerBase:'https://worker.test',fetch:async function(url){calls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};},onState:function(message){states.push(message);}});
   var emptyResult=await empty.search('Unknown anime');
   assert.strictEqual(emptyResult.results.length,0);
