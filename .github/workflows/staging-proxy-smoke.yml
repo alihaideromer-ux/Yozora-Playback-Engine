@@ -1,0 +1,25 @@
+name: Staging Proxy Smoke
+
+on:
+  push:
+    branches:
+      - staging-proxy-smoke-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-proxy-smoke:
+    name: Verify staging Worker transport
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test staging Worker health, allowlist, HLS rewrite and segment delivery
+        run: node scripts/staging-proxy-smoke.mjs
