@@ -251,7 +251,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
   var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
-  assert.strictEqual(calls.length,5,'empty Xanime results must trigger all remaining title discovery sources');
+  assert.strictEqual(calls.length,6,'empty Xanime results must trigger all remaining title discovery sources');
   assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
   calls=[];
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
@@ -287,7 +287,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
   fallback.select(discovered.results[0]);
   var apResolved=await fallback.resolve();
-  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the third provider after MegaPlay and Xanime');
+  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should remain behind AnimeGG and AniZone');
   assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
   assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
 
