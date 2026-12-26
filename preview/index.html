@@ -146,7 +146,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <script>
 (function(){
 'use strict';
-var playback=null,stream=null,selectedResult=null,providerRetryBusy=false;
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false;
 var $=function(id){return document.getElementById(id)};
 function log(label,detail){
  var line=new Date().toLocaleTimeString()+'  '+label+(detail===undefined?'':' · '+(typeof detail==='string'?detail:JSON.stringify(detail)));
@@ -216,11 +216,14 @@ function makeOrchestrator(){
 }
 function ensureOrchestrator(){if(!stream||stream.workerBase!==workerBase())return makeOrchestrator();return true;}
 $('searchTitle').onclick=async function(){
+ if(titleSearchBusy)return;
  if(!ensureOrchestrator())return;
  selectedResult=null;setProviderButtons();renderResults([]);
  var query=$('animeQuery').value.trim();if(!query){status('Enter an anime title before searching.','bad');return;}
+ titleSearchBusy=true;$('searchTitle').disabled=true;$('searchTitle').textContent='Searching…';
  try{log('Starting title discovery',query);var result=await stream.search(query);if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
  catch(error){status(error.message,'bad');log('Search failed',error.message);}
+ finally{titleSearchBusy=false;$('searchTitle').disabled=false;$('searchTitle').textContent='Search providers';}
 };
 $('cancelSearch').onclick=function(){if(stream){stream.cancel();status('Current orchestrator request cancelled.','');log('Orchestrator request cancelled');}};
 $('resolve').onclick=async function(){
