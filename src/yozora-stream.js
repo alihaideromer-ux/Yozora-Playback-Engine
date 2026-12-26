@@ -114,41 +114,6 @@ StreamOrchestrator.prototype.search=async function(query,options){
   }));
   if(!this.current(seq))return {stale:true,results:[]};
   if(!this.current(seq))return {stale:true,results:[]};
-  var failures=[],unique=[],seen={};
-  outcomes.forEach(function(outcome){
-    var provider=outcome.provider;
-    if(outcome.error){
-      failures.push(provider.name+': '+outcome.error.message);
-      self.onLog(provider.name+' title search unavailable · '+outcome.error.message);
-      return;
-    }
-    var items=Array.isArray(outcome.data.results)?outcome.data.results:[];
-    items.filter(function(item){return item&&isUsableTitle(item.title);}).forEach(function(item){
-      var title=String(item.title),normalized=normalize(title),wanted=normalize(value);
-      var id=Number(item.id||item.anilistId)||0;
-      var score=Number(item.score)||0;
-      if(normalized===wanted)score=Math.max(score,100);
-      else if(normalized&&(normalized.indexOf(wanted)!==-1||wanted.indexOf(normalized)!==-1))score=Math.max(score,84);
-      var candidate={
-        id:id,
-        malId:Number(item.malId||item.mal_id)||0,
-        title:title,
-        path:item.path||item.seriesPath||'',
-        provider:item.provider||provider.name,
-        providerId:item.providerId||item.kitsuId||'',
-        score:score
-      };
-      var key=id?'id:'+id:'title:'+normalized;
-      if(!seen[key]){
-        seen[key]=candidate;
-        unique.push(candidate);
-      }else if(candidate.score>seen[key].score){
-        Object.keys(candidate).forEach(function(name){seen[key][name]=candidate[name];});
-      }
-    });
-    self.onLog(provider.name+' title search · '+items.length+' raw match(es).');
-  });
-  if(!this.current(seq))return {stale:true,results:[]};
   if(unique.length){
     unique.sort(function(a,b){return b.score-a.score;});
     this.onResults(unique,value);
