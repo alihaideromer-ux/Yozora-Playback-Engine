@@ -5,7 +5,8 @@ const vm=require('vm');
 const engine=fs.readFileSync(path.join(__dirname,'../src/core/hls-engine.js'),'utf8');
 function createHarness(){
   let activeHls;
-  function FakeHls(){this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
+  let hlsConfig;
+  function FakeHls(config){this.config=config;hlsConfig=config;this.handlers={};this.audioTracks=[];this.subtitleTracks=[];this.levels=[];activeHls=this;}
   FakeHls.isSupported=function(){return true;};
   FakeHls.Events={MEDIA_ATTACHED:'mediaAttached',MANIFEST_LOADING:'manifestLoading',AUDIO_TRACKS_UPDATED:'audioTracksUpdated',SUBTITLE_TRACKS_UPDATED:'subtitleTracksUpdated',AUDIO_TRACK_SWITCHED:'audioTrackSwitched',SUBTITLE_TRACK_SWITCH:'subtitleTrackSwitch',SUBTITLE_TRACK_LOADED:'subtitleTrackLoaded',MANIFEST_PARSED:'manifestParsed',LEVEL_SWITCHED:'levelSwitched',ERROR:'error'};
   FakeHls.ErrorTypes={NETWORK_ERROR:'networkError',MEDIA_ERROR:'mediaError'};
@@ -21,10 +22,13 @@ function createHarness(){
   const video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
   const player=new context.window.YozoraHLSPlayer({video,onEvent:function(type,detail){events.push({type,detail});}});
   player.loadCandidates([{url:'https://mega.example/master.m3u8',provider:'MegaPlay'},{url:'https://backup.example/master.m3u8',provider:'Backup'}]);
-  return {player,events,get hls(){return activeHls;}};
+  return {player,events,get hls(){return activeHls;},get hlsConfig(){return hlsConfig;}};
 }
 {
   const h=createHarness();
+  assert.strictEqual(h.hlsConfig.maxBufferLength,20,'target buffer should be reduced');
+  assert.strictEqual(h.hlsConfig.maxMaxBufferLength,45,'forward buffer should have a maximum duration cap');
+  assert.strictEqual(h.hlsConfig.backBufferLength,15,'back buffer should be reduced');
   h.player.video.currentTime=42;
   h.player.video.duration=600;
   h.player.video.readyState=4;
