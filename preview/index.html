@@ -154,7 +154,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <script>
 (function(){
 'use strict';
-var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false;
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,activeSources=[];
 var $=function(id){return document.getElementById(id)};
 var lastProviderResponse=null;
 function downloadText(filename,content){
@@ -177,6 +177,18 @@ function workerBase(){return $('workerBase').value.trim().replace(/\/$/,'');}
 function renderProviderStatus(){
  var host=$('providerStatus');if(!host)return;host.innerHTML='';
  if(!stream||typeof stream.getProviderStatus!=='function'){var waiting=document.createElement('p');waiting.className='small';waiting.textContent='Provider capabilities and health appear after the Worker is initialized.';host.appendChild(waiting);return;}
+ if(typeof stream.getSourceHealth==='function'&&activeSources.length){
+  stream.getSourceHealth(activeSources).forEach(function(item){
+   var state=item.health,card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),health=document.createElement('span'),meta=document.createElement('div');
+   card.className='provider-capability-card';head.className='provider-capability-head';
+   name.textContent=(item.provider||'Source')+' · '+(item.server||item.quality||item.type||'candidate');
+   health.className='provider-health-state '+String(state.status||'unknown');health.textContent=state.status||'unknown';
+   if(state.remainingMs>0)health.textContent+=' · '+Math.ceil(state.remainingMs/1000)+'s';
+   head.appendChild(name);head.appendChild(health);meta.className='provider-capability-meta';
+   meta.textContent=(item.type||'unknown').toUpperCase()+' · '+(state.successes||0)+' successful start(s) / '+(state.failures||0)+' failure(s)'+(state.lastError?' · '+state.lastError:'');
+   card.appendChild(head);card.appendChild(meta);host.appendChild(card);
+  });
+ }
  stream.getProviderStatus().forEach(function(item){
   var card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),health=document.createElement('span'),meta=document.createElement('div');
   card.className='provider-capability-card';head.className='provider-capability-head';name.textContent=item.provider;
@@ -231,8 +243,7 @@ function mountPlayer(){
     log('playback event: playback-started',{currentTime:detail.currentTime,sourceIndex:detail.sourceIndex,provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality});return;
    }
    log('playback event: '+type,detail);
-   if(type==='playback-started'&&stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
-   if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+      if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
     if(stream.reportPlaybackFailure){stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));renderProviderStatus();}
     providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
     stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
@@ -262,6 +273,7 @@ function makeOrchestrator(){
   onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
   onSelected:function(item){selectedResult=item;setProviderButtons();},
   onSources:function(sources,detail){
+    activeSources=sources.slice();
    log('Normalized sources ready',{provider:detail.provider,count:sources.length,episode:detail.episode});
    renderProviderStatus();
    if(!mountPlayer())return;
