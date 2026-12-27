@@ -1,3 +1,5 @@
+import { normalizeProviderSources } from "./source-normalizer.mjs";
+
 const BASE_URL = "https://megaplay.buzz";
 const ANIKOTO_URL = "https://anikotoapi.site";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36";
@@ -151,14 +153,20 @@ async function resolveEmbed(embedUrl, signal) {
   if (typeof file !== "string" || !/^https?:\/\//i.test(file)) {
     throw new Error("MegaPlay source metadata returned no usable video URL (player data-id " + fileId + ").");
   }
-  return { mapped:true, source:{
+  // MegaPlay's media CDN expects the provider origin as Referer/Origin,
+  // not the individual episode embed URL used by getSourcesNew.
+  const normalized = normalizeProviderSources({
     url:file,
-    // MegaPlay's media CDN expects the provider origin as Referer/Origin,
-    // not the individual episode embed URL used by getSourcesNew.
     referer:BASE_URL + "/",
     provider:"MegaPlay",
     subtitles:normalizeTracks(payload.tracks)
-  }};
+  });
+  if (!normalized.sources.length) {
+    throw new Error("MegaPlay source failed shared validation: " +
+      normalized.diagnostics.rejected.map(item => item.reason).join(", "));
+  }
+  // Keep the legacy provider field while exposing the shared canonical fields.
+  return { mapped:true, source:{ ...normalized.sources[0], provider:"MegaPlay" }};
 }
 
 export async function resolveMegaPlay({ anilistId, malId, anikotoId, title, ep, type = "sub" }) {
