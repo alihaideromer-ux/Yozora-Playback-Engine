@@ -66,6 +66,7 @@ for(const status of [400,403]){
   assert.equal(h.player.candidateIndex,1,'HTTP '+status+' fragment denial should advance to the backup source');
   assert.equal(h.player.source.provider,'Backup');
   assert.ok(h.events.some(x=>x.type==='media-request-failed'&&x.detail.status===status&&x.detail.accessDenied));
+  assert.ok(h.events.some(x=>x.type==='source-failed'&&x.detail.source.provider==='MegaPlay'&&x.detail.reason==='fragment-http-'+status),'the failed source must be identified before same-provider failover');
   assert.ok(h.events.some(x=>x.type==='source-failover'&&x.detail.provider==='Backup'));
 }
 {
