@@ -107,13 +107,13 @@ export async function resolveAnimeDunya(options = {}) {
   const episodeData = extractArrayDetails(seriesHtml, "episodes");
   const episodes = episodeData.items;
   const match = episodes.find(item => Number(item && (item.episodeNumber ?? item.episode ?? item.number)) === episode &&
-    (item.streamId !== null && item.streamId !== undefined || item.stream_id !== null && item.stream_id !== undefined || item.id !== null && item.id !== undefined));
+    (item.streamId !== null && item.streamId !== undefined || item.stream_id !== null && item.stream_id !== undefined));
   if (!match) {
     const sample = episodes.slice(0, 3).map(item => ({
       keys: item && typeof item === "object" ? Object.keys(item).slice(0, 20) : [],
-      episodeNumber: item && (item.episodeNumber ?? item.episode ?? item.number) ?? null,
-      streamIdPresent: Boolean(item && (item.streamId ?? item.stream_id ?? item.id) != null),
-      streamIdType: item && (item.streamId ?? item.stream_id ?? item.id) != null ? typeof (item.streamId ?? item.stream_id ?? item.id) : "missing"
+      episodeNumber: item ? (item.episodeNumber ?? item.episode ?? item.number ?? null) : null,
+      streamIdPresent: Boolean(item && (item.streamId ?? item.stream_id) != null),
+      streamIdType: item && (item.streamId ?? item.stream_id) != null ? typeof (item.streamId ?? item.stream_id) : "missing"
     }));
     return {
       provider: "AnimeDunya", found: true, available: false, reason: "episode_not_found", malId, episode,
