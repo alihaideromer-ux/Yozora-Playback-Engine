@@ -2,6 +2,7 @@ import { normalizeProviderSources } from "./source-normalizer.mjs";
 
 const BASE = "https://www.animegg.org";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const UPSTREAM_TIMEOUT_MS = 9000;
 function decode(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -27,21 +28,51 @@ function titleScore(query, candidate, slug) {
   const hits = words.filter(word => candidateWords.indexOf(word) !== -1).length;
   return Math.round(75 * hits / Math.max(words.length, 1));
 }
-async function fetchHtml(url, referer) {
+async function fetchHtml(url, referer, stage = "upstream_request") {
   const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
-  const response = await fetch(target, {
-    headers: {
-      "User-Agent": UA,
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "en-US,en;q=0.9",
-      "Referer": referer || BASE + "/"
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const response = await fetch(target, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": referer || BASE + "/"
+      }
+    });
+    const body = await response.text();
+    const elapsedMs = Date.now() - startedAt;
+    if (!response.ok) {
+      const error = new Error("AnimeGG HTTP " + response.status + " at " + parsed.pathname +
+        " · stage=" + stage + " · " + elapsedMs + "ms");
+      error.stage = stage;
+      error.status = 502;
+      error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs, httpStatus: response.status, timeoutMs: UPSTREAM_TIMEOUT_MS };
+      throw error;
     }
-  });
-  const body = await response.text();
-  if (!response.ok) throw new Error("AnimeGG HTTP " + response.status + " at " + parsed.pathname);
-  return body;
+    return body;
+  } catch (cause) {
+    if (cause && cause.stage) throw cause;
+    const elapsedMs = Date.now() - startedAt;
+    const timedOut = controller.signal.aborted;
+    const error = new Error("AnimeGG " + (timedOut ? "upstream timeout" : "upstream request failed") +
+      " at " + stage + " · " + parsed.pathname + " · " + elapsedMs + "ms");
+    error.stage = stage;
+    error.status = 502;
+    error.diagnostics = {
+      stage, pathname: parsed.pathname, elapsedMs,
+      timeoutMs: UPSTREAM_TIMEOUT_MS,
+      failure: timedOut ? "timeout" : String(cause?.message || cause || "network_error").slice(0, 120)
+    };
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 function parseSearch(html) {
   const results = [];
@@ -60,7 +91,7 @@ function parseSearch(html) {
 export async function searchAnimeGG(query) {
   const value = String(query || "").trim().slice(0, 120);
   if (value.length < 2) return { provider: "AnimeGG", results: [] };
-  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value));
+  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value), BASE + "/", "catalogue_search");
   const results = parseSearch(html).map(item => ({
     id: 0, malId: null, title: item.title, path: item.slug,
     provider: "AnimeGG", providerId: item.slug, score: titleScore(value, item.title, item.slug)
@@ -132,12 +163,12 @@ function parseVideoSources(html) {
   })).filter(item => item.file || item.backup);
 }
 async function scrapeEpisode(ep, audio) {
-  const watchHtml = await fetchHtml(ep.href, BASE + "/");
+  const watchHtml = await fetchHtml(ep.href, BASE + "/", "episode_watch_page");
   const tabs = parseTabs(watchHtml, audio);
   if (!tabs.length) throw new Error("AnimeGG has no " + audio.toUpperCase() + " server for episode " + ep.number);
   const sources = [], seen = new Set();
   for (const tab of tabs) {
-    const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/");
+    const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/", "embed_page");
     for (const candidate of parseVideoSources(embedHtml)) {
       [candidate.file, candidate.backup].filter(Boolean).forEach(raw => {
         let parsed;
@@ -169,7 +200,7 @@ export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
     }
     slug = ranked[0].providerId;
   }
-  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug));
+  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug), BASE + "/", "series_page");
   const episodes = parseEpisodes(seriesHtml, slug), selected = episodes.find(item => item.number === episode);
   if (!selected) return { provider: "AnimeGG", found: true, available: false, reason: "episode_not_found" };
   if (audio === "sub" && !selected.hasSub) return { provider: "AnimeGG", found: true, available: false, reason: "sub_not_available" };
