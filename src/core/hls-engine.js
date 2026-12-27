@@ -190,7 +190,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(!this.Hls)this.Hls=window.Hls||null;
   if(this.Hls&&this.Hls.isSupported()){
     var Hls=this.Hls;
-    var hlsConfig=this.getHlsConfig(source),networkRecoveryAttempts=0;
+    var hlsConfig=this.getHlsConfig(source),networkRecoveryAttempts=0,mediaRecoveryAttempts=0;
     var hls=new Hls(hlsConfig);
     this.emit('hls-config',{profile:source&&source.playbackProfile||'default',config:hlsConfig});
     this.instance=hls;
@@ -300,7 +300,11 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
           if(!self.tryNextCandidate(data.details||'media-network-error'))self.state(mediaMessage,'bad');
         }
       }
-      else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){hls.recoverMediaError();self.emit('recovery',{method:'media-recovery'});}
+      else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){
+        mediaRecoveryAttempts++;
+        if(mediaRecoveryAttempts<=1){hls.recoverMediaError();self.emit('recovery',{method:'media-recovery',attempt:mediaRecoveryAttempts});}
+        else{self.emit('media-recovery-exhausted',{attempts:mediaRecoveryAttempts});if(!self.tryNextCandidate(data.details||'media-recovery-exhausted'))self.state('All sources failed after media recovery','bad');}
+      }
       else{self.state('Fatal HLS error — trying next source','bad');self.emit('fatal',{type:data.type,details:data.details,response:data.response||null});if(!self.tryNextCandidate(data.details||data.type))self.state('All sources failed','bad');}
     });
     hls.loadSource(url);hls.attachMedia(this.video);
@@ -317,6 +321,12 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
         if(seq!==self.sequence)return;
         var now=Date.now(),current=Number(self.video.currentTime)||0;
         if(type==='playing')self.nativeHasPlayed=true;
+        if(type==='error'){
+          var nativeError=self.video.error;
+          self.emit('native-media-error',{code:nativeError&&nativeError.code||0,message:nativeError&&nativeError.message||''});
+          if(!self.tryNextCandidate('native-media-error'))self.state('Native media source failed','bad');
+          return;
+        }
         if((type==='waiting'||type==='stalled')&&(self.nativeHasPlayed||current>0)&&!self.nativeStallStartedAt){
           self.nativeStallStartedAt=now;self.nativeStallReported=false;
           self.emit('native-stall-start',self.nativeSnapshot(type));
