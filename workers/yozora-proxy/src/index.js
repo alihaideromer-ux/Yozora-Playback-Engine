@@ -28,7 +28,7 @@ function corsHeaders(request, env) {
   return headers;
 }
 
-function validateUrl(raw, env) {
+export function validateUrl(raw, env) {
   let u;
   try { u = new URL(raw); } catch (_) { throw new Error("Invalid upstream URL"); }
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Only HTTP(S) upstream URLs are allowed");
@@ -51,7 +51,7 @@ function isPlaylist(url, contentType) {
     (contentType || "").toLowerCase().includes("mpegurl");
 }
 
-async function fetchUpstream(rawUrl, referer, range, env) {
+export async function fetchUpstream(rawUrl, referer, range, env) {
   let current = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const u = validateUrl(current, env);
