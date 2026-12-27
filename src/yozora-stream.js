@@ -42,6 +42,7 @@ function StreamOrchestrator(options){
   this.onSelected=options.onSelected||function(){};
   this.onSources=options.onSources||function(){};
   this.onError=options.onError||function(){};
+  this.onResponse=options.onResponse||function(){};
   this.selected=null;
   this.providerCursor=-1;
   this.activeProvider=null;
@@ -90,6 +91,7 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
     try{
       response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
       raw=await response.text();
+      try{this.onResponse({label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:raw});}catch(ignoreResponseCallback){}
       var data;
       try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
       if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
@@ -117,7 +119,8 @@ StreamOrchestrator.prototype.setMode=function(mode){this.mode=mode==='dub'?'dub'
 StreamOrchestrator.prototype.search=async function(query,options){
   options=options||{};
   var value=String(query||'').trim(),seq=++this.sequence,self=this;
-  var normalizedQuery=normalize(value),cacheKey=normalizedQuery;
+  var selectedProvider=String(options.provider||'All'),allProviders=selectedProvider==='All';
+  var normalizedQuery=normalize(value),cacheKey=normalizedQuery+'|'+selectedProvider.toLowerCase();
   this.query=value;
   this.selected=null;
   this.onResults([],value);
@@ -147,14 +150,18 @@ StreamOrchestrator.prototype.search=async function(query,options){
     return cachedResult;
   }
 
-  var providers=[
-    {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index',timeout:12000},
-    {name:'AnimeGG',path:'/provider/animegg-search?q=',label:'AnimeGG title index',timeout:18000},
-    {name:'AniZone',path:'/provider/anizone-search?q=',label:'AniZone title index',timeout:18000},
-    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000},
+  var catalogueProviders=[
+    {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index',timeout:12000,catalogue:true},
+    {name:'AnimeGG',path:'/provider/animegg-search?q=',label:'AnimeGG title index',timeout:18000,catalogue:true},
+    {name:'AniZone',path:'/provider/anizone-search?q=',label:'AniZone title index',timeout:18000,catalogue:true},
+    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000,catalogue:true}
+  ];
+  var identityProviders=[
     {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search',timeout:12000},
     {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search',timeout:12000}
   ];
+  var providers=allProviders?catalogueProviders.concat(identityProviders):
+    catalogueProviders.filter(function(provider){return provider.name===selectedProvider;}).concat(identityProviders);
   var unique=[],seen=Object.create(null),failures=[],variants=[value],variantSeen=Object.create(null);
   variantSeen[normalizedQuery]=true;
   var firstUsefulResolve,firstConfidentResolve;
@@ -298,9 +305,10 @@ StreamOrchestrator.prototype.search=async function(query,options){
       var aliasQueries=variants.slice(1);
       if(aliasQueries.length){
         if(self.current(seq))self.onLog('Identity expansion · '+aliasQueries.length+' alternate title(s) · catalogue retry.');
-        var catalogueProviders=providers.slice(0,3),aliasTasks=[];
+        var aliasProviders=providers.filter(function(provider){return provider.catalogue;});
+        var aliasTasks=[];
         aliasQueries.forEach(function(alias){
-          catalogueProviders.forEach(function(provider){
+          aliasProviders.forEach(function(provider){
             aliasTasks.push((async function(){
               try{
                 var data=await self.requestJson(provider.path+encodeURIComponent(alias),provider.label+' alias search',provider.timeout);
@@ -334,7 +342,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
         self.onLog('Title discovery complete · '+finalResults.length+' unique match(es) · '+variants.length+' title variant(s).');
       }else{
         var detail=failures.length?' Some sources were unavailable: '+failures.join(' · '):'';
-        self.onState('No title matches found across configured discovery sources.'+detail,'bad');
+        self.onState('No title matches found for '+(allProviders?'all providers':selectedProvider)+'.'+detail,'bad');
         self.onLog('Title discovery complete · no matches.');
       }
     }
