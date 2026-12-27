@@ -249,7 +249,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
   var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
-  assert.strictEqual(calls.length,4,'empty Xanime results must trigger AnimeParadise, Kitsu and AniList title discovery');
+  assert.strictEqual(calls.length,6,'empty Xanime results must trigger the five remaining provider and identity searches');
   assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
   calls=[];
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
@@ -285,7 +285,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
   fallback.select(discovered.results[0]);
   var apResolved=await fallback.resolve();
-  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the third provider after MegaPlay and Xanime');
+  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the sixth provider after the primary and experimental providers');
   assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
   assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
 
@@ -436,9 +436,9 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(early.partial,true,'search should return as soon as a useful provider result is available');
   assert.strictEqual(early.pending,true,'early results must identify that enrichment is still running');
   assert.strictEqual(early.results[0].title,'Fast Path Anime');
-  assert.strictEqual(pending.length,3,'remaining discovery sources should continue in the background');
+  assert.strictEqual(pending.length,5,'the five remaining discovery sources should continue in the background');
   pending.forEach(function(task,index){
-    var name=index===0?'AnimeParadise':(index===1?'Kitsu':'AniList');
+    var name=['AnimeGG','AniZone','AnimeParadise','Kitsu','AniList'][index];
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
       id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
     }]});}});
@@ -483,13 +483,13 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
   assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
   assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
-  assert.strictEqual(pending.length,3,'the other discovery sources should already be running concurrently');
+  assert.strictEqual(pending.length,5,'the other five discovery sources should already be running concurrently');
   assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
   pending.forEach(function(task){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
   });
   await new Promise(function(resolve){setTimeout(resolve,20);});
-  assert.strictEqual(calls.length,4,'a fast selected catalogue match must prevent a second alias-search round');
+  assert.strictEqual(calls.length,6,'a fast selected catalogue match must prevent a second alias-search round');
 
   var kitsuPending=[];
   var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
@@ -501,7 +501,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,2,'AnimeParadise and AniList may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,4,'the other four discovery sources may still be pending when Kitsu fast-selects');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
