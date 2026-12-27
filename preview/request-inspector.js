@@ -7,7 +7,7 @@ else root.YozoraRequestInspector=factory();
 var SECRET=/^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-csrf-token|x-xsrf-token|x-session-token)$/i;
 function safeValue(name,value){if(SECRET.test(name))return '[REDACTED]';if(String(name).toLowerCase()==='referer')return safeUrl(value);return String(value==null?'':value);}
 function safeUrl(value){
- try{var u=new URL(value);var query=[];u.searchParams.forEach(function(v,k){query.push(k+'=[REDACTED]');});return u.origin+u.pathname+(query.length?'?'+query.join('&'):'');}
+ try{var u=new URL(value);return u.origin+u.pathname+(u.search?'?[query-redacted]':'');}
  catch(e){return String(value||'').split('?')[0];}
 }
 function shellTokens(input){
