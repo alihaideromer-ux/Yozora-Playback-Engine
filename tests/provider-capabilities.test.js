@@ -6,7 +6,7 @@ var capabilitiesSource=fs.readFileSync(__dirname+'/../src/provider-capabilities.
 var healthSource=fs.readFileSync(__dirname+'/../src/provider-health.js','utf8');
 var streamSource=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
 function createContext(){
- var context={window:{},console:console,URLSearchParams:URLSearchParams,URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,AbortController:AbortController,encodeURIComponent:encodeURIComponent};
+ var context={window:{},console:console,URLSearchParams:URLSearchParams,URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,AbortController:typeof AbortController==='function'?AbortController:undefined,encodeURIComponent:encodeURIComponent};
  vm.runInNewContext(healthSource,context);
  vm.runInNewContext(capabilitiesSource,context);
  vm.runInNewContext(streamSource,context);
