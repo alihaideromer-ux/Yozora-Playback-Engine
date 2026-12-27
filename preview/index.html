@@ -330,7 +330,7 @@ function mountPlayer(){
     if(stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
     log('playback event: playback-started',{currentTime:detail.currentTime,sourceIndex:detail.sourceIndex,provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality});return;
    }
-   if(deliveryDiagnostics&&/^(manifest-parsed|media-attached|direct-media-first-frame|direct-media-ready|manifest-failed|media-request-failed|fatal|direct-media-error)$/.test(type)){var failed=/failed|error|fatal/.test(type);deliveryDiagnostics.stage(type.replace(/-/g,'_'),{ok:!failed,status:detail&&detail.status,message:failed?(detail.details||detail.message||type):'Playback engine event',url:detail&&detail.url,failure:failed?type:''});}
+   if(deliveryDiagnostics&&/^(manifest-parsed|media-attached|direct-media-first-frame|direct-media-ready|manifest-failed|media-request-failed|fatal|direct-media-error)$/.test(type)){var failed=/failed|error|fatal/.test(type);deliveryDiagnostics.stage(type==='direct-media-first-frame'?'first_frame':type.replace(/-/g,'_'),{ok:!failed,status:detail&&detail.status,message:failed?(detail.details||detail.message||type):(type==='direct-media-first-frame'?'First video frame presented': 'Playback engine event'),url:detail&&detail.url,failure:failed?type:''});}
    log('playback event: '+type,detail);
       if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
     if(typeof detail.currentTime==='number'&&isFinite(detail.currentTime))stream.resumeAt=Math.max(0,detail.currentTime);
