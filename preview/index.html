@@ -250,7 +250,7 @@ $('cancelSearch').onclick=function(){if(stream){stream.cancel();status('Current 
 $('resolve').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
- try{log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode});var result=await stream.resolve();if(result&&result.error)status(result.error.message,'bad');}
+ try{var selectedProvider=$('providerSelect').value;log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode,provider:selectedProvider});var result=selectedProvider==='All'?await stream.resolve():await stream.resolveProvider(selectedProvider,'selected provider search');if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Resolution failed',error.message);}
 };
 $('alternate').onclick=async function(){
