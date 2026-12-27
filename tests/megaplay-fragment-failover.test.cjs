@@ -79,4 +79,21 @@ for(const status of [400,403]){
   assert.ok(h.events.some(x=>x.type==='failover-exhausted'));
   assert.ok(h.events.some(x=>x.type==='media-access-denied'&&x.detail.status===403));
 }
+
+{
+  const h=createHarness();
+  h.player.loadCandidates([
+    {url:'https://alpha.megaplay.example/files/a/master.m3u8',provider:'MegaPlay',server:'Alpha'},
+    {url:'https://beta.megaplay.example/files/b/master.m3u8',provider:'MegaPlay',server:'Beta'}
+  ]);
+  h.hls.handlers.error(null,{type:'networkError',details:'fragLoadError',fatal:false,
+    response:{code:403},url:'https://alpha.megaplay.example/segment.ts',
+    frag:{url:'https://alpha.megaplay.example/segment.ts',type:'main',sn:4,level:0}});
+  assert.strictEqual(h.player.candidateIndex,1,'the alternate server from the same provider should be selected');
+  assert.strictEqual(h.player.source.provider,'MegaPlay','same-provider failover must not switch provider identity');
+  assert.strictEqual(h.player.source.server,'Beta','the alternate server should be active');
+  assert.ok(h.events.some(function(event){return event.type==='source-failed'&&event.detail.source.server==='Alpha';}));
+  assert.ok(h.events.some(function(event){return event.type==='source-failover'&&event.detail.provider==='MegaPlay'&&event.detail.server==='Beta';}));
+}
+
 console.log('MegaPlay HLS fragment failover tests passed.');
