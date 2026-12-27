@@ -1,0 +1,85 @@
+'use strict';
+var assert=require('assert');
+var fs=require('fs');
+var vm=require('vm');
+var capabilitiesSource=fs.readFileSync(__dirname+'/../src/provider-capabilities.js','utf8');
+var healthSource=fs.readFileSync(__dirname+'/../src/provider-health.js','utf8');
+var streamSource=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+function createContext(){
+ var context={window:{},console:console,URLSearchParams:URLSearchParams,URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,AbortController:AbortController,encodeURIComponent:encodeURIComponent};
+ vm.runInNewContext(healthSource,context);
+ vm.runInNewContext(capabilitiesSource,context);
+ vm.runInNewContext(streamSource,context);
+ return context;
+}
+async function run(){
+ var context=createContext(),Capabilities=context.window.YozoraProviderCapabilities;
+ var capabilities=new Capabilities({now:function(){return 12345;}});
+ assert.strictEqual(capabilities.list().length,7);
+ assert.strictEqual(capabilities.supports('MegaPlay','dub'),true);
+ assert.strictEqual(capabilities.supports('Xanime','dub'),true);
+ assert.strictEqual(capabilities.supports('AnimeDunya','dub'),false);
+ assert.strictEqual(capabilities.supports('AniZone','dub'),false);
+ assert.strictEqual(capabilities.get('AniNeko').automaticFallback,false);
+ var observed=capabilities.observe('Xanime',[{
+  url:'https://cdn.example/master.m3u8',type:'hls',
+  subtitles:[{url:'https://subs.example/en.vtt',label:'English',srclang:'en'}]
+ }],'sub');
+ assert.deepStrictEqual(Array.prototype.slice.call(observed.sourceTypes),['hls']);
+ assert.strictEqual(observed.subtitleCount,1);
+ assert.strictEqual(observed.subtitlesAvailable,true);
+ assert.deepStrictEqual(Array.prototype.slice.call(observed.subtitleLanguages),['en']);
+
+ var Stream=context.window.YozoraStreamOrchestrator;
+ var logs=[];
+ var stream=new Stream({
+  workerBase:'https://worker.example',
+  providerCapabilities:capabilities,
+  providerHealth:new context.window.YozoraProviderHealth({now:function(){return 12345;}}),
+  onLog:function(message){logs.push(message);}
+ });
+ stream.providerOrder=['AnimeDunya','AnimeGG'];
+ stream.mode='dub';
+ stream.selected={title:'Capability Test'};
+ var called=[];
+ stream.resolveAnimeDunya=async function(){called.push('AnimeDunya');throw new Error('should not run');};
+ stream.resolveAnimeGG=async function(){called.push('AnimeGG');return {provider:'AnimeGG',sources:[{url:'https://cdn.example/dub.m3u8'}]};};
+ var result=await stream.resolveNextProvider('capability test');
+ assert.strictEqual(result.provider,'AnimeGG');
+ assert.deepStrictEqual(called,['AnimeGG']);
+ assert.ok(logs.some(function(line){return line.indexOf('AnimeDunya skipped')!==-1;}));
+ assert.throws(function(){stream.resolveProvider('AnimeDunya');},/does not support DUB/);
+
+ stream.providerOrder=['Xanime'];
+ stream.sequence=0;
+ stream.onSources=function(){};
+ stream.saveSession=function(){};
+ var normalized=stream.normalizeSources({sources:[{
+  url:'https://cdn.example/master.m3u8',type:'hls',
+  subtitles:[{url:'https://subs.example/en.vtt',label:'English',srclang:'en'}]
+ }]},'Xanime','https://xanime.me/');
+ stream.publishSources(normalized,'Xanime',0);
+ var status=stream.getProviderStatus().find(function(item){return item.provider==='Xanime';});
+ assert.strictEqual(status.capabilities.observed.sourceTypes[0],'hls');
+ assert.strictEqual(status.capabilities.observed.subtitlesAvailable,true);
+ assert.strictEqual(status.capabilities.observed.audioMode,'dub');
+ assert.strictEqual(status.health.status,'healthy');
+
+ var httpStream=new Stream({workerBase:'https://worker.example',fetch:async function(){
+  return {ok:false,status:403,text:async function(){return JSON.stringify({
+   provider:'AnimeGG',error:'upstream forbidden',stage:'stream_object_extraction',
+   diagnostics:{stages:[{name:'stream_object_extraction',status:'failed'}]}
+  });}};
+ }});
+ var failure=null;
+ try{await httpStream.requestJson('/provider/animegg','AnimeGG provider',1000);}catch(error){failure=error;}
+ assert.strictEqual(failure.status,403);
+ assert.strictEqual(failure.stage,'stream_object_extraction');
+ assert.strictEqual(failure.diagnostics.stages[0].status,'failed');
+ httpStream.providerOrder=['AnimeGG'];
+ httpStream.reportProviderFailure('AnimeGG',failure.stage,failure);
+ assert.strictEqual(httpStream.getProviderHealth()[0].status,'blocked');
+ assert.strictEqual(httpStream.getProviderHealth()[0].lastStage,'stream_object_extraction');
+ console.log('Provider capability and health integration tests passed.');
+}
+run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
