@@ -93,6 +93,55 @@ async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = 
     clearTimeout(timeout);
   }
 }
+export async function diagnoseAnimeGG({ query = "Black Clover", slug = "black-clover-tv" } = {}) {
+  const safeQuery = String(query || "").trim().slice(0, 80) || "Black Clover";
+  const safeSlug = String(slug || "").trim();
+  if (!/^[a-z0-9-]{1,140}$/i.test(safeSlug)) throw new Error("Invalid AnimeGG diagnostic series ID");
+  const checks = [
+    { host: "www.animegg.org", path: "/search/auto/?q=" + encodeURIComponent(safeQuery), stage: "catalogue_search" },
+    { host: "animegg.org", path: "/search/auto/?q=" + encodeURIComponent(safeQuery), stage: "catalogue_search" },
+    { host: "www.animegg.org", path: "/series/" + encodeURIComponent(safeSlug), stage: "series_page" },
+    { host: "animegg.org", path: "/series/" + encodeURIComponent(safeSlug), stage: "series_page" }
+  ];
+  const results = await Promise.all(checks.map(async check => {
+    const origin = "https://" + check.host;
+    const target = origin + check.path;
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timeoutMs = 5000;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(target, {
+        method: "GET",
+        signal: controller.signal,
+        headers: {
+          "User-Agent": UA,
+          "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Referer": origin + "/"
+        }
+      });
+      const result = {
+        host: check.host, stage: check.stage, pathname: check.path.split("?")[0],
+        elapsedMs: Date.now() - startedAt, timeoutMs,
+        httpStatus: response.status,
+        contentType: response.headers.get("content-type"),
+        contentLength: response.headers.get("content-length")
+      };
+      try { await response.body?.cancel(); } catch (_) {}
+      return result;
+    } catch (error) {
+      return {
+        host: check.host, stage: check.stage, pathname: check.path.split("?")[0],
+        elapsedMs: Date.now() - startedAt, timeoutMs,
+        failure: controller.signal.aborted ? "timeout" : String(error?.message || error).slice(0, 120)
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  return { provider: "AnimeGG", diagnostic: "hostname_connectivity", results };
+}
 function parseSearch(data) {
   if (!Array.isArray(data)) return [];
   const results = [];
