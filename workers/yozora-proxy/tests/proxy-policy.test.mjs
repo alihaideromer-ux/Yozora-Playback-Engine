@@ -44,6 +44,12 @@ test("allows AnimeDunya media hosts and their subdomains only", () => {
   }
 });
 
+test("allows only the exact DramaHot HLS hostname", () => {
+  assert.equal(isAllowedHost("hls.dramahot.top", env), true);
+  for (const host of ["cdn.hls.dramahot.top", "dramahot.top", "hls.dramahot.top.evil.test", "fake-hls.dramahot.top"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
+});
 
 test("allows only AnimeGG Vidcache custom-port delivery endpoints", async () => {
   const { isAllowedCustomPort } = await import("../src/proxy-policy.mjs");
