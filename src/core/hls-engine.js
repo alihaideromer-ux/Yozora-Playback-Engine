@@ -133,7 +133,7 @@ YozoraHLSPlayer.prototype.tryNextCandidate=function(reason){
 YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   options=options||{};
   if(!keepCandidates){this.candidates=source?[source]:[];this.candidateIndex=0;}
-  var self=this,seq=++this.sequence;
+  var self=this,seq=++this.sequence,loadStartedAt=Date.now();
   var raw=typeof source==='string'?source:source.url;
   if(!raw||!/^https?:\/\//i.test(raw)){this.state('Invalid HTTP(S) stream URL','bad');return;}
   this.destroy();this.source=source;this.url=raw;this.prepareExternalTracks(source,seq);
