@@ -98,7 +98,8 @@ test("AnimeDunya resolves escaped Next.js episode and player payloads through sh
       ["episode_data_extraction","success"],
       ["watch_page_fetch","success"],
       ["stream_object_extraction","success"],
-      ["subtitle_normalization","success"]
+      ["subtitle_normalization","success"],
+      ["source_validation","success"]
     ]);
   });
 });
