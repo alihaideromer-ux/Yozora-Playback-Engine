@@ -1,0 +1,178 @@
+const BASE = "https://www.animegg.org";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+function decode(value) {
+  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+}
+function stripTags(value) {
+  return decode(String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
+}
+function attr(tag, name) {
+  const match = String(tag || "").match(new RegExp("\\b" + name + "=[\"']([^\"']*)[\"']", "i"));
+  return match ? decode(match[1]) : "";
+}
+function norm(value) {
+  return String(value || "").toLowerCase().normalize("NFKC").normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "").trim();
+}
+function titleScore(query, candidate, slug) {
+  const q = norm(query), a = norm(candidate), s = norm(String(slug || "").replace(/-/g, " "));
+  if (!q) return 0;
+  if (q === a || q === s) return 100;
+  if (a.indexOf(q) !== -1 || q.indexOf(a) !== -1 || s.indexOf(q) !== -1 || q.indexOf(s) !== -1) return 88;
+  const words = String(query).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const candidateWords = String(candidate + " " + slug).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const hits = words.filter(word => candidateWords.indexOf(word) !== -1).length;
+  return Math.round(75 * hits / Math.max(words.length, 1));
+}
+async function fetchHtml(url, referer) {
+  const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
+  const parsed = new URL(target);
+  if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
+  const response = await fetch(target, {
+    headers: {
+      "User-Agent": UA,
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
+      "Referer": referer || BASE + "/"
+    }
+  });
+  const body = await response.text();
+  if (!response.ok) throw new Error("AnimeGG HTTP " + response.status + " at " + parsed.pathname);
+  return body;
+}
+function parseSearch(html) {
+  const results = [];
+  const pattern = /<a\b[^>]*class=["'][^"']*\bmse\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi;
+  for (const match of String(html || "").matchAll(pattern)) {
+    const tag = match[0].match(/<a\b[^>]*>/i);
+    const href = attr(tag && tag[0], "href");
+    const slugMatch = href.match(/^\/series\/([^/?#]+)/i);
+    if (!slugMatch) continue;
+    const strong = match[0].match(/<strong[^>]*>([\s\S]*?)<\/strong>/i);
+    const title = stripTags(strong ? strong[1] : slugMatch[1].replace(/-/g, " "));
+    if (title) results.push({ slug: slugMatch[1], title });
+  }
+  return results;
+}
+export async function searchAnimeGG(query) {
+  const value = String(query || "").trim().slice(0, 120);
+  if (value.length < 2) return { provider: "AnimeGG", results: [] };
+  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value));
+  const results = parseSearch(html).map(item => ({
+    id: 0, malId: null, title: item.title, path: item.slug,
+    provider: "AnimeGG", providerId: item.slug, score: titleScore(value, item.title, item.slug)
+  })).filter(item => item.score >= 45).sort((a, b) => b.score - a.score).slice(0, 12);
+  return { provider: "AnimeGG", results };
+}
+function parseEpisodes(html, slug) {
+  const pageTitle = String(html || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '';
+  const isDubVariant = /(?:^|[-\s(])dub(?:bed)?(?:$|[-\s)])/i.test(String(slug || '') + ' ' + stripTags(pageTitle));
+  const episodes = [];
+  for (const match of String(html || "").matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
+    const block = match[1];
+    if (!/\banm_det_pop\b/i.test(block)) continue;
+    const anchor = block.match(/<a\b[^>]*class=["'][^"']*\banm_det_pop\b[^"']*["'][^>]*>/i);
+    if (!anchor) continue;
+    const href = attr(anchor[0], "href").replace(/#.*$/, "");
+    if (!href) continue;
+    const strong = stripTags(block.match(/<strong[^>]*>([\s\S]*?)<\/strong>/i)?.[1] || "");
+    const numberMatch = strong.match(/(\d+)\s*$/);
+    if (!numberMatch) continue;
+    const number = Number(numberMatch[1]);
+    if (!Number.isSafeInteger(number) || number < 1) continue;
+    const title = stripTags(block.match(/<i\b[^>]*class=["'][^"']*\banititle\b[^>]*>([\s\S]*?)<\/i>/i)?.[1] || "") || strong || ("Episode " + number);
+    episodes.push({ number, title, href, hasSub: /\bbtn-subbed\b/i.test(block), hasDub: /\bbtn-dubbed\b/i.test(block) || (!/\bbtn-subbed\b|\bbtn-dubbed\b/i.test(block) && isDubVariant) });
+  }
+  const seen = new Set();
+  return episodes.sort((a, b) => a.number - b.number).filter(item => {
+    if (seen.has(item.number)) return false;
+    seen.add(item.number);
+    return true;
+  });
+}
+function parseTabs(html, audio) {
+  const tabs = [];
+  for (const match of String(html || "").matchAll(/<a\b[^>]*data-toggle=["']tab["'][^>]*>/gi)) {
+    const tag = match[0], embedId = attr(tag, "data-id");
+    if (!embedId) continue;
+    const version = attr(tag, "data-version") || "subbed";
+    if ((/^dub/i.test(version) ? "dub" : "sub") !== audio) continue;
+    tabs.push({ embedId, server: attr(tag, "data-mirror") || "AnimeGG" });
+  }
+  return tabs;
+}
+function extractField(block, name) {
+  const match = String(block || "").match(new RegExp("\\b" + name + "\\s*:\\s*(['\"])(.*?)\\1", "i"));
+  return match ? match[2] : "";
+}
+function decodeBackup(value) {
+  if (!value) return "";
+  try {
+    const decoded = atob(value);
+    try { return decodeURIComponent(decoded); } catch (_) { return decoded; }
+  } catch (_) { return ""; }
+}
+function parseVideoSources(html) {
+  const match = String(html || "").match(/var\s+videoSources\s*=\s*(\[[\s\S]*?\]);/i);
+  if (!match) return [];
+  let parsed = [];
+  try {
+    const asJson = match[1]
+      .replace(/([{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":')
+      .replace(/:\s*'([^']*)'/g, ': "$1"');
+    parsed = JSON.parse(asJson);
+  } catch (_) { return []; }
+  return parsed.map(item => ({
+    quality: item.label || "unknown",
+    file: item.file ? String(item.file) : "",
+    backup: decodeBackup(item.bk || "")
+  })).filter(item => item.file || item.backup);
+}
+async function scrapeEpisode(ep, audio) {
+  const watchHtml = await fetchHtml(ep.href, BASE + "/");
+  const tabs = parseTabs(watchHtml, audio);
+  if (!tabs.length) throw new Error("AnimeGG has no " + audio.toUpperCase() + " server for episode " + ep.number);
+  const sources = [], seen = new Set();
+  for (const tab of tabs) {
+    const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/");
+    for (const candidate of parseVideoSources(embedHtml)) {
+      [candidate.file, candidate.backup].filter(Boolean).forEach(raw => {
+        let parsed;
+        try { parsed = new URL(raw, BASE); } catch (_) { return; }
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
+        const key = parsed.toString();
+        if (seen.has(key)) return;
+        seen.add(key);
+        const type = /\.m3u8(?:$|\?)/i.test(key) ? "hls" : (/\.mp4(?:$|\?)/i.test(key) ? "mp4" : "unknown");
+        if (type !== "unknown") sources.push({
+          url: key, referer: BASE + "/", quality: candidate.quality,
+          server: tab.server, audio, type
+        });
+      });
+    }
+  }
+  return sources;
+}
+export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
+  const query = String(title || "").trim().slice(0, 160), episode = Number(ep);
+  const audio = type === "dub" ? "dub" : "sub";
+  if (!query || !Number.isSafeInteger(episode) || episode < 1) throw new Error("An anime title and valid episode number are required");
+  let slug = String(providerId || "").trim();
+  if (slug && !/^[a-z0-9-]{1,140}$/i.test(slug)) throw new Error("Invalid AnimeGG series ID");
+  if (!slug) {
+    const found = await searchAnimeGG(query), ranked = found.results.slice().sort((a, b) => b.score - a.score);
+    if (!ranked.length || ranked[0].score < 65 || (ranked[1] && ranked[0].score - ranked[1].score < 8)) {
+      throw new Error("AnimeGG could not find a confident series match");
+    }
+    slug = ranked[0].providerId;
+  }
+  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug));
+  const episodes = parseEpisodes(seriesHtml, slug), selected = episodes.find(item => item.number === episode);
+  if (!selected) return { provider: "AnimeGG", found: true, available: false, reason: "episode_not_found" };
+  if (audio === "sub" && !selected.hasSub) return { provider: "AnimeGG", found: true, available: false, reason: "sub_not_available" };
+  if (audio === "dub" && !selected.hasDub) return { provider: "AnimeGG", found: true, available: false, reason: "dub_not_available" };
+  const sources = await scrapeEpisode(selected, audio);
+  if (!sources.length) throw new Error("AnimeGG returned no direct HLS or MP4 sources for episode " + episode);
+  return { provider: "AnimeGG", found: true, available: true, title: selected.title || query, episode, type: audio, sources };
+}
