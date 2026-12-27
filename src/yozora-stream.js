@@ -117,6 +117,11 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
         var httpError=new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
         httpError.status=response.status;
         httpError.stage=data.stage||data.providerStage||data.diagnostics&&data.diagnostics.stage||'request';
+        httpError.reason=data.reason||'';
+        if(response.status===404&&(httpError.stage==='episode_resolution'||/episode_not_found|episode_unavailable|mapping_not_found/i.test(String(data.reason||data.code||'')))){
+          httpError.providerNeutral=true;
+          httpError.code='episode_unavailable';
+        }
         if(data.diagnostics)httpError.diagnostics=data.diagnostics;
         if(data.provider)httpError.provider=data.provider;
         throw httpError;
