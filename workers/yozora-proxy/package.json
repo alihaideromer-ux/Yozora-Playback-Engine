@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node tests/extraction.test.mjs && node tests/provider-diagnostics.test.mjs && node tests/provider-errors.test.mjs && node tests/source-normalizer.test.mjs && node tests/playlist.test.mjs && node tests/animeparadise.test.mjs && node tests/anizone.test.mjs && node tests/animegg.test.mjs && node tests/proxy-policy.test.mjs && node tests/cors-policy.test.mjs && node tests/megaplay.test.mjs && node tests/kitsu-identity.test.mjs && node tests/xanime.test.mjs && node tests/animedunya.test.mjs && node tests/anineko.test.mjs",
+    "test": "node tests/extraction.test.mjs && node tests/provider-diagnostics.test.mjs && node tests/provider-errors.test.mjs && node tests/source-normalizer.test.mjs && node tests/playlist.test.mjs && node tests/animeparadise.test.mjs && node tests/anizone.test.mjs && node tests/animegg.test.mjs && node tests/proxy-policy.test.mjs && node tests/proxy-transport.test.mjs && node tests/cors-policy.test.mjs && node tests/megaplay.test.mjs && node tests/kitsu-identity.test.mjs && node tests/xanime.test.mjs && node tests/animedunya.test.mjs && node tests/anineko.test.mjs",
     "test:integration": "node tests/proxy.integration.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
