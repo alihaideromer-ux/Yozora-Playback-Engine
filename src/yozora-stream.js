@@ -42,6 +42,7 @@ function StreamOrchestrator(options){
   this.onSelected=options.onSelected||function(){};
   this.onSources=options.onSources||function(){};
   this.onError=options.onError||function(){};
+  this.onResponse=options.onResponse||function(){};
   this.selected=null;
   this.providerCursor=-1;
   this.activeProvider=null;
@@ -90,6 +91,7 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
     try{
       response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
       raw=await response.text();
+      try{this.onResponse({label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:raw});}catch(ignoreResponseCallback){}
       var data;
       try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
       if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
