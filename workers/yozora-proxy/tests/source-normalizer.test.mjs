@@ -10,7 +10,7 @@ test("normalizes HLS source and subtitle metadata into canonical shape", () => {
     server:"AnimeDunya",
     referer:"https://anime-dunya.com/",
     subtitles:[
-      {url:"https://cdn.example/en.vtt",label:"English",srclang:"en",default:true},
+      {url:"https://cdn.example/en.vtt",label:"English",srcsrclang:"en",default:true},
       {url:"javascript:alert(1)",label:"bad"},
       {url:"https://cdn.example/signs.ass",label:"ASS"}
     ]
@@ -19,7 +19,7 @@ test("normalizes HLS source and subtitle metadata into canonical shape", () => {
   assert.deepEqual(result.sources[0],{
     url:"https://cdn.example/master.m3u8",type:"hls",isM3U8:true,quality:"auto",
     server:"AnimeDunya",referer:"https://anime-dunya.com/",
-    subtitles:[{url:"https://cdn.example/en.vtt",label:"English",lang:"en",default:true}]
+    subtitles:[{url:"https://cdn.example/en.vtt",label:"English",srclang:"en",default:true}]
   });
   assert.equal(result.diagnostics.acceptedCount,1);
 });
