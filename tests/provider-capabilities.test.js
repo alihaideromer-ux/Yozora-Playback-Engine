@@ -55,6 +55,19 @@ async function run(){
  assert.ok(logs.some(function(line){return line.indexOf('AnimeDunya skipped')!==-1;}));
  assert.throws(function(){stream.resolveProvider('AnimeDunya');},/does not support DUB/);
 
+ var availabilityStream=new Stream({
+  workerBase:'https://worker.example',
+  providerHealth:new context.window.YozoraProviderHealth({now:function(){return 20000;}}),
+  fetch:async function(){return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No episode mapping'});}};}
+ });
+ availabilityStream.providerOrder=['MegaPlay','Xanime'];
+ availabilityStream.selected={id:123,title:'Availability Test'};
+ availabilityStream.resolveXanime=async function(){return {provider:'Xanime',sources:[{url:'https://cdn.example/episode.m3u8'}]};};
+ var availableResult=await availabilityStream.resolve();
+ assert.strictEqual(availableResult.provider,'Xanime');
+ assert.strictEqual(availabilityStream.getProviderHealth()[0].status,'unknown','a missing episode mapping must not degrade provider outage health');
+ assert.strictEqual(availabilityStream.getProviderHealth()[0].totalFailures,0);
+
  stream.providerOrder=['Xanime'];
  stream.sequence=0;
  stream.onSources=function(){};
