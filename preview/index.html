@@ -48,6 +48,13 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 @media(max-width:760px){.embed-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.embed-form{grid-template-columns:1fr}.embed-preview-head{align-items:flex-start;flex-direction:column}.embed-preview iframe{min-height:210px}}
 \n.provider-picker{margin:12px 0 8px}.provider-chips{display:flex;flex-wrap:wrap;gap:6px}.provider-chip{padding:6px 10px;border-radius:999px;background:#0d1015;border:1px solid #303540;color:#aeb5c0;font-size:10px;font-weight:600;line-height:1.2;min-height:28px}.provider-chip:hover:not(:disabled){background:#1b1f27;border-color:#59616e}.provider-chip.active,.provider-chip.active:hover,.provider-chip.active:focus,.provider-chip.active:focus-visible,.provider-chip.active:active{background:#252a33!important;color:#f4f5f7!important;-webkit-text-fill-color:#f4f5f7!important;border-color:#aeb5c0!important;opacity:1}.provider-chip:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}\n.provider-capability-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;margin:9px 0 12px}.provider-capability-card{background:#0d1015;border:1px solid #292e37;border-radius:9px;padding:9px 10px;min-width:0}.provider-capability-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px}.provider-capability-head strong{font-size:11px;color:#e4e7ec}.provider-health-state{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#aeb5c0}.provider-capability-meta{font-size:10px;line-height:1.55;color:#969eaa;overflow-wrap:anywhere}.provider-health-state.healthy{color:#9dd7a8}.provider-health-state.blocked,.provider-health-state.open,.provider-health-state.rate-limited{color:#e9a0a0}.provider-health-state.degraded,.provider-health-state.half-open{color:#e5c58d}
+
+.anilist-tools{margin-top:12px;padding:11px;border:1px solid #292e38;border-radius:10px;background:#0d1015}
+.anilist-tools-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.anilist-tools-head strong{font-size:11px;color:#e4e7ec}.anilist-tools-head span{font-size:9px;color:#858c99}
+.anilist-quick-picks,.anilist-recent{display:flex;flex-wrap:wrap;gap:6px}
+.anilist-quick-picks button,.anilist-recent button{padding:6px 9px;border-radius:999px;font-size:10px;background:#171b22}
+.anilist-recent-wrap{margin-top:10px}.anilist-recent-label{font-size:9px;color:#858c99;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -97,6 +104,12 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
    <div id="providerStatus" class="provider-capability-grid" aria-live="polite"><p class="small">Provider capabilities and health appear after the Worker is initialized.</p></div>
    <div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
+   <div class="anilist-tools">
+    <div class="anilist-tools-head"><strong>AniList title discovery</strong><span>Direct GraphQL · independent of provider search</span></div>
+    <div class="actions" style="margin:0 0 9px"><button id="searchAniList">Search AniList</button></div>
+    <div class="anilist-quick-picks" id="aniListQuickPicks" aria-label="AniList quick picks"></div>
+    <div class="anilist-recent-wrap"><div class="anilist-recent-label">Recently selected</div><div class="anilist-recent" id="aniListRecent"></div></div>
+   </div>
    <hr>
    <div class="panel-head"><div class="panel-title">Resolution status</div><span class="panel-hint">Live</span></div>
    <div id="status" aria-live="polite">Ready. Enter a title and search the configured providers.</div>
@@ -218,13 +231,78 @@ function renderResults(items){
   var button=document.createElement('button');button.type='button';button.className='result'+(selectedResult&&selectedResult.title===item.title&&selectedResult.id===item.id?' selected':'');
   var left=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');
   title.className='result-title';title.textContent=item.title;
-  meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'');
+  meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'')+(item.format?' · '+item.format:'')+(item.year?' · '+item.year:'')+(item.episodes?' · '+item.episodes+' eps':'');
   left.appendChild(title);left.appendChild(meta);button.appendChild(left);
   var choose=document.createElement('span');choose.className='small';choose.textContent='Select';button.appendChild(choose);
   button.onclick=function(){try{selectedResult=stream.select(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
   host.appendChild(button);
  });
 }
+
+var aniListQuickTitles=['Black Clover','Hunter x Hunter','One Piece','Naruto Shippuden','Jujutsu Kaisen','Demon Slayer','Solo Leveling','Tensei Goblin dakedo Shitsumon aru'];
+var aniListRecentKey='yozora_anilist_recent_v1',aniListRecent=[];
+try{aniListRecent=JSON.parse(localStorage.getItem(aniListRecentKey)||'[]');if(!Array.isArray(aniListRecent))aniListRecent=[];}catch(ignoreAniListStorage){aniListRecent=[];}
+var aniListFetch=window.fetch.bind(window),aniListSearchSequence=0;
+function mapAniListMedia(media){
+ var title=(media.title&&(media.title.english||media.title.romaji))||'';
+ return {id:Number(media.id)||0,malId:Number(media.idMal)||0,title:title,provider:'AniList',providerId:'',providerIds:{},score:100,format:media.format||'',year:Number(media.seasonYear)||0,episodes:Number(media.episodes)||0,synonyms:Array.isArray(media.synonyms)?media.synonyms.slice(0,8):[]};
+}
+function rememberAniListTitle(item){
+ if(!item||item.provider!=='AniList')return;
+ aniListRecent=[item].concat(aniListRecent.filter(function(row){return Number(row.id)!==Number(item.id);})).slice(0,8);
+ try{localStorage.setItem(aniListRecentKey,JSON.stringify(aniListRecent));}catch(ignoreAniListSave){}
+ renderAniListRecent();
+}
+function renderAniListRecent(){
+ var host=$('aniListRecent');if(!host)return;host.innerHTML='';
+ if(!aniListRecent.length){var empty=document.createElement('span');empty.className='small';empty.textContent='No recent AniList titles yet.';host.appendChild(empty);return;}
+ aniListRecent.forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.textContent=item.title||('AniList '+item.id);
+  button.onclick=function(){
+   if(!ensureOrchestrator())return;
+   try{selectedResult=stream.select(item);renderResults([item]);rememberAniListTitle(item);setProviderButtons();status('Selected '+selectedResult.title+' from recent AniList titles. Choose a provider and resolve an episode.','good');log('Recent AniList title selected',{title:item.title,id:item.id,malId:item.malId});}
+   catch(error){status(error.message,'bad');}
+  };
+  host.appendChild(button);
+ });
+}
+function searchAniList(query,quickPick){
+ query=String(query||'').trim();if(!query)return Promise.resolve([]);
+ if(!ensureOrchestrator())return Promise.resolve([]);
+ var sequence=++aniListSearchSequence;
+ if(stream){stream.cancel();stream.selected=null;}
+ selectedResult=null;setProviderButtons();renderResults([]);
+ $('searchAniList').disabled=true;
+ status('Searching AniList for '+query+'…','');
+ log('AniList GraphQL search started',{query:query});
+ var gql='query($s:String){Page(perPage:8){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english native} synonyms format episodes seasonYear coverImage{medium}}}}';
+ return aniListFetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:gql,variables:{s:query}})})
+  .then(function(response){if(!response.ok)throw new Error('AniList HTTP '+response.status);return response.json();})
+  .then(function(payload){
+   if(sequence!==aniListSearchSequence)return [];
+   if(payload.errors&&payload.errors.length)throw new Error(payload.errors[0].message||'AniList GraphQL error');
+   var media=payload.data&&payload.data.Page&&payload.data.Page.media||[];
+   var items=media.map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
+   if(!items.length){status('No AniList matches for '+query+'.','bad');renderResults([]);return [];}
+   renderResults(items);
+   if(quickPick){
+    var chosen=items[0];selectedResult=stream.select(chosen);rememberAniListTitle(chosen);renderResults(items);setProviderButtons();
+    status('Quick pick selected '+chosen.title+'. Choose a provider and resolve an episode.','good');
+    log('AniList quick pick selected',{title:chosen.title,id:chosen.id,malId:chosen.malId,format:chosen.format,year:chosen.year,episodes:chosen.episodes});
+   }else{
+    status(items.length+' AniList match(es). Select the correct series.','good');
+    log('AniList results received',{query:query,count:items.length,top:items.slice(0,4).map(function(item){return {title:item.title,id:item.id,malId:item.malId,format:item.format,year:item.year,episodes:item.episodes};})});
+   }
+   return items;
+  })
+  .catch(function(error){if(sequence===aniListSearchSequence){status('AniList search failed · '+error.message,'bad');log('AniList search failed',error.message);}return [];})
+  .finally(function(){if(sequence===aniListSearchSequence)$('searchAniList').disabled=false;});
+}
+$('searchAniList').onclick=function(){searchAniList($('animeQuery').value,false);};
+$('aniListQuickPicks').innerHTML=aniListQuickTitles.map(function(title){return '<button type="button" data-anilist-quick="'+title.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+title.replace(/&/g,'&amp;')+'</button>';}).join('');
+$('aniListQuickPicks').addEventListener('click',function(event){var button=event.target.closest('[data-anilist-quick]');if(button)searchAniList(button.getAttribute('data-anilist-quick'),true);});
+renderAniListRecent();
+
 function mountPlayer(){
  if(playback)return true;
  if(typeof YozoraPlayback!=='function'){log('Playback SDK unavailable');return false;}
