@@ -32,21 +32,24 @@ ProviderHealth.prototype._save=function(){
  try{this.storage.setItem(this.storageKey,JSON.stringify(this.records));}catch(error){}
 };
 ProviderHealth.prototype._normalize=function(row){
+ var legacyPlaybackOnly=!row.resolutionStatus&&row.lastStage==='playback';
  return {
-  status:row.status||'unknown',
-  consecutiveFailures:Math.max(0,Number(row.consecutiveFailures)||0),
+  status:legacyPlaybackOnly?'unknown':(row.status||'unknown'),
+  consecutiveFailures:legacyPlaybackOnly?0:Math.max(0,Number(row.consecutiveFailures)||0),
   totalFailures:Math.max(0,Number(row.totalFailures)||0),
   totalSuccesses:Math.max(0,Number(row.totalSuccesses)||0),
   lastFailureAt:Number(row.lastFailureAt)||0,lastSuccessAt:Number(row.lastSuccessAt)||0,
-  cooldownUntil:Number(row.cooldownUntil)||0,lastStage:row.lastStage||'',lastError:row.lastError||'',
-  resolutionStatus:row.resolutionStatus||row.status||'unknown',
-  resolutionFailures:Math.max(0,Number(row.resolutionFailures)||0),
+  cooldownUntil:legacyPlaybackOnly?0:(Number(row.cooldownUntil)||0),
+  lastStage:row.lastStage||'',lastError:row.lastError||'',
+  resolutionStatus:legacyPlaybackOnly?'unknown':(row.resolutionStatus||row.status||'unknown'),
+  resolutionFailures:legacyPlaybackOnly?0:Math.max(0,Number(row.resolutionFailures)||0),
   resolutionSuccesses:Math.max(0,Number(row.resolutionSuccesses)||0),
   lastResolutionAt:Number(row.lastResolutionAt)||0,lastResolutionError:row.lastResolutionError||'',
-  playbackStatus:row.playbackStatus||'unknown',
-  playbackFailures:Math.max(0,Number(row.playbackFailures)||0),
+  playbackStatus:row.playbackStatus||(legacyPlaybackOnly?'degraded':'unknown'),
+  playbackFailures:row.playbackFailures==null?(legacyPlaybackOnly?1:0):Math.max(0,Number(row.playbackFailures)||0),
   playbackSuccesses:Math.max(0,Number(row.playbackSuccesses)||0),
-  lastPlaybackAt:Number(row.lastPlaybackAt)||0,lastPlaybackError:row.lastPlaybackError||'',
+  lastPlaybackAt:Number(row.lastPlaybackAt)||(legacyPlaybackOnly?Number(row.updatedAt)||0:0),
+  lastPlaybackError:row.lastPlaybackError||(legacyPlaybackOnly?row.lastError||'':''),
   updatedAt:Number(row.updatedAt)||this.now()
  };
 };
