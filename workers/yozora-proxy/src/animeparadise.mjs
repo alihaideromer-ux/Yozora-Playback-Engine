@@ -1,3 +1,5 @@
+import { normalizeProviderSources } from "./source-normalizer.mjs";
+
 const API_BASE = "https://api.animeparadise.moe";
 const STREAM_BASE = "https://stream.animeparadise.moe";
 const REFERER = "https://animeparadise.moe/";
@@ -113,6 +115,14 @@ export async function resolveAnimeParadise({ title, ep, type = "sub", providerId
       throw new Error("AnimeParadise did not return a valid stream link.");
     }
     const streamUrl = STREAM_BASE + "/m3u8?url=" + encodeURIComponent(streamLink);
+    const normalized = normalizeProviderSources({
+      url:streamUrl, type:"hls", referer:REFERER, provider:"AnimeParadise",
+      subtitles:normalizeSubtitles(resolved?.data?.episode?.subData)
+    });
+    if (!normalized.sources.length) {
+      throw new Error("AnimeParadise source failed shared validation: " +
+        normalized.diagnostics.rejected.map(item => item.reason).join(", "));
+    }
     return {
       provider: "AnimeParadise",
       found: true,
@@ -120,7 +130,7 @@ export async function resolveAnimeParadise({ title, ep, type = "sub", providerId
       title: anime.alternativeTitle?.english || anime.title,
       episode: episodeNumber,
       type: "sub",
-      sources: [{ url: streamUrl, referer: REFERER, provider: "AnimeParadise", subtitles: normalizeSubtitles(resolved?.data?.episode?.subData) }]
+      sources: normalized.sources.map(source => ({ ...source, provider:"AnimeParadise" }))
     };
   } finally {
     clearTimeout(timer);
