@@ -10,7 +10,7 @@ test("normalizes HLS source and subtitle metadata into canonical shape", () => {
     server:"AnimeDunya",
     referer:"https://anime-dunya.com/",
     subtitles:[
-      {url:"https://cdn.example/en.vtt",label:"English",srcsrclang:"en",default:true},
+      {url:"https://cdn.example/en.vtt",label:"English",srclang:"en",default:true},
       {url:"javascript:alert(1)",label:"bad"},
       {url:"https://cdn.example/signs.ass",label:"ASS"}
     ]
