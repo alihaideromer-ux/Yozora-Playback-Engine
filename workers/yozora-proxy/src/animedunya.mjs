@@ -1,3 +1,4 @@
+import { extractEmbeddedJson } from "./extraction.mjs";
 const BASE = "https://anime-dunya.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -29,85 +30,6 @@ function resolveMalId(suppliedMalId) {
   throw error;
 }
 
-function extractArrayDetails(html, key) {
-  const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\[', "i");
-  const match = pattern.exec(html);
-  if (!match) return { found: false, parsed: false, items: [] };
-  const start = match.index + match[0].length - 1;
-  const rawPreview = html.slice(start, Math.min(html.length, start + 1800));
-  let depth = 0, quoted = false, escaped = false;
-  for (let i = start; i < html.length; i++) {
-    const ch = html[i];
-    if (quoted) {
-      if (escaped) escaped = false;
-      else if (ch === "\\\\") escaped = true;
-      else if (ch === '"') quoted = false;
-      continue;
-    }
-    if (ch === '"') quoted = true;
-    else if (ch === "[") depth++;
-    else if (ch === "]" && --depth === 0) {
-      const raw = html.slice(start, i + 1)
-        .replace(/\\\\u0026/g, "&")
-        .replace(/\\\\\\\"/g, '"')
-        .replace(/\\\\\\\\/g, "\\\\");
-      try {
-        const items = JSON.parse(raw);
-        return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "", parseMode: "json" };
-      } catch (directError) {
-        // Anime-Dunya embeds this array inside an escaped Next.js serialized
-        // payload. Decode one JSON-string layer, then parse the resulting array.
-        try {
-          const decoded = JSON.parse('"' + raw + '"');
-          const items = JSON.parse(decoded);
-          return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "", parseMode: "escaped-json" };
-        } catch (escapedError) {
-          return {
-            found: true,
-            parsed: false,
-            items: [],
-            rawPreview,
-            parseError: "direct: " + String(directError && directError.message || directError) + " | escaped: " + String(escapedError && escapedError.message || escapedError)
-          };
-        }
-      }
-    }
-  }
-  return { found: true, parsed: false, items: [], rawPreview, parseError: "Unterminated serialized array" };
-}
-
-function extractObject(html, key) {
-  const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\{', "i");
-  const match = pattern.exec(html);
-  if (!match) return null;
-  const start = match.index + match[0].length - 1;
-  let depth = 0, quoted = false;
-  for (let i = start; i < html.length; i++) {
-    const ch = html[i];
-    // Next.js Flight payloads escape the JSON object's structural quotes.
-    // Treat \" as a quote delimiter while scanning the embedded object.
-    if (ch === "\\" && html[i + 1] === '"') {
-      quoted = !quoted;
-      i++;
-      continue;
-    }
-    if (ch === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (!quoted) {
-      if (ch === "{") depth++;
-      else if (ch === "}" && --depth === 0) {
-        const raw = html.slice(start, i + 1)
-          .replace(/\\u0026/g, "&")
-          .replace(/\\"/g, '"')
-          .replace(/\\\\/g, "\\");
-        try { return JSON.parse(raw); } catch (_) { return null; }
-      }
-    }
-  }
-  return null;
-}
 function validHttpUrl(value) {
   try {
     const url = new URL(String(value || ""));
@@ -124,8 +46,8 @@ export async function resolveAnimeDunya(options = {}) {
   const malId = resolveMalId(options.malId);
   const seriesUrl = BASE + "/en/anime/" + malId;
   const seriesHtml = await requestText(seriesUrl);
-  const episodeData = extractArrayDetails(seriesHtml, "episodes");
-  const episodes = episodeData.items;
+  const episodeData = extractEmbeddedJson(seriesHtml, "episodes", "array");
+  const episodes = Array.isArray(episodeData.value) ? episodeData.value : [];
   // The watch page is addressable by series ID + episode number; its server-rendered
   // player props contain the actual HLS URL. Do not require a streamId in the
   // catalogue episode record before requesting that page.
@@ -155,7 +77,8 @@ export async function resolveAnimeDunya(options = {}) {
 
   const watchUrl = BASE + "/en/play/" + malId + "/" + episode;
   const watchHtml = await requestText(watchUrl, seriesUrl);
-  const stream = extractObject(watchHtml, "stream");
+  const streamData = extractEmbeddedJson(watchHtml, "stream", "object");
+  const stream = streamData.parsed ? streamData.value : null;
   let streamUrl = validHttpUrl(stream && stream.source);
   if (!streamUrl) {
     const fallback = watchHtml.match(/"source"\\s*:\\s*"([^"]+)"/);
@@ -164,6 +87,7 @@ export async function resolveAnimeDunya(options = {}) {
   if (!streamUrl) {
     const error = new Error("AnimeDunya did not return a direct stream for episode " + episode + ".");
     error.status = 404;
+    error.diagnostics = { streamObjectFound: streamData.found, streamObjectParsed: streamData.parsed, streamParseError: streamData.parseError || "", streamParseMode: streamData.parseMode || "" };
     throw error;
   }
   const subtitles = Array.isArray(stream.subtitles) ? stream.subtitles.map(item => ({
