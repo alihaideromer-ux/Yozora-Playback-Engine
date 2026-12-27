@@ -37,6 +37,9 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
 test('direct MP4 startup timing initializes its load clock before reporting source assignment',function(){
   assert.ok(/var self=this,seq=\\+\\+this\\.sequence,loadStartedAt=Date\\.now\\(\\);/.test(engine),'each source load must initialize its own startup clock');
   assert.ok(/Date\\.now\\(\\)-loadStartedAt/.test(engine),'direct MP4 source assignment must report elapsed load time');
+  assert.ok(engine.indexOf("direct-media-lifecycle")!==-1,'direct MP4 lifecycle events must expose startup timing');
+  assert.ok(engine.indexOf("direct-media-first-frame")!==-1,'direct MP4 playback should measure its first rendered frame when supported');
+  assert.ok(engine.indexOf("directReadyCalled")!==-1,'direct MP4 readiness must be handled only once per load');
 });
 test('playback-started is emitted once per source load despite repeated playing events',function(){
   var context={window:{},document:{}};
