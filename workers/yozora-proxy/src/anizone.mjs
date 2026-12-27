@@ -1,3 +1,5 @@
+import { normalizeProviderSources } from "./source-normalizer.mjs";
+
 const BASE = "https://anizone.to";
 const REFERER = BASE + "/";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -272,10 +274,17 @@ export async function resolveAniZone({ anilistId, title, providerId, ep, type = 
     if (!episode || !episode.hasSub) return { provider: "AniZone", found: true, available: false, reason: "episode_not_found" };
     const watch = await scrapeWatch(series.slug, episode.sourceNumber, controller.signal);
     if (!/^https?:\/\//i.test(watch.url)) throw new Error("AniZone returned an invalid HLS URL");
+    const normalized = normalizeProviderSources({
+      url:watch.url, type:"hls", referer:REFERER, provider:"AniZone", subtitles:watch.subtitles
+    });
+    if (!normalized.sources.length) {
+      throw new Error("AniZone source failed shared validation: " +
+        normalized.diagnostics.rejected.map(item => item.reason).join(", "));
+    }
     return {
       provider: "AniZone", found: true, available: true, title: series.title || query,
       episode: episodeNumber, type: "sub",
-      sources: [{ url: watch.url, referer: REFERER, provider: "AniZone", subtitles: watch.subtitles }]
+      sources: normalized.sources.map(source => ({ ...source, provider:"AniZone" }))
     };
   } finally { clearTimeout(timer); }
 }
