@@ -43,6 +43,26 @@ test("AnimeDunya reports a missing episode separately", async () => {
   });
 });
 
+test("AnimeDunya reports safe episode schema diagnostics when stream identifiers differ", async () => {
+  await withFetch(async input => {
+    const url = new URL(input);
+    if (url.pathname === "/en/anime/269") {
+      return new Response('<script>const data = {"episodes":[{"episode":1,"id":"episode-1","sources":[]} ]};</script>');
+    }
+    throw new Error("Unexpected request " + url.href);
+  }, async () => {
+    const result = await resolveAnimeDunya({ malId: 269, ep: 1, type: "sub" });
+    assert.equal(result.available, false);
+    assert.equal(result.reason, "episode_not_found");
+    assert.equal(result.diagnostics.episodesArrayFound, true);
+    assert.equal(result.diagnostics.episodesParseSucceeded, true);
+    assert.equal(result.diagnostics.extractedEpisodeCount, 1);
+    assert.deepEqual(result.diagnostics.firstEpisodeKeys, ["episode", "id", "sources"]);
+    assert.equal(result.diagnostics.episodeSamples[0].episodeNumber, 1);
+    assert.equal(result.diagnostics.episodeSamples[0].streamIdPresent, false);
+  });
+});
+
 test("AnimeDunya rejects Dub without network requests", async () => {
   await withFetch(async () => { throw new Error("fetch should not be called"); }, async () => {
     await assert.rejects(resolveAnimeDunya({ anilistId: 154587, ep: 1, type: "dub" }), /Sub only/);
