@@ -31,7 +31,7 @@ function titleScore(query, candidate, slug) {
   return Math.round(75 * hits / Math.max(words.length, 1));
 }
 async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = Date.now() + RESOLUTION_BUDGET_MS) {
-  const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
+  const target = /^https?:\\/\\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
   const startedAt = Date.now();
@@ -48,6 +48,9 @@ async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = 
   const timeoutMs = Math.min(stageTimeoutMs, remainingMs);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let phase = "response_headers";
+  let responseStatus = null;
+  let contentLength = null;
   try {
     const response = await fetch(target, {
       signal: controller.signal,
@@ -58,28 +61,31 @@ async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = 
         "Referer": referer || BASE + "/"
       }
     });
-    const body = await response.text();
-    const elapsedMs = Date.now() - startedAt;
+    responseStatus = response.status;
+    contentLength = response.headers.get("content-length");
     if (!response.ok) {
+      const elapsedMs = Date.now() - startedAt;
       const error = new Error("AnimeGG HTTP " + response.status + " at " + parsed.pathname +
         " · stage=" + stage + " · " + elapsedMs + "ms");
       error.stage = stage;
       error.status = 502;
-      error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs, httpStatus: response.status, timeoutMs };
+      error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs, httpStatus: response.status, timeoutMs, phase: "response_headers", contentLength };
       throw error;
     }
+    phase = "response_body";
+    const body = await response.text();
     return body;
   } catch (cause) {
     if (cause && cause.stage) throw cause;
     const elapsedMs = Date.now() - startedAt;
     const timedOut = controller.signal.aborted;
     const error = new Error("AnimeGG " + (timedOut ? "upstream timeout" : "upstream request failed") +
-      " at " + stage + " · " + parsed.pathname + " · " + elapsedMs + "ms");
+      " at " + stage + " · " + parsed.pathname + " · " + phase + " · " + elapsedMs + "ms");
     error.stage = stage;
     error.status = 502;
     error.diagnostics = {
-      stage, pathname: parsed.pathname, elapsedMs,
-      timeoutMs,
+      stage, pathname: parsed.pathname, elapsedMs, timeoutMs, phase,
+      httpStatus: responseStatus, contentLength,
       failure: timedOut ? "timeout" : String(cause?.message || cause || "network_error").slice(0, 120)
     };
     throw error;
