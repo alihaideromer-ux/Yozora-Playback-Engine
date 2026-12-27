@@ -547,7 +547,7 @@ StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   this.onSources(orderedSources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
   this.onState(provider+' found '+sources.length+' source(s) for episode '+this.episode+'.','good');
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
-  return {sources:sources,provider:provider};
+  return {sources:orderedSources,provider:provider};
 };
 function providerAvailabilityError(message,code){
   var error=new Error(message||'Provider has no matching episode.');
