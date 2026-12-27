@@ -66,7 +66,9 @@ StreamOrchestrator.prototype.getProviderCapabilities=function(){
   return this.providerCapabilities?this.providerCapabilities.list():[];
 };
 StreamOrchestrator.prototype.getProviderStatus=function(){
-  var health=this.getProviderHealth(),capabilities=this.getProviderCapabilities();
+  var capabilities=this.getProviderCapabilities();
+  var names=capabilities.map(function(item){return item.provider;});
+  var health=this.providerHealth?this.providerHealth.list(names):names.map(function(provider){return {provider:provider,status:'unknown',available:true,remainingMs:0};});
   return capabilities.map(function(capability){
     var state=health.find(function(item){return item.provider===capability.provider;});
     return {provider:capability.provider,capabilities:capability,health:state||{status:'unknown',available:true,remainingMs:0}};
@@ -506,7 +508,7 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    var type=source.type||(/\\.m3u8(?:$|[?#])/i.test(source.url)?'hls':(/\\.mp4(?:$|[?#])/i.test(source.url)?'mp4':''));
+    var type=source.type||(/\.m3u8(?:$|[?#])/i.test(source.url)?'hls':(/\.mp4(?:$|[?#])/i.test(source.url)?'mp4':''));
     return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
