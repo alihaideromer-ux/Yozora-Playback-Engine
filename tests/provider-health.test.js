@@ -45,6 +45,8 @@ stream.reportPlaybackFailure('MegaPlay',new Error('manifest failed'));
 stream.reportPlaybackFailure('MegaPlay',new Error('segment failed'));
 stream.reportPlaybackFailure('MegaPlay',new Error('playback stalled'));
 assert.strictEqual(stream.getProviderHealth()[0].status,'open');
+stream.reportProviderSuccess('MegaPlay','resolution');
+assert.strictEqual(stream.getProviderHealth()[0].status,'open');
 stream.reportPlaybackSuccess('MegaPlay');
 assert.strictEqual(stream.getProviderHealth()[0].status,'healthy');
 assert.strictEqual(stream.getCurrentProvider(),null);
