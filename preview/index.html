@@ -104,7 +104,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   </section>
  </aside>
  <section class="panel diagnostics-panel" id="diagnostics-panel">
-  <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="clear">Clear log</button></div></div>
+  <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="copyLog">Copy log</button><button id="exportLog">Export log</button><button id="copyResponse" disabled>Copy response</button><button id="exportDebug">Export debug report</button><button id="clear">Clear log</button></div></div>
   <div class="log-wrap"><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div></div>
  </section>
 </div>
@@ -151,6 +151,18 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 'use strict';
 var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false;
 var $=function(id){return document.getElementById(id)};
+var lastProviderResponse=null;
+function downloadText(filename,content){
+ var blob=new Blob([content],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+}
+function copyText(value){
+ if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(value);
+ return new Promise(function(resolve,reject){
+  var area=document.createElement('textarea');area.value=value;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();
+  try{var ok=document.execCommand('copy');area.remove();ok?resolve():reject(new Error('Clipboard copy was blocked.'));}catch(error){area.remove();reject(error);}
+ });
+}
 function log(label,detail){
  var line=new Date().toLocaleTimeString()+'  '+label+(detail===undefined?'':' · '+(typeof detail==='string'?detail:JSON.stringify(detail)));
  $('log').textContent+='\n'+line;$('log').scrollTop=$('log').scrollHeight;
@@ -207,6 +219,7 @@ function makeOrchestrator(){
   restoreSession:false,sessionKey:'yozora_preview_provider_lab_v1',
   onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);},
   onLog:function(message){log('orchestrator',message);},
+  onResponse:function(record){lastProviderResponse=record;$('copyResponse').disabled=false;log('HTTP response captured',{label:record.label,path:record.path,status:record.status,bytes:record.body.length,elapsedMs:record.elapsedMs});},
   onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
   onSelected:function(item){selectedResult=item;setProviderButtons();},
   onSources:function(sources,detail){
@@ -269,6 +282,24 @@ $('destroy').onclick=function(){if(playback){playback.destroy();playback=null;lo
 $('applyQuality').onclick=function(){if(playback)playback.setQuality(Number($('quality').value));};
 $('applyAudio').onclick=function(){if(playback)playback.setAudioTrack(Number($('audio').value));};
 $('applySubtitle').onclick=function(){if(playback)playback.setSubtitleTrack($('subtitle').value||null);};
+$('copyLog').onclick=function(){copyText($('log').textContent).then(function(){status('Diagnostics log copied.','good');}).catch(function(error){status('Could not copy log · '+error.message,'bad');});};
+$('exportLog').onclick=function(){downloadText('yozora-diagnostics-'+Date.now()+'.txt',$('log').textContent);status('Diagnostics log exported.','good');};
+$('copyResponse').onclick=function(){
+ if(!lastProviderResponse){status('No provider HTTP response has been captured yet.','bad');return;}
+ var record=lastProviderResponse,content=JSON.stringify(record,null,2);
+ copyText(content).then(function(){status('Latest provider response copied · '+record.label,'good');}).catch(function(error){status('Could not copy response · '+error.message,'bad');});
+};
+$('exportDebug').onclick=function(){
+ var report={
+  generatedAt:new Date().toISOString(),page:location.href,userAgent:navigator.userAgent,
+  workerBase:workerBase(),status:$('status').textContent,query:$('animeQuery').value,
+  selectedTitle:selectedResult?selectedResult.title:null,selectedIdentity:selectedResult?{id:selectedResult.id,malId:selectedResult.malId,provider:selectedResult.provider}:null,
+  episode:Number($('episode').value)||1,mode:$('mode').value,directProvider:$('providerSelect').value,
+  latestProviderResponse:lastProviderResponse,diagnostics:$('log').textContent
+ };
+ downloadText('yozora-debug-report-'+Date.now()+'.json',JSON.stringify(report,null,2));
+ status('Debug report exported. It includes the latest captured HTTP response and diagnostics.','good');
+};
 $('clear').onclick=function(){$('log').textContent='Diagnostics cleared.';};
 $('workerBase').onchange=function(){if(stream){stream.cancel();stream=null;selectedResult=null;renderResults([]);setProviderButtons();status('Worker changed. Search again to initialize the new endpoint.','');}};
 
