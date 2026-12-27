@@ -2,7 +2,7 @@ import { rewritePlaylist } from "./playlist.mjs";
 import { resolveXanime, unpackRecords } from "./xanime.mjs";
 import { resolveAnimeParadise, searchAnimeParadise } from "./animeparadise.mjs";
 import { resolveAniZone, searchAniZone } from "./anizone.mjs";
-import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
+import { resolveAnimeGG, searchAnimeGG, diagnoseAnimeGG } from "./animegg.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
 import { resolveAnimeDunya } from "./animedunya.mjs";
 import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
@@ -178,6 +178,17 @@ async function handle(request, env) {
     }
   }
 
+  if (url.pathname === "/provider/animegg-diagnostic" && request.method === "GET") {
+    try {
+      const result = await diagnoseAnimeGG({
+        query: url.searchParams.get("q") || "Black Clover",
+        slug: url.searchParams.get("slug") || "black-clover-tv"
+      });
+      return Response.json(result, { headers: cors });
+    } catch (error) {
+      return Response.json({ provider: "AnimeGG", error: error?.message || "AnimeGG diagnostic failed" }, { status: 400, headers: cors });
+    }
+  }
   if (url.pathname === "/provider/animegg-search" && request.method === "GET") {
     try {
       const result = await searchAnimeGG(url.searchParams.get("q") || "");
