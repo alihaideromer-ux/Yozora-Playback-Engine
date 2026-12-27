@@ -34,6 +34,7 @@ function extractArrayDetails(html, key) {
   const match = pattern.exec(html);
   if (!match) return { found: false, parsed: false, items: [] };
   const start = match.index + match[0].length - 1;
+  const rawPreview = html.slice(start, Math.min(html.length, start + 1800));
   let depth = 0, quoted = false, escaped = false;
   for (let i = start; i < html.length; i++) {
     const ch = html[i];
@@ -52,13 +53,13 @@ function extractArrayDetails(html, key) {
         .replace(/\\\\\\\\/g, "\\\\");
       try {
         const items = JSON.parse(raw);
-        return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [] };
-      } catch (_) {
-        return { found: true, parsed: false, items: [] };
+        return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "" };
+      } catch (error) {
+        return { found: true, parsed: false, items: [], rawPreview, parseError: String(error && error.message || error) };
       }
     }
   }
-  return { found: true, parsed: false, items: [] };
+  return { found: true, parsed: false, items: [], rawPreview, parseError: "Unterminated serialized array" };
 }
 
 function extractObject(html, key) {
@@ -123,6 +124,8 @@ export async function resolveAnimeDunya(options = {}) {
         seriesPageBytes: new TextEncoder().encode(seriesHtml).length,
         episodesArrayFound: episodeData.found,
         episodesParseSucceeded: episodeData.parsed,
+        episodesParseError: episodeData.parseError || "",
+        episodesRawPreview: episodeData.rawPreview || "",
         extractedEpisodeCount: episodes.length,
         firstEpisodeKeys: sample[0] ? sample[0].keys : [],
         episodeSamples: sample
