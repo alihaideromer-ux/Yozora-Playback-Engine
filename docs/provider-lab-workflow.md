@@ -42,3 +42,6 @@ Staging Worker changes require explicit approval and must preserve existing bind
 - Use \`workers/yozora-proxy/src/provider-diagnostics.mjs\` to wrap meaningful provider stages with \`createProviderDiagnostics(provider).run(stage, operation)\`. Stage names should describe observable work such as \`series_page_fetch\`, \`episode_data_extraction\`, \`watch_page_fetch\`, and \`stream_object_extraction\`.
 - Return the diagnostic snapshot on successful resolution and attach it to thrown errors. Do not put full upstream URLs, credentials, cookies, or large response bodies into routine diagnostic records.
 - Keep provider-specific extraction independent. Shared helpers normalize repeated mechanics; they must not assume every site uses Next.js, Qwik, or the same episode/player schema.
+
+- Pass extracted media candidates through \`workers/yozora-proxy/src/source-normalizer.mjs\` before returning them from an adapter. Use the canonical \`url\`, \`type\`, \`isM3U8\`, \`quality\`, \`server\`, optional \`referer\`, and normalized \`subtitles\` fields.
+- Reject unsafe/non-HTTP URLs, unknown media types, URL credentials, malformed subtitle URLs, and duplicate sources/tracks. This validates metadata only; actual stream availability must still be verified through Worker transport and Lab playback.
