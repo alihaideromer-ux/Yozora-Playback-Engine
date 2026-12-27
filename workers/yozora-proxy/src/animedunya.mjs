@@ -29,10 +29,10 @@ function resolveMalId(suppliedMalId) {
   throw error;
 }
 
-function extractArray(html, key) {
+function extractArrayDetails(html, key) {
   const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\[', "i");
   const match = pattern.exec(html);
-  if (!match) return [];
+  if (!match) return { found: false, parsed: false, items: [] };
   const start = match.index + match[0].length - 1;
   let depth = 0, quoted = false, escaped = false;
   for (let i = start; i < html.length; i++) {
@@ -50,10 +50,15 @@ function extractArray(html, key) {
         .replace(/\\\\u0026/g, "&")
         .replace(/\\\\\\\"/g, '"')
         .replace(/\\\\\\\\/g, "\\\\");
-      try { return JSON.parse(raw); } catch (_) { return []; }
+      try {
+        const items = JSON.parse(raw);
+        return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [] };
+      } catch (_) {
+        return { found: true, parsed: false, items: [] };
+      }
     }
   }
-  return [];
+  return { found: true, parsed: false, items: [] };
 }
 
 function extractObject(html, key) {
@@ -99,10 +104,28 @@ export async function resolveAnimeDunya(options = {}) {
   const malId = resolveMalId(options.malId);
   const seriesUrl = BASE + "/en/anime/" + malId;
   const seriesHtml = await requestText(seriesUrl);
-  const episodes = extractArray(seriesHtml, "episodes");
-  const match = episodes.find(item => Number(item.episodeNumber) === episode && item.streamId !== null && item.streamId !== undefined);
+  const episodeData = extractArrayDetails(seriesHtml, "episodes");
+  const episodes = episodeData.items;
+  const match = episodes.find(item => Number(item && (item.episodeNumber ?? item.episode ?? item.number)) === episode &&
+    (item.streamId !== null && item.streamId !== undefined || item.stream_id !== null && item.stream_id !== undefined || item.id !== null && item.id !== undefined));
   if (!match) {
-    return { provider: "AnimeDunya", found: true, available: false, reason: "episode_not_found", malId, episode };
+    const sample = episodes.slice(0, 3).map(item => ({
+      keys: item && typeof item === "object" ? Object.keys(item).slice(0, 20) : [],
+      episodeNumber: item && (item.episodeNumber ?? item.episode ?? item.number) ?? null,
+      streamIdPresent: Boolean(item && (item.streamId ?? item.stream_id ?? item.id) != null),
+      streamIdType: item && (item.streamId ?? item.stream_id ?? item.id) != null ? typeof (item.streamId ?? item.stream_id ?? item.id) : "missing"
+    }));
+    return {
+      provider: "AnimeDunya", found: true, available: false, reason: "episode_not_found", malId, episode,
+      diagnostics: {
+        seriesPageBytes: new TextEncoder().encode(seriesHtml).length,
+        episodesArrayFound: episodeData.found,
+        episodesParseSucceeded: episodeData.parsed,
+        extractedEpisodeCount: episodes.length,
+        firstEpisodeKeys: sample[0] ? sample[0].keys : [],
+        episodeSamples: sample
+      }
+    };
   }
 
   const watchUrl = BASE + "/en/play/" + malId + "/" + episode;
