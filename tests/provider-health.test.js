@@ -1,6 +1,8 @@
 'use strict';
 var assert=require('assert');
 var ProviderHealth=require('../src/provider-health');
+var fs=require('fs');
+var vm=require('vm');
 var now=1000000;
 var store={value:null,getItem:function(){return this.value;},setItem:function(k,v){this.value=v;}};
 var health=new ProviderHealth({now:function(){return now;},storage:store,failureThreshold:3,baseCooldownMs:1000,blockedCooldownMs:5000,rateLimitCooldownMs:2000});
@@ -29,4 +31,17 @@ assert.strictEqual(restored.get('MegaPlay').status,'healthy');
 assert.strictEqual(restored.get('AniZone').status,'blocked');
 restored.reset('AniZone');
 assert.strictEqual(restored.get('AniZone').status,'unknown');
+
+var context={window:{},console:console,Date:Date,AbortController:AbortController,setTimeout:setTimeout,clearTimeout:clearTimeout};
+vm.runInNewContext(fs.readFileSync(__dirname+'/../src/provider-health.js','utf8'),context);
+vm.runInNewContext(fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8'),context);
+var stream=new context.window.YozoraStreamOrchestrator({workerBase:'https://example.invalid',fetch:function(){}});
+assert.deepStrictEqual(Array.prototype.slice.call(stream.providerOrder),['MegaPlay','Xanime','AnimeParadise']);
+stream.reportPlaybackFailure('MegaPlay',new Error('manifest failed'));
+stream.reportPlaybackFailure('MegaPlay',new Error('segment failed'));
+stream.reportPlaybackFailure('MegaPlay',new Error('playback stalled'));
+assert.strictEqual(stream.getProviderHealth()[0].status,'open');
+stream.reportPlaybackSuccess('MegaPlay');
+assert.strictEqual(stream.getProviderHealth()[0].status,'healthy');
+assert.strictEqual(stream.getCurrentProvider(),null);
 console.log('Provider Health tests passed.');
