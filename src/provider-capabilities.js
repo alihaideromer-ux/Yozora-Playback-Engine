@@ -17,8 +17,28 @@ function clone(value){return JSON.parse(JSON.stringify(value));}
 function ProviderCapabilities(options){
  options=options||{};
  this.now=typeof options.now==='function'?options.now:Date.now;
+ this.storage=options.storage||null;
+ this.storageKey=String(options.storageKey||'yozora_provider_capabilities_v1');
+ this.observationTtlMs=Math.max(60000,Number(options.observationTtlMs)||7*24*60*60*1000);
  this.observations=Object.create(null);
+ this._load();
 }
+ProviderCapabilities.prototype._load=function(){
+ if(!this.storage||typeof this.storage.getItem!=='function')return;
+ try{
+  var saved=JSON.parse(this.storage.getItem(this.storageKey)||'{}'),now=this.now(),self=this;
+  Object.keys(saved).forEach(function(name){
+   var definition=self.definition(name),row=saved[name];
+   if(definition&&row&&typeof row==='object'&&now-Number(row.observedAt||0)<self.observationTtlMs){
+    self.observations[definition.provider]=row;
+   }
+  });
+ }catch(error){}
+};
+ProviderCapabilities.prototype._save=function(){
+ if(!this.storage||typeof this.storage.setItem!=='function')return;
+ try{this.storage.setItem(this.storageKey,JSON.stringify(this.observations));}catch(error){}
+};
 ProviderCapabilities.prototype.definition=function(name){
  var key=String(name||'').toLowerCase();
  return DEFINITIONS.find(function(item){return item.provider.toLowerCase()===key;})||null;
@@ -48,6 +68,7 @@ ProviderCapabilities.prototype.observe=function(name,sources,mode){
   subtitlesAvailable:subtitleCount>0,subtitleLanguages:languages
  };
  this.observations[definition.provider]=observation;
+ this._save();
  return clone(observation);
 };
 ProviderCapabilities.prototype.get=function(name){
