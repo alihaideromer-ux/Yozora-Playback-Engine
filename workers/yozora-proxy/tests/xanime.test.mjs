@@ -33,7 +33,7 @@ test("Xanime resolver skips catalogue search when a selected series path is supp
     }
     if (url.pathname === "/title/7/42-episode-1/q-data.json") {
       return new Response(JSON.stringify({ _objs: [
-        { ep_id:"42", src_type:"sub", souPath:"https://cdn.example/master.m3u8", track:[] }
+        { ep_id:"42", src_type:"sub", souPath:"https://cdn.example/master.m3u8", track:[{file:"https://cdn.example/en.vtt",label:"English"}] }
       ] }), { status:200 });
     }
     throw new Error("Unexpected Xanime request " + url.href);
@@ -44,6 +44,40 @@ test("Xanime resolver skips catalogue search when a selected series path is supp
       anilistId: 123, malId: 456, title:"Example Series", ep:1, type:"sub", seriesPath:"/title/example-series"
     });
     assert.equal(result.sources.length, 1);
+    assert.equal(result.sources[0].type,"hls");
+    assert.equal(result.sources[0].isM3U8,true);
+    assert.equal(result.sources[0].server,"Xanime");
+    assert.equal(result.sources[0].provider,"Xanime");
+    assert.equal(result.sources[0].subtitles[0].url,"https://cdn.example/en.vtt");
+    assert.equal(result.sources[0].subtitles[0].srclang,"English");
     assert.deepEqual(calls, ["/title/example-series/q-data.json", "/title/7/42-episode-1/q-data.json"]);
+  } finally { globalThis.fetch = original; }
+});
+
+
+test("Xanime rejects unsafe media URLs through shared source validation", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(input);
+    if (url.pathname === "/title/example-series/q-data.json") {
+      return Response.json({ _objs:[
+        { ep_id:"42", ep_index:1, ani_id:"7", epPath:"/title/7/42-episode-1" }
+      ]});
+    }
+    if (url.pathname === "/title/7/42-episode-1/q-data.json") {
+      return Response.json({ _objs:[
+        { ep_id:"42", src_type:"sub", souPath:"https://user:pass@cdn.example/master.m3u8", track:[] }
+      ]});
+    }
+    throw new Error("Unexpected Xanime request " + url.href);
+  };
+  try {
+    const { resolveXanime } = await import("../src/xanime.mjs");
+    await assert.rejects(
+      resolveXanime({
+        anilistId:123, malId:456, title:"Example Series", ep:1, type:"sub", seriesPath:"/title/example-series"
+      }),
+      /Source validation: invalid_source_url/
+    );
   } finally { globalThis.fetch = original; }
 });
