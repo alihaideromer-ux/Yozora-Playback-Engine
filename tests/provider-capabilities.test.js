@@ -59,6 +59,7 @@ async function run(){
   subtitles:[{url:'https://subs.example/en.vtt',label:'English',srclang:'en'}]
  }]},'Xanime','https://xanime.me/');
  stream.publishSources(normalized,'Xanime',0);
+ stream.reportProviderSuccess('Xanime','resolution');
  var status=stream.getProviderStatus().find(function(item){return item.provider==='Xanime';});
  assert.strictEqual(status.capabilities.observed.sourceTypes[0],'hls');
  assert.strictEqual(status.capabilities.observed.subtitlesAvailable,true);
