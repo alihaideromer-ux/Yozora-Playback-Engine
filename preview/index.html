@@ -167,7 +167,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <p class="small">In browser DevTools → Network, select the successful .m3u8 request and choose Copy → Copy as cURL, or export a HAR file and paste the request JSON here. The importer runs locally in this page.</p>
  <div class="field"><label for="browserRequestInput">Browser request · HAR JSON or Copy as cURL</label><textarea id="browserRequestInput" rows="6" placeholder="curl 'https://anixo.buzz/api/stream/m3u8?...' -H 'referer: ...'"></textarea></div>
  <div class="field"><label for="workerRequestInput">Worker upstream request profile · diagnostic JSON</label><textarea id="workerRequestInput" rows="4" placeholder='{"method":"GET","url":"https://anixo.buzz/api/stream/m3u8","headers":{"user-agent":"...","accept":"*/*","referer":"https://anixo.buzz/"}}'></textarea></div>
- <div class="actions"><button id="compareRequests" class="primary">Compare requests</button><button id="clearRequests">Clear</button></div>
+ <div class="actions"><button id="testBrowserRequest">Test browser request through Worker</button><button id="compareRequests" class="primary">Compare requests</button><button id="clearRequests">Clear</button></div>
  <div id="requestInspectorStatus" class="inspector-status" aria-live="polite">Waiting for a browser request and Worker request profile.</div>
  <div id="requestInspectorSummary" class="inspector-summary" hidden></div>
  <div id="requestInspectorResults" class="inspector-results"></div>
@@ -557,6 +557,17 @@ function renderRequestComparison(result){
  host.appendChild(section);
  host.appendChild(inspectorTable('Request target',['Source','Method','URL'],[[result.browser.source,result.browser.method,result.browser.url],[result.worker.source,result.worker.method,result.worker.url]]));
 }
+$('testBrowserRequest').onclick=function(){
+ try{
+  var browser=YozoraRequestInspector.parse($('browserRequestInput').value);
+  $('playlistUrl').value=browser.url;
+  if(browser.headers.referer)$('playlistReferer').value=browser.headers.referer;
+  $('playlist-inspector-panel').scrollIntoView({behavior:'smooth',block:'start'});
+  $('inspectPlaylist').click();
+  $('requestInspectorStatus').textContent='Browser URL and Referer sent to Playlist Inspector. Worker profile will populate when the request completes.';
+  $('requestInspectorStatus').dataset.state='';
+ }catch(error){$('requestInspectorStatus').textContent=error.message||String(error);$('requestInspectorStatus').dataset.state='bad';}
+};
 $('compareRequests').onclick=function(){
  try{
   var browser=YozoraRequestInspector.parse($('browserRequestInput').value);
