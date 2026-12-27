@@ -4,8 +4,8 @@ if(typeof module==='object'&&module.exports)module.exports=factory();
 else root.YozoraRequestInspector=factory();
 })(typeof window!=='undefined'?window:this,function(){
 'use strict';
-var SECRET=/^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token)$/i;
-function safeValue(name,value){return SECRET.test(name)?'[REDACTED]':String(value==null?'':value);}
+var SECRET=/^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-csrf-token|x-xsrf-token|x-session-token)$/i;
+function safeValue(name,value){if(SECRET.test(name))return '[REDACTED]';if(String(name).toLowerCase()==='referer')return safeUrl(value);return String(value==null?'':value);}
 function safeUrl(value){
  try{var u=new URL(value);var query=[];u.searchParams.forEach(function(v,k){query.push(k+'=[REDACTED]');});return u.origin+u.pathname+(query.length?'?'+query.join('&'):'');}
  catch(e){return String(value||'').split('?')[0];}
@@ -42,7 +42,7 @@ function fromCurl(input){
 }
 function fromHar(input){
  var data=typeof input==='string'?JSON.parse(input):input;
- var request=data&&data.log&&data.log.entries&&data.log.entries.length?data.log.entries[0].request:data&&data.request?data.request:data;
+ var entries=data&&data.log&&data.log.entries;var selected=entries&&entries.length?entries.find(function(entry){return entry&&entry.request&&/m3u8/i.test(entry.request.url||'');})||entries[0]:null;var request=selected?selected.request:data&&data.request?data.request:data;
  if(!request||!request.url)throw new Error('No HAR request URL found. Import a HAR file or a single HAR request object.');
  var headers={};
  (request.headers||[]).forEach(function(h){if(h&&h.name)headers[String(h.name).toLowerCase()]=String(h.value||'');});
