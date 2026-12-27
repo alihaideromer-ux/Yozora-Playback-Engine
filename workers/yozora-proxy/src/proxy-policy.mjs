@@ -22,6 +22,8 @@ export function isAllowedHost(hostname, env) {
   if (megaplayMedia.some(domain => host === domain || host.endsWith("." + domain))) return true;
   // Vidcache hosts are trusted only as part of the exact custom-port rule above.
   if (host === "vidcache.net" || /^s\d+\.vidcache\.net$/.test(host)) return true;
+  // DramaHot currently serves HLS manifests and segments from this exact host.
+  if (host === "hls.dramahot.top") return true;
   // Anixo playlist and segment hosts are exact-only, not trusted subdomain families.
   const exactOnlyHosts = new Set(["anixo.buzz", "media2.anix.re"]);
   return allowed.some(domain => host === domain || (!exactOnlyHosts.has(domain) && host.endsWith("." + domain)));
