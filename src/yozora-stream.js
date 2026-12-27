@@ -101,6 +101,10 @@ StreamOrchestrator.prototype.reportProviderSuccess=function(provider,stage){
   return this.getProviderHealth();
 };
 StreamOrchestrator.prototype.reportProviderFailure=function(provider,stage,error){
+  if(error&&error.providerNeutral){
+    this.onLog('Provider health · '+provider+' unchanged · '+(error.code==='episode_unavailable'?'episode unavailable; not counted as an outage.':'neutral provider result.'));
+    return this.getProviderHealth();
+  }
   if(this.providerHealth){
     var message=String(error&&error.message||error||'Provider failed').replace(/https?:\/\/[^\s]+/gi,'[upstream URL]').slice(0,180);
     var safeError={message:message,status:Number(error&&error.status)||undefined,statusCode:Number(error&&error.statusCode)||undefined};
