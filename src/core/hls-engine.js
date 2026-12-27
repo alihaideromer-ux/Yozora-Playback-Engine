@@ -125,7 +125,7 @@ YozoraHLSPlayer.prototype.loadCandidates=function(sources,options){this.candidat
 YozoraHLSPlayer.prototype.tryNextCandidate=function(reason){
  var failed=this.source||this.candidates[this.candidateIndex]||null;
  this.emit('source-failed',{source:failed,sourceIndex:this.candidateIndex,total:this.candidates.length,reason:reason||'playback-error'});
- if(this.candidateIndex+1>=this.candidates.length){this.emit('failover-exhausted',{attempted:this.candidateIndex+1,reason:reason||'playback-error'});return false;}
+ if(this.candidateIndex+1>=this.candidates.length){this.emit('failover-exhausted',{attempted:this.candidateIndex+1,reason:reason||'playback-error',currentTime:Number(this.video&&this.video.currentTime)||0});return false;}
  this.candidateIndex++;var next=this.candidates[this.candidateIndex];
  this.emit('source-failover',{index:this.candidateIndex+1,total:this.candidates.length,provider:next.provider||'source',server:next.server||'',quality:next.quality||''});
  this.load(next,{startTime:0},true);return true;
