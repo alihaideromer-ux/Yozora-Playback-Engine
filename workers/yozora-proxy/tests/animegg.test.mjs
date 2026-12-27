@@ -74,5 +74,29 @@ try {
         error.diagnostics?.failure === "socket reset"
     );
   } finally { globalThis.fetch = diagnosticFetch; }
+  const originalNow = Date.now;
+  let fakeNow = 100000;
+  const deadlineFetch = globalThis.fetch;
+  Date.now = () => fakeNow;
+  globalThis.fetch = async url => {
+    const pathname = new URL(url).pathname;
+    fakeNow += 13000;
+    const body = pathname === "/series/budget" ?
+      '<li><a class="anm_det_pop" href="/watch/budget-episode-1"><strong>Episode 1</strong></a><span class="btn-subbed"></span></li>' :
+      pathname === "/watch/budget-episode-1" ?
+      '<a data-toggle="tab" data-id="budget-embed" data-version="subbed"></a>' : "";
+    return {ok:!!body,status:body?200:404,text:async()=>body};
+  };
+  try {
+    await assert.rejects(
+      resolveAnimeGG({title:"Budget",providerId:"budget",ep:1,type:"sub"}),
+      error => error.stage === "embed_page" &&
+        error.diagnostics?.failure === "resolution_deadline_exceeded" &&
+        error.diagnostics?.pathname === "/embed/budget-embed"
+    );
+  } finally {
+    Date.now = originalNow;
+    globalThis.fetch = deadlineFetch;
+  }
   console.log("AnimeGG provider tests passed.");
 } finally { globalThis.fetch = originalFetch; }
