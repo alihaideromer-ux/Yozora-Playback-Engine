@@ -32,7 +32,7 @@ assert.strictEqual(restored.get('AniZone').status,'blocked');
 restored.reset('AniZone');
 assert.strictEqual(restored.get('AniZone').status,'unknown');
 
-var context={window:{},console:console,Date:Date,AbortController:AbortController,setTimeout:setTimeout,clearTimeout:clearTimeout};
+var context={window:{},console:console,Date:Date,setTimeout:setTimeout,clearTimeout:clearTimeout};
 vm.runInNewContext(fs.readFileSync(__dirname+'/../src/provider-health.js','utf8'),context);
 vm.runInNewContext(fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8'),context);
 var stream=new context.window.YozoraStreamOrchestrator({workerBase:'https://example.invalid',fetch:function(){}});
