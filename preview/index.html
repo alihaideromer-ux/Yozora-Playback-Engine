@@ -210,7 +210,7 @@ function renderProviderStatus(){
 }
 function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready||$('providerSelect').value==='All';$('retryProvider').disabled=!ready;}
 function syncProviderChips(){var selected=$('providerSelect').value;document.querySelectorAll('#providerChips [data-provider]').forEach(function(chip){var active=chip.getAttribute('data-provider')===selected;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active?'true':'false');});}
-$('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();});
+$('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();setProviderButtons();});
 function renderResults(items){
  var host=$('results');host.innerHTML='';
  if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
@@ -313,6 +313,7 @@ $('resolveProvider').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
  var provider=$('providerSelect').value;
+ if(provider==='All'){status('Choose one provider chip before running a focused provider test. Use Resolve episode to test all providers.','bad');log('Focused provider test skipped','All is a discovery mode, not a playback provider.');return;}
  try{var result=await stream.resolveProvider(provider,'manual HLS Lab provider test');if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Direct provider test failed',error.message);}
 };
