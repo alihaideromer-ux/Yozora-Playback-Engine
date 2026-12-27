@@ -1,3 +1,5 @@
+import { normalizeProviderSources } from "./source-normalizer.mjs";
+
 const XANIME = "https://xanime.me";
 const ANILIST = "https://graphql.anilist.co";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36";
@@ -72,12 +74,22 @@ export async function resolveXanime({anilistId, malId, title, ep, type, seriesPa
       (seriesId ? "/title/"+seriesId+"/"+episode.ep_id+"-episode-"+episodeNumber : "");
     if (!route) throw new Error("Xanime episode record did not provide a resolvable episode path.");
     const rows = unpackRecords(await fetchJson(XANIME+route+"/q-data.json",referer,controller.signal));
-    const sources = rows.filter(n => String(n.ep_id) === String(episode.ep_id) &&
+    const candidates = rows.filter(n => String(n.ep_id) === String(episode.ep_id) &&
       String(n.src_type).toLowerCase() === type && typeof n.souPath === "string" &&
       /^https:\/\//i.test(n.souPath)).slice(0,8).map(n => ({
-        url:new URL(n.souPath,XANIME).href, subtitles:subtitleTracks(n.track), provider:"Xanime", referer
+        url:new URL(n.souPath,XANIME).href,
+        subtitles:subtitleTracks(n.track),
+        provider:"Xanime",
+        referer
       }));
-    if (!sources.length) throw new Error("Xanime returned no "+type+" sources for this episode.");
+    const normalized = normalizeProviderSources(candidates, { provider:"Xanime", referer });
+    if (!normalized.sources.length) {
+      const reason = normalized.diagnostics.rejected.map(item => item.reason).join(", ");
+      throw new Error("Xanime returned no valid "+type+" sources for this episode." +
+        (reason ? " Source validation: " + reason : ""));
+    }
+    // Preserve the existing provider field and top-level response contract.
+    const sources = normalized.sources.map(source => ({ ...source, provider:"Xanime" }));
     return {provider:"Xanime",anilistId:id,episode:episodeNumber,type,sources,referer};
   } finally { clearTimeout(timer); }
 }
