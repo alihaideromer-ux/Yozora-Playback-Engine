@@ -58,7 +58,7 @@ function extractArrayDetails(html, key) {
         // Anime-Dunya embeds this array inside an escaped Next.js serialized
         // payload. Decode one JSON-string layer, then parse the resulting array.
         try {
-          const decoded = JSON.parse('" + raw + "');
+          const decoded = JSON.parse('"' + raw + '"');
           const items = JSON.parse(decoded);
           return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "", parseMode: "escaped-json" };
         } catch (escapedError) {
