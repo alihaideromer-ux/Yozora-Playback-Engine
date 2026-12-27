@@ -18,7 +18,7 @@ assert.strictEqual(health.nextAvailable(['MegaPlay','Xanime'],0).provider,'Xanim
 now+=1000;
 assert.strictEqual(health.get('MegaPlay').status,'half-open');
 assert.strictEqual(health.isAvailable('MegaPlay'),true);
-health.recordSuccess('MegaPlay','playback');
+health.recordSuccess('MegaPlay','resolution');
 assert.strictEqual(health.get('MegaPlay').status,'healthy');
 assert.strictEqual(health.get('MegaPlay').consecutiveFailures,0);
 health.recordFailure('AniZone','resolve',new Error('HTTP 403 upstream'));
