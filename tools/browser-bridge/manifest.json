@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Yozora Browser Bridge (POC)",
+  "version": "0.1.0",
+  "description": "Detect candidate HLS playlist requests in the current browser session and copy a selected URL into Yozora HLS Lab.",
+  "permissions": [
+    "webRequest",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Yozora Browser Bridge",
+    "default_popup": "popup.html"
+  }
+}
