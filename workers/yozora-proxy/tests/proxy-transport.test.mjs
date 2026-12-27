@@ -34,6 +34,13 @@ test("follows AnimeGG's two Vidcache redirects and preserves Range and Referer",
     assert.equal(response.status, 206);
     assert.equal(response.headers.get("Content-Range"), "bytes 0-12/13");
     assert.equal(response.headers.get("Accept-Ranges"), "bytes");
+    const profile = JSON.parse(response.headers.get("X-Yozora-Upstream-Request-Profile"));
+    assert.equal(profile.method, "GET");
+    assert.equal(profile.url, "https://s113.vidcache.net:8166/play/a/video.mp4");
+    assert.equal(profile.headers.referer, "https://www.animegg.org/");
+    assert.equal(profile.headers.range, "bytes=0-");
+    assert.equal(profile.headers.accept, "*/*");
+    assert.match(profile.headers["user-agent"], /Chrome\/131/);
     assert.equal(await response.text(), "partial-media");
     assert.deepEqual(calls.map(item => item.url), [start, hop, final]);
     for (const call of calls) {
