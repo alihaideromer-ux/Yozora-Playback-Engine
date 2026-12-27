@@ -99,7 +99,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
    <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
    <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
-   <div class="field"><label>Focused test</label><button id="resolveProvider" disabled>Resolve selected provider</button><select id="providerSelect" hidden aria-hidden="true" tabindex="-1"><option value="MegaPlay">MegaPlay</option><option value="Xanime">Xanime</option><option value="AnimeDunya">AnimeDunya</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></div>
+   <div class="field"><label>Focused test</label><button id="resolveProvider" disabled>Resolve selected provider</button><select id="providerSelect" hidden aria-hidden="true" tabindex="-1"><option value="All">All</option><option value="MegaPlay">MegaPlay</option><option value="Xanime">Xanime</option><option value="AnimeDunya">AnimeDunya</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></div>
    <div class="actions"><button id="retryProvider" disabled>Retry current provider</button></div>
    <p class="small helper">Automatic order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Use direct provider testing to isolate one adapter without advancing the chain.</p>
   </section>
@@ -170,7 +170,7 @@ function log(label,detail){
 }
 function status(message,kind){$('status').textContent=message;$('status').style.color=kind==='bad'?'#ff9c9c':kind==='good'?'#a8e6b4':'#c5c8d1';}
 function workerBase(){return $('workerBase').value.trim().replace(/\/$/,'');}
-function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready;$('retryProvider').disabled=!ready;}
+function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready||$('providerSelect').value==='All';$('retryProvider').disabled=!ready;}
 function syncProviderChips(){var selected=$('providerSelect').value;document.querySelectorAll('#providerChips [data-provider]').forEach(function(chip){var active=chip.getAttribute('data-provider')===selected;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active?'true':'false');});}
 $('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();});
 function renderResults(items){
