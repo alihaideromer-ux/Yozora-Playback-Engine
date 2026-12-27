@@ -81,6 +81,10 @@ async function run(){
  httpStream.reportProviderFailure('AnimeGG',failure.stage,failure);
  assert.strictEqual(httpStream.getProviderHealth()[0].status,'blocked');
  assert.strictEqual(httpStream.getProviderHealth()[0].lastStage,'stream_object_extraction');
+ httpStream.reportProviderFailure('AnimeGG','source_validation',new Error('HTTP 403 at https://private.example/secret-token'));
+ var sanitized=httpStream.getProviderHealth()[0].lastError;
+ assert.ok(sanitized.indexOf('https://')===-1);
+ assert.ok(sanitized.indexOf('[upstream URL]')!==-1);
  console.log('Provider capability and health integration tests passed.');
 }
 run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
