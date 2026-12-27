@@ -184,9 +184,11 @@ function renderProviderStatus(){
   head.appendChild(name);head.appendChild(health);meta.className='provider-capability-meta';
   var cap=item.capabilities,observed=cap.observed;
   var audio=cap.audio.map(function(value){return value.toUpperCase();}).join(' / ');
-  var media=cap.mediaTypes.map(function(value){return value.toUpperCase();}).join(' / ');
+  var media='Supports '+cap.mediaTypes.map(function(value){return value.toUpperCase();}).join(' / ');
+  var observedMedia=observed?'Observed '+(observed.sourceTypes.length?observed.sourceTypes.map(function(value){return value.toUpperCase();}).join(' / '):'unknown source type'):'No source type observed yet';
   var subtitles=observed?(observed.subtitlesAvailable?'Subtitles observed · '+observed.subtitleCount+' track(s)'+(observed.subtitleLanguages.length?' · '+observed.subtitleLanguages.join(', '):''):'No subtitles observed'):'Subtitles · provider-dependent';
-  meta.textContent=audio+' · '+media+' · '+subtitles+(cap.automaticFallback?' · automatic fallback':' · opt-in only');
+  var lastFailure=item.health.lastError?' · Last error: '+item.health.lastError:'';
+  meta.textContent=audio+' · '+media+' · '+observedMedia+' · '+subtitles+(item.health.lastStage?' · Last stage: '+item.health.lastStage:'')+(cap.automaticFallback?' · automatic fallback':' · opt-in only')+lastFailure;
   card.appendChild(head);card.appendChild(meta);host.appendChild(card);
  });
 }
