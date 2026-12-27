@@ -38,6 +38,11 @@ test("MegaPlay resolves current data-id and encrypted getSourcesNew response", a
     assert.equal(result.sources[0].url,"https://media.example/master.m3u8");
     assert.equal(result.sources[0].referer,"https://megaplay.buzz/");
     assert.equal(result.sources[0].subtitles.length,1);
+    assert.equal(result.sources[0].type,"hls");
+    assert.equal(result.sources[0].isM3U8,true);
+    assert.equal(result.sources[0].server,"MegaPlay");
+    assert.equal(result.sources[0].provider,"MegaPlay");
+    assert.equal(result.sources[0].subtitles[0].srclang,undefined);
   });
 });
 
@@ -118,5 +123,22 @@ test("MegaPlay uses Anikoto episode embed IDs when external ID mappings are miss
     assert.equal(result.anikotoId,"77");
     assert.equal(result.sources[0].url,"https://media.example/catalog.m3u8");
     assert.ok(requested.includes("/series/77"));
+  });
+});
+
+
+test("MegaPlay rejects unsafe media URLs through shared source validation", async () => {
+  await withFetch(async input => {
+    const url = new URL(input);
+    if (url.pathname === "/stream/ani/154587/1/sub") return new Response('<div data-id="174608"></div>');
+    if (url.pathname === "/stream/getSourcesNew") {
+      return Response.json({ sources:{file:"https://user:pass@media.example/master.m3u8"}, tracks:[] });
+    }
+    throw new Error("Unexpected request " + url.href);
+  }, async () => {
+    await assert.rejects(
+      resolveMegaPlay({anilistId:154587,ep:1,type:"sub"}),
+      /shared validation: invalid_source_url/
+    );
   });
 });
