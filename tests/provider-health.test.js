@@ -35,6 +35,11 @@ assert.strictEqual(restored.get('MegaPlay').status,'healthy');
 assert.strictEqual(restored.get('AniZone').status,'blocked');
 restored.reset('AniZone');
 assert.strictEqual(restored.get('AniZone').status,'unknown');
+var legacyStore={value:JSON.stringify({MegaPlay:{status:'open',consecutiveFailures:3,totalFailures:3,lastStage:'playback',lastError:'legacy manifest failure',cooldownUntil:now+5000,updatedAt:now}}),getItem:function(){return this.value;},setItem:function(k,v){this.value=v;}};
+var migrated=new ProviderHealth({now:function(){return now;},storage:legacyStore});
+assert.strictEqual(migrated.get('MegaPlay').status,'unknown','legacy playback-only failures must not become resolution circuit failures');
+assert.strictEqual(migrated.get('MegaPlay').playbackStatus,'degraded');
+assert.strictEqual(migrated.get('MegaPlay').playbackFailures,1);
 
 var context={window:{},console:console,Date:Date,setTimeout:setTimeout,clearTimeout:clearTimeout};
 vm.runInNewContext(fs.readFileSync(__dirname+'/../src/provider-health.js','utf8'),context);
