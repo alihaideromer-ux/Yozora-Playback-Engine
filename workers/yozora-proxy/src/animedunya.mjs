@@ -1,4 +1,5 @@
 import { extractEmbeddedJson } from "./extraction.mjs";
+import { createProviderDiagnostics } from "./provider-diagnostics.mjs";
 const BASE = "https://anime-dunya.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -44,9 +45,10 @@ export async function resolveAnimeDunya(options = {}) {
   if (!Number.isSafeInteger(episode) || episode < 1) throw new Error("Invalid AnimeDunya episode number.");
 
   const malId = resolveMalId(options.malId);
+  const diagnostics = createProviderDiagnostics("AnimeDunya");
   const seriesUrl = BASE + "/en/anime/" + malId;
-  const seriesHtml = await requestText(seriesUrl);
-  const episodeData = extractEmbeddedJson(seriesHtml, "episodes", "array");
+  const seriesHtml = await diagnostics.run("series_page_fetch", () => requestText(seriesUrl));
+  const episodeData = await diagnostics.run("episode_data_extraction", () => extractEmbeddedJson(seriesHtml, "episodes", "array"));
   const episodes = Array.isArray(episodeData.value) ? episodeData.value : [];
   // The watch page is addressable by series ID + episode number; its server-rendered
   // player props contain the actual HLS URL. Do not require a streamId in the
@@ -70,14 +72,15 @@ export async function resolveAnimeDunya(options = {}) {
         episodesRawPreview: episodeData.rawPreview || "",
         extractedEpisodeCount: episodes.length,
         firstEpisodeKeys: sample[0] ? sample[0].keys : [],
-        episodeSamples: sample
+        episodeSamples: sample,
+        stages: diagnostics.snapshot().stages
       }
     };
   }
 
   const watchUrl = BASE + "/en/play/" + malId + "/" + episode;
-  const watchHtml = await requestText(watchUrl, seriesUrl);
-  const streamData = extractEmbeddedJson(watchHtml, "stream", "object");
+  const watchHtml = await diagnostics.run("watch_page_fetch", () => requestText(watchUrl, seriesUrl));
+  const streamData = await diagnostics.run("stream_object_extraction", () => extractEmbeddedJson(watchHtml, "stream", "object"));
   const stream = streamData.parsed ? streamData.value : null;
   let streamUrl = validHttpUrl(stream && stream.source);
   if (!streamUrl) {
@@ -87,15 +90,15 @@ export async function resolveAnimeDunya(options = {}) {
   if (!streamUrl) {
     const error = new Error("AnimeDunya did not return a direct stream for episode " + episode + ".");
     error.status = 404;
-    error.diagnostics = { streamObjectFound: streamData.found, streamObjectParsed: streamData.parsed, streamParseError: streamData.parseError || "", streamParseMode: streamData.parseMode || "" };
+    error.diagnostics = { ...diagnostics.snapshot(), streamObjectFound: streamData.found, streamObjectParsed: streamData.parsed, streamParseError: streamData.parseError || "", streamParseMode: streamData.parseMode || "" };
     throw error;
   }
-  const subtitles = Array.isArray(stream.subtitles) ? stream.subtitles.map(item => ({
+  const subtitles = await diagnostics.run("subtitle_normalization", () => Array.isArray(stream.subtitles) ? stream.subtitles.map(item => ({
     url: validHttpUrl(item.src),
     label: String(item.label || item.srclang || "Subtitle"),
     srclang: String(item.srclang || ""),
     default: Boolean(item.default)
-  })).filter(item => item.url) : [];
+  })).filter(item => item.url) : []);
 
   return {
     provider: "AnimeDunya",
@@ -103,6 +106,7 @@ export async function resolveAnimeDunya(options = {}) {
     available: true,
     malId,
     episode,
+    diagnostics: diagnostics.snapshot(),
     sources: [{
       url: streamUrl,
       type: "hls",
