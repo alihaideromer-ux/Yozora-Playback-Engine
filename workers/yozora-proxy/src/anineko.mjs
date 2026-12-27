@@ -1,3 +1,5 @@
+import { normalizeProviderSources } from "./source-normalizer.mjs";
+
 const BASE = "https://anineko.to";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const EMBED_HOSTS = ["anineko.to","vibeplayer.site","bibiemb.xyz","otakuvid.online"];
@@ -222,7 +224,15 @@ export async function resolveAniNeko({ title, providerId, ep, type = "sub" }) {
       } else failures.push(outcome.server + ": " + outcome.error);
     }
     if (!sources.length) throw new Error("AniNeko could not extract a direct HLS/MP4 source" + (failures.length ? " · " + failures.join(" · ") : ""));
-    return { provider: "AniNeko", found: true, available: true, title: selected.title || query, episode, type: audio, sources };
+    const normalized = normalizeProviderSources(sources, { provider:"AniNeko", referer:BASE + "/" });
+    if (!normalized.sources.length) {
+      const reason = normalized.diagnostics.rejected.map(item => item.reason).join(", ");
+      throw new Error("AniNeko sources failed shared validation" + (reason ? ": " + reason : ""));
+    }
+    const canonicalSources = normalized.sources.map((source, index) => ({
+      ...source, provider:"AniNeko", audio:sources[index]?.audio || audio
+    }));
+    return { provider: "AniNeko", found: true, available: true, title: selected.title || query, episode, type: audio, sources:canonicalSources };
   } finally {
     clearTimeout(timer);
   }
