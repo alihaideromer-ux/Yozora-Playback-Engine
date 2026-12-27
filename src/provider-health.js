@@ -48,7 +48,7 @@ ProviderHealth.prototype.recordSuccess=function(name,stage){
 ProviderHealth.prototype.recordFailure=function(name,stage,error){
  var row=this._record(name),now=this.now(),message=String(error&&error.message||error||'Provider failed'),status=Number(error&&error.status||error&&error.statusCode)||0;
  row.consecutiveFailures++;row.totalFailures++;row.lastFailureAt=now;row.lastStage=stage||'resolution';row.lastError=message;row.updatedAt=now;
- var blocked=status===401||status===403||status===410||/HTTP (401|403|404|410)\b/i.test(message);
+ var blocked=status===401||status===403||status===410||/HTTP (401|403|410)\b/i.test(message);
  var rateLimited=status===429||/HTTP 429\b/i.test(message);
  if(blocked){row.status='blocked';row.cooldownUntil=now+this.options.blockedCooldownMs;}
  else if(rateLimited){row.status='rate-limited';row.cooldownUntil=now+this.options.rateLimitCooldownMs;}
