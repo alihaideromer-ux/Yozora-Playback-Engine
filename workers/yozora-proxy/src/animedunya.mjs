@@ -1,5 +1,6 @@
 import { extractEmbeddedJson } from "./extraction.mjs";
 import { createProviderDiagnostics } from "./provider-diagnostics.mjs";
+import { normalizeProviderSources } from "./source-normalizer.mjs";
 const BASE = "https://anime-dunya.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -100,21 +101,29 @@ export async function resolveAnimeDunya(options = {}) {
     default: Boolean(item.default)
   })).filter(item => item.url) : []);
 
+  const normalized = await diagnostics.run("source_validation", () => normalizeProviderSources([{
+    url:streamUrl,
+    type:"hls",
+    isM3U8:true,
+    quality:"auto",
+    server:"AnimeDunya",
+    referer:BASE + "/",
+    subtitles
+  }], { provider:"AnimeDunya", referer:BASE + "/" }));
+  if (!normalized.sources.length) {
+    const error = new Error("AnimeDunya did not return a valid playable source.");
+    error.status = 422;
+    error.diagnostics = { ...diagnostics.snapshot(), sourceValidation:normalized.diagnostics };
+    throw error;
+  }
+
   return {
     provider: "AnimeDunya",
     found: true,
     available: true,
     malId,
     episode,
-    diagnostics: diagnostics.snapshot(),
-    sources: [{
-      url: streamUrl,
-      type: "hls",
-      isM3U8: true,
-      quality: "auto",
-      server: "AnimeDunya",
-      referer: BASE + "/",
-      subtitles
-    }]
+    diagnostics: { ...diagnostics.snapshot(), sourceValidation:normalized.diagnostics },
+    sources: normalized.sources
   };
 }
