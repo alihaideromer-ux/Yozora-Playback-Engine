@@ -250,17 +250,13 @@ async function handle(request, env) {
       });
       return Response.json(result, { headers:cors });
     } catch (error) {
-      const status = error?.status || 502;
+      const failure = describeProviderError("AnimeDunya", error);
       return Response.json({
-        provider:"AnimeDunya",
+        ...failure,
         found:false,
         available:false,
-        reason:"provider_error",
-        error:error?.message || "AnimeDunya lookup failed",
-        status,
-        ...(error?.stage ? { stage:error.stage } : {}),
-        ...(error?.diagnostics ? { diagnostics:error.diagnostics } : {})
-      }, { status, headers:cors });
+        reason:"provider_error"
+      }, { status:failure.status, headers:cors });
     }
   }
   if (url.pathname === "/provider/megaplay" && request.method === "GET") {
