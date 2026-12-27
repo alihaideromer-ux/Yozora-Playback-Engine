@@ -22,7 +22,14 @@ test("preserves explicitly configured provider hosts and subdomains", () => {
   assert.equal(isAllowedHost("stream.animeparadise.moe", env), true);
 });
 
-test("allows only the exact DramaHot HLS hostname", () => {\n  assert.equal(isAllowedHost("hls.dramahot.top", env), true);\n  for (const host of ["cdn.hls.dramahot.top", "dramahot.top", "hls.dramahot.top.evil.test", "fake-hls.dramahot.top"]) {\n    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");\n  }\n});\n\ntest("allows only the exact Anixo playlist host", () => {
+test("allows only the exact DramaHot HLS hostname", () => {
+  assert.equal(isAllowedHost("hls.dramahot.top", env), true);
+  for (const host of ["cdn.hls.dramahot.top", "dramahot.top", "hls.dramahot.top.evil.test", "fake-hls.dramahot.top"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
+});
+
+test("allows only the exact Anixo playlist host", () => {
   assert.equal(isAllowedHost("anixo.buzz", env), true);
   assert.equal(isAllowedHost("media2.anix.re", env), true);
   for (const host of ["cdn.anixo.buzz", "api.anixo.buzz", "anixo.buzz.evil.test", "fake-anixo.buzz", "cdn.media2.anix.re", "media2.anix.re.evil.test"]) {
