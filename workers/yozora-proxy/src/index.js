@@ -67,7 +67,23 @@ export async function fetchUpstream(rawUrl, referer, range, env) {
     headers.set("Accept", "*/*");
     if (range) headers.set("Range", range);
     const response = await fetch(u.toString(), { method: "GET", headers, redirect: "manual" });
-    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+    const profileHeaders = {};
+    ["User-Agent", "Accept", "Referer", "Origin", "Range"].forEach(name => {
+      const value = headers.get(name);
+      if (value) {
+        if (name === "Referer") {
+          try {
+            const ref = new URL(value);
+            profileHeaders[name.toLowerCase()] = ref.origin + ref.pathname + (ref.search ? "?[query-redacted]" : "");
+          } catch (_) { profileHeaders[name.toLowerCase()] = "[present]"; }
+        } else profileHeaders[name.toLowerCase()] = value;
+      }
+    });
+    const profile = JSON.stringify({ method: "GET", url: u.origin + u.pathname, headers: profileHeaders, source: "Worker upstream" });
+    const responseHeaders = new Headers(response.headers);
+    responseHeaders.set("X-Yozora-Upstream-Request-Profile", profile);
+    const profiledResponse = new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return profiledResponse;
     const location = response.headers.get("Location");
     if (!location) return response;
     if (hop === MAX_REDIRECTS) throw new Error("Too many upstream redirects");
@@ -321,13 +337,16 @@ async function handle(request, env) {
       try {
         upstreamBodyPreview = (await upstream.text()).replace(/\\s+/g, " ").slice(0, 360);
       } catch (_) {}
+      let upstreamRequestProfile = null;
+      try { upstreamRequestProfile = JSON.parse(upstream.headers.get("X-Yozora-Upstream-Request-Profile") || "null"); } catch (_) {}
       return Response.json({
         error: "Upstream returned an error",
         status: upstream.status,
         upstreamHost,
         upstreamContentType,
         upstreamServer,
-        upstreamBodyPreview
+        upstreamBodyPreview,
+        upstreamRequestProfile
       }, { status: upstream.status, headers: cors });
     }
     const headers = new Headers(cors);
@@ -336,6 +355,8 @@ async function handle(request, env) {
     headers.set("X-Yozora-Upstream-TTFB-Ms", String(upstreamTtfbMs));
     headers.set("X-Yozora-Upstream-Status", String(upstream.status));
     headers.set("X-Yozora-Request-ID", requestId);
+    const upstreamRequestProfile = upstream.headers.get("X-Yozora-Upstream-Request-Profile");
+    if (upstreamRequestProfile) headers.set("X-Yozora-Upstream-Request-Profile", upstreamRequestProfile);
     const responseContentType = upstreamContentType || "application/octet-stream";
     const requestedPath = new URL(upstreamUrl).pathname.toLowerCase();
     // Some subtitle CDNs serve valid WebVTT files as application/octet-stream.
