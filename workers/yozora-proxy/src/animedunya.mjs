@@ -106,8 +106,10 @@ export async function resolveAnimeDunya(options = {}) {
   const seriesHtml = await requestText(seriesUrl);
   const episodeData = extractArrayDetails(seriesHtml, "episodes");
   const episodes = episodeData.items;
-  const match = episodes.find(item => item && Number(item.episodeNumber ?? item.episode ?? item.number) === episode &&
-    (item.streamId !== null && item.streamId !== undefined || item.stream_id !== null && item.stream_id !== undefined));
+  // The watch page is addressable by series ID + episode number; its server-rendered
+  // player props contain the actual HLS URL. Do not require a streamId in the
+  // catalogue episode record before requesting that page.
+  const match = episodes.find(item => item && Number(item.episodeNumber ?? item.episode ?? item.number) === episode);
   if (!match) {
     const sample = episodes.slice(0, 3).map(item => ({
       keys: item && typeof item === "object" ? Object.keys(item).slice(0, 20) : [],
