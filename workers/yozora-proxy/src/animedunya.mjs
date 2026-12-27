@@ -106,7 +106,7 @@ export async function resolveAnimeDunya(options = {}) {
   const seriesHtml = await requestText(seriesUrl);
   const episodeData = extractArrayDetails(seriesHtml, "episodes");
   const episodes = episodeData.items;
-  const match = episodes.find(item => Number(item && (item.episodeNumber ?? item.episode ?? item.number)) === episode &&
+  const match = episodes.find(item => item && Number(item.episodeNumber ?? item.episode ?? item.number) === episode &&
     (item.streamId !== null && item.streamId !== undefined || item.stream_id !== null && item.stream_id !== undefined));
   if (!match) {
     const sample = episodes.slice(0, 3).map(item => ({
