@@ -234,7 +234,7 @@ function renderResults(items){
   meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'')+(item.format?' · '+item.format:'')+(item.year?' · '+item.year:'')+(item.episodes?' · '+item.episodes+' eps':'');
   left.appendChild(title);left.appendChild(meta);button.appendChild(left);
   var choose=document.createElement('span');choose.className='small';choose.textContent='Select';button.appendChild(choose);
-  button.onclick=function(){try{selectedResult=stream.select(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
+  button.onclick=function(){try{selectedResult=stream.select(item);rememberAniListTitle(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
   host.appendChild(button);
  });
 }
