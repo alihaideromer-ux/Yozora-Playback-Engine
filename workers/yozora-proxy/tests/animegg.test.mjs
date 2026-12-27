@@ -4,7 +4,8 @@ import { isAllowedHost } from "../src/proxy-policy.mjs";
 const originalFetch = globalThis.fetch;
 const calls = [];
 const fixtures = {
-  "/search/?q=Frieren": "<a class=\"item mse\" href=\"/series/frieren\"><strong>Frieren: Beyond Journey's End</strong></a>",
+  "/search/auto/?q=Frieren": JSON.stringify([{id:41,name:"Frieren: Beyond Journey's End",url:"/series/frieren",thumbnailUrl:"//vidcache.net:8161/static/frieren.jpg"}]),
+  "/search/auto/?q=Black%20Clover": JSON.stringify([{id:4517,name:"Black Clover",url:"/series/black-clover"},{id:4610,name:"Black Clover (TV)",url:"/series/black-clover-tv"}]),
   "/series/frieren": "<li><a class=\"anm_det_pop\" href=\"/watch/frieren-episode-1\"><strong>Episode 1</strong></a><i class=\"anititle\">The Beginning</i><span class=\"btn-subbed\"></span></li>",
   "/watch/frieren-episode-1": "<a data-toggle=\"tab\" data-id=\"embed-1\" data-mirror=\"Main\" data-version=\"subbed\"></a>",
   "/embed/embed-1": "var videoSources = [{label:'1080p',file:'https://cdn.animegg.org/master.m3u8'}];",
@@ -26,6 +27,11 @@ try {
   assert.equal(search.provider, "AnimeGG");
   assert.equal(search.results[0].providerId, "frieren");
   assert.equal(search.results[0].score, 100);
+  assert.ok(calls.includes("/search/auto/?q=Frieren"), "AnimeGG should use autocomplete JSON");
+  const blackClover = await searchAnimeGG("Black Clover");
+  assert.equal(blackClover.results[0].providerId, "black-clover");
+  assert.equal(blackClover.results[1].providerId, "black-clover-tv");
+  assert.equal(blackClover.results[1].id, 4610);
   const resolved = await resolveAnimeGG({ title: "Frieren", providerId: "frieren", ep: 1, type: "sub" });
   assert.equal(resolved.available, true);
   assert.equal(resolved.sources.length, 1);
