@@ -32,7 +32,23 @@ ProviderHealth.prototype._save=function(){
  try{this.storage.setItem(this.storageKey,JSON.stringify(this.records));}catch(error){}
 };
 ProviderHealth.prototype._normalize=function(row){
- return {status:row.status||'unknown',consecutiveFailures:Math.max(0,Number(row.consecutiveFailures)||0),totalFailures:Math.max(0,Number(row.totalFailures)||0),totalSuccesses:Math.max(0,Number(row.totalSuccesses)||0),lastFailureAt:Number(row.lastFailureAt)||0,lastSuccessAt:Number(row.lastSuccessAt)||0,cooldownUntil:Number(row.cooldownUntil)||0,lastStage:row.lastStage||'',lastError:row.lastError||'',updatedAt:Number(row.updatedAt)||this.now()};
+ return {
+  status:row.status||'unknown',
+  consecutiveFailures:Math.max(0,Number(row.consecutiveFailures)||0),
+  totalFailures:Math.max(0,Number(row.totalFailures)||0),
+  totalSuccesses:Math.max(0,Number(row.totalSuccesses)||0),
+  lastFailureAt:Number(row.lastFailureAt)||0,lastSuccessAt:Number(row.lastSuccessAt)||0,
+  cooldownUntil:Number(row.cooldownUntil)||0,lastStage:row.lastStage||'',lastError:row.lastError||'',
+  resolutionStatus:row.resolutionStatus||row.status||'unknown',
+  resolutionFailures:Math.max(0,Number(row.resolutionFailures)||0),
+  resolutionSuccesses:Math.max(0,Number(row.resolutionSuccesses)||0),
+  lastResolutionAt:Number(row.lastResolutionAt)||0,lastResolutionError:row.lastResolutionError||'',
+  playbackStatus:row.playbackStatus||'unknown',
+  playbackFailures:Math.max(0,Number(row.playbackFailures)||0),
+  playbackSuccesses:Math.max(0,Number(row.playbackSuccesses)||0),
+  lastPlaybackAt:Number(row.lastPlaybackAt)||0,lastPlaybackError:row.lastPlaybackError||'',
+  updatedAt:Number(row.updatedAt)||this.now()
+ };
 };
 ProviderHealth.prototype._record=function(name){
  name=String(name||'').trim();
@@ -41,26 +57,35 @@ ProviderHealth.prototype._record=function(name){
  return this.records[name];
 };
 ProviderHealth.prototype.recordSuccess=function(name,stage){
- var row=this._record(name),now=this.now();
- if(stage==='resolution'&&row.lastStage==='playback'){
-  row.totalSuccesses++;row.lastSuccessAt=now;row.updatedAt=now;
-  this._save();return this.get(name);
+ var row=this._record(name),now=this.now(),kind=stage==='playback'?'playback':'resolution';
+ if(kind==='playback'){
+  row.playbackStatus='healthy';row.playbackSuccesses++;row.lastPlaybackAt=now;row.lastPlaybackError='';
+ }else{
+  row.status='healthy';row.resolutionStatus='healthy';row.consecutiveFailures=0;row.totalSuccesses++;
+  row.resolutionSuccesses++;row.lastResolutionAt=now;row.lastResolutionError='';
+  row.lastSuccessAt=now;row.cooldownUntil=0;
  }
- row.status='healthy';row.consecutiveFailures=0;row.totalSuccesses++;row.lastSuccessAt=now;row.cooldownUntil=0;row.lastStage=stage||'resolution';row.lastError='';row.updatedAt=now;
+ row.lastStage=kind;row.updatedAt=now;
  this._save();return this.get(name);
 };
 ProviderHealth.prototype.recordFailure=function(name,stage,error){
- var row=this._record(name),now=this.now(),message=String(error&&error.message||error||'Provider failed'),status=Number(error&&error.status||error&&error.statusCode)||0;
- row.consecutiveFailures++;row.totalFailures++;row.lastFailureAt=now;row.lastStage=stage||'resolution';row.lastError=message;row.updatedAt=now;
- var blocked=status===401||status===403||status===410||/HTTP (401|403|410)\b/i.test(message);
- var rateLimited=status===429||/HTTP 429\b/i.test(message);
- if(blocked){row.status='blocked';row.cooldownUntil=now+this.options.blockedCooldownMs;}
- else if(rateLimited){row.status='rate-limited';row.cooldownUntil=now+this.options.rateLimitCooldownMs;}
+ var row=this._record(name),now=this.now(),kind=stage==='playback'?'playback':'resolution';
+ var message=String(error&&error.message||error||'Provider failed'),status=Number(error&&error.status||error&&error.statusCode)||0;
+ row.totalFailures++;row.lastFailureAt=now;row.lastStage=stage||kind;row.lastError=message;row.updatedAt=now;
+ if(kind==='playback'){
+  row.playbackFailures++;row.playbackStatus='degraded';row.lastPlaybackAt=now;row.lastPlaybackError=message;
+  this._save();return this.get(name);
+ }
+ row.consecutiveFailures++;row.resolutionFailures++;row.lastResolutionAt=now;row.lastResolutionError=message;
+ var blocked=status===401||status===403||status===410||/HTTP (401|403|410)\\b/i.test(message);
+ var rateLimited=status===429||/HTTP 429\\b/i.test(message);
+ if(blocked){row.status='blocked';row.resolutionStatus='blocked';row.cooldownUntil=now+this.options.blockedCooldownMs;}
+ else if(rateLimited){row.status='rate-limited';row.resolutionStatus='rate-limited';row.cooldownUntil=now+this.options.rateLimitCooldownMs;}
  else if(row.consecutiveFailures>=this.options.failureThreshold){
-  row.status='open';
+  row.status='open';row.resolutionStatus='open';
   var exponent=Math.min(4,row.consecutiveFailures-this.options.failureThreshold);
   row.cooldownUntil=now+Math.min(this.options.maxCooldownMs,this.options.baseCooldownMs*Math.pow(2,exponent));
- }else{row.status='degraded';row.cooldownUntil=0;}
+ }else{row.status='degraded';row.resolutionStatus='degraded';row.cooldownUntil=0;}
  this._save();return this.get(name);
 };
 ProviderHealth.prototype.get=function(name){
@@ -68,7 +93,7 @@ ProviderHealth.prototype.get=function(name){
  if(!row)return {provider:String(name||''),status:'unknown',consecutiveFailures:0,totalFailures:0,totalSuccesses:0,cooldownUntil:0,available:true,remainingMs:0,lastStage:'',lastError:''};
  var now=this.now(),remaining=Math.max(0,row.cooldownUntil-now),status=row.status;
  if(remaining===0&&(status==='open'||status==='blocked'||status==='rate-limited'))status='half-open';
- return {provider:String(name),status:status,consecutiveFailures:row.consecutiveFailures,totalFailures:row.totalFailures,totalSuccesses:row.totalSuccesses,cooldownUntil:row.cooldownUntil,available:remaining===0,remainingMs:remaining,lastStage:row.lastStage,lastError:row.lastError,lastSuccessAt:row.lastSuccessAt,lastFailureAt:row.lastFailureAt};
+ return {provider:String(name),status:status,resolutionStatus:status,consecutiveFailures:row.consecutiveFailures,totalFailures:row.totalFailures,totalSuccesses:row.totalSuccesses,cooldownUntil:row.cooldownUntil,available:remaining===0,remainingMs:remaining,lastStage:row.lastStage,lastError:row.lastError,lastSuccessAt:row.lastSuccessAt,lastFailureAt:row.lastFailureAt,resolutionFailures:row.resolutionFailures,resolutionSuccesses:row.resolutionSuccesses,lastResolutionAt:row.lastResolutionAt,lastResolutionError:row.lastResolutionError,playbackStatus:row.playbackStatus,playbackFailures:row.playbackFailures,playbackSuccesses:row.playbackSuccesses,lastPlaybackAt:row.lastPlaybackAt,lastPlaybackError:row.lastPlaybackError};
 };
 ProviderHealth.prototype.isAvailable=function(name){return this.get(name).available;};
 ProviderHealth.prototype.list=function(names){
