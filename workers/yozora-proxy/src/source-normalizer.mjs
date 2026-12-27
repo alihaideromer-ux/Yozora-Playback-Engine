@@ -27,7 +27,7 @@ function normalizeSubtitle(item) {
   if (!url || /\.(ass|ssa)(?:$|[?#])/i.test(url)) return null;
   const label = cleanText(typeof item === "object" ? (item.label || item.lang || item.language || item.srclang) : "", "Subtitles", 48);
   const lang = cleanText(typeof item === "object" ? (item.srclang || item.lang || item.language) : "", "", 16);
-  return { url, label, ...(lang ? { lang } : {}), ...(typeof item === "object" && item.default === true ? { default:true } : {}) };
+  return { url, label, ...(lang ? { srclang:lang } : {}), ...(typeof item === "object" && item.default === true ? { default:true } : {}) };
 }
 
 /**
