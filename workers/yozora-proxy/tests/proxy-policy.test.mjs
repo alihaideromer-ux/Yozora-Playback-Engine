@@ -43,3 +43,16 @@ test("allows AnimeDunya media hosts and their subdomains only", () => {
     assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
   }
 });
+
+
+test("allows only AnimeGG Vidcache custom-port delivery endpoints", async () => {
+  const { isAllowedCustomPort } = await import("../src/proxy-policy.mjs");
+  assert.equal(isAllowedCustomPort("vidcache.net", "8161"), true);
+  assert.equal(isAllowedCustomPort("s113.vidcache.net", "8166"), true);
+  assert.equal(isAllowedCustomPort("s2.vidcache.net", "8166"), true);
+  assert.equal(isAllowedCustomPort("vidcache.net", "8166"), false);
+  assert.equal(isAllowedCustomPort("s113.vidcache.net", "8161"), false);
+  assert.equal(isAllowedCustomPort("evil-s113.vidcache.net", "8166"), false);
+  assert.equal(isAllowedCustomPort("s113.vidcache.net.evil.test", "8166"), false);
+  assert.equal(isAllowedCustomPort("example.com", "8161"), false);
+});
