@@ -187,8 +187,11 @@ function renderProviderStatus(){
   var media='Supports '+cap.mediaTypes.map(function(value){return value.toUpperCase();}).join(' / ');
   var observedMedia=observed?'Observed '+(observed.sourceTypes.length?observed.sourceTypes.map(function(value){return value.toUpperCase();}).join(' / '):'unknown source type'):'No source type observed yet';
   var subtitles=observed?(observed.subtitlesAvailable?'Subtitles observed · '+observed.subtitleCount+' track(s)'+(observed.subtitleLanguages.length?' · '+observed.subtitleLanguages.join(', '):''):'No subtitles observed'):'Subtitles · provider-dependent';
+  var resolution='Resolution · '+(item.health.resolutionStatus||item.health.status||'unknown');
+  var playback='Playback · '+(item.health.playbackStatus||'unknown')+' ('+(item.health.playbackSuccesses||0)+' ok / '+(item.health.playbackFailures||0)+' failed)';
   var lastFailure=item.health.lastError?' · Last error: '+item.health.lastError:'';
-  meta.textContent=audio+' · '+media+' · '+observedMedia+' · '+subtitles+(item.health.lastStage?' · Last stage: '+item.health.lastStage:'')+(cap.automaticFallback?' · automatic fallback':' · opt-in only')+lastFailure;
+  var playbackFailure=item.health.lastPlaybackError?' · Playback error: '+item.health.lastPlaybackError:'';
+  meta.textContent=audio+' · '+media+' · '+observedMedia+' · '+subtitles+' · '+resolution+' · '+playback+(item.health.lastStage?' · Last stage: '+item.health.lastStage:'')+(cap.automaticFallback?' · automatic fallback':' · opt-in only')+lastFailure+playbackFailure;
   card.appendChild(head);card.appendChild(meta);host.appendChild(card);
  });
 }
