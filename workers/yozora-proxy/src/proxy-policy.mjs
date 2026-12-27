@@ -20,6 +20,8 @@ export function isAllowedHost(hostname, env) {
   // MegaPlay media delivery may rotate among these associated CDN families.
   const megaplayMedia = ["kotocdn.site","mewstream.buzz","lostproject.club","voltara.click"];
   if (megaplayMedia.some(domain => host === domain || host.endsWith("." + domain))) return true;
+  // DramaHot's registry profile currently points to this exact HLS host.
+  if (host === "hls.dramahot.top") return true;
   // Vidcache hosts are trusted only as part of the exact custom-port rule above.
   if (host === "vidcache.net" || /^s\d+\.vidcache\.net$/.test(host)) return true;
   return allowed.some(domain => host === domain || host.endsWith("." + domain));
