@@ -1,6 +1,8 @@
 'use strict';
 var assert=require('assert');
 var SourceHealth=require('../src/source-health');
+var fs=require('fs');
+var vm=require('vm');
 var now=1000000;
 var store={value:null,getItem:function(){return this.value;},setItem:function(k,v){this.value=v;}};
 var health=new SourceHealth({now:function(){return now;},storage:store,failureThreshold:2,baseCooldownMs:1000,maxCooldownMs:8000});
@@ -29,4 +31,16 @@ assert.strictEqual(restored.get(a).status,'healthy','source observations should 
 assert.strictEqual(restored.get(b).status,'unknown');
 restored.reset(a);
 assert.strictEqual(restored.get(a).status,'unknown');
+
+var isolatedStore={value:null,getItem:function(){return this.value;},setItem:function(k,v){this.value=v;}};
+var context={window:{YozoraSourceHealth:SourceHealth},URL:URL,URLSearchParams:URLSearchParams,Date:Date,setTimeout:setTimeout,clearTimeout:clearTimeout};
+vm.runInNewContext(fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8'),context);
+var received=[];
+var orchestrator=new context.window.YozoraStreamOrchestrator({workerBase:'https://worker.invalid',storage:isolatedStore,onSources:function(sources){received=sources;}});
+orchestrator.reportSourceFailure(a,new Error('fatal manifest'));
+orchestrator.reportSourceFailure(a,new Error('fatal fragment'));
+var published=orchestrator.publishSources([a,b],'AnimeDunya',orchestrator.sequence);
+assert.deepStrictEqual(received.map(function(source){return source.server;}),['Server B','Server A'],'same-provider alternate sources must be ranked ahead of a cooling source');
+assert.deepStrictEqual(published.sources.map(function(source){return source.server;}),['Server B','Server A'],'the orchestrator result must expose the same ranked candidate order');
+
 console.log('Source Health tests passed.');
