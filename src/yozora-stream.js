@@ -84,7 +84,9 @@ StreamOrchestrator.prototype.reportProviderSuccess=function(provider,stage){
 };
 StreamOrchestrator.prototype.reportProviderFailure=function(provider,stage,error){
   if(this.providerHealth){
-    var state=this.providerHealth.recordFailure(provider,stage||'playback',error);
+    var message=String(error&&error.message||error||'Provider failed').replace(/https?:\/\/[^\s]+/gi,'[upstream URL]').slice(0,180);
+    var safeError={message:message,status:Number(error&&error.status)||undefined,statusCode:Number(error&&error.statusCode)||undefined};
+    var state=this.providerHealth.recordFailure(provider,stage||'playback',safeError);
     this.onLog('Provider health · '+provider+' '+state.status+' · '+state.consecutiveFailures+' consecutive failure(s)'+(state.remainingMs?' · cooldown '+Math.ceil(state.remainingMs/1000)+'s':'')+'.');
   }
   return this.getProviderHealth();
