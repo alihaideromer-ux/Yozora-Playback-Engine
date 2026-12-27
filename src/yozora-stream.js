@@ -58,7 +58,9 @@ StreamOrchestrator.prototype.current=function(sequence){return sequence===this.s
 StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
   var timeout=Number(timeoutMs)||15000;
+  var requestPath=String(path).split('?')[0];
   for(var attempt=0;attempt<2;attempt++){
+    var attemptStartedAt=Date.now();
     var controller=typeof AbortController==='function'?new AbortController():null;
     var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
     var response,raw;
@@ -66,19 +68,23 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
       response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
       raw=await response.text();
       var data;
-      try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status);}
-      if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed'));
+      try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
+      if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
       return data;
     }catch(error){
-      if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds');
+      if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds · '+requestPath);
       var message=String(error&&error.message||'network error');
       var transient=!!error&&(error.name==='TypeError'||error.name==='NetworkError'||/failed to fetch|networkerror|load failed|network request failed|connection reset/i.test(message));
-      if(transient&&attempt===0){
-        this.onLog(label+' transient connection failure · retrying once…');
-        await new Promise(function(resolve){setTimeout(resolve,250);});
-        continue;
+      if(transient){
+        var elapsed=Date.now()-attemptStartedAt;
+        this.onLog(label+' transport failure · '+requestPath+' · attempt '+(attempt+1)+'/2 · '+elapsed+'ms · '+(error.name||'Error')+' · '+message);
+        if(attempt===0){
+          this.onLog(label+' transient connection failure · retrying once…');
+          await new Promise(function(resolve){setTimeout(resolve,250);});
+          continue;
+        }
+        throw new Error(label+' connection failed after retry · '+message+' · '+requestPath+' · '+elapsed+'ms');
       }
-      if(transient)throw new Error(label+' connection failed after retry · '+message);
       throw error;
     }finally{if(timer)clearTimeout(timer);}
   }
