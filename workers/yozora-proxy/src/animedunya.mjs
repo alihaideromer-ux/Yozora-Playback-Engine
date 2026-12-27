@@ -53,9 +53,23 @@ function extractArrayDetails(html, key) {
         .replace(/\\\\\\\\/g, "\\\\");
       try {
         const items = JSON.parse(raw);
-        return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "" };
-      } catch (error) {
-        return { found: true, parsed: false, items: [], rawPreview, parseError: String(error && error.message || error) };
+        return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "", parseMode: "json" };
+      } catch (directError) {
+        // Anime-Dunya embeds this array inside an escaped Next.js serialized
+        // payload. Decode one JSON-string layer, then parse the resulting array.
+        try {
+          const decoded = JSON.parse('" + raw + "');
+          const items = JSON.parse(decoded);
+          return { found: true, parsed: Array.isArray(items), items: Array.isArray(items) ? items : [], rawPreview, parseError: "", parseMode: "escaped-json" };
+        } catch (escapedError) {
+          return {
+            found: true,
+            parsed: false,
+            items: [],
+            rawPreview,
+            parseError: "direct: " + String(directError && directError.message || directError) + " | escaped: " + String(escapedError && escapedError.message || escapedError)
+          };
+        }
       }
     }
   }
@@ -125,6 +139,7 @@ export async function resolveAnimeDunya(options = {}) {
         episodesArrayFound: episodeData.found,
         episodesParseSucceeded: episodeData.parsed,
         episodesParseError: episodeData.parseError || "",
+        episodesParseMode: episodeData.parseMode || "",
         episodesRawPreview: episodeData.rawPreview || "",
         extractedEpisodeCount: episodes.length,
         firstEpisodeKeys: sample[0] ? sample[0].keys : [],
