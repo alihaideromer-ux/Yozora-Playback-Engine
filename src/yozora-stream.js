@@ -44,6 +44,7 @@ function StreamOrchestrator(options){
   this.onError=options.onError||function(){};
   this.selected=null;
   this.providerCursor=-1;
+  this.activeProvider=null;
   this.query='';
   this.sequence=0;
   this.restoringSession=false;
@@ -521,6 +522,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       self.providerCursor++;
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
+      self.activeProvider=provider;
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
@@ -563,6 +565,36 @@ StreamOrchestrator.prototype.resolve=async function(options){
 StreamOrchestrator.prototype.resolveAlternate=function(){
   if(!this.selected)throw new Error('Select a valid anime title before trying alternate providers.');
   return this.resolveNextProvider('manual alternate provider requested');
+};
+StreamOrchestrator.prototype.resolveProvider=function(providerName,reason){
+  if(!this.selected)throw new Error('Select a valid anime title before choosing a provider.');
+  var provider=this.providerOrder.find(function(name){return name.toLowerCase()===String(providerName||'').toLowerCase();});
+  if(!provider)throw new Error('Unknown playback provider: '+providerName);
+  this.cancel();
+  var self=this,sequence=++this.sequence;
+  this.activeProvider=provider;
+  this.providerCursor=this.providerOrder.indexOf(provider);
+  this.onState('Trying '+provider+' directly · '+this.mode.toUpperCase()+' episode '+this.episode+'…','');
+  this.onLog('Manual provider selection · '+provider+' · automatic provider sequence bypassed.');
+  var resolver=provider==='MegaPlay'?this.resolveMegaPlay:
+    provider==='Xanime'?this.resolveXanime:
+    provider==='AnimeGG'?this.resolveAnimeGG:
+    provider==='AniZone'?this.resolveAniZone:this.resolveAnimeParadise;
+  var operation=Promise.resolve().then(function(){return resolver.call(self,sequence,reason||'manual provider selection');})
+    .catch(function(error){
+      if(!self.current(sequence))return {stale:true};
+      self.onState(provider+' lookup failed · '+error.message,'bad');
+      self.onLog('Manual provider failed · '+provider+' · '+error.message);
+      self.onError(error);
+      return {error:error,provider:provider};
+    }).finally(function(){if(self.providerResolutionPromise===operation)self.providerResolutionPromise=null;});
+  this.providerResolutionPromise=operation;
+  return operation;
+};
+StreamOrchestrator.prototype.retryLookup=function(){
+  var provider=this.activeProvider||this.providerOrder[Math.max(0,this.providerCursor)]||this.providerOrder[0];
+  this.onLog('Retry lookup requested · retrying '+provider+' immediately; no wait for the remaining provider sequence.');
+  return this.resolveProvider(provider,'manual retry');
 };
 StreamOrchestrator.prototype.cancel=function(){this.sequence++;this.providerResolutionPromise=null;};
 root.YozoraStreamOrchestrator=StreamOrchestrator;
