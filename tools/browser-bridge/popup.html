@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora Browser Bridge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;width:360px;max-height:560px;overflow:auto;background:#0d0f13;color:#edf0f4;font:13px/1.5 system-ui,sans-serif;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #292e38;padding-bottom:10px}
+h1{font-size:14px;margin:0}.sub{font-size:10px;color:#89919e;margin-top:3px}
+button{border:1px solid #3a414d;background:#20252e;color:#edf0f4;border-radius:7px;padding:7px 9px;font:600 11px system-ui;cursor:pointer}
+button.primary{background:#e7e9ed;color:#101216;border-color:#e7e9ed}
+#status{margin:10px 0;padding:8px 9px;background:#151922;border:1px solid #2a303b;border-radius:7px;color:#aeb7c4;font-size:11px}
+.item{padding:10px 0;border-bottom:1px solid #252a33}.url{font:10px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;color:#dce1e9;margin-bottom:7px}.meta{font-size:10px;color:#858e9c;margin-bottom:7px}.actions{display:flex;gap:6px}
+.empty{padding:22px 8px;text-align:center;color:#858e9c;font-size:11px}
+footer{padding-top:10px;color:#747d8b;font-size:10px;line-height:1.5}
+</style>
+</head>
+<body>
+<header><div><h1>Yozora Browser Bridge</h1><div class="sub">Passive HLS request detector · POC 0.1</div></div><button id="clear">Clear</button></header>
+<div id="status">Waiting for playlist requests…</div>
+<div id="items"></div>
+<footer>Choose a candidate and copy its URL. In Yozora HLS Lab, paste it into Playlist Inspector. This prototype observes requests only; it does not bypass access controls or decrypt protected streams.</footer>
+<script src="popup.js"></script>
+</body>
+</html>
