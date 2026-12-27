@@ -2,7 +2,8 @@ import { normalizeProviderSources } from "./source-normalizer.mjs";
 
 const BASE = "https://www.animegg.org";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const UPSTREAM_TIMEOUT_MS = 9000;
+const RESOLUTION_BUDGET_MS = 26000;
+const UPSTREAM_TIMEOUT_MS = 6000;
 function decode(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -28,13 +29,22 @@ function titleScore(query, candidate, slug) {
   const hits = words.filter(word => candidateWords.indexOf(word) !== -1).length;
   return Math.round(75 * hits / Math.max(words.length, 1));
 }
-async function fetchHtml(url, referer, stage = "upstream_request") {
+async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = Date.now() + RESOLUTION_BUDGET_MS) {
   const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
   const startedAt = Date.now();
+  const remainingMs = deadlineAt - startedAt;
+  if (remainingMs <= 0) {
+    const error = new Error("AnimeGG resolution deadline exceeded at " + stage + " · " + parsed.pathname);
+    error.stage = stage;
+    error.status = 504;
+    error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs: 0, timeoutMs: 0, failure: "resolution_deadline_exceeded" };
+    throw error;
+  }
+  const timeoutMs = Math.min(UPSTREAM_TIMEOUT_MS, remainingMs);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(target, {
       signal: controller.signal,
@@ -52,7 +62,7 @@ async function fetchHtml(url, referer, stage = "upstream_request") {
         " · stage=" + stage + " · " + elapsedMs + "ms");
       error.stage = stage;
       error.status = 502;
-      error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs, httpStatus: response.status, timeoutMs: UPSTREAM_TIMEOUT_MS };
+      error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs, httpStatus: response.status, timeoutMs };
       throw error;
     }
     return body;
@@ -66,7 +76,7 @@ async function fetchHtml(url, referer, stage = "upstream_request") {
     error.status = 502;
     error.diagnostics = {
       stage, pathname: parsed.pathname, elapsedMs,
-      timeoutMs: UPSTREAM_TIMEOUT_MS,
+      timeoutMs,
       failure: timedOut ? "timeout" : String(cause?.message || cause || "network_error").slice(0, 120)
     };
     throw error;
@@ -88,10 +98,11 @@ function parseSearch(html) {
   }
   return results;
 }
-export async function searchAnimeGG(query) {
+export async function searchAnimeGG(query, options = {}) {
+  const deadlineAt = options.deadlineAt || Date.now() + RESOLUTION_BUDGET_MS;
   const value = String(query || "").trim().slice(0, 120);
   if (value.length < 2) return { provider: "AnimeGG", results: [] };
-  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value), BASE + "/", "catalogue_search");
+  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value), BASE + "/", "catalogue_search", deadlineAt);
   const results = parseSearch(html).map(item => ({
     id: 0, malId: null, title: item.title, path: item.slug,
     provider: "AnimeGG", providerId: item.slug, score: titleScore(value, item.title, item.slug)
@@ -162,13 +173,13 @@ function parseVideoSources(html) {
     backup: decodeBackup(item.bk || "")
   })).filter(item => item.file || item.backup);
 }
-async function scrapeEpisode(ep, audio) {
-  const watchHtml = await fetchHtml(ep.href, BASE + "/", "episode_watch_page");
+async function scrapeEpisode(ep, audio, deadlineAt) {
+  const watchHtml = await fetchHtml(ep.href, BASE + "/", "episode_watch_page", deadlineAt);
   const tabs = parseTabs(watchHtml, audio);
   if (!tabs.length) throw new Error("AnimeGG has no " + audio.toUpperCase() + " server for episode " + ep.number);
   const sources = [], seen = new Set();
   for (const tab of tabs) {
-    const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/", "embed_page");
+    const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/", "embed_page", deadlineAt);
     for (const candidate of parseVideoSources(embedHtml)) {
       [candidate.file, candidate.backup].filter(Boolean).forEach(raw => {
         let parsed;
@@ -191,21 +202,22 @@ export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
   const query = String(title || "").trim().slice(0, 160), episode = Number(ep);
   const audio = type === "dub" ? "dub" : "sub";
   if (!query || !Number.isSafeInteger(episode) || episode < 1) throw new Error("An anime title and valid episode number are required");
+  const deadlineAt = Date.now() + RESOLUTION_BUDGET_MS;
   let slug = String(providerId || "").trim();
   if (slug && !/^[a-z0-9-]{1,140}$/i.test(slug)) throw new Error("Invalid AnimeGG series ID");
   if (!slug) {
-    const found = await searchAnimeGG(query), ranked = found.results.slice().sort((a, b) => b.score - a.score);
+    const found = await searchAnimeGG(query, { deadlineAt }), ranked = found.results.slice().sort((a, b) => b.score - a.score);
     if (!ranked.length || ranked[0].score < 65 || (ranked[1] && ranked[0].score - ranked[1].score < 8)) {
       throw new Error("AnimeGG could not find a confident series match");
     }
     slug = ranked[0].providerId;
   }
-  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug), BASE + "/", "series_page");
+  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug), BASE + "/", "series_page", deadlineAt);
   const episodes = parseEpisodes(seriesHtml, slug), selected = episodes.find(item => item.number === episode);
   if (!selected) return { provider: "AnimeGG", found: true, available: false, reason: "episode_not_found" };
   if (audio === "sub" && !selected.hasSub) return { provider: "AnimeGG", found: true, available: false, reason: "sub_not_available" };
   if (audio === "dub" && !selected.hasDub) return { provider: "AnimeGG", found: true, available: false, reason: "dub_not_available" };
-  const candidates = await scrapeEpisode(selected, audio);
+  const candidates = await scrapeEpisode(selected, audio, deadlineAt);
   const normalized = normalizeProviderSources(candidates, { provider:"AnimeGG", referer:BASE + "/" });
   if (!normalized.sources.length) {
     const reason = normalized.diagnostics.rejected.map(item => item.reason).join(", ");
