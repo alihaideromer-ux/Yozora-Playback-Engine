@@ -1,3 +1,5 @@
+import { normalizeProviderSources } from "./source-normalizer.mjs";
+
 const BASE = "https://www.animegg.org";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 function decode(value) {
@@ -172,7 +174,17 @@ export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
   if (!selected) return { provider: "AnimeGG", found: true, available: false, reason: "episode_not_found" };
   if (audio === "sub" && !selected.hasSub) return { provider: "AnimeGG", found: true, available: false, reason: "sub_not_available" };
   if (audio === "dub" && !selected.hasDub) return { provider: "AnimeGG", found: true, available: false, reason: "dub_not_available" };
-  const sources = await scrapeEpisode(selected, audio);
-  if (!sources.length) throw new Error("AnimeGG returned no direct HLS or MP4 sources for episode " + episode);
+  const candidates = await scrapeEpisode(selected, audio);
+  const normalized = normalizeProviderSources(candidates, { provider:"AnimeGG", referer:BASE + "/" });
+  if (!normalized.sources.length) {
+    const reason = normalized.diagnostics.rejected.map(item => item.reason).join(", ");
+    throw new Error("AnimeGG returned no valid HLS or MP4 sources for episode " + episode +
+      (reason ? ". Source validation: " + reason : ""));
+  }
+  const sources = normalized.sources.map((source, index) => ({
+    ...source,
+    provider:"AnimeGG",
+    audio:candidates[index]?.audio || audio
+  }));
   return { provider: "AnimeGG", found: true, available: true, title: selected.title || query, episode, type: audio, sources };
 }
