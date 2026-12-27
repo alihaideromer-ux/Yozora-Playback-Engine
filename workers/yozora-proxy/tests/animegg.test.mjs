@@ -27,6 +27,9 @@ try {
   assert.equal(resolved.available, true);
   assert.equal(resolved.sources.length, 1);
   assert.equal(resolved.sources[0].type, "hls");
+  assert.equal(resolved.sources[0].isM3U8, true);
+  assert.equal(resolved.sources[0].server, "Main");
+  assert.equal(resolved.sources[0].provider, "AnimeGG");
   assert.equal(resolved.sources[0].url, "https://cdn.animegg.org/master.m3u8");
   assert.equal(isAllowedHost("www.animegg.org", { ALLOWED_HOSTS: "" }), true);
   assert.equal(isAllowedHost("evil-animegg.org", { ALLOWED_HOSTS: "" }), false);
@@ -34,6 +37,17 @@ try {
   const dubbed = await resolveAnimeGG({ title: "Frieren", providerId: "frieren-dub", ep: 1, type: "dub" });
   assert.equal(dubbed.available, true, "AnimeGG dub-only series variants should be recognized");
   assert.equal(dubbed.sources[0].audio, "dub");
+  assert.equal(dubbed.sources[0].isM3U8, true);
   assert.equal(dubbed.sources[0].url, "https://cdn.animegg.org/dub.m3u8");
+  const unsafeOriginal = globalThis.fetch;
+  globalThis.fetch = async url => {
+    const pathname = new URL(url).pathname;
+    const body = pathname === "/series/unsafe" ? '<li><a class="anm_det_pop" href="/watch/unsafe-episode-1"><strong>Episode 1</strong></a><span class="btn-subbed"></span></li>' :
+      pathname === "/watch/unsafe-episode-1" ? '<a data-toggle="tab" data-id="unsafe" data-version="subbed"></a>' :
+      pathname === "/embed/unsafe" ? "var videoSources = [{label:'1080p',file:'https://user:pass@cdn.example/master.m3u8'}];" : "";
+    return {ok:!!body,status:body?200:404,text:async()=>body};
+  };
+  try { await assert.rejects(resolveAnimeGG({title:"Unsafe",providerId:"unsafe",ep:1,type:"sub"}),/shared validation: invalid_source_url/); }
+  finally { globalThis.fetch = unsafeOriginal; }
   console.log("AnimeGG provider tests passed.");
 } finally { globalThis.fetch = originalFetch; }
