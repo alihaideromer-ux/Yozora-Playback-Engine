@@ -9,7 +9,7 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
+  this.instance=null;this.sequence=0;this.directMediaHandlers=[];this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.getHlsConfig=function(source){
@@ -111,6 +111,8 @@ YozoraHLSPlayer.prototype.loadExternalTracks=function(sequence){
 };
 YozoraHLSPlayer.prototype.destroy=function(){
   this.stopWatchdog();
+  (this.directMediaHandlers||[]).forEach(function(item){try{this.video.removeEventListener(item.type,item.handler);}catch(e){}},this);
+  this.directMediaHandlers=[];
   (this.nativeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
   this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
   if(this.nativeStallTimer){clearTimeout(this.nativeStallTimer);this.nativeStallTimer=null;}
@@ -146,6 +148,35 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     // and playback has been requested, so they cannot compete with startup media.
     self.loadExternalTracks(seq);
     if(p&&p.then)p.then(function(){self.state('Playing','good');}).catch(function(){self.state('Ready — press play','good');});
+  }
+  // Direct MP4 files are progressive media, not HLS manifests. Bypass hls.js
+  // and assign the proxied URL directly to the video element.
+  var directType=String(source&&source.type||'').toLowerCase();
+  var directPath='';
+  try{directPath=new URL(raw).pathname.toLowerCase();}catch(e){}
+  if(directType==='mp4'||/\\.mp4$/i.test(directPath)){
+    this.onTracks({audio:[],subtitles:this.externalTrackEntries.map(function(t){return {key:t.key,index:t.index,name:t.name,lang:t.lang,external:true};})});
+    this.video.preload='auto';
+    var directReady=function(){if(seq===self.sequence)ready();};
+    var directError=function(){
+      if(seq!==self.sequence)return;
+      var mediaError=self.video.error;
+      var detail={code:mediaError&&mediaError.code||0,message:mediaError&&mediaError.message||'Direct media failed to load',url:raw};
+      self.emit('direct-media-error',detail);
+      self.state('Direct MP4 failed to load'+(detail.code?' · media error '+detail.code:''),'bad');
+      if(!self.tryNextCandidate('direct-mp4-error'))self.state('All direct MP4 sources failed','bad');
+    };
+    this.directMediaHandlers=[
+      {type:'loadedmetadata',handler:directReady},
+      {type:'canplay',handler:directReady},
+      {type:'error',handler:directError}
+    ];
+    this.directMediaHandlers.forEach(function(item){self.video.addEventListener(item.type,item.handler);});
+    this.video.src=url;
+    this.video.load();
+    this.emit('direct-media-source-assigned',{elapsedMs:Date.now()-loadStartedAt,url:url,type:'mp4'});
+    this.emit('engine',{name:'native progressive MP4'});
+    return;
   }
   // Prefer hls.js where available. Some Android browsers report native HLS capability
   // but cannot actually decode a proxied M3U8, resulting in MEDIA_ERR_SRC_NOT_SUPPORTED (4).
