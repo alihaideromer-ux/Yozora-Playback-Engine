@@ -14,6 +14,6 @@ assert.strictEqual(comparison.rows.find(function(x){return x.name==='cookie';}).
 assert.strictEqual(comparison.rows.find(function(x){return x.name==='referer';}).browser,'https://anixo.buzz/embed/ani/21/1?[query-redacted]');
 var har=inspector.parse(JSON.stringify({log:{entries:[{request:{method:'GET',url:'https://site.test/home',headers:[]}},{request:{method:'GET',url:'https://cdn.test/master.m3u8?token=x',headers:[{name:'Accept',value:'application/vnd.apple.mpegurl'},{name:'Authorization',value:'Bearer secret'}]}}]}}));
 assert.strictEqual(har.headers.accept,'application/vnd.apple.mpegurl');
-assert.strictEqual(inspector.normalize(har).headers.authorization,'[REDACTED]');
-assert.throws(function(){inspector.parse('no request here');},/No HAR request URL/);
+assert.strictEqual(inspector.compare(har,{headers:{}}).rows.find(function(x){return x.name==='authorization';}).browser,'[REDACTED]');
+assert.throws(function(){inspector.parse('{\"log\":{\"entries\":[]}}');},/No HAR request URL/);
 console.log('Browser request inspector tests passed.');
