@@ -89,7 +89,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <aside class="side-column">
   <section class="panel provider-panel" id="provider-panel">
    <div class="panel-head"><div class="panel-title"><span class="panel-index">03</span> Provider orchestration</div><span class="panel-hint">Discovery → Resolve</span></div>
-   <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
+   <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://yozora-hls-proxy-staging.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
    <div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
    <div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
    <hr>
@@ -98,7 +98,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
    <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
    <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
-   <p class="small helper">Provider order: MegaPlay → Xanime → AnimeParadise. Source failover is handled by the SDK; exhausted sources can advance to another provider.</p>
+   <p class="small helper">Provider order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Source failover is handled by the SDK; exhausted sources can advance to another provider.</p>
   </section>
  </aside>
  <section class="panel diagnostics-panel" id="diagnostics-panel">
