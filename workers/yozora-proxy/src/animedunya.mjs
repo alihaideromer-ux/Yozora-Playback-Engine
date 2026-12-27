@@ -85,8 +85,8 @@ function extractObject(html, key) {
   for (let i = start; i < html.length; i++) {
     const ch = html[i];
     // Next.js Flight payloads escape the JSON object's structural quotes.
-    // Treat \\" as a quote delimiter while scanning the embedded object.
-    if (ch === "\\\\" && html[i + 1] === '"') {
+    // Treat \" as a quote delimiter while scanning the embedded object.
+    if (ch === "\\" && html[i + 1] === '"') {
       quoted = !quoted;
       i++;
       continue;
@@ -99,16 +99,15 @@ function extractObject(html, key) {
       if (ch === "{") depth++;
       else if (ch === "}" && --depth === 0) {
         const raw = html.slice(start, i + 1)
-          .replace(/\\\\u0026/g, "&")
-          .replace(/\\\\\"/g, '"')
-          .replace(/\\\\\\\\/g, "\\\\");
+          .replace(/\\u0026/g, "&")
+          .replace(/\\"/g, '"')
+          .replace(/\\\\/g, "\\");
         try { return JSON.parse(raw); } catch (_) { return null; }
       }
     }
   }
   return null;
 }
-
 function validHttpUrl(value) {
   try {
     const url = new URL(String(value || ""));
