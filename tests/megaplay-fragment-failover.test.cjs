@@ -73,10 +73,13 @@ for(const status of [400,403]){
   const h=createHarness();
   h.player.candidates=[{url:'https://mega.example/master.m3u8',provider:'MegaPlay'}];
   h.player.candidateIndex=0;
+  h.player.video.currentTime=123.5;
   h.hls.handlers.error(null,{type:'networkError',details:'fragLoadError',fatal:false,
     response:{code:403},url:'https://fetch1.nexabloom.top/segment.ts',
     frag:{url:'https://fetch1.nexabloom.top/segment.ts',type:'main',sn:4,level:0}});
-  assert.ok(h.events.some(x=>x.type==='failover-exhausted'));
+  const exhausted=h.events.find(x=>x.type==='failover-exhausted');
+  assert.ok(exhausted,'single-source failure should report exhausted candidates');
+  assert.strictEqual(exhausted.detail.currentTime,123.5,'provider fallback should receive the current playback checkpoint');
   assert.ok(h.events.some(x=>x.type==='media-access-denied'&&x.detail.status===403));
 }
 
