@@ -31,7 +31,7 @@ function titleScore(query, candidate, slug) {
   return Math.round(75 * hits / Math.max(words.length, 1));
 }
 async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = Date.now() + RESOLUTION_BUDGET_MS) {
-  const target = /^https?:\\/\\//i.test(url) ? url : new URL(url, BASE).toString();
+  const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
   const startedAt = Date.now();
