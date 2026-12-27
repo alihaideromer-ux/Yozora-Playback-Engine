@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isAllowedHost } from "../src/proxy-policy.mjs";
 
-const env = { ALLOWED_HOSTS: "example.com,stream.animeparadise.moe" };
+const env = { ALLOWED_HOSTS: "example.com,stream.animeparadise.moe,anixo.buzz" };
 
 test("allows exact numbered Xanime CDN hosts without manual entries", () => {
   for (const host of ["xanivsrc1.org", "xanivsrc6.org", "xanivsrc27.org"]) {
@@ -20,6 +20,13 @@ test("preserves explicitly configured provider hosts and subdomains", () => {
   assert.equal(isAllowedHost("example.com", env), true);
   assert.equal(isAllowedHost("cdn.example.com", env), true);
   assert.equal(isAllowedHost("stream.animeparadise.moe", env), true);
+});
+
+test("allows only the exact Anixo playlist host", () => {
+  assert.equal(isAllowedHost("anixo.buzz", env), true);
+  for (const host of ["cdn.anixo.buzz", "api.anixo.buzz", "anixo.buzz.evil.test", "fake-anixo.buzz"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
 });
 
 console.log("Proxy host policy tests passed: numbered Xanime CDN family, lookalike rejection, and configured hosts.");
