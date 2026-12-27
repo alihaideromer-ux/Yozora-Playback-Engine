@@ -55,6 +55,7 @@ function StreamOrchestrator(options){
   this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
+StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
 StreamOrchestrator.prototype.getProviderHealth=function(){
   return this.providerHealth?this.providerHealth.list(this.providerOrder):this.providerOrder.map(function(provider){return {provider:provider,status:'unknown',available:true,remainingMs:0};});
 };
