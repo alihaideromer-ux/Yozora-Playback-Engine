@@ -1,0 +1,17 @@
+'use strict';
+var assert=require('assert');
+var inspector=require('../preview/request-inspector');
+var curl="curl 'https://anixo.buzz/api/stream/m3u8?t=secret123' -H 'accept: */*' -H 'referer: https://anixo.buzz/embed/ani/21/1?track=sub' -H 'cookie: cf_clearance=private' -H 'user-agent: Test Browser'";
+var parsed=inspector.parse(curl);
+assert.strictEqual(parsed.method,'GET');
+assert.strictEqual(parsed.url,'https://anixo.buzz/api/stream/m3u8?t=secret123');
+assert.strictEqual(parsed.headers.accept,'*/*');
+assert.strictEqual(parsed.headers.cookie,'cf_clearance=private');
+var safe=inspector.normalize(parsed);
+assert.strictEqual(safe.url,'https://anixo.buzz/api/stream/m3u8?t=[REDACTED]');
+assert.strictEqual(inspector.compare(parsed,{method:'GET',url:parsed.url,headers:{accept:'*/*',referer:'https://anixo.buzz/embed/ani/21/1?track=sub','user-agent':'Worker'}}).rows.find(function(x){return x.name==='cookie';}).state,'browser-only');
+var har=inspector.parse(JSON.stringify({log:{entries:[{request:{method:'GET',url:'https://cdn.test/master.m3u8?token=x',headers:[{name:'Accept',value:'application/vnd.apple.mpegurl'},{name:'Authorization',value:'Bearer secret'}]}}]}}));
+assert.strictEqual(har.headers.accept,'application/vnd.apple.mpegurl');
+assert.strictEqual(inspector.normalize(har).headers.authorization,'[REDACTED]');
+assert.throws(function(){inspector.parse('no request here');},/No HAR request URL/);
+console.log('Browser request inspector tests passed.');
