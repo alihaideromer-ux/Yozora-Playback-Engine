@@ -90,7 +90,7 @@ ProviderHealth.prototype.recordFailure=function(name,stage,error){
 };
 ProviderHealth.prototype.get=function(name){
  var row=this.records[String(name||'')];
- if(!row)return {provider:String(name||''),status:'unknown',consecutiveFailures:0,totalFailures:0,totalSuccesses:0,cooldownUntil:0,available:true,remainingMs:0,lastStage:'',lastError:''};
+ if(!row)return {provider:String(name||''),status:'unknown',resolutionStatus:'unknown',consecutiveFailures:0,totalFailures:0,totalSuccesses:0,cooldownUntil:0,available:true,remainingMs:0,lastStage:'',lastError:'',resolutionFailures:0,resolutionSuccesses:0,lastResolutionAt:0,lastResolutionError:'',playbackStatus:'unknown',playbackFailures:0,playbackSuccesses:0,lastPlaybackAt:0,lastPlaybackError:''};
  var now=this.now(),remaining=Math.max(0,row.cooldownUntil-now),status=row.status;
  if(remaining===0&&(status==='open'||status==='blocked'||status==='rate-limited'))status='half-open';
  return {provider:String(name),status:status,resolutionStatus:status,consecutiveFailures:row.consecutiveFailures,totalFailures:row.totalFailures,totalSuccesses:row.totalSuccesses,cooldownUntil:row.cooldownUntil,available:remaining===0,remainingMs:remaining,lastStage:row.lastStage,lastError:row.lastError,lastSuccessAt:row.lastSuccessAt,lastFailureAt:row.lastFailureAt,resolutionFailures:row.resolutionFailures,resolutionSuccesses:row.resolutionSuccesses,lastResolutionAt:row.lastResolutionAt,lastResolutionError:row.lastResolutionError,playbackStatus:row.playbackStatus,playbackFailures:row.playbackFailures,playbackSuccesses:row.playbackSuccesses,lastPlaybackAt:row.lastPlaybackAt,lastPlaybackError:row.lastPlaybackError};
