@@ -42,6 +42,10 @@ test("AniZone resolves a selected provider series to HLS and external subtitles"
     assert.equal(result.sources[0].url, "https://anizone.to/media/master.m3u8");
     assert.equal(result.sources[0].subtitles[0].label, "English");
     assert.equal(result.sources[0].referer, "https://anizone.to/");
+    assert.equal(result.sources[0].type, "hls");
+    assert.equal(result.sources[0].isM3U8, true);
+    assert.equal(result.sources[0].server, "AniZone");
+    assert.equal(result.sources[0].subtitles[0].srclang, "en");
   });
 });
 
