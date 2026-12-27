@@ -29,7 +29,7 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   assert.strictEqual(typeof Player,'function');
   assert.strictEqual(typeof Stream,'function');
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
-  ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
+  ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
@@ -527,7 +527,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
-  paradise.providerCursor=1;
+  paradise.providerCursor=4;
   var pResult=await paradise.resolveAlternate();
   assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
   var pUrl=new URL(paradiseCalls[0]);
@@ -540,7 +540,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
     providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
-  merged.providerCursor=1;
+  merged.providerCursor=4;
   await merged.resolveAlternate();
   assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
     'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
@@ -550,10 +550,26 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
-  noParadise.providerCursor=1;
+  noParadise.providerCursor=4;
   await noParadise.resolveAlternate();
   assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
+
+  var dunyaCalls=[],dunya=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    dunyaCalls.push(url);
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:123,anilistId:123,malId:456,title:'Example Series'}]});}};
+    return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeDunya',found:true,available:true,sources:[{url:'https://cdn.example/dunya.m3u8',type:'hls'}]});}};
+  }});
+  dunya.select({id:123,title:'Example Series'});
+  dunya.providerCursor=1;
+  var dResult=await dunya.resolveAlternate();
+  assert.strictEqual(dResult.provider,'AnimeDunya','AnimeDunya should be the third provider after MegaPlay and Xanime');
+  var identityUrl=new URL(dunyaCalls[0]);
+  var dunyaUrl=new URL(dunyaCalls[1]);
+  assert.strictEqual(identityUrl.pathname,'/provider/anime-identity','AnimeDunya identity must be resolved by the shared Kitsu identity service');
+  assert.strictEqual(dunyaUrl.pathname,'/provider/animedunya');
+  assert.strictEqual(dunyaUrl.searchParams.get('malId'),'456','AnimeDunya receives the mapped MAL ID');
+  assert.strictEqual(dunyaUrl.searchParams.has('anilistId'),false,'AniList ID must not be sent to the provider resolver');
 }
 
 runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(runProviderIdentityFastPathTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
