@@ -98,7 +98,9 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
    <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
    <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
-   <p class="small helper">Provider order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Source failover is handled by the SDK; exhausted sources can advance to another provider.</p>
+   <div class="grid2"><div class="field"><label for="providerSelect">Test provider directly</label><select id="providerSelect"><option value="MegaPlay">MegaPlay</option><option value="Xanime">Xanime</option><option value="AnimeDunya">AnimeDunya</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></div><div class="field"><label>Focused test</label><button id="resolveProvider" disabled>Resolve selected provider</button></div></div>
+   <div class="actions"><button id="retryProvider" disabled>Retry current provider</button></div>
+   <p class="small helper">Automatic order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Use direct provider testing to isolate one adapter without advancing the chain.</p>
   </section>
  </aside>
  <section class="panel diagnostics-panel" id="diagnostics-panel">
@@ -155,7 +157,7 @@ function log(label,detail){
 }
 function status(message,kind){$('status').textContent=message;$('status').style.color=kind==='bad'?'#ff9c9c':kind==='good'?'#a8e6b4':'#c5c8d1';}
 function workerBase(){return $('workerBase').value.trim().replace(/\/$/,'');}
-function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;}
+function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready;$('retryProvider').disabled=!ready;}
 function renderResults(items){
  var host=$('results');host.innerHTML='';
  if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
@@ -240,6 +242,19 @@ $('alternate').onclick=async function(){
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
  try{var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Alternate provider failed',error.message);}
+};
+$('resolveProvider').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ var provider=$('providerSelect').value;
+ try{var result=await stream.resolveProvider(provider,'manual HLS Lab provider test');if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Direct provider test failed',error.message);}
+};
+$('retryProvider').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ try{var result=await stream.retryLookup();if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Provider retry failed',error.message);}
 };
 $('loadDirect').onclick=function(){
  var url=$('mediaUrl').value.trim();if(!url){status('Enter a direct media URL first.','bad');return;}
