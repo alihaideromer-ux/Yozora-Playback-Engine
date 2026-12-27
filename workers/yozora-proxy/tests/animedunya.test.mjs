@@ -77,3 +77,21 @@ test("AnimeDunya requires a pre-resolved MAL ID and never calls AniList", async 
     );
   });
 });
+
+test("AnimeDunya resolves escaped Next.js episode and player payloads through shared extraction", async () => {
+  await withFetch(async input => {
+    const url = new URL(input);
+    if (url.pathname === "/en/anime/52991") {
+      return new Response(String.raw\`<script>self.__next_f.push(["1","{\\"episodes\\":[{\\"episodeNumber\\":1}]}"])</script>\`, { status:200 });
+    }
+    if (url.pathname === "/en/play/52991/1") {
+      return new Response(String.raw\`<script>self.__next_f.push(["1","{\\"stream\\":{\\"source\\":\\"https://fs2c.anime-dunya.com/files/master.m3u8\\",\\"subtitles\\":[{\\"src\\":\\"https://fs2c.anime-dunya.com/en.vtt\\",\\"label\\":\\"English\\",\\"srclang\\":\\"en\\"}]}}"])</script>\`, { status:200 });
+    }
+    throw new Error("Unexpected AnimeDunya request " + url.href);
+  }, async () => {
+    const result = await resolveAnimeDunya({ malId:52991, ep:1, type:"sub" });
+    assert.equal(result.available, true);
+    assert.equal(result.sources[0].url, "https://fs2c.anime-dunya.com/files/master.m3u8");
+    assert.equal(result.sources[0].subtitles[0].srclang, "en");
+  });
+});
