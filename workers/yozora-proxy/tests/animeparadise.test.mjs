@@ -25,6 +25,10 @@ test("AnimeParadise resolves an exact title and episode to an HLS source", async
     assert.equal(result.sources.length, 1);
     assert.match(result.sources[0].url, /^https:\/\/stream\.animeparadise\.moe\/m3u8\?url=/);
     assert.equal(result.sources[0].subtitles[0].label, "English");
+    assert.equal(result.sources[0].type, "hls");
+    assert.equal(result.sources[0].isM3U8, true);
+    assert.equal(result.sources[0].server, "AnimeParadise");
+    assert.equal(result.sources[0].subtitles[0].srclang, undefined);
   });
 });
 
