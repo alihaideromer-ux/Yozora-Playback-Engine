@@ -7,7 +7,7 @@ import { resolveMegaPlay } from "./megaplay.mjs";
 import { resolveAnimeDunya } from "./animedunya.mjs";
 import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
-import { isAllowedHost } from "./proxy-policy.mjs";
+import { isAllowedHost, isAllowedCustomPort } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
 import { describeProviderError } from "./provider-errors.mjs";
 const APP = "Yozora HLS Proxy Worker";
@@ -33,7 +33,7 @@ function validateUrl(raw, env) {
   try { u = new URL(raw); } catch (_) { throw new Error("Invalid upstream URL"); }
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Only HTTP(S) upstream URLs are allowed");
   if (u.username || u.password) throw new Error("URL credentials are not allowed");
-  if (u.port && u.port !== "80" && u.port !== "443") throw new Error("Non-standard ports are not allowed");
+  if (u.port && u.port !== "80" && u.port !== "443" && !isAllowedCustomPort(u.hostname, u.port)) throw new Error("Non-standard ports are not allowed");
   const h = u.hostname.toLowerCase();
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") ||
       h === "0.0.0.0" || h === "::1" || h.startsWith("127.") ||
