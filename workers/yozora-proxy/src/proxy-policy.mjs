@@ -22,7 +22,7 @@ export function isAllowedHost(hostname, env) {
   if (megaplayMedia.some(domain => host === domain || host.endsWith("." + domain))) return true;
   // Vidcache hosts are trusted only as part of the exact custom-port rule above.
   if (host === "vidcache.net" || /^s\d+\.vidcache\.net$/.test(host)) return true;
-  // Anixo's playlist endpoint is a single exact host, not a trusted subdomain family.
-  const exactOnlyHosts = new Set(["anixo.buzz"]);
+  // Anixo playlist and segment hosts are exact-only, not trusted subdomain families.
+  const exactOnlyHosts = new Set(["anixo.buzz", "media2.anix.re"]);
   return allowed.some(domain => host === domain || (!exactOnlyHosts.has(domain) && host.endsWith("." + domain)));
 }
