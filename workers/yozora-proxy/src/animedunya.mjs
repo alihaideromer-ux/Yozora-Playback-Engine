@@ -30,7 +30,7 @@ function resolveMalId(suppliedMalId) {
 }
 
 function extractArray(html, key) {
-  const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\\\?\\[', "i");
+  const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\[', "i");
   const match = pattern.exec(html);
   if (!match) return [];
   const start = match.index + match[0].length - 1;
@@ -57,7 +57,7 @@ function extractArray(html, key) {
 }
 
 function extractObject(html, key) {
-  const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\\\?{', "i");
+  const pattern = new RegExp('\\\\?"' + key + '\\\\?"\\s*:\\s*\\{', "i");
   const match = pattern.exec(html);
   if (!match) return null;
   const start = match.index + match[0].length - 1;
