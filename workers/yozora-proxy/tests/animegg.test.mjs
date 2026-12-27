@@ -6,6 +6,11 @@ const calls = [];
 const fixtures = {
   "/search/auto/?q=Frieren": JSON.stringify([{id:41,name:"Frieren: Beyond Journey's End",url:"/series/frieren",thumbnailUrl:"//vidcache.net:8161/static/frieren.jpg"}]),
   "/search/auto/?q=Black%20Clover": JSON.stringify([{id:4517,name:"Black Clover",url:"/series/black-clover"},{id:4610,name:"Black Clover (TV)",url:"/series/black-clover-tv"}]),
+  "/series/black-clover-tv": "<li><a class=\"anm_det_pop\" href=\"/black-clover-tv-episode-1#subbed\"><strong>Episode 1</strong></a><i class=\"anititle\">Asta and Yuno</i><span class=\"btn-subbed\"></span><span class=\"btn-dubbed\"></span></li>",
+  "/black-clover-tv-episode-1": "<a data-toggle=\"tab\" data-id=\"88495\" data-mirror=\"AnimeGG RAW\" data-version=\"raw\"></a><a data-toggle=\"tab\" data-id=\"88522\" data-mirror=\"AnimeGG SUB\" data-version=\"subbed\"></a><a data-toggle=\"tab\" data-id=\"134379\" data-mirror=\"AnimeGG DUB\" data-version=\"dubbed\"></a>",
+  "/embed/88495": "var videoSources = [{file: \"/play/188603/video.mp4?for=101798377112542\", label: \"480p\", bk: \"\", isBk: false }];",
+  "/embed/88522": "var videoSources = [{file: \"/play/188693/video.mp4?for=101798394821127\", label: \"480p\", bk: \"\", isBk: false }];",
+  "/embed/134379": "var videoSources = [{file: \"/play/468039/video.mp4?for-101798395386389\", label: \"480p\", bk: \"\", isBk: false }];",
   "/series/frieren": "<li><a class=\"anm_det_pop\" href=\"/watch/frieren-episode-1\"><strong>Episode 1</strong></a><i class=\"anititle\">The Beginning</i><span class=\"btn-subbed\"></span></li>",
   "/watch/frieren-episode-1": "<a data-toggle=\"tab\" data-id=\"embed-1\" data-mirror=\"Main\" data-version=\"subbed\"></a>",
   "/embed/embed-1": "var videoSources = [{label:'1080p',file:'https://cdn.animegg.org/master.m3u8'}];",
@@ -32,6 +37,27 @@ try {
   assert.equal(blackClover.results[0].providerId, "black-clover");
   assert.equal(blackClover.results[1].providerId, "black-clover-tv");
   assert.equal(blackClover.results[1].id, 4610);
+  const blackCloverSub = await resolveAnimeGG({ title: "Black Clover", providerId: "black-clover-tv", ep: 1, type: "sub" });
+  assert.equal(blackCloverSub.available, true, "Black Clover TV episode 1 SUBBED should resolve");
+  assert.equal(blackCloverSub.title, "Asta and Yuno");
+  assert.equal(blackCloverSub.sources.length, 1);
+  assert.equal(blackCloverSub.sources[0].type, "mp4");
+  assert.equal(blackCloverSub.sources[0].audio, "sub");
+  assert.equal(blackCloverSub.sources[0].url, "https://www.animegg.org/play/188693/video.mp4?for=101798394821127");
+  assert.ok(calls.includes("/embed/88522"), "SUBBED should select embed 88522");
+
+  const blackCloverDub = await resolveAnimeGG({ title: "Black Clover", providerId: "black-clover-tv", ep: 1, type: "dub" });
+  assert.equal(blackCloverDub.available, true, "Black Clover TV episode 1 DUBBED should resolve");
+  assert.equal(blackCloverDub.sources.length, 1);
+  assert.equal(blackCloverDub.sources[0].audio, "dub");
+  assert.equal(blackCloverDub.sources[0].url, "https://www.animegg.org/play/468039/video.mp4?for-101798395386389");
+  assert.ok(calls.includes("/embed/134379"), "DUBBED should select embed 134379");
+
+  const blackCloverRawIsNotSub = await resolveAnimeGG({ title: "Black Clover", providerId: "black-clover-tv", ep: 1, type: "sub" });
+  assert.equal(blackCloverRawIsNotSub.sources[0].url.includes("/play/188603/"), false,
+    "RAW embed 88495 must not be mistaken for the SUBBED stream");
+  assert.ok(calls.includes("/embed/88522"));
+
   const resolved = await resolveAnimeGG({ title: "Frieren", providerId: "frieren", ep: 1, type: "sub" });
   assert.equal(resolved.available, true);
   assert.equal(resolved.sources.length, 1);
