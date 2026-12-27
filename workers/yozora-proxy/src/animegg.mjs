@@ -4,6 +4,7 @@ const BASE = "https://www.animegg.org";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const RESOLUTION_BUDGET_MS = 26000;
 const UPSTREAM_TIMEOUT_MS = 6000;
+const SERIES_PAGE_TIMEOUT_MS = 10000;
 function decode(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -42,7 +43,9 @@ async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = 
     error.diagnostics = { stage, pathname: parsed.pathname, elapsedMs: 0, timeoutMs: 0, failure: "resolution_deadline_exceeded" };
     throw error;
   }
-  const timeoutMs = Math.min(UPSTREAM_TIMEOUT_MS, remainingMs);
+  // The series listing is larger than episode/embed pages; give only this stage more time.
+  const stageTimeoutMs = stage === "series_page" ? SERIES_PAGE_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
+  const timeoutMs = Math.min(stageTimeoutMs, remainingMs);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
