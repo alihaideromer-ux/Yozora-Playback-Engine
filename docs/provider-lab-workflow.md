@@ -43,5 +43,7 @@ Staging Worker changes require explicit approval and must preserve existing bind
 - Return the diagnostic snapshot on successful resolution and attach it to thrown errors. Do not put full upstream URLs, credentials, cookies, or large response bodies into routine diagnostic records.
 - Keep provider-specific extraction independent. Shared helpers normalize repeated mechanics; they must not assume every site uses Next.js, Qwik, or the same episode/player schema.
 
+- Current adapters using the shared source normalizer: AnimeDunya, MegaPlay, Xanime, AnimeGG, AnimeParadise, AniNeko, and AniZone. Keep provider-specific extraction and request policy inside each adapter; normalize only after extraction.
+- Regression coverage should assert canonical media type, HLS flag, provider/server identity, referer where required, subtitle URL/language fields, and unsafe media URL rejection where the adapter can expose such candidates.
 - Pass extracted media candidates through \`workers/yozora-proxy/src/source-normalizer.mjs\` before returning them from an adapter. Use the canonical \`url\`, \`type\`, \`isM3U8\`, \`quality\`, \`server\`, optional \`referer\`, and normalized \`subtitles\` fields.
 - Reject unsafe/non-HTTP URLs, unknown media types, URL credentials, malformed subtitle URLs, and duplicate sources/tracks. This validates metadata only; actual stream availability must still be verified through Worker transport and Lab playback.
