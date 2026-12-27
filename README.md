@@ -21,6 +21,7 @@ Load scripts in this order:
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="src/core/hls-engine.js"></script>
 <script src="src/yozora-playback.js"></script>
+<script src="src/provider-health.js"></script>
 <script src="src/yozora-stream.js"></script>
 ```
 
@@ -55,9 +56,9 @@ await stream.resolve();
 await stream.resolveAlternate();
 ```
 
-The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery queries Xanime, AnimeParadise, Kitsu identity mapping and AniList concurrently, ranks and deduplicates matches, and auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution always tries MegaPlay first, then Xanime, then AnimeParadise. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails (for example, a manifest HTTP 403), forward the SDK's `failover-exhausted` event to `stream.resolveNextProvider()`; the next provider is resolved and loaded automatically. New searches invalidate older in-flight results.
+The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery queries Xanime, AnimeParadise, Kitsu identity mapping and AniList concurrently, ranks and deduplicates matches, and auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution follows MegaPlay → Xanime → AnimeParadise, while the provider-health circuit breaker temporarily skips providers that are repeatedly failing. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails, report the failure and advance: `stream.reportPlaybackFailure(stream.getCurrentProvider(), error); await stream.resolveNextProvider('playback source candidates exhausted');`. On confirmed playback, call `stream.reportPlaybackSuccess(stream.getCurrentProvider())`. `stream.getProviderHealth()` returns each provider's status, consecutive failures, and cooldown. The registry persists in local storage when available, expires old records, and can be reset with `stream.providerHealth.reset()`. New searches invalidate older in-flight results.
 
-## Playback SDK
+## Provider health and circuit breaker\n\nThe health registry distinguishes `healthy`, `degraded`, `open`, `blocked`, `rate-limited`, and `half-open`. Three consecutive ordinary failures open a circuit; cooldown grows exponentially up to 15 minutes. HTTP 401/403/404/410 responses receive a 5-minute blocked cooldown, and HTTP 429 receives a 2-minute rate-limit cooldown. Expired circuits become half-open and are retried. If every remaining provider is cooling down, orchestration returns a retryable error instead of hammering upstreams. Resolution success is recorded separately from playback success, so apps can feed actual player outcomes back into the registry.\n\nThe registry is instance-local with optional local-storage persistence. It does not change provider order or remove any provider; it only avoids repeatedly hitting unhealthy routes.\n\n## Playback SDK
 
 ```js
 var playback = new YozoraPlayback({
