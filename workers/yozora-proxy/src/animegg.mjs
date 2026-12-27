@@ -62,7 +62,7 @@ async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = 
       }
     });
     responseStatus = response.status;
-    contentLength = response.headers.get("content-length");
+    contentLength = response.headers?.get?.("content-length") || null;
     if (!response.ok) {
       const elapsedMs = Date.now() - startedAt;
       const error = new Error("AnimeGG HTTP " + response.status + " at " + parsed.pathname +
