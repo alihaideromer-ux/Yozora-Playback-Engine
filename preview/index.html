@@ -179,6 +179,7 @@ function mountPlayer(){
   onEvent:function(type,detail){
    log('playback event: '+type,detail);
    if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    if(stream.reportPlaybackFailure)stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));
     providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
     stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
      if(result&&result.error)status(result.error.message,'bad');
