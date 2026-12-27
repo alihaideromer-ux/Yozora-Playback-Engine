@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isAllowedHost } from "../src/proxy-policy.mjs";
 
-const env = { ALLOWED_HOSTS: "example.com,stream.animeparadise.moe,anixo.buzz" };
+const env = { ALLOWED_HOSTS: "example.com,stream.animeparadise.moe,anixo.buzz,media2.anix.re" };
 
 test("allows exact numbered Xanime CDN hosts without manual entries", () => {
   for (const host of ["xanivsrc1.org", "xanivsrc6.org", "xanivsrc27.org"]) {
@@ -24,7 +24,8 @@ test("preserves explicitly configured provider hosts and subdomains", () => {
 
 test("allows only the exact Anixo playlist host", () => {
   assert.equal(isAllowedHost("anixo.buzz", env), true);
-  for (const host of ["cdn.anixo.buzz", "api.anixo.buzz", "anixo.buzz.evil.test", "fake-anixo.buzz"]) {
+  assert.equal(isAllowedHost("media2.anix.re", env), true);
+  for (const host of ["cdn.anixo.buzz", "api.anixo.buzz", "anixo.buzz.evil.test", "fake-anixo.buzz", "cdn.media2.anix.re", "media2.anix.re.evil.test"]) {
     assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
   }
 });
