@@ -43,7 +43,7 @@ test("AnimeDunya reports a missing episode separately", async () => {
   });
 });
 
-test("AnimeDunya reports safe episode schema diagnostics when stream identifiers differ", async () => {
+test("AnimeDunya reports safe episode schema diagnostics when the requested episode is absent", async () => {
   await withFetch(async input => {
     const url = new URL(input);
     if (url.pathname === "/en/anime/269") {
@@ -51,7 +51,7 @@ test("AnimeDunya reports safe episode schema diagnostics when stream identifiers
     }
     throw new Error("Unexpected request " + url.href);
   }, async () => {
-    const result = await resolveAnimeDunya({ malId: 269, ep: 1, type: "sub" });
+    const result = await resolveAnimeDunya({ malId: 269, ep: 2, type: "sub" });
     assert.equal(result.available, false);
     assert.equal(result.reason, "episode_not_found");
     assert.equal(result.diagnostics.episodesArrayFound, true);
