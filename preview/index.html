@@ -244,6 +244,8 @@ function mountPlayer(){
    }
    log('playback event: '+type,detail);
       if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    if(typeof detail.currentTime==='number'&&isFinite(detail.currentTime))stream.resumeAt=Math.max(0,detail.currentTime);
+    log('Playback fallback checkpoint',{currentTime:stream.resumeAt,episode:stream.episode,mode:stream.mode});
     if(stream.reportPlaybackFailure){stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));renderProviderStatus();}
     providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
     stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
