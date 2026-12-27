@@ -5,7 +5,7 @@
   "private": false,
   "type": "commonjs",
   "scripts": {
-    "test": "node research/animegg/probe.test.js && node tests/provider-delivery-diagnostics.test.js && node tests/provider-capabilities.test.js && node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs && node tests/playlist-inspector.test.js && node tests/embed-explorer.test.js && node tests/source-registry.test.js && node tests/proxy-compatibility.test.js && node tests/provider-compatibility.test.js && node tests/embed-adapter.test.js && node tests/provider-health.test.js && node tests/source-health.test.js && node tests/provider-capabilities.test.js && node tests/provider-fallback.test.cjs"
+    "test": "node research/animegg/probe.test.js && node tests/provider-delivery-diagnostics.test.js && node tests/provider-capabilities.test.js && node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs && node tests/playlist-inspector.test.js && node tests/request-inspector.test.js && node tests/embed-explorer.test.js && node tests/source-registry.test.js && node tests/proxy-compatibility.test.js && node tests/provider-compatibility.test.js && node tests/embed-adapter.test.js && node tests/provider-health.test.js && node tests/source-health.test.js && node tests/provider-capabilities.test.js && node tests/provider-fallback.test.cjs"
   },
   "keywords": [
     "hls",
