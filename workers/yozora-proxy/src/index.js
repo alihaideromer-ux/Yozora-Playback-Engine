@@ -9,6 +9,7 @@ import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
+import { describeProviderError } from "./provider-errors.mjs";
 const APP = "Yozora HLS Proxy Worker";
 const MAX_PLAYLIST_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
@@ -172,7 +173,8 @@ async function handle(request, env) {
       });
       return Response.json(result, { headers: cors });
     } catch (error) {
-      return Response.json({ provider: "AnimeParadise", error: error?.message || "AnimeParadise lookup failed" }, { status: 502, headers: cors });
+      const failure = describeProviderError("AnimeParadise", error);
+      return Response.json(failure, { status: failure.status, headers: cors });
     }
   }
 
@@ -189,7 +191,8 @@ async function handle(request, env) {
       const result = await resolveAnimeGG({ title: url.searchParams.get("title"), providerId: url.searchParams.get("providerId"), ep: url.searchParams.get("ep"), type: url.searchParams.get("type") || "sub" });
       return Response.json(result, { headers: cors });
     } catch (error) {
-      return Response.json({ provider: "AnimeGG", error: error?.message || "AnimeGG lookup failed" }, { status: 502, headers: cors });
+      const failure = describeProviderError("AnimeGG", error);
+      return Response.json(failure, { status: failure.status, headers: cors });
     }
   }
   if (url.pathname === "/provider/anineko-search" && request.method === "GET") {
@@ -210,7 +213,8 @@ async function handle(request, env) {
       });
       return Response.json(result, { headers: cors });
     } catch (error) {
-      return Response.json({ provider: "AniNeko", error: error?.message || "AniNeko lookup failed" }, { status: 502, headers: cors });
+      const failure = describeProviderError("AniNeko", error);
+      return Response.json(failure, { status: failure.status, headers: cors });
     }
   }
   if (url.pathname === "/provider/anizone-search" && request.method === "GET") {
@@ -232,7 +236,8 @@ async function handle(request, env) {
       });
       return Response.json(result, { headers: cors });
     } catch (error) {
-      return Response.json({ provider: "AniZone", error: error?.message || "AniZone lookup failed" }, { status: 502, headers: cors });
+      const failure = describeProviderError("AniZone", error);
+      return Response.json(failure, { status: failure.status, headers: cors });
     }
   }
   if (url.pathname === "/provider/animedunya" && request.method === "GET") {
@@ -263,7 +268,8 @@ async function handle(request, env) {
       const result = await resolveMegaPlay({ anilistId:url.searchParams.get("anilistId"), malId:url.searchParams.get("malId"), anikotoId:url.searchParams.get("anikotoId"), title:url.searchParams.get("title"), ep:url.searchParams.get("ep"), type:url.searchParams.get("type") || "sub" });
       return Response.json(result, { headers:cors });
     } catch (error) {
-      return Response.json({ provider:"MegaPlay", error:error?.message || "MegaPlay lookup failed" }, { status:502, headers:cors });
+      const failure = describeProviderError("MegaPlay", error);
+      return Response.json(failure, { status: failure.status, headers:cors });
     }
   }
   if (url.pathname === "/provider/xanime" && request.method === "GET") {
@@ -271,7 +277,8 @@ async function handle(request, env) {
       const result = await resolveXanime({ anilistId:url.searchParams.get("anilistId"), malId:url.searchParams.get("malId"), title:url.searchParams.get("title"), ep:url.searchParams.get("ep"), type:url.searchParams.get("type") || "sub", seriesPath:url.searchParams.get("seriesPath") }, env);
       return Response.json(result, { headers:cors });
     } catch (error) {
-      return Response.json({ error:error?.message || "Xanime provider lookup failed" }, { status:502, headers:cors });
+      const failure = describeProviderError("Xanime", error);
+      return Response.json(failure, { status: failure.status, headers:cors });
     }
   }
   if (url.pathname !== "/proxy/stream" || request.method !== "GET") {
