@@ -164,18 +164,43 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(directType==='mp4'||/\.mp4$/i.test(directPath)){
     this.onTracks({audio:[],subtitles:this.externalTrackEntries.map(function(t){return {key:t.key,index:t.index,name:t.name,lang:t.lang,external:true};})});
     this.video.preload='auto';
-    var directReady=function(){if(seq===self.sequence)ready();};
+    var directReadyCalled=false,firstFrameRequested=false;
+    var directReady=function(event){
+      if(seq!==self.sequence)return;
+      self.emit('direct-media-lifecycle',{event:event.type,elapsedMs:Date.now()-loadStartedAt,readyState:self.video.readyState,networkState:self.video.networkState,currentTime:Number(self.video.currentTime)||0});
+      if(!directReadyCalled&&(event.type==='loadedmetadata'||event.type==='canplay')){
+        directReadyCalled=true;
+        self.emit('direct-media-ready',{event:event.type,elapsedMs:Date.now()-loadStartedAt,readyState:self.video.readyState});
+        ready();
+      }
+      if(event.type==='playing'&&!firstFrameRequested){
+        firstFrameRequested=true;
+        if(typeof self.video.requestVideoFrameCallback==='function'){
+          self.video.requestVideoFrameCallback(function(now,metadata){
+            if(seq!==self.sequence)return;
+            self.emit('direct-media-first-frame',{elapsedMs:Date.now()-loadStartedAt,mediaTime:metadata&&typeof metadata.mediaTime==='number'?metadata.mediaTime:null,presentedFrames:metadata&&metadata.presentedFrames!=null?metadata.presentedFrames:null});
+          });
+        }else{
+          self.emit('direct-media-first-frame-unavailable',{reason:'requestVideoFrameCallback is not supported by this browser',elapsedMs:Date.now()-loadStartedAt});
+        }
+      }
+    };
     var directError=function(){
       if(seq!==self.sequence)return;
       var mediaError=self.video.error;
-      var detail={code:mediaError&&mediaError.code||0,message:mediaError&&mediaError.message||'Direct media failed to load',url:raw};
+      var detail={code:mediaError&&mediaError.code||0,message:mediaError&&mediaError.message||'Direct media failed to load',url:raw,elapsedMs:Date.now()-loadStartedAt,readyState:self.video.readyState,networkState:self.video.networkState};
       self.emit('direct-media-error',detail);
       self.state('Direct MP4 failed to load'+(detail.code?' · media error '+detail.code:''),'bad');
       if(!self.tryNextCandidate('direct-mp4-error'))self.state('All direct MP4 sources failed','bad');
     };
     this.directMediaHandlers=[
       {type:'loadedmetadata',handler:directReady},
+      {type:'loadeddata',handler:directReady},
       {type:'canplay',handler:directReady},
+      {type:'playing',handler:directReady},
+      {type:'waiting',handler:directReady},
+      {type:'stalled',handler:directReady},
+      {type:'progress',handler:directReady},
       {type:'error',handler:directError}
     ];
     this.directMediaHandlers.forEach(function(item){self.video.addEventListener(item.type,item.handler);});
