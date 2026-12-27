@@ -29,6 +29,11 @@ async function run(){
  assert.strictEqual(observed.subtitleCount,1);
  assert.strictEqual(observed.subtitlesAvailable,true);
  assert.deepStrictEqual(Array.prototype.slice.call(observed.subtitleLanguages),['en']);
+ var capabilityStore={value:null,getItem:function(){return this.value;},setItem:function(key,value){this.value=value;}};
+ var persisted=new Capabilities({now:function(){return 12345;},storage:capabilityStore});
+ persisted.observe('AnimeDunya',[{url:'https://cdn.example/episode.m3u8',type:'hls',subtitles:[]}],'sub');
+ var restoredCapabilities=new Capabilities({now:function(){return 12346;},storage:capabilityStore});
+ assert.strictEqual(restoredCapabilities.getObserved('AnimeDunya').sourceCount,1,'recent source observations should survive a Lab reload');
 
  var Stream=context.window.YozoraStreamOrchestrator;
  var logs=[];
