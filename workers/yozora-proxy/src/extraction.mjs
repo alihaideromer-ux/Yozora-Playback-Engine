@@ -45,7 +45,7 @@ export function extractEmbeddedJson(source, key, expectedType = "object") {
   const location = locateValue(text, key, opening);
   if (!location) return { found: false, parsed: false, value: null, parseMode: "", parseError: "" };
   const start = location.start;
-  const escapedPayload = /\\\\\"/.test(text.slice(start, start + 32));
+  const escapedPayload = text.slice(start, start + 32).includes(String.fromCharCode(92) + String.fromCharCode(34));
   const raw = scanBalanced(text, start, opening, closing, escapedPayload) ||
     scanBalanced(text, start, opening, closing, !escapedPayload);
   if (!raw) return { found: true, parsed: false, value: null, parseMode: "", parseError: "Unterminated serialized " + expectedType };
