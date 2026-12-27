@@ -52,8 +52,32 @@ function StreamOrchestrator(options){
   this.discoveryCache=Object.create(null);
   this.discoveryCacheTtlMs=Math.max(30000,Number(options.discoveryCacheTtlMs)||10*60*1000);
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
+  this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
+StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
+StreamOrchestrator.prototype.getProviderHealth=function(){
+  return this.providerHealth?this.providerHealth.list(this.providerOrder):this.providerOrder.map(function(provider){return {provider:provider,status:'unknown',available:true,remainingMs:0};});
+};
+StreamOrchestrator.prototype.reportProviderSuccess=function(provider,stage){
+  if(this.providerHealth)this.providerHealth.recordSuccess(provider,stage||'playback');
+  this.onLog('Provider health · '+provider+' healthy · '+(stage||'playback')+'.');
+  return this.getProviderHealth();
+};
+StreamOrchestrator.prototype.reportProviderFailure=function(provider,stage,error){
+  if(this.providerHealth){
+    var state=this.providerHealth.recordFailure(provider,stage||'playback',error);
+    this.onLog('Provider health · '+provider+' '+state.status+' · '+state.consecutiveFailures+' consecutive failure(s)'+(state.remainingMs?' · cooldown '+Math.ceil(state.remainingMs/1000)+'s':'')+'.');
+  }
+  return this.getProviderHealth();
+};
+StreamOrchestrator.prototype.reportPlaybackFailure=function(provider,error){
+  return this.reportProviderFailure(provider,'playback',error||new Error('Playback failed'));
+};
+StreamOrchestrator.prototype.reportPlaybackSuccess=function(provider){
+  return this.reportProviderSuccess(provider,'playback');
+};
+
 StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
   var timeout=Number(timeoutMs)||15000;
@@ -518,7 +542,16 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
     while(self.providerCursor<self.providerOrder.length-1){
-      self.providerCursor++;
+      if(self.providerHealth){
+        var healthChoice=self.providerHealth.nextAvailable(self.providerOrder,self.providerCursor+1);
+        if(!healthChoice||healthChoice.remainingMs>0){
+          if(healthChoice)self.onLog('Provider health · all remaining providers cooling down · next '+healthChoice.provider+' in '+Math.ceil(healthChoice.remainingMs/1000)+'s.');
+          break;
+        }
+        self.providerCursor=healthChoice.index;
+        var healthState=self.providerHealth.get(healthChoice.provider);
+        if(healthState.status==='half-open')self.onLog('Provider health · half-open retry · '+healthChoice.provider+'.');
+      }else self.providerCursor++;
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
       try{
@@ -526,9 +559,13 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
         else result=await self.resolveAnimeParadise(seq,reason);
         if(result&&result.stale)return result;
+        if(self.providerHealth)self.providerHealth.recordSuccess(provider,'resolution');
         return result;
       }catch(error){
         if(!self.current(seq))return {stale:true};
+        if(self.providerHealth)self.providerHealth.recordFailure(provider,'resolution',error);
+        var providerHealth=self.providerHealth?self.providerHealth.get(provider):null;
+        if(providerHealth)self.onLog('Provider health · '+provider+' '+providerHealth.status+' · '+providerHealth.consecutiveFailures+' consecutive failure(s)'+(providerHealth.remainingMs?' · cooldown '+Math.ceil(providerHealth.remainingMs/1000)+'s':'')+'.');
         failures.push(provider+': '+error.message);
         if(self.restoringSession){
           var savedRoute=provider===self.restoringProvider;
@@ -541,9 +578,11 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       }
     }
     if(!self.current(seq))return {stale:true};
-    var error=new Error('All configured providers failed · '+failures.join(' · '));
-    self.onState('All providers exhausted. No playable source was found.','bad');
-    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeParadise.');
+    var cooling=self.providerHealth?self.getProviderHealth().filter(function(item){return !item.available;}):[];
+    var coolingSummary=cooling.map(function(item){return item.provider+' '+Math.ceil(item.remainingMs/1000)+'s';}).join(', ');
+    var error=new Error(cooling.length&&!failures.length?'All remaining providers are cooling down · '+coolingSummary:'All configured providers failed · '+failures.join(' · '));
+    self.onState(cooling.length&&!failures.length?'Providers temporarily cooling down. Retry shortly.':'All providers exhausted. No playable source was found.','bad');
+    self.onLog('Provider chain exhausted · '+self.providerOrder.join(' → ')+(coolingSummary?' · cooldowns: '+coolingSummary:'' )+'.');
     self.onError(error);
     return {error:error,failures:failures};
   })().finally(function(){

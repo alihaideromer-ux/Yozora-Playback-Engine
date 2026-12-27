@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="../src/core/hls-engine.js"></script>
 <script src="../src/yozora-playback.js"></script>
+<script src="../src/provider-health.js"></script>
 <script src="../src/yozora-stream.js"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
@@ -177,7 +178,9 @@ function mountPlayer(){
   artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
   onEvent:function(type,detail){
    log('playback event: '+type,detail);
+   if(type==='playback-started'&&stream&&stream.reportPlaybackSuccess)stream.reportPlaybackSuccess(stream.getCurrentProvider());
    if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    if(stream.reportPlaybackFailure)stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));
     providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
     stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
      if(result&&result.error)status(result.error.message,'bad');

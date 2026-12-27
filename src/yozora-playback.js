@@ -71,6 +71,10 @@ YozoraPlayback.prototype.mount=function(target){
   if(this.options.injectStyles!==false)this.injectStyles();
   container.appendChild(rootNode);this.root=rootNode;
   var self=this;
+  this._playingHandler=function(){
+    self.emit('playback-started',{currentSrc:self.video&&self.video.currentSrc||'',currentTime:self.video&&Number(self.video.currentTime)||0});
+  };
+  if(this.video&&typeof this.video.addEventListener==='function')this.video.addEventListener('playing',this._playingHandler);
   this.engine=new rootWindow.YozoraHLSPlayer({
     video:this.video,proxyBase:this.options.proxyBase||'',
     onEvent:function(type,detail){self.emit(type,detail);},
@@ -129,6 +133,8 @@ YozoraPlayback.prototype.reload=function(){if(this.engine)this.engine.reload();r
 YozoraPlayback.prototype.getVideo=function(){return this.video;};
 YozoraPlayback.prototype.getPlayer=function(){return this.art;};
 YozoraPlayback.prototype.destroy=function(){
+  if(this.video&&this._playingHandler&&typeof this.video.removeEventListener==='function')this.video.removeEventListener('playing',this._playingHandler);
+  this._playingHandler=null;
   if(this.engine){this.engine.destroyAll();this.engine=null;}
   if(this.art){try{this.art.destroy(false);}catch(error){this.emit('destroy-error',{message:error.message});}this.art=null;}
   if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
