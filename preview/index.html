@@ -16,6 +16,7 @@
 <script src="../src/provider-delivery-diagnostics.js"></script>
 <script src="../src/yozora-stream.js"></script>
 <script src="./playlist-inspector.js"></script>
+<script src="./request-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
@@ -58,6 +59,20 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .anilist-recent-wrap{margin-top:10px}.anilist-recent-label{font-size:9px;color:#858c99;margin-bottom:6px}
 .delivery-panel{margin-bottom:14px}.delivery-list{display:grid;gap:8px}.delivery-trace{border:1px solid #292e38;border-radius:9px;background:#0d1015;padding:10px}.delivery-trace-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.delivery-trace-head strong{font-size:11px}.delivery-trace-meta{font-size:9px;color:#858c99;margin-top:4px}.delivery-state{font:9px ui-monospace,monospace;text-transform:uppercase;color:#c2c7d0}.delivery-state.verified{color:#9dd7a8}.delivery-state.failed{color:#e9a0a0}.delivery-state.playing{color:#e5c58d}.delivery-stages{display:grid;gap:5px;margin-top:9px}.delivery-stage{display:grid;grid-template-columns:minmax(115px,.7fr) minmax(0,2fr) auto;gap:8px;align-items:start;padding-top:6px;border-top:1px solid #242933;font-size:9px}.delivery-stage-name{color:#cbd0d9}.delivery-stage-detail{color:#929aa7;overflow-wrap:anywhere}.delivery-stage-time{color:#7f8794;font:9px ui-monospace,monospace;white-space:nowrap}
 @media(max-width:560px){.delivery-stage{grid-template-columns:1fr auto}.delivery-stage-detail{grid-column:1/-1;grid-row:2}}
+
+.request-inspector-panel textarea{width:100%;resize:vertical;background:#0c0e12;border:1px solid #303540;border-radius:8px;padding:10px 11px;color:#edf0f4;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;min-height:88px;overflow-wrap:anywhere}
+.request-inspector-panel .inspector-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.request-inspector-panel .inspector-stat{padding:10px;border:1px solid #2c313b;border-radius:8px;background:#0d1015;display:grid;gap:5px}
+.request-inspector-panel .inspector-stat span{font-size:9px;color:#8d95a2}
+.request-inspector-panel .inspector-stat strong{font-size:15px;color:#e9ecf1}
+.request-inspector-panel .inspector-table{width:100%;border-collapse:collapse;font-size:10px}
+.request-inspector-panel .inspector-table th,.request-inspector-panel .inspector-table td{padding:8px;border-bottom:1px solid #292e38;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.request-inspector-panel .inspector-table th{color:#9da5b2;font-weight:600}
+.request-inspector-panel .request-state{display:inline-block;border:1px solid #343a45;border-radius:999px;padding:3px 6px;font-size:9px;white-space:nowrap}
+.request-state.different,.request-state.browser-only{color:#f0c58c;border-color:#695238}
+.request-state.match,.request-state.present-both-values-hidden{color:#a8d9b0;border-color:#3e6047}
+@media(max-width:520px){.request-inspector-panel .inspector-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.request-inspector-panel .inspector-table{min-width:570px}.request-inspector-panel .inspector-results{overflow-x:auto}}
+
 </style>
 </head>
 <body>
@@ -145,6 +160,19 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
 
+
+
+<section class="panel request-inspector-panel" id="request-inspector-panel">
+ <div class="panel-head"><div class="panel-title"><span class="panel-index">06</span> Browser Request Inspector</div><span class="panel-hint">HAR / cURL · header comparison</span></div>
+ <p class="small">In browser DevTools → Network, select the successful .m3u8 request and choose Copy → Copy as cURL, or export a HAR file and paste the request JSON here. The importer runs locally in this page.</p>
+ <div class="field"><label for="browserRequestInput">Browser request · HAR JSON or Copy as cURL</label><textarea id="browserRequestInput" rows="6" placeholder="curl 'https://anixo.buzz/api/stream/m3u8?...' -H 'referer: ...'"></textarea></div>
+ <div class="field"><label for="workerRequestInput">Worker upstream request profile · diagnostic JSON</label><textarea id="workerRequestInput" rows="4" placeholder='{"method":"GET","url":"https://anixo.buzz/api/stream/m3u8","headers":{"user-agent":"...","accept":"*/*","referer":"https://anixo.buzz/"}}'></textarea></div>
+ <div class="actions"><button id="compareRequests" class="primary">Compare requests</button><button id="clearRequests">Clear</button></div>
+ <div id="requestInspectorStatus" class="inspector-status" aria-live="polite">Waiting for a browser request and Worker request profile.</div>
+ <div id="requestInspectorSummary" class="inspector-summary" hidden></div>
+ <div id="requestInspectorResults" class="inspector-results"></div>
+ <p class="small helper">Authorization, cookies, API keys, and URL query values are redacted in the comparison. Do not paste credentials you do not want included in this browser session.</p>
+</section>
 
 <section class="panel embed-explorer-panel" id="embed-explorer-panel">
  <div class="panel-head"><div class="panel-title"><span class="panel-index">06</span> Embed Explorer</div><span class="panel-hint">Provider iframe test bench</span></div>
@@ -508,6 +536,35 @@ $('inspectPlaylist').onclick=async function(){
 };
 $('clearPlaylist').onclick=function(){playlistRequestSequence++;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
 
+
+
+function renderRequestComparison(result){
+ var summary=$('requestInspectorSummary'),host=$('requestInspectorResults');summary.innerHTML='';host.innerHTML='';
+ summary.appendChild(inspectorStat('Matching / hidden',result.counts.match));
+ summary.appendChild(inspectorStat('Different',result.counts.different));
+ summary.appendChild(inspectorStat('Browser only',result.counts.browserOnly));
+ summary.appendChild(inspectorStat('Worker only',result.counts.workerOnly));
+ summary.hidden=false;
+ var rows=result.rows.map(function(row){return [row.name,row.browser,row.worker,{label:row.state,href:null}];});
+ var section=inspectorTable('Header comparison',['Header','Browser','Worker','Result'],rows);
+ section.querySelectorAll('tbody tr').forEach(function(tr,index){var cell=tr.lastElementChild;cell.textContent='';var tag=inspectorNode('span','request-state '+result.rows[index].state,result.rows[index].state);cell.appendChild(tag);});
+ host.appendChild(section);
+ host.appendChild(inspectorTable('Request target',['Source','Method','URL'],[[result.browser.source,result.browser.method,result.browser.url],[result.worker.source,result.worker.method,result.worker.url]]));
+}
+$('compareRequests').onclick=function(){
+ try{
+  var browser=YozoraRequestInspector.parse($('browserRequestInput').value);
+  var worker=JSON.parse($('workerRequestInput').value);
+  if(!worker||!worker.headers)throw new Error('Worker profile JSON must include a headers object.');
+  worker.source='Worker';
+  var result=YozoraRequestInspector.compare(browser,worker);
+  renderRequestComparison(result);
+  $('requestInspectorStatus').textContent='Comparison complete · '+result.rows.length+' header(s) compared.';
+  $('requestInspectorStatus').dataset.state='good';
+  log('Browser / Worker request comparison',{different:result.counts.different,browserOnly:result.counts.browserOnly,workerOnly:result.counts.workerOnly});
+ }catch(error){$('requestInspectorStatus').textContent=error.message||String(error);$('requestInspectorStatus').dataset.state='bad';}
+};
+$('clearRequests').onclick=function(){$('browserRequestInput').value='';$('workerRequestInput').value='';$('requestInspectorSummary').innerHTML='';$('requestInspectorSummary').hidden=true;$('requestInspectorResults').innerHTML='';$('requestInspectorStatus').textContent='Request comparison cleared.';$('requestInspectorStatus').dataset.state='';};
 
 var activeEmbedUrl='';
 function syncEmbedFields(){
