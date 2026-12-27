@@ -95,6 +95,16 @@ async function run(){
  assert.strictEqual(failure.status,403);
  assert.strictEqual(failure.stage,'stream_object_extraction');
  assert.strictEqual(failure.diagnostics.stages[0].status,'failed');
+ var notFoundStream=new Stream({workerBase:'https://worker.example',fetch:async function(){
+  return {ok:false,status:404,text:async function(){return JSON.stringify({provider:'AnimeDunya',reason:'episode_not_found',stage:'episode_resolution',error:'Episode not found'});}};
+ }});
+ var notFound=null;
+ try{await notFoundStream.requestJson('/provider/animedunya','AnimeDunya provider',1000);}catch(error){notFound=error;}
+ assert.strictEqual(notFound.providerNeutral,true);
+ assert.strictEqual(notFound.code,'episode_unavailable');
+ notFoundStream.providerOrder=['AnimeDunya'];
+ notFoundStream.reportProviderFailure('AnimeDunya',notFound.stage,notFound);
+ assert.strictEqual(notFoundStream.getProviderHealth()[0].totalFailures,0,'an upstream episode-not-found response must not count as a provider outage');
  httpStream.providerOrder=['AnimeGG'];
  httpStream.reportProviderFailure('AnimeGG',failure.stage,failure);
  assert.strictEqual(httpStream.getProviderHealth()[0].status,'blocked');
