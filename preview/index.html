@@ -254,6 +254,7 @@ function makeOrchestrator(){
   },
   onError:function(error){status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
  });
+ renderProviderStatus();
  return true;
 }
 function ensureOrchestrator(){if(!stream||stream.workerBase!==workerBase())return makeOrchestrator();return true;}
