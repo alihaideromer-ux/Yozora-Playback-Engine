@@ -47,7 +47,7 @@ try {
       pathname === "/embed/unsafe" ? "var videoSources = [{label:'1080p',file:'https://user:pass@cdn.example/master.m3u8'}];" : "";
     return {ok:!!body,status:body?200:404,text:async()=>body};
   };
-  try { await assert.rejects(resolveAnimeGG({title:"Unsafe",providerId:"unsafe",ep:1,type:"sub"}),/shared validation: invalid_source_url/); }
+  try { await assert.rejects(resolveAnimeGG({title:"Unsafe",providerId:"unsafe",ep:1,type:"sub"}),/Source validation: invalid_source_url/); }
   finally { globalThis.fetch = unsafeOriginal; }
   console.log("AnimeGG provider tests passed.");
 } finally { globalThis.fetch = originalFetch; }
