@@ -77,8 +77,8 @@ ProviderHealth.prototype.recordFailure=function(name,stage,error){
   this._save();return this.get(name);
  }
  row.consecutiveFailures++;row.resolutionFailures++;row.lastResolutionAt=now;row.lastResolutionError=message;
- var blocked=status===401||status===403||status===410||/HTTP (401|403|410)\\b/i.test(message);
- var rateLimited=status===429||/HTTP 429\\b/i.test(message);
+ var blocked=status===401||status===403||status===410||/HTTP (401|403|410)\b/i.test(message);
+ var rateLimited=status===429||/HTTP 429\b/i.test(message);
  if(blocked){row.status='blocked';row.resolutionStatus='blocked';row.cooldownUntil=now+this.options.blockedCooldownMs;}
  else if(rateLimited){row.status='rate-limited';row.resolutionStatus='rate-limited';row.cooldownUntil=now+this.options.rateLimitCooldownMs;}
  else if(row.consecutiveFailures>=this.options.failureThreshold){
