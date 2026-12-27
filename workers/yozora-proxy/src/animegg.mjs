@@ -149,6 +149,7 @@ function parseTabs(html, audio) {
     const tag = match[0], embedId = attr(tag, "data-id");
     if (!embedId) continue;
     const version = attr(tag, "data-version") || "subbed";
+    if (/^raw$/i.test(version)) continue;
     if ((/^dub/i.test(version) ? "dub" : "sub") !== audio) continue;
     tabs.push({ embedId, server: attr(tag, "data-mirror") || "AnimeGG" });
   }
