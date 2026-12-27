@@ -56,6 +56,7 @@ function StreamOrchestrator(options){
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
   this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
   this.providerCapabilities=options.providerCapabilities||(root.YozoraProviderCapabilities?new root.YozoraProviderCapabilities({storage:options.capabilityStorage||this.storage,storageKey:options.capabilityStorageKey||'yozora_provider_capabilities_v1'}):null);
+  this.sourceHealth=options.sourceHealth||(root.YozoraSourceHealth?new root.YozoraSourceHealth({storage:options.sourceHealthStorage||this.storage,storageKey:options.sourceHealthStorageKey||'yozora_source_health_v1'}):null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
@@ -73,6 +74,22 @@ StreamOrchestrator.prototype.getProviderStatus=function(){
     var state=health.find(function(item){return item.provider===capability.provider;});
     return {provider:capability.provider,capabilities:capability,health:state||{status:'unknown',available:true,remainingMs:0}};
   });
+};
+StreamOrchestrator.prototype.getSourceHealth=function(sources){
+  if(!this.sourceHealth)return [];
+  return (Array.isArray(sources)?sources:[]).map(function(source){return {provider:source.provider||'',server:source.server||'',quality:source.quality||'',type:source.type||'',health:this.sourceHealth.get(source)};},this);
+};
+StreamOrchestrator.prototype.reportSourceFailure=function(source,error){
+  if(!this.sourceHealth||!source)return null;
+  var state=this.sourceHealth.recordFailure(source,error||new Error('Source playback failed'));
+  this.onLog('Source health · '+(source.provider||'unknown')+' / '+(source.server||source.quality||source.type||'source')+' · '+state.status+' · '+state.failures+' failure(s)'+(state.remainingMs?' · cooldown '+Math.ceil(state.remainingMs/1000)+'s':'')+'.');
+  return state;
+};
+StreamOrchestrator.prototype.reportSourceSuccess=function(source){
+  if(!this.sourceHealth||!source)return null;
+  var state=this.sourceHealth.recordSuccess(source);
+  this.onLog('Source health · '+(source.provider||'unknown')+' / '+(source.server||source.quality||source.type||'source')+' · healthy.');
+  return state;
 };
 StreamOrchestrator.prototype.supportsProviderMode=function(provider,mode){
   return !this.providerCapabilities||this.providerCapabilities.supports(provider,mode);
@@ -525,7 +542,9 @@ StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(!sources.length)throw new Error(provider+' returned no playable sources.');
   this.saveSession(provider);
   if(this.providerCapabilities)this.providerCapabilities.observe(provider,sources,this.mode);
-  this.onSources(sources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
+  var orderedSources=this.sourceHealth?this.sourceHealth.rank(sources):sources;
+  if(orderedSources.some(function(source,index){return source!==sources[index];}))this.onLog('Source health · reordered candidates to prefer previously verified sources.');
+  this.onSources(orderedSources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
   this.onState(provider+' found '+sources.length+' source(s) for episode '+this.episode+'.','good');
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
   return {sources:sources,provider:provider};
