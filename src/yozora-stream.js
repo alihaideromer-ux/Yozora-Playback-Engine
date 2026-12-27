@@ -55,7 +55,7 @@ function StreamOrchestrator(options){
   this.discoveryCacheTtlMs=Math.max(30000,Number(options.discoveryCacheTtlMs)||10*60*1000);
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
   this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
-  this.providerCapabilities=options.providerCapabilities||(root.YozoraProviderCapabilities?new root.YozoraProviderCapabilities():null);
+  this.providerCapabilities=options.providerCapabilities||(root.YozoraProviderCapabilities?new root.YozoraProviderCapabilities({storage:options.capabilityStorage||this.storage,storageKey:options.capabilityStorageKey||'yozora_provider_capabilities_v1'}):null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
