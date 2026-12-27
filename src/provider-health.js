@@ -42,6 +42,10 @@ ProviderHealth.prototype._record=function(name){
 };
 ProviderHealth.prototype.recordSuccess=function(name,stage){
  var row=this._record(name),now=this.now();
+ if(stage==='resolution'&&row.lastStage==='playback'){
+  row.totalSuccesses++;row.lastSuccessAt=now;row.updatedAt=now;
+  this._save();return this.get(name);
+ }
  row.status='healthy';row.consecutiveFailures=0;row.totalSuccesses++;row.lastSuccessAt=now;row.cooldownUntil=0;row.lastStage=stage||'resolution';row.lastError='';row.updatedAt=now;
  this._save();return this.get(name);
 };
