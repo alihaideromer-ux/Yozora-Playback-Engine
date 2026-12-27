@@ -72,7 +72,7 @@ YozoraPlayback.prototype.mount=function(target){
   container.appendChild(rootNode);this.root=rootNode;
   var self=this;
   this._playingHandler=function(){
-    self.emit('playback-started',{currentSrc:self.video&&self.video.currentSrc||'',currentTime:self.video&&Number(self.video.currentTime)||0});
+    self.emit('playback-started',{currentSrc:self.video&&self.video.currentSrc||'',currentTime:self.video&&Number(self.video.currentTime)||0,source:self.engine&&self.engine.source||null,sourceIndex:self.engine&&self.engine.candidateIndex||0});
   };
   if(this.video&&typeof this.video.addEventListener==='function')this.video.addEventListener('playing',this._playingHandler);
   this.engine=new rootWindow.YozoraHLSPlayer({
