@@ -60,5 +60,19 @@ try {
   };
   try { await assert.rejects(resolveAnimeGG({title:"Unsafe",providerId:"unsafe",ep:1,type:"sub"}),/Source validation: invalid_source_url/); }
   finally { globalThis.fetch = unsafeOriginal; }
+  const diagnosticFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (new URL(url).pathname === "/series/stalled") throw new Error("socket reset");
+    return {ok:false,status:404,text:async()=>"missing fixture"};
+  };
+  try {
+    await assert.rejects(
+      resolveAnimeGG({title:"Stalled",providerId:"stalled",ep:1,type:"sub"}),
+      error => error.stage === "series_page" &&
+        error.diagnostics?.stage === "series_page" &&
+        error.diagnostics?.pathname === "/series/stalled" &&
+        error.diagnostics?.failure === "socket reset"
+    );
+  } finally { globalThis.fetch = diagnosticFetch; }
   console.log("AnimeGG provider tests passed.");
 } finally { globalThis.fetch = originalFetch; }
