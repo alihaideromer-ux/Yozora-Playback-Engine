@@ -34,3 +34,11 @@ The browser-side engine remains Node 13.14 compatible. Worker tests run separate
 ## Deployment boundary
 
 Staging Worker changes require explicit approval and must preserve existing bindings and routes. Production Worker changes, production routing, and provider promotion require separate explicit approval. A successful mocked resolver test does not count as live provider or playback verification.
+
+## Shared extraction and diagnostics
+
+- Use \`workers/yozora-proxy/src/extraction.mjs\` for named JSON objects or arrays embedded in HTML, including escaped serialized payloads. Keep site-specific discovery (which page, key, or framework payload to inspect) inside the provider adapter.
+- Add fixtures for both ordinary and escaped representations. Include malformed and missing-data cases so parser changes cannot silently regress a working provider.
+- Use \`workers/yozora-proxy/src/provider-diagnostics.mjs\` to wrap meaningful provider stages with \`createProviderDiagnostics(provider).run(stage, operation)\`. Stage names should describe observable work such as \`series_page_fetch\`, \`episode_data_extraction\`, \`watch_page_fetch\`, and \`stream_object_extraction\`.
+- Return the diagnostic snapshot on successful resolution and attach it to thrown errors. Do not put full upstream URLs, credentials, cookies, or large response bodies into routine diagnostic records.
+- Keep provider-specific extraction independent. Shared helpers normalize repeated mechanics; they must not assume every site uses Next.js, Qwik, or the same episode/player schema.
