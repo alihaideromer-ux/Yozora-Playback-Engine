@@ -12,6 +12,7 @@
 <script src="../src/yozora-playback.js"></script>
 <script src="../src/provider-health.js"></script>
 <script src="../src/provider-capabilities.js"></script>
+<script src="../src/source-health.js"></script>
 <script src="../src/yozora-stream.js"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
@@ -219,6 +220,16 @@ function mountPlayer(){
   container:$('player'),proxyBase:workerBase()+'/proxy/stream',
   artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
   onEvent:function(type,detail){
+   if(type==='source-failed'){
+    if(stream&&stream.reportSourceFailure)stream.reportSourceFailure(detail.source,new Error('Source failed · '+(detail.reason||'playback error')));
+    log('playback event: source-failed',{provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality,type:detail.source&&detail.source.type,reason:detail.reason,sourceIndex:detail.sourceIndex,total:detail.total});
+    renderProviderStatus();return;
+   }
+   if(type==='playback-started'){
+    if(stream&&stream.reportSourceSuccess)stream.reportSourceSuccess(detail.source);
+    if(stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
+    log('playback event: playback-started',{currentTime:detail.currentTime,sourceIndex:detail.sourceIndex,provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality});return;
+   }
    log('playback event: '+type,detail);
    if(type==='playback-started'&&stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
    if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
