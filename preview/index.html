@@ -219,7 +219,7 @@ function makeOrchestrator(){
   restoreSession:false,sessionKey:'yozora_preview_provider_lab_v1',
   onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);},
   onLog:function(message){log('orchestrator',message);},
-  onResponse:function(record){lastProviderResponse=record;$('copyResponse').disabled=false;log('HTTP response captured',{label:record.label,path:record.path,status:record.status,bytes:record.body.length,elapsedMs:record.elapsedMs});},
+  onResponse:function(record){if(!/search/i.test(record.label)){lastProviderResponse=record;$('copyResponse').disabled=false;log('Provider response captured',{label:record.label,path:record.path,status:record.status,bytes:record.body.length,elapsedMs:record.elapsedMs});}},
   onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
   onSelected:function(item){selectedResult=item;setProviderButtons();},
   onSources:function(sources,detail){
