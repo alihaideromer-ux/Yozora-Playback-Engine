@@ -34,6 +34,21 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
   ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','getProviderCapabilities','getProviderStatus','supportsProviderMode','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
+test('playback-started is emitted once per source load despite repeated playing events',function(){
+  var context={window:{},document:{}};
+  vm.runInNewContext(sdk,context);
+  var Player=context.window.YozoraPlayback,events=[];
+  var player=Object.create(Player.prototype);
+  player.options={onEvent:function(type,detail){events.push({type:type,detail:detail});}};
+  player.engine={sequence:1,source:{provider:'MegaPlay'},candidateIndex:0};
+  player.video={currentSrc:'https://cdn.test/master.m3u8',currentTime:5};
+  assert.strictEqual(player.emitPlaybackStarted(),true,'the first playing event should report a successful source start');
+  assert.strictEqual(player.emitPlaybackStarted(),false,'repeated playing events for the same load should be ignored');
+  assert.strictEqual(events.length,1,'one source load should create one playback success event');
+  player.engine.sequence=2;
+  assert.strictEqual(player.emitPlaybackStarted(),true,'a new source load should report its own successful start');
+  assert.strictEqual(events.length,2,'a different source load should create a new event');
+});
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
   assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1);
