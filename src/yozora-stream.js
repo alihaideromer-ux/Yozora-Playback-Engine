@@ -55,11 +55,25 @@ function StreamOrchestrator(options){
   this.discoveryCacheTtlMs=Math.max(30000,Number(options.discoveryCacheTtlMs)||10*60*1000);
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
   this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
+  this.providerCapabilities=options.providerCapabilities||(root.YozoraProviderCapabilities?new root.YozoraProviderCapabilities():null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
 StreamOrchestrator.prototype.getProviderHealth=function(){
   return this.providerHealth?this.providerHealth.list(this.providerOrder):this.providerOrder.map(function(provider){return {provider:provider,status:'unknown',available:true,remainingMs:0};});
+};
+StreamOrchestrator.prototype.getProviderCapabilities=function(){
+  return this.providerCapabilities?this.providerCapabilities.list():[];
+};
+StreamOrchestrator.prototype.getProviderStatus=function(){
+  var health=this.getProviderHealth(),capabilities=this.getProviderCapabilities();
+  return capabilities.map(function(capability){
+    var state=health.find(function(item){return item.provider===capability.provider;});
+    return {provider:capability.provider,capabilities:capability,health:state||{status:'unknown',available:true,remainingMs:0}};
+  });
+};
+StreamOrchestrator.prototype.supportsProviderMode=function(provider,mode){
+  return !this.providerCapabilities||this.providerCapabilities.supports(provider,mode);
 };
 StreamOrchestrator.prototype.reportProviderSuccess=function(provider,stage){
   if(this.providerHealth)this.providerHealth.recordSuccess(provider,stage||'playback');
@@ -94,7 +108,14 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
       try{this.onResponse({label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:raw});}catch(ignoreResponseCallback){}
       var data;
       try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
-      if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
+      if(!response.ok){
+        var httpError=new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
+        httpError.status=response.status;
+        httpError.stage=data.stage||data.providerStage||data.diagnostics&&data.diagnostics.stage||'request';
+        if(data.diagnostics)httpError.diagnostics=data.diagnostics;
+        if(data.provider)httpError.provider=data.provider;
+        throw httpError;
+      }
       return data;
     }catch(error){
       if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds · '+requestPath);
@@ -485,13 +506,15 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:source.type||'',route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||'',intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    var type=source.type||(/\\.m3u8(?:$|[?#])/i.test(source.url)?'hls':(/\\.mp4(?:$|[?#])/i.test(source.url)?'mp4':''));
+    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(!this.current(sequence))return {stale:true};
   if(!sources.length)throw new Error(provider+' returned no playable sources.');
   this.saveSession(provider);
+  if(this.providerCapabilities)this.providerCapabilities.observe(provider,sources,this.mode);
   this.onSources(sources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
   this.onState(provider+' found '+sources.length+' source(s) for episode '+this.episode+'.','good');
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
@@ -647,6 +670,11 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
       self.activeProvider=provider;
+      if(!self.supportsProviderMode(provider,self.mode)){
+        self.onLog('Provider capability · '+provider+' skipped · '+self.mode.toUpperCase()+' is unsupported.');
+        failures.push(provider+': '+self.mode.toUpperCase()+' unsupported');
+        continue;
+      }
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
@@ -655,14 +683,12 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
         else if(provider==='AniZone')result=await self.resolveAniZone(seq,reason);
         else result=await self.resolveAnimeParadise(seq,reason);
         if(result&&result.stale)return result;
-        if(self.providerHealth)self.providerHealth.recordSuccess(provider,'resolution');
+        self.reportProviderSuccess(provider,'resolution');
         return result;
       }catch(error){
         if(!self.current(seq))return {stale:true};
         if(self.providerHealth&&!error.providerNeutral){
-          self.providerHealth.recordFailure(provider,'resolution',error);
-          var providerHealth=self.providerHealth.get(provider);
-          self.onLog('Provider health · '+provider+' '+providerHealth.status+' · '+providerHealth.consecutiveFailures+' consecutive failure(s)'+(providerHealth.remainingMs?' · cooldown '+Math.ceil(providerHealth.remainingMs/1000)+'s':'')+'.');
+          self.reportProviderFailure(provider,error.stage||'resolution',error);
         }else if(error.providerNeutral){
           self.onLog('Provider health · '+provider+' unchanged · identity prerequisite failed outside the provider.');
         }
@@ -705,6 +731,7 @@ StreamOrchestrator.prototype.resolveProvider=function(providerName,reason){
   if(!this.selected)throw new Error('Select a valid anime title before choosing a provider.');
   var provider=this.providerOrder.find(function(name){return name.toLowerCase()===String(providerName||'').toLowerCase();});
   if(!provider)throw new Error('Unknown playback provider: '+providerName);
+  if(!this.supportsProviderMode(provider,this.mode))throw new Error(provider+' does not support '+this.mode.toUpperCase()+'.');
   this.cancel();
   var self=this,sequence=++this.sequence;
   this.activeProvider=provider;
@@ -717,8 +744,13 @@ StreamOrchestrator.prototype.resolveProvider=function(providerName,reason){
     provider==='AnimeGG'?this.resolveAnimeGG:
     provider==='AniZone'?this.resolveAniZone:this.resolveAnimeParadise;
   var operation=Promise.resolve().then(function(){return resolver.call(self,sequence,reason||'manual provider selection');})
+    .then(function(result){
+      if(result&&!result.error&&!result.stale)self.reportProviderSuccess(provider,'resolution');
+      return result;
+    })
     .catch(function(error){
       if(!self.current(sequence))return {stale:true};
+      if(!error.providerNeutral)self.reportProviderFailure(provider,error.stage||'resolution',error);
       self.onState(provider+' lookup failed · '+error.message,'bad');
       self.onLog('Manual provider failed · '+provider+' · '+error.message);
       self.onError(error);
