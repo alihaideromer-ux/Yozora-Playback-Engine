@@ -84,17 +84,15 @@ async function fetchHtml(url, referer, stage = "upstream_request", deadlineAt = 
     clearTimeout(timeout);
   }
 }
-function parseSearch(html) {
+function parseSearch(data) {
+  if (!Array.isArray(data)) return [];
   const results = [];
-  const pattern = /<a\b[^>]*class=["'][^"']*\bmse\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi;
-  for (const match of String(html || "").matchAll(pattern)) {
-    const tag = match[0].match(/<a\b[^>]*>/i);
-    const href = attr(tag && tag[0], "href");
+  for (const item of data) {
+    const title = String(item?.name || item?.value || "").trim();
+    const href = String(item?.url || "").trim();
     const slugMatch = href.match(/^\/series\/([^/?#]+)/i);
-    if (!slugMatch) continue;
-    const strong = match[0].match(/<strong[^>]*>([\s\S]*?)<\/strong>/i);
-    const title = stripTags(strong ? strong[1] : slugMatch[1].replace(/-/g, " "));
-    if (title) results.push({ slug: slugMatch[1], title });
+    if (!title || !slugMatch) continue;
+    results.push({ slug: slugMatch[1], title, id: item?.id ?? null });
   }
   return results;
 }
@@ -102,9 +100,19 @@ export async function searchAnimeGG(query, options = {}) {
   const deadlineAt = options.deadlineAt || Date.now() + RESOLUTION_BUDGET_MS;
   const value = String(query || "").trim().slice(0, 120);
   if (value.length < 2) return { provider: "AnimeGG", results: [] };
-  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value), BASE + "/", "catalogue_search", deadlineAt);
-  const results = parseSearch(html).map(item => ({
-    id: 0, malId: null, title: item.title, path: item.slug,
+  const json = await fetchHtml("/search/auto/?q=" + encodeURIComponent(value), BASE + "/", "catalogue_search", deadlineAt);
+  let payload;
+  try { payload = JSON.parse(json); }
+  catch (_) {
+    const error = new Error("AnimeGG returned invalid autocomplete JSON");
+    error.stage = "catalogue_search";
+    error.status = 502;
+    error.diagnostics = { stage: "catalogue_search", pathname: "/search/auto/", failure: "invalid_json" };
+    throw error;
+  }
+  const results = parseSearch(payload).map(item => ({
+    id: Number.isSafeInteger(Number(item.id)) ? Number(item.id) : 0,
+    malId: null, title: item.title, path: item.slug,
     provider: "AnimeGG", providerId: item.slug, score: titleScore(value, item.title, item.slug)
   })).filter(item => item.score >= 45).sort((a, b) => b.score - a.score).slice(0, 12);
   return { provider: "AnimeGG", results };
