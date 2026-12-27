@@ -13,6 +13,7 @@
 <script src="../src/provider-health.js"></script>
 <script src="../src/provider-capabilities.js"></script>
 <script src="../src/source-health.js"></script>
+<script src="../src/provider-delivery-diagnostics.js"></script>
 <script src="../src/yozora-stream.js"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
@@ -55,6 +56,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .anilist-quick-picks,.anilist-recent{display:flex;flex-wrap:wrap;gap:6px}
 .anilist-quick-picks button,.anilist-recent button{padding:6px 9px;border-radius:999px;font-size:10px;background:#171b22}
 .anilist-recent-wrap{margin-top:10px}.anilist-recent-label{font-size:9px;color:#858c99;margin-bottom:6px}
+.delivery-panel{margin-bottom:14px}.delivery-list{display:grid;gap:8px}.delivery-trace{border:1px solid #292e38;border-radius:9px;background:#0d1015;padding:10px}.delivery-trace-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.delivery-trace-head strong{font-size:11px}.delivery-trace-meta{font-size:9px;color:#858c99;margin-top:4px}.delivery-state{font:9px ui-monospace,monospace;text-transform:uppercase;color:#c2c7d0}.delivery-state.verified{color:#9dd7a8}.delivery-state.failed{color:#e9a0a0}.delivery-state.playing{color:#e5c58d}.delivery-stages{display:grid;gap:5px;margin-top:9px}.delivery-stage{display:grid;grid-template-columns:minmax(115px,.7fr) minmax(0,2fr) auto;gap:8px;align-items:start;padding-top:6px;border-top:1px solid #242933;font-size:9px}.delivery-stage-name{color:#cbd0d9}.delivery-stage-detail{color:#929aa7;overflow-wrap:anywhere}.delivery-stage-time{color:#7f8794;font:9px ui-monospace,monospace;white-space:nowrap}
+@media(max-width:560px){.delivery-stage{grid-template-columns:1fr auto}.delivery-stage-detail{grid-column:1/-1;grid-row:2}}
 </style>
 </head>
 <body>
@@ -123,6 +126,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  </aside>
  <section class="panel diagnostics-panel" id="diagnostics-panel">
   <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="copyLog">Copy log</button><button id="exportLog">Export log</button><button id="copyResponse" disabled>Copy response</button><button id="exportDebug">Export debug report</button><button id="clear">Clear log</button></div></div>
+  <div class="delivery-panel"><div class="panel-head"><div class="panel-title">Provider delivery trace</div><span class="panel-hint">Latest resolution attempts</span></div><div id="deliveryTraces" class="delivery-list"><p class="small">Run a provider resolution to trace its delivery stages.</p></div></div>
   <div class="log-wrap"><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div></div>
  </section>
 </div>
@@ -170,6 +174,10 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,activeSources=[];
 var $=function(id){return document.getElementById(id)};
 var lastProviderResponse=null;
+var deliveryDiagnostics=typeof YozoraDeliveryDiagnostics==='function'?new YozoraDeliveryDiagnostics({limit:20}):null;
+function renderDeliveryTraces(items){var host=$('deliveryTraces');if(!host)return;host.innerHTML='';if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='Run a provider resolution to trace its delivery stages.';host.appendChild(empty);return;}items.slice(0,8).forEach(function(trace){var card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),state=document.createElement('span'),meta=document.createElement('div'),stages=document.createElement('div');card.className='delivery-trace';head.className='delivery-trace-head';name.textContent=trace.provider+' · '+trace.title+' · Ep '+trace.episode;state.className='delivery-state '+trace.status;state.textContent=trace.status;head.appendChild(name);head.appendChild(state);meta.className='delivery-trace-meta';meta.textContent=new Date(trace.startedAt).toLocaleTimeString()+' · '+trace.mode.toUpperCase()+' · '+trace.id;stages.className='delivery-stages';trace.stages.forEach(function(stage){var row=document.createElement('div'),label=document.createElement('div'),detail=document.createElement('div'),time=document.createElement('div');row.className='delivery-stage';label.className='delivery-stage-name';label.textContent=stage.name.replace(/_/g,' ');detail.className='delivery-stage-detail';detail.textContent=[stage.message,stage.status?'HTTP '+stage.status:'',stage.bytes!=null?stage.bytes+' bytes':'',stage.url,stage.failure].filter(Boolean).join(' · ')||'Recorded';time.className='delivery-stage-time';time.textContent=stage.elapsedMs+'ms';row.appendChild(label);row.appendChild(detail);row.appendChild(time);stages.appendChild(row);});card.appendChild(head);card.appendChild(meta);card.appendChild(stages);host.appendChild(card);});}
+if(deliveryDiagnostics)deliveryDiagnostics.subscribe(renderDeliveryTraces);
+function beginDeliveryTrace(provider){if(!deliveryDiagnostics)return;deliveryDiagnostics.begin({provider:provider||$('providerSelect').value,title:stream&&stream.selected&&stream.selected.title||selectedResult&&selectedResult.title||$('animeQuery').value,episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value});}
 function downloadText(filename,content){
  var blob=new Blob([content],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
@@ -311,15 +319,18 @@ function mountPlayer(){
   artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
   onEvent:function(type,detail){
    if(type==='source-failed'){
+    if(deliveryDiagnostics)deliveryDiagnostics.stage('source_delivery_failed',{ok:false,message:detail.reason||'Source failed',failure:'source_delivery_failed',url:detail.source&&detail.source.url});
     if(stream&&stream.reportSourceFailure)stream.reportSourceFailure(detail.source,new Error('Source failed · '+(detail.reason||'playback error')));
     log('playback event: source-failed',{provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality,type:detail.source&&detail.source.type,reason:detail.reason,sourceIndex:detail.sourceIndex,total:detail.total});
     renderProviderStatus();return;
    }
    if(type==='playback-started'){
+    if(deliveryDiagnostics)deliveryDiagnostics.stage('playback_started',{ok:true,message:'Browser media element entered playing state'});
     if(stream&&stream.reportSourceSuccess)stream.reportSourceSuccess(detail.source);
     if(stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
     log('playback event: playback-started',{currentTime:detail.currentTime,sourceIndex:detail.sourceIndex,provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality});return;
    }
+   if(deliveryDiagnostics&&/^(manifest-parsed|media-attached|direct-media-first-frame|direct-media-ready|manifest-failed|media-request-failed|fatal|direct-media-error)$/.test(type)){var failed=/failed|error|fatal/.test(type);deliveryDiagnostics.stage(type.replace(/-/g,'_'),{ok:!failed,status:detail&&detail.status,message:failed?(detail.details||detail.message||type):'Playback engine event',url:detail&&detail.url,failure:failed?type:''});}
    log('playback event: '+type,detail);
       if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
     if(typeof detail.currentTime==='number'&&isFinite(detail.currentTime))stream.resumeAt=Math.max(0,detail.currentTime);
@@ -349,10 +360,11 @@ function makeOrchestrator(){
   restoreSession:false,sessionKey:'yozora_preview_provider_lab_v1',
   onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);renderProviderStatus();},
   onLog:function(message){log('orchestrator',message);renderProviderStatus();},
-  onResponse:function(record){if(!/search/i.test(record.label)){lastProviderResponse=record;$('copyResponse').disabled=false;log('Provider response captured',{label:record.label,path:record.path,status:record.status,bytes:record.body.length,elapsedMs:record.elapsedMs});}},
+  onResponse:function(record){if(deliveryDiagnostics)deliveryDiagnostics.stage('provider_worker_response',{ok:record.ok,status:record.status,bytes:String(record.body||'').length,message:record.label+' · '+record.elapsedMs+'ms',url:record.path,failure:record.ok?'':'worker_http_error'});if(!/search/i.test(record.label)){lastProviderResponse=record;$('copyResponse').disabled=false;log('Provider response captured',{label:record.label,path:record.path,status:record.status,bytes:record.body.length,elapsedMs:record.elapsedMs});}},
   onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
   onSelected:function(item){selectedResult=item;setProviderButtons();},
   onSources:function(sources,detail){
+    if(deliveryDiagnostics){deliveryDiagnostics.stage('extraction_completed',{ok:true,message:'Worker returned normalized source data'});deliveryDiagnostics.stage('source_returned',{ok:sources.length>0,message:sources.length+' normalized source(s)'});}
     activeSources=sources.slice();
    log('Normalized sources ready',{provider:detail.provider,count:sources.length,episode:detail.episode});
    renderProviderStatus();
@@ -360,7 +372,7 @@ function makeOrchestrator(){
    playback.load(sources,{startTime:detail.resumeAt||0});
    status(detail.provider+' returned '+sources.length+' source(s). Loading playback.','good');
   },
-  onError:function(error){status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
+  onError:function(error){if(deliveryDiagnostics)deliveryDiagnostics.stage('resolution_failed',{ok:false,message:error.message||String(error),failure:'provider_resolution_failed'});status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
  });
  renderProviderStatus();
  return true;
@@ -380,13 +392,13 @@ $('cancelSearch').onclick=function(){if(stream){stream.cancel();status('Current 
 $('resolve').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
- try{var selectedProvider=$('providerSelect').value;log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode,provider:selectedProvider});var result=selectedProvider==='All'?await stream.resolve():await stream.resolveProvider(selectedProvider,'selected provider search');if(result&&result.error)status(result.error.message,'bad');}
+ try{var selectedProvider=$('providerSelect').value;beginDeliveryTrace(selectedProvider);log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode,provider:selectedProvider});var result=selectedProvider==='All'?await stream.resolve():await stream.resolveProvider(selectedProvider,'selected provider search');if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Resolution failed',error.message);}
 };
 $('alternate').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
- try{var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
+ try{beginDeliveryTrace('Next provider');var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Alternate provider failed',error.message);}
 };
 $('resolveProvider').onclick=async function(){
@@ -394,13 +406,13 @@ $('resolveProvider').onclick=async function(){
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
  var provider=$('providerSelect').value;
  if(provider==='All'){status('Choose one provider chip before running a focused provider test. Use Resolve episode to test all providers.','bad');log('Focused provider test skipped','All is a discovery mode, not a playback provider.');return;}
- try{var result=await stream.resolveProvider(provider,'manual HLS Lab provider test');if(result&&result.error)status(result.error.message,'bad');}
+ try{beginDeliveryTrace(provider);var result=await stream.resolveProvider(provider,'manual HLS Lab provider test');if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Direct provider test failed',error.message);}
 };
 $('retryProvider').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
- try{var result=await stream.retryLookup();if(result&&result.error)status(result.error.message,'bad');}
+ try{beginDeliveryTrace(stream.getCurrentProvider&&stream.getCurrentProvider()||'Retry current provider');var result=await stream.retryLookup();if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Provider retry failed',error.message);}
 };
 $('loadDirect').onclick=function(){
