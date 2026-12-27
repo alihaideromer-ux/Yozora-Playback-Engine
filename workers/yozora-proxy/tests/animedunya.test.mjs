@@ -93,5 +93,12 @@ test("AnimeDunya resolves escaped Next.js episode and player payloads through sh
     assert.equal(result.available, true);
     assert.equal(result.sources[0].url, "https://fs2c.anime-dunya.com/files/master.m3u8");
     assert.equal(result.sources[0].subtitles[0].srclang, "en");
+    assert.deepEqual(result.diagnostics.stages.map(stage => [stage.name, stage.status]), [
+      ["series_page_fetch","success"],
+      ["episode_data_extraction","success"],
+      ["watch_page_fetch","success"],
+      ["stream_object_extraction","success"],
+      ["subtitle_normalization","success"]
+    ]);
   });
 });
