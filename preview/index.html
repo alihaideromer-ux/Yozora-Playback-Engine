@@ -520,7 +520,13 @@ $('inspectPlaylist').onclick=async function(){
  $('inspectPlaylist').disabled=true;clearPlaylistResults();
  try{
   var response=await fetch(proxyUrl,{method:'GET',headers:{Accept:'application/vnd.apple.mpegurl, application/x-mpegURL, text/plain'}});
-  if(!response.ok){var errorBody='';try{errorBody=await response.text();}catch(ignore){}throw new Error('Worker returned HTTP '+response.status+(errorBody?' · '+errorBody.slice(0,220):''));}
+  var responseProfile=response.headers.get('X-Yozora-Upstream-Request-Profile');
+  if(responseProfile){try{$('workerRequestInput').value=JSON.stringify(JSON.parse(responseProfile),null,2);}catch(ignoreProfile){}}
+  if(!response.ok){
+   var errorBody='';try{errorBody=await response.text();}catch(ignore){}
+   try{var errorData=JSON.parse(errorBody);if(errorData.upstreamRequestProfile)$('workerRequestInput').value=JSON.stringify(errorData.upstreamRequestProfile,null,2);}catch(ignoreJson){}
+   throw new Error('Worker returned HTTP '+response.status+(errorBody?' · '+errorBody.slice(0,220):''));
+  }
   var body=await response.text();
   if(sequence!==playlistRequestSequence)return;
   var result=YozoraPlaylistInspector.parse(body,response.url||proxyUrl);
