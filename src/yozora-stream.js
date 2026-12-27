@@ -78,8 +78,9 @@ StreamOrchestrator.prototype.supportsProviderMode=function(provider,mode){
   return !this.providerCapabilities||this.providerCapabilities.supports(provider,mode);
 };
 StreamOrchestrator.prototype.reportProviderSuccess=function(provider,stage){
-  if(this.providerHealth)this.providerHealth.recordSuccess(provider,stage||'playback');
-  this.onLog('Provider health · '+provider+' healthy · '+(stage||'playback')+'.');
+  var kind=stage||'playback';
+  if(this.providerHealth)this.providerHealth.recordSuccess(provider,kind);
+  this.onLog('Provider health · '+provider+' '+(kind==='playback'?'playback healthy':'resolution healthy')+'.');
   return this.getProviderHealth();
 };
 StreamOrchestrator.prototype.reportProviderFailure=function(provider,stage,error){
