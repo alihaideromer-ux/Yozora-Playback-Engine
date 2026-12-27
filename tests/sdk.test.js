@@ -253,7 +253,7 @@ async function runOrchestratorTests(){
   var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
   assert.strictEqual(calls.length,6,'empty Xanime results must trigger the five remaining provider and identity searches');
-  assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
+  assert.ok(states[states.length-1].indexOf('No title matches found for all providers.')===0,'empty discovery should report the current all-provider no-match state');
   calls=[];
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
     calls.push(url);
