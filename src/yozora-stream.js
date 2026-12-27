@@ -701,7 +701,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
         if(self.providerHealth&&!error.providerNeutral){
           self.reportProviderFailure(provider,error.stage||'resolution',error);
         }else if(error.providerNeutral){
-          self.onLog('Provider health · '+provider+' unchanged · identity prerequisite failed outside the provider.');
+          self.onLog('Provider health · '+provider+' unchanged · '+(error.code==='episode_unavailable'?'episode unavailable; not counted as an outage.':'identity prerequisite failed outside the provider.'));
         }
         failures.push(provider+': '+error.message);
         if(self.restoringSession){
