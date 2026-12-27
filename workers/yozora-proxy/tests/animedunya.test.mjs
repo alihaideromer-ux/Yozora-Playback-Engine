@@ -13,7 +13,7 @@ test("AnimeDunya resolves a supplied MAL ID to a direct HLS source without calli
     const url = new URL(input);
     if (url.hostname === "graphql.anilist.co") throw new Error("AnimeDunya must not call AniList");
     if (url.pathname === "/en/anime/52991") {
-      return new Response('<script>const data = {"episodes":[{"episodeNumber":1,"streamId":"stream-1"}]};</script>', { status: 200 });
+      return new Response('<script>const data = {"episodes":[{"episodeNumber":1}]};</script>', { status: 200 });
     }
     if (url.pathname === "/en/play/52991/1") {
       return new Response('<script>const data = {"stream":{"source":"https://fs2c.anime-dunya.com/files/master.m3u8","subtitles":[{"src":"https://fs2c.anime-dunya.com/sub/en.vtt","label":"English","srclang":"en","default":true}]}};</script>', { status: 200 });
