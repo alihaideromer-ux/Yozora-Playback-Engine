@@ -10,7 +10,7 @@ Yozora Lab is the evidence workspace for investigating streaming behavior and de
 
 | ID | Project | Lifecycle | Purpose achievement | Current location |
 |---|---|---|---|---|
-| LAB-001 | Investigation Lab foundation | Active | Partially achieved | M1 and M2 complete; M3 structured-analysis slice to be defined. See [PROJECT_STATUS.md](PROJECT_STATUS.md) |
+| LAB-001 | Investigation Lab foundation | Active | Partially achieved | M1 and M2 complete; M3 parser reuse defined; real Anixio playlist evidence pending. See [PROJECT_STATUS.md](PROJECT_STATUS.md) |
 | INV-ANIXIO-001 | Anixio playback-resolution investigation | Active | Partially achieved | Capture inventory and current checkpoint below |
 
 Lifecycle and purpose achievement are independent. A project may be paused while its purpose is partially achieved, or completed while a broader objective remains unachieved.
