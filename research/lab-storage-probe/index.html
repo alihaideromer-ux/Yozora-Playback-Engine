@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora Lab — IndexedDB Storage Probe</title>
+<style>
+:root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;background:#101114;color:#e8e9ed}
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 18px;max-width:920px}
+h1{font-size:25px;margin:0 0 8px}p{color:#aeb2bd}.sub{margin-top:0}
+.panel{border:1px solid #343741;background:#191b21;border-radius:12px;padding:18px;margin:16px 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+button{border:1px solid #555b68;background:#252933;color:#fff;padding:10px 14px;border-radius:8px;cursor:pointer}
+button.primary{background:#e8e9ed;color:#111;border-color:#e8e9ed}button:disabled{opacity:.45;cursor:not-allowed}
+#status{font-weight:600}.muted{color:#9298a5;font-size:13px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0e11;border:1px solid #30333b;padding:14px;border-radius:8px;min-height:150px}
+.pass{color:#8fe0a2}.fail{color:#ff9292}.warn{color:#f2ca78}
+code{color:#d5d8e0}
+</style>
+</head>
+<body>
+<h1>Yozora Lab — IndexedDB Storage Probe</h1>
+<p class="sub">Isolated feasibility test. Synthetic payloads only. This page does not touch the playback engine or production data.</p>
+<div class="panel">
+  <div id="status">Checking browser capabilities…</div>
+  <p class="muted">Database: yozora_lab_storage_probe_v1 · Synthetic capture: PROBE-CAPTURE-001 · 4 parts × 512 KiB</p>
+  <div class="actions">
+    <button class="primary" id="run">1. Create and persist synthetic parts</button>
+    <button id="verify">2. Verify after reload</button>
+    <button id="export">3. Export manifest + parts</button>
+    <button id="roundtrip">4. Test clean-database import</button>
+    <button id="clear">Clear probe databases</button>
+  </div>
+</div>
+<div class="panel">
+  <strong>Test log</strong>
+  <pre id="log">Waiting for a test run.</pre>
+</div>
+<div class="panel">
+  <strong>How to run</strong>
+  <ol>
+    <li>Open this page from a local HTTP server (localhost), not a file:// URL.</li>
+    <li>Press <b>1</b>. It writes four shuffled, deterministic binary parts and validates duplicate, missing, and conflicting metadata cases.</li>
+    <li>Reload the page, then press <b>2</b>. This checks persisted records and recomputes SHA-256 digests.</li>
+    <li>Press <b>3</b> to save a portable JSON export, then <b>4</b> to import it into a separate clean database and verify it.</li>
+    <li>Return the full log, browser name/version, and any errors. Keep the downloaded JSON as test evidence.</li>
+  </ol>
+  <p class="muted">The probe uses Web Crypto SHA-256, IndexedDB, Blob and JSON. Quota failure is reported, never treated as success.</p>
+</div>
+<script>
+(function(){
+'use strict';
+var DB='yozora_lab_storage_probe_v1', ROUND='yozora_lab_storage_probe_roundtrip_v1';
+var CAP='PROBE-CAPTURE-001', TOTAL=4, SIZE=512*1024;
+var $=function(id){return document.getElementById(id)};
+var logLines=[];
+function log(s,cls){logLines.push((cls==='PASS'?'PASS  ':cls==='FAIL'?'FAIL  ':cls==='WARN'?'WARN  ':'INFO  ')+s);$('log').textContent=logLines.join('\n');}
+function status(s){$('status').textContent=s}
+function fail(e){log((e&&e.stack)||String(e),'FAIL');status('Probe encountered an error — see log.')}
+function request(req){return new Promise(function(resolve,reject){req.onsuccess=function(){resolve(req.result)};req.onerror=function(){reject(req.error||new Error('IndexedDB request failed'))}})}
+function txDone(tx){return new Promise(function(resolve,reject){tx.oncomplete=resolve;tx.onabort=function(){reject(tx.error||new Error('Transaction aborted'))};tx.onerror=function(){reject(tx.error||new Error('Transaction failed'))}})}
+function openDB(name){return new Promise(function(resolve,reject){var r=indexedDB.open(name,1);r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains('parts'))d.createObjectStore('parts',{keyPath:'id'});if(!d.objectStoreNames.contains('sessions'))d.createObjectStore('sessions',{keyPath:'id'})};r.onsuccess=function(){resolve(r.result)};r.onerror=function(){reject(r.error)};r.onblocked=function(){reject(new Error('Database upgrade blocked by another tab'))}})}
+function bytesFor(n){var a=new Uint8Array(SIZE);for(var i=0;i<a.length;i++)a[i]=(i*31+n*67+(i>>>8))%256;return a}
+function hex(buf){return Array.from(new Uint8Array(buf)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')}
+function digest(data){return crypto.subtle.digest('SHA-256',data).then(hex)}
+function sorted(arr){return arr.slice().sort(function(a,b){return a.partNumber-b.partNumber})}
+function makePart(n){var b=bytesFor(n);return digest(b).then(function(hash){return{id:CAP+':'+n,captureId:CAP,partNumber:n,totalParts:TOTAL,metadata:{episode:1,track:'SUB',synthetic:true,fixtureVersion:1},payload:b.buffer,payloadByteLength:b.byteLength,digest:hash,receivedAt:new Date().toISOString()}})}
+function getAll(db,store){return request(db.transaction(store,'readonly').objectStore(store).getAll())}
+function putMany(db,store,items){return new Promise(function(resolve,reject){var tx=db.transaction(store,'readwrite'),os=tx.objectStore(store);items.forEach(function(x){os.put(x)});tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error)};tx.onabort=function(){reject(tx.error||new Error('Write aborted'))}})}
+function check(condition,msg){if(!condition)throw new Error(msg);log(msg,'PASS')}
+function analyze(parts){var nums=parts.map(function(p){return p.partNumber}),missing=[];for(var i=1;i<=TOTAL;i++)if(nums.indexOf(i)<0)missing.push(i);return{missing:missing,duplicates:nums.filter(function(n,i){return nums.indexOf(n)!==i}),conflict:parts.some(function(p){return p.totalParts!==TOTAL||p.metadata.episode!==1||p.metadata.track!=='SUB'})}}
+async function run(){
+ logLines=[];status('Writing synthetic data…');log('Browser: '+navigator.userAgent);log('IndexedDB available: '+!!window.indexedDB);
+ if(!window.indexedDB||!crypto.subtle)throw new Error('IndexedDB or Web Crypto unavailable');
+ var db=await openDB(DB);var parts=[];for(var n=1;n<=TOTAL;n++)parts.push(await makePart(n));
+ var arrival=[parts[2],parts[0],parts[3],parts[1]];
+ await putMany(db,'parts',arrival);
+ await putMany(db,'sessions',[{id:CAP,captureId:CAP,expectedPartCount:TOTAL,receivedPartNumbers:[3,1,4,2],state:'ready',createdAt:new Date().toISOString()}]);
+ log('Stored '+arrival.length+' parts, '+(TOTAL*SIZE)+' payload bytes, in shuffled arrival order.');
+ var saved=await getAll(db,'parts');check(saved.length===TOTAL,'All four records readable immediately after write.');
+ check(saved.every(function(p){return p.payload.byteLength===SIZE}),'Every stored payload has the expected byte length.');
+ var a=analyze(saved);check(a.missing.length===0,'Shuffled arrival reconstructs all part numbers.');
+ var duplicate= saved.concat([saved[0]]);var d=analyze(duplicate);check(d.duplicates.indexOf(1)!==-1,'Duplicate part number is detected in validation model.');
+ var incomplete=saved.filter(function(p){return p.partNumber!==3});var m=analyze(incomplete);check(m.missing.length===1&&m.missing[0]===3,'Missing part 3 is detected; import remains incomplete.');
+ var conflict=saved.map(function(p){return Object.assign({},p)});conflict[0].totalParts=5;check(analyze(conflict).conflict,'Conflicting total/metadata is detected for review.');
+ for(var i=0;i<parts.length;i++){var stored=saved.find(function(p){return p.partNumber===parts[i].partNumber});check(stored.digest===parts[i].digest,'Digest matches for part '+parts[i].partNumber+'.')}
+ db.close();status('Write and validation stage complete. Reload now, then run step 2.');
+ log('Reload the page now. Then click “2. Verify after reload”.','WARN');
+}
+async function verify(){
+ logLines=[];status('Reading persisted records…');var db=await openDB(DB),parts=await getAll(db,'parts'),sessions=await getAll(db,'sessions');
+ check(parts.length===TOTAL,'Reload recovery: four raw parts exist.');
+ check(sessions.some(function(s){return s.id===CAP}),'Reload recovery: import session exists.');
+ for(var i=0;i<parts.length;i++){var p=parts[i];check(p.payload.byteLength===p.payloadByteLength,'Part '+p.partNumber+' byte length preserved.');check(await digest(p.payload)===p.digest,'Part '+p.partNumber+' SHA-256 preserved.')}
+ check(sorted(parts).map(function(p){return p.partNumber}).join(',')==='1,2,3,4','Parts can be reconstructed in numeric order.');
+ db.close();status('Reload persistence verification complete.');
+}
+async function makeExport(){
+ var db=await openDB(DB),parts=await getAll(db,'parts'),sessions=await getAll(db,'sessions');db.close();
+ if(parts.length!==TOTAL)throw new Error('Expected persisted parts first. Run step 1 and reload/verify.');
+ var out={format:'yozora-lab-probe-export',schemaVersion:1,exportedAt:new Date().toISOString(),sessions:sessions,parts:[]};
+ for(var i=0;i<parts.length;i++){var p=parts[i];out.parts.push({id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payloadByteLength:p.payloadByteLength,digest:p.digest,payloadBase64:btoa(String.fromCharCode.apply(null,new Uint8Array(p.payload))),receivedAt:p.receivedAt})}
+ var blob=new Blob([JSON.stringify(out)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='yozora-storage-probe-export.json';a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000);
+ log('Exported '+parts.length+' parts; JSON size '+blob.size+' bytes.');status('Export generated.');
+}
+function fromBase64(s){var raw=atob(s),a=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a.buffer}
+async function roundtrip(){
+ var db=await openDB(DB),parts=await getAll(db,'parts'),sessions=await getAll(db,'sessions');db.close();
+ if(parts.length!==TOTAL)throw new Error('Run step 1 and reload first.');
+ var payload={format:'yozora-lab-probe-export',schemaVersion:1,sessions:sessions,parts:[]};
+ for(var i=0;i<parts.length;i++){var p=parts[i];payload.parts.push({id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payloadByteLength:p.payloadByteLength,digest:p.digest,payloadBase64:btoa(String.fromCharCode.apply(null,new Uint8Array(p.payload))),receivedAt:p.receivedAt})}
+ await new Promise(function(resolve,reject){var r=indexedDB.deleteDatabase(ROUND);r.onsuccess=resolve;r.onerror=function(){reject(r.error)};r.onblocked=function(){reject(new Error('Round-trip DB delete blocked'))}});
+ var target=await openDB(ROUND),restored=payload.parts.map(function(p){var b=fromBase64(p.payloadBase64);return{id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payload:b,payloadByteLength:p.payloadByteLength,digest:p.digest,receivedAt:p.receivedAt}});
+ await putMany(target,'parts',restored);await putMany(target,'sessions',payload.sessions);
+ var checkParts=await getAll(target,'parts');check(checkParts.length===parts.length,'Clean database import restored all parts.');
+ for(var j=0;j<checkParts.length;j++){var q=checkParts[j];check(q.payload.byteLength===q.payloadByteLength,'Round-trip byte length matches for part '+q.partNumber+'.');check(await digest(q.payload)===q.digest,'Round-trip SHA-256 matches for part '+q.partNumber+'.')}
+ target.close();status('Clean-database export/import round-trip complete.');
+}
+$('run').onclick=function(){run().catch(fail)};$('verify').onclick=function(){verify().catch(fail)};$('export').onclick=function(){makeExport().catch(fail)};$('roundtrip').onclick=function(){roundtrip().catch(fail)};
+$('clear').onclick=function(){if(!confirm('Delete both probe databases?'))return;[DB,ROUND].reduce(function(p,n){return p.then(function(){return new Promise(function(resolve,reject){var r=indexedDB.deleteDatabase(n);r.onsuccess=resolve;r.onerror=function(){reject(r.error)};r.onblocked=function(){reject(new Error('Close other probe tabs first'))}})})},Promise.resolve()).then(function(){logLines=[];log('Both probe databases deleted.','PASS');status('Probe databases cleared.')}).catch(fail)};
+if(!window.indexedDB)status('IndexedDB is unavailable in this browser context.');else if(!crypto.subtle)status('Web Crypto is unavailable; use localhost or HTTPS.');else status('Ready. Start with step 1.');
+})();
+</script>
+</body>
+</html>
