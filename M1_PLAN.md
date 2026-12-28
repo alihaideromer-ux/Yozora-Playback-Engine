@@ -1,6 +1,6 @@
 # M1 — First Vertical Slice Plan
 
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Goal
 
@@ -163,7 +163,9 @@ The isolated probe is now available at `research/lab-storage-probe/index.html`. 
 
 From the repository root, run `node research/lab-storage-probe/serve-probe.js`, then open `http://127.0.0.1:8765/`. Run step 1, reload, run step 2, then steps 3 and 4. The page uses synthetic 4 × 512 KiB payloads and reports browser capability, persistence, digest, duplicate, missing, conflict, and round-trip results.
 
-The artifact has been committed, but no real-browser execution result exists yet. The browser connector remains unavailable without its originating browser context; execution is still pending user-side browser access.
+The real-browser probe was executed by the user in Chrome 109 on Windows 7 (user-agent: `Mozilla/5.0 (Windows NT 6.1; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36` was not supplied; the captured user-agent reported `Windows NT 10.0`, so record the browser evidence as Chrome 109 on the reported Windows browser environment rather than inferring the OS version). IndexedDB was available. Four synthetic 512 KiB parts (2,097,152 payload bytes total) were written in shuffled order. Immediate reads, byte lengths, reconstruction, duplicate detection in the validation model, missing-part detection, conflicting metadata detection, and all four SHA-256 checks passed. After page reload, all four raw parts and the import session were recovered; all byte lengths and SHA-256 digests matched, and numeric reconstruction passed. A JSON export downloaded successfully (2,797,805 bytes). The clean-database round-trip restored all four parts and every byte-length and SHA-256 check passed.
+
+**Interpretation:** IndexedDB is supported for this tested 2 MiB workload and survived reload. The probe's step 4 constructs the export envelope again from the persisted IndexedDB records and imports that generated object into a separate database; it does not read the downloaded JSON file from disk. Therefore, downloaded-file re-import remains untested. Browser quota limits and larger payload behavior also remain unmeasured. Duplicate/missing/conflicting cases were exercised in the probe's validation model; this does not yet prove production importer transaction semantics.
 
 ## Current environment limitation
 
