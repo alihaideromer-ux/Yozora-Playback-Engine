@@ -1,18 +1,18 @@
 # Investigation Lab Recovery Checkpoint
 
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Current state
 
 - **Project:** LAB-001 — Yozora Investigation Lab
 - **Project lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
-- **Milestone:** M1 — First vertical slice feasibility
+- **Milestone:** M1 — First vertical slice implementation (storage feasibility conditionally passed)
 - **M0:** Complete; clean-session recovery simulation passed.
 - **Working branch:** `feat/lab-investigation-workspace-v1`
 - **Base branch:** `lab-provider-platform-v1`
 - **Verified base commit:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
-- **Latest M1 planning commit:** `10c4a999856bf44efc5be728c3573891c310e509` (M1_PLAN.md; verify branch head before editing)
+- **Latest previously verified branch head:** `7549110637e29cd78dfafe07cfadc24c6a45e545`; verify current branch head before editing.
 
 ## Start-of-session recovery procedure
 
