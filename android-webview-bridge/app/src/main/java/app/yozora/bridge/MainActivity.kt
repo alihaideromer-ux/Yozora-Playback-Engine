@@ -34,7 +34,10 @@ class MainActivity : Activity() {
     @Volatile private var capturePaused = false
     private var compactMode = true
     private var eventFilter = "ALL"
+    private var trackFilter = "ALL"
     @Volatile private var activeEpisodePath = ""
+    @Volatile private var activePlayerTrack = "UNKNOWN"
+    @Volatile private var activePlayerTrackSource = "none"
     private var exportChunks: List<String> = emptyList()
     private var exportChunkIndex = 0
     private var exportLabel = "LOG"
@@ -42,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var pauseButton: Button
     private lateinit var compactButton: Button
     private lateinit var filterButton: Button
+    private lateinit var trackFilterButton: Button
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private val defaultUrl = "https://anixo.buzz/e/180136/1/sub?autoPlay=1&autoNext=1"
 
@@ -81,10 +85,12 @@ class MainActivity : Activity() {
         val logControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pauseButton = makeButton("PAUSE LOG") { togglePause() }
         compactButton = makeButton("COMPACT: ON") { compactMode = !compactMode; compactButton.text = if (compactMode) "COMPACT: ON" else "COMPACT: OFF"; refreshLog() }
-        filterButton = makeButton("FILTER: ALL") { cycleFilter() }
+        filterButton = makeButton("EVENT: ALL") { cycleFilter() }
+        trackFilterButton = makeButton("TRACK: ALL") { cycleTrackFilter() }
         logControls.addView(pauseButton, weightParams())
         logControls.addView(compactButton, weightParams())
         logControls.addView(filterButton, weightParams())
+        logControls.addView(trackFilterButton, weightParams())
         root.addView(logControls)
         val exportControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
@@ -225,6 +231,33 @@ class MainActivity : Activity() {
                 .put("reason", reason.take(40))
                 .put("episodePath", uri.path))
         }
+
+        @JavascriptInterface
+        fun onPlayerAudioTracks(tracksJson: String, currentIndex: Int, reason: String) {
+            val tracks = try { JSONArray(tracksJson) } catch (_: Exception) { JSONArray() }
+            val selected = if (currentIndex >= 0 && currentIndex < tracks.length()) tracks.optJSONObject(currentIndex) else null
+            val label = selected?.let { audioTrackLabel(it) }.orEmpty()
+            val detected = classifyAudioLabel(label)
+            activePlayerTrack = detected
+            activePlayerTrackSource = if (detected == "UNKNOWN") "jwplayer-audioTracks-unclassified" else "jwplayer-audioTracks"
+            record("PLAYER_AUDIO_TRACKS", "https://anixo.buzz/", details = JSONObject()
+                .put("tracks", tracks).put("selectedIndex", currentIndex)
+                .put("selectedLabel", label).put("detectedTrack", detected)
+                .put("reason", reason.take(48)))
+        }
+
+        @JavascriptInterface
+        fun onPlayerAudioTrackChanged(index: Int, trackJson: String, reason: String) {
+            val track = try { JSONObject(trackJson) } catch (_: Exception) { JSONObject() }
+            val label = audioTrackLabel(track)
+            val detected = classifyAudioLabel(label)
+            activePlayerTrack = detected
+            activePlayerTrackSource = if (detected == "UNKNOWN") "jwplayer-audioTrackChanged-unclassified" else "jwplayer-audioTrackChanged"
+            record("PLAYER_AUDIO_TRACK_CHANGED", "https://anixo.buzz/", details = JSONObject()
+                .put("selectedIndex", index).put("selectedLabel", label)
+                .put("detectedTrack", detected).put("track", track)
+                .put("reason", reason.take(48)))
+        }
     }
 
     private fun injectProbe() {
@@ -259,6 +292,43 @@ class MainActivity : Activity() {
               }
             } catch(e) {}
           }
+          function reportAudioTracks(player, reason) {
+            try {
+              var tracks = player.getAudioTracks ? (player.getAudioTracks() || []) : [];
+              var index = player.getCurrentAudioTrack ? Number(player.getCurrentAudioTrack()) : -1;
+              if (window.YozoraProbe && typeof window.YozoraProbe.onPlayerAudioTracks === "function") {
+                window.YozoraProbe.onPlayerAudioTracks(JSON.stringify(tracks), index, String(reason || "audioTracks"));
+              }
+            } catch(e) {}
+          }
+          function attachPlayerAudioProbe() {
+            try {
+              if (window.__yozoraAudioProbeAttached || typeof window.jwplayer !== "function") return false;
+              var player = window.jwplayer();
+              if (!player || typeof player.on !== "function") return false;
+              window.__yozoraAudioProbeAttached = true;
+              player.on("ready", function() { reportAudioTracks(player, "ready"); });
+              player.on("audioTracks", function() { reportAudioTracks(player, "audioTracks"); });
+              player.on("audioTrackChanged", function(event) {
+                try {
+                  var index = Number(event && event.currentTrack != null ? event.currentTrack : player.getCurrentAudioTrack());
+                  var tracks = player.getAudioTracks ? (player.getAudioTracks() || []) : [];
+                  var selected = index >= 0 && index < tracks.length ? tracks[index] : {};
+                  if (window.YozoraProbe && typeof window.YozoraProbe.onPlayerAudioTrackChanged === "function") {
+                    window.YozoraProbe.onPlayerAudioTrackChanged(index, JSON.stringify(selected), "audioTrackChanged");
+                  }
+                  reportAudioTracks(player, "audioTrackChanged");
+                } catch(e) {}
+              });
+              reportAudioTracks(player, "probe-attached");
+              return true;
+            } catch(e) { return false; }
+          }
+          var audioProbeAttempts = 0;
+          var audioProbeTimer = setInterval(function() {
+            audioProbeAttempts++;
+            if (attachPlayerAudioProbe() || audioProbeAttempts >= 60) clearInterval(audioProbeTimer);
+          }, 500);
           // Record in-player episode navigation even when the app's address field is unchanged.
           ["pushState", "replaceState"].forEach(function(name) {
             var original = history[name];
@@ -357,8 +427,64 @@ class MainActivity : Activity() {
             "HLS" -> "EPISODE"
             else -> "ALL"
         }
-        filterButton.text = "FILTER: $eventFilter"
+        filterButton.text = "EVENT: $eventFilter"
         refreshLog()
+    }
+
+    private fun cycleTrackFilter() {
+        trackFilter = when (trackFilter) {
+            "ALL" -> "SUB"
+            "SUB" -> "DUB"
+            "DUB" -> "UNKNOWN"
+            else -> "ALL"
+        }
+        trackFilterButton.text = "TRACK: $trackFilter"
+        refreshLog()
+    }
+
+    private fun audioTrackLabel(track: JSONObject): String {
+        return listOf("name", "label", "language", "lang", "title", "description")
+            .mapNotNull { key -> track.optString(key).takeIf { it.isNotBlank() && it != "null" } }
+            .distinct().joinToString(" · ").take(160)
+    }
+
+    private fun classifyAudioLabel(label: String): String {
+        val value = label.lowercase(Locale.ROOT)
+        return when {
+            Regex("\\b(dub|english|eng|en)\\b").containsMatchIn(value) -> "DUB"
+            Regex("\\b(sub|japanese|jpn|ja|native|original)\\b").containsMatchIn(value) -> "SUB"
+            else -> "UNKNOWN"
+        }
+    }
+
+    private fun explicitTrackFromText(raw: String): String {
+        if (raw.isBlank()) return ""
+        val value = raw.lowercase(Locale.ROOT)
+        val param = Regex("[?&]track=(sub|dub)\\b").find(value)
+        if (param != null) return param.groupValues[1].uppercase(Locale.ROOT)
+        val jsonField = Regex("""\\"track\\"\\s*:\\s*\\"(sub|dub)\\"""").find(value)
+        if (jsonField != null) return jsonField.groupValues[1].uppercase(Locale.ROOT)
+        val path = Regex("/e/[0-9]+/[0-9]+/(sub|dub)(?:[/?#]|$)").find(value)
+        return path?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+    }
+
+    private fun trackForEvent(event: JSONObject): Pair<String, String> {
+        val details = event.optJSONObject("details") ?: JSONObject()
+        val candidates = listOf(event.optString("url"), details.optString("pageUrl"),
+            details.optString("episodePath"), details.optString("selectedLabel"), details.optString("body"))
+        candidates.forEach { candidate ->
+            val explicit = explicitTrackFromText(candidate)
+            if (explicit.isNotEmpty()) return explicit to "explicit-event-context"
+        }
+        if (activePlayerTrack != "UNKNOWN") return activePlayerTrack to activePlayerTrackSource
+        return "UNKNOWN" to "unclassified"
+    }
+
+    private fun matchesTrackFilter(event: JSONObject): Boolean = when (trackFilter) {
+        "SUB" -> event.optString("track", "UNKNOWN") == "SUB"
+        "DUB" -> event.optString("track", "UNKNOWN") == "DUB"
+        "UNKNOWN" -> event.optString("track", "UNKNOWN") == "UNKNOWN"
+        else -> true
     }
 
     private fun episodePathFrom(raw: String): String {
@@ -396,25 +522,34 @@ class MainActivity : Activity() {
         return ""
     }
 
-    private fun matchesFilter(event: JSONObject): Boolean {
+    private fun matchesEventFilter(event: JSONObject): Boolean {
         val type = event.optString("type")
         return when (eventFilter) {
-            "KEY" -> type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH", "API_RESPONSE", "HTTP_ERROR", "LOAD_ERROR", "PROBE_READY", "PROBE_LIMITED")
+            "KEY" -> type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PLAYER_AUDIO_TRACKS", "PLAYER_AUDIO_TRACK_CHANGED", "PAGE_START", "PAGE_FINISH", "API_RESPONSE", "HTTP_ERROR", "LOAD_ERROR", "PROBE_READY", "PROBE_LIMITED")
             "HLS" -> type == "API_RESPONSE" && event.optJSONObject("details")?.optString("classification") in setOf("HLS_MASTER", "HLS_MEDIA")
             "EPISODE" -> activeEpisodePath.isNotEmpty() && eventEpisodePath(event) == activeEpisodePath
             else -> true
         }
     }
+
+    private fun matchesFilter(event: JSONObject): Boolean =
+        matchesEventFilter(event) && matchesTrackFilter(event)
     private fun record(type: String, url: String, method: String = "", details: JSONObject = JSONObject()) {
         if (type == "EPISODE_LOAD" || type == "PLAYER_NAVIGATION") {
             val candidate = episodePathFrom(url).ifEmpty { details.optString("episodePath") }
-            if (candidate.isNotEmpty()) activeEpisodePath = candidate
+            if (candidate.isNotEmpty()) {
+                activeEpisodePath = candidate
+                activePlayerTrack = "UNKNOWN"
+                activePlayerTrackSource = "none"
+            }
         }
         if (capturePaused) return
         runOnUiThread {
             if (capturePaused) return@runOnUiThread
             val event = JSONObject().put("time", timeFormat.format(Date()))
                 .put("type", type).put("url", redactUrl(url)).put("method", method).put("details", details)
+            val trackInfo = trackForEvent(event)
+            event.put("track", trackInfo.first).put("trackSource", trackInfo.second)
             synchronized(events) {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
@@ -491,7 +626,7 @@ class MainActivity : Activity() {
             hlsOnly -> snapshot.filter { event ->
                 event.optString("type") == "API_RESPONSE" &&
                     event.optJSONObject("details")?.optString("classification") in
-                        setOf("HLS_MASTER", "HLS_MEDIA")
+                        setOf("HLS_MASTER", "HLS_MEDIA") && matchesTrackFilter(event)
             }
             else -> snapshot
         }
@@ -550,7 +685,10 @@ class MainActivity : Activity() {
                     .put("clipboardPart", chunkIndex + 1)
                     .put("clipboardParts", totalParts)
                     .put("recordInPart", recordIndex + 1)
-                    .put("recordsInPart", chunkRecords.size))
+                    .put("recordsInPart", chunkRecords.size)
+                    .put("eventFilter", eventFilter)
+                    .put("trackFilter", trackFilter)
+                    .put("compact", compactMode))
                 json.put(copy)
             }
             json.toString(2)
