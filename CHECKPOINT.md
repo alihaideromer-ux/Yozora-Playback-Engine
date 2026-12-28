@@ -36,6 +36,14 @@ Updated: 2026-12-28
 - The connected browser tool could not run because an originating browser context was unavailable. The real-browser IndexedDB test remains BLOCKED; no Node mock was substituted or called a pass.
 - No application code, UI, storage implementation, provider code, Worker, or deployment changes were made.
 
+## Probe artifact now available
+
+- `research/lab-storage-probe/index.html` — isolated IndexedDB/Web Crypto probe with synthetic multipart data, persistence, validation, and clean-database round-trip checks.
+- `research/lab-storage-probe/serve-probe.js` — Node.js local static server; no package installation required.
+- From repository root: `node research/lab-storage-probe/serve-probe.js`, then open `http://127.0.0.1:8765/`.
+- Run step 1, reload, run step 2, then steps 3 and 4. Return the complete on-page log, browser name/version, and any quota/error output.
+- The page is committed but has not been executed in a real browser. Do not mark the feasibility gate passed until results are recorded.
+
 ## Exact next action
 
 **Run the real-browser IndexedDB feasibility probe.**
