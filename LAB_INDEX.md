@@ -71,4 +71,5 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 
 - 2026-12-28: Initial index created on `feat/lab-investigation-workspace-v1`.
 - 2026-12-28: Added M1 vertical-slice plan and storage feasibility criteria.
-- 2026-12-29: M1 capture workflow verified end-to-end, including import of the downloaded workspace JSON in Incognito and recovery of both raw parts with complete integrity status. M2 workspace navigation integration is next.
+- 2026-12-29: M1 capture workflow verified end-to-end, including import of the downloaded workspace JSON in Incognito and recovery of both raw parts with complete integrity status.
+- 2026-12-29: Added the Investigation Lab link to the main HLS Lab navigation and Engineering tools grid; M2 browser smoke test is pending.
