@@ -34,6 +34,9 @@ class MainActivity : Activity() {
     @Volatile private var capturePaused = false
     private var compactMode = true
     private var eventFilter = "ALL"
+    private var exportChunks: List<String> = emptyList()
+    private var exportChunkIndex = 0
+    private var exportLabel = "LOG"
     private lateinit var pauseButton: Button
     private lateinit var compactButton: Button
     private lateinit var filterButton: Button
@@ -81,6 +84,11 @@ class MainActivity : Activity() {
         logControls.addView(compactButton, weightParams())
         logControls.addView(filterButton, weightParams())
         root.addView(logControls)
+        val exportControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
+        exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
+        exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
+        root.addView(exportControls)
 
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -417,6 +425,85 @@ class MainActivity : Activity() {
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         manager.setPrimaryClip(ClipData.newPlainText("Yozora Bridge diagnostics", json.toString(2)))
         Toast.makeText(this, "Diagnostics copied (session values redacted)", Toast.LENGTH_LONG).show()
+    }
+
+    // Clipboard-safe export: each copied part is a valid JSON array. Long playlist
+    // bodies are split into separate records with exportBodyPart/exportBodyParts.
+    private fun prepareChunkedExport(hlsOnly: Boolean) {
+        val snapshot = synchronized(events) { events.toList() }
+        val selected = if (hlsOnly) snapshot.filter { event ->
+            val type = event.optString("type")
+            val classification = event.optJSONObject("details")?.optString("classification")
+            (type == "API_RESPONSE" && classification in setOf("HLS_MASTER", "HLS_MEDIA")) ||
+                type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH")
+        } else snapshot
+
+        val records = mutableListOf<JSONObject>()
+        selected.forEach { event ->
+            val originalBody = event.optJSONObject("details")?.optString("body")
+            if (!originalBody.isNullOrEmpty() && originalBody.length > 3500) {
+                val parts = originalBody.chunked(3500)
+                parts.forEachIndexed { index, bodyPart ->
+                    val piece = JSONObject(event.toString())
+                    piece.optJSONObject("details")?.put("body", bodyPart)
+                    piece.put("exportBodyPart", index + 1)
+                        .put("exportBodyParts", parts.size)
+                    records.add(piece)
+                }
+            } else {
+                records.add(JSONObject(event.toString()))
+            }
+        }
+
+        val chunks = mutableListOf<String>()
+        var current = mutableListOf<JSONObject>()
+        records.forEach { record ->
+            val candidate = JSONArray()
+            current.forEach { candidate.put(it) }
+            candidate.put(record)
+            if (current.isNotEmpty() && candidate.toString().length > 7000) {
+                val completed = JSONArray()
+                current.forEach { completed.put(it) }
+                chunks.add(completed.toString(2))
+                current = mutableListOf()
+            }
+            current.add(record)
+        }
+        if (current.isNotEmpty()) {
+            val completed = JSONArray()
+            current.forEach { completed.put(it) }
+            chunks.add(completed.toString(2))
+        }
+
+        exportChunks = chunks
+        exportChunkIndex = 0
+        exportLabel = if (hlsOnly) "HLS" else "LOG"
+        if (exportChunks.isEmpty()) {
+            Toast.makeText(this, "No events to export", Toast.LENGTH_SHORT).show()
+        } else {
+            copyNextChunk()
+        }
+    }
+
+    private fun copyNextChunk() {
+        if (exportChunks.isEmpty()) {
+            Toast.makeText(this, "Tap COPY HLS or COPY LOG first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (exportChunkIndex >= exportChunks.size) {
+            Toast.makeText(this, "All $exportLabel parts copied; tap COPY $exportLabel to restart", Toast.LENGTH_LONG).show()
+            return
+        }
+        val partNumber = exportChunkIndex + 1
+        val content = exportChunks[exportChunkIndex]
+        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        manager.setPrimaryClip(ClipData.newPlainText("Yozora $exportLabel part $partNumber", content))
+        exportChunkIndex++
+        Toast.makeText(
+            this,
+            "$exportLabel part $partNumber/${exportChunks.size} copied",
+            Toast.LENGTH_SHORT
+        ).show()
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     override fun onDestroy() {
