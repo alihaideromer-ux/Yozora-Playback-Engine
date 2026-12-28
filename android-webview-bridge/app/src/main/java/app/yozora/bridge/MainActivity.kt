@@ -431,11 +431,12 @@ class MainActivity : Activity() {
     // bodies are split into separate records with exportBodyPart/exportBodyParts.
     private fun prepareChunkedExport(hlsOnly: Boolean) {
         val snapshot = synchronized(events) { events.toList() }
+        // HLS export contains only captured HLS playlist responses.
+        // Navigation and resource-request noise belongs in COPY LOG, not COPY HLS.
         val selected = if (hlsOnly) snapshot.filter { event ->
-            val type = event.optString("type")
-            val classification = event.optJSONObject("details")?.optString("classification")
-            (type == "API_RESPONSE" && (classification == "HLS_MASTER" || classification == "HLS_MEDIA")) ||
-                type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH")
+            event.optString("type") == "API_RESPONSE" &&
+                event.optJSONObject("details")?.optString("classification") in
+                    setOf("HLS_MASTER", "HLS_MEDIA")
         } else snapshot
 
         val records = mutableListOf<JSONObject>()
