@@ -10,8 +10,9 @@ Updated: 2026-12-28
 - **Purpose achievement:** Not yet achieved
 - **Active workstream:** M0 — Continuity foundation
 - **Base branch:** `lab-provider-platform-v1`
-- **Base commit verified at branch creation:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
+- **Base commit:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 - **Working branch:** `feat/lab-investigation-workspace-v1`
+- **Last verified documentation commit before final checkpoint refresh:** `5fdea29401facb8ceb67d6e9af0235634d578b10`
 - **Scope:** Durable organization and recovery for streaming research. No changes to playback runtime, provider adapters, Worker behavior, Tsukiro, or production routing in M0.
 
 ## Objective
@@ -33,25 +34,30 @@ A fresh session should be able to answer:
 - [x] Record Lab purpose and scope boundaries.
 - [x] Register Anixio as the first investigation.
 - [x] Record known capture inventory and comparison gaps.
-- [ ] Verify continuity by following the recovery instructions from a clean session.
-- [ ] Record the completed M0 checkpoint and commit the foundation as one coherent unit if the current per-file commits are retained, or consolidate only with explicit review.
+- [x] Fetch and cross-check all four documents and their links/record IDs.
+- [x] Simulate a clean-session recovery using only the four documents; project purpose, active investigation, capture inventory, evidence limitations, and next action were recoverable.
+- [x] Verify the feature branch is exactly four commits ahead of the selected base, with only the four intended documentation files added.
+
+**M0 status: Complete.** The first implementation milestone is now eligible for scoping; no application code has been started.
 
 ## Repository baseline and branch boundary
 
 Repository: [Yozora-Playback-Engine](https://github.com/alihaideromer-ux/Yozora-Playback-Engine)
 
-- Base branch `lab-provider-platform-v1` was read from PR #33 metadata; its recorded head was `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`.
-- PR #33 is open and unmerged, based on `main`; it contains the provider-platform and Worker work. This Investigation Lab branch is based on that branch head and does not merge or retarget PR #33.
+- Base branch `lab-provider-platform-v1` was verified at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`.
+- The feature branch `feat/lab-investigation-workspace-v1` was created from that exact commit.
+- The branch comparison confirmed four commits ahead, zero behind, and exactly four added documentation files.
+- PR #33 is open and unmerged, based on `main`; this Investigation Lab branch does not merge or retarget it.
 - PR #34 (Lab UI redesign) is merged into the provider-platform workstream.
 - PR #35 (Anixo source profile) is merged, but its recorded target was `test/anixo-playlist-host`, not `lab-provider-platform-v1`. Do not assume its code is present in this branch. Inspect and reconcile it deliberately if needed.
 - PR #36 is a separate open Android WebView probe. Do not mix it into this workstream.
-- The repository has existing provider workflow and provider checkpoint docs. The four new root continuity documents provide the broader Lab/project map; they do not replace provider-specific technical documentation.
+- Existing provider workflow and provider checkpoint docs remain the provider-specific technical source of truth.
 
 ## Existing Lab capabilities
 
 The provider-platform baseline already contains a substantial HLS Lab in `preview/index.html`, including Playback Studio, Provider Lab, Playlist Inspector, Embed Explorer, Source Registry, Proxy Compatibility, Provider Compatibility, Embed Adapter, Customization Studio, and Diagnostics.
 
-M0 adds no UI or runtime code. The existing Lab remains the engine for playback/provider experiments; the Investigation Lab adds durable structure around that work.
+M0 adds no UI or runtime code. The existing Lab remains the engine for playback/provider experiments; the Investigation Lab adds durable structure around it.
 
 ## Data and architecture direction
 
@@ -82,7 +88,7 @@ Import must support incomplete/resumable multi-part captures, duplicate/missing-
 
 ### Capture inventory
 
-1. **ANX-E02-SUB-001** — Episode 2 SUB, complete. Earlier controlled capture. Master body 850 bytes, three variants; media body 46,306 bytes, 355 segments, duration about 1,419.96 seconds, host `media2.anix.re`. The capture's track metadata is inferred from page path and is LOW confidence.
+1. **ANX-E02-SUB-001** — Episode 2 SUB, complete. Earlier controlled capture. Master body 850 bytes, three variants; media body 46,306 bytes, 355 segments, duration about 1,419.96 seconds, host `media2.anix.re`. Track metadata is inferred from page path and is LOW confidence.
 2. **ANX-E01-DUB-001** — Episode 1 DUB, complete, 42/42 parts. Master body 850 bytes, three variants (1080p/720p/480p); media body 46,306 bytes, 355 segments, duration about 1,420.00 seconds, host `media2.anix.re`. Track label is from page-path context and is LOW confidence.
 3. **ANX-E01-SUB-001** — Episode 1 SUB, not yet captured. This is the next required matched capture.
 
@@ -101,10 +107,9 @@ Current evidence establishes that the page-path classifier labels the Episode 1 
 
 ## Risks and open questions
 
-- Confirm whether the Anixo source-profile changes from PR #35 should be brought into the provider-platform baseline, without mixing that integration into M0.
+- Confirm whether the Anixo source-profile changes from PR #35 should be integrated into the provider-platform baseline, without mixing that integration into the completed M0.
 - Validate whether browser IndexedDB quotas and export sizes support the expected capture payloads.
 - Define a safe, portable capture format and integrity strategy before implementing import.
-- Confirm current branch head and clean-session recovery at each milestone; never treat a file blob SHA as a branch head SHA.
 
 ## Non-goals for M0
 
