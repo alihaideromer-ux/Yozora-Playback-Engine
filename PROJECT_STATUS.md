@@ -55,7 +55,7 @@ A fresh session should be able to answer:
 
 **M1 result:** the first usable local capture workflow is complete. The actual downloaded workspace file was imported in Incognito; capture `capture-my7rkayo-af42e8c` recovered both raw parts and displayed their byte lengths and SHA-256 digests. The synthetic 2 MiB IndexedDB probe also passed reload persistence and digest checks in Chrome 109. Quota and larger-payload behavior remain unmeasured and are non-blocking capacity questions.
 
-**Next:** M2 — add a single navigation/tool-card entry from the existing Lab workspace to `preview/investigation-lab.html`, then run a browser smoke test. Keep this limited to workspace integration.
+**M2 status:** the Investigation Lab link is now present in the main workspace navigation and Engineering tools card grid (commit `4224228125fc14f3f851797bd05a0e13aeeee8fa`). Pull the branch, refresh the main Lab page in Live Server, and verify the link opens the standalone page. Browser smoke test is pending.
 
 ## Repository baseline and branch boundary
 
