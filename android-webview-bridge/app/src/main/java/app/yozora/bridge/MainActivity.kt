@@ -434,7 +434,7 @@ class MainActivity : Activity() {
         val selected = if (hlsOnly) snapshot.filter { event ->
             val type = event.optString("type")
             val classification = event.optJSONObject("details")?.optString("classification")
-            (type == "API_RESPONSE" && classification in setOf("HLS_MASTER", "HLS_MEDIA")) ||
+            (type == "API_RESPONSE" && (classification == "HLS_MASTER" || classification == "HLS_MEDIA")) ||
                 type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH")
         } else snapshot
 
