@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         val exportControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
         exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
+        exportControls.addView(makeButton("COPY FILTER") { prepareChunkedExport(false, true) }, weightParams())
         exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
         root.addView(exportControls)
         exportStatus = TextView(this).apply {
@@ -483,13 +484,17 @@ class MainActivity : Activity() {
     }
 
     // Clipboard-safe export. Each copied JSON array carries explicit part metadata.
-    private fun prepareChunkedExport(hlsOnly: Boolean) {
+    private fun prepareChunkedExport(hlsOnly: Boolean, filteredOnly: Boolean = false) {
         val snapshot = synchronized(events) { events.toList() }
-        val selected = if (hlsOnly) snapshot.filter { event ->
-            event.optString("type") == "API_RESPONSE" &&
-                event.optJSONObject("details")?.optString("classification") in
-                    setOf("HLS_MASTER", "HLS_MEDIA")
-        } else snapshot
+        val selected = when {
+            filteredOnly -> snapshot.filter { matchesFilter(it) }
+            hlsOnly -> snapshot.filter { event ->
+                event.optString("type") == "API_RESPONSE" &&
+                    event.optJSONObject("details")?.optString("classification") in
+                        setOf("HLS_MASTER", "HLS_MEDIA")
+            }
+            else -> snapshot
+        }
 
         val records = mutableListOf<JSONObject>()
         selected.forEachIndexed { sourceIndex, event ->
@@ -525,7 +530,11 @@ class MainActivity : Activity() {
         }
         if (current.isNotEmpty()) chunks.add(current)
 
-        exportLabel = if (hlsOnly) "HLS" else "LOG"
+        exportLabel = when {
+            filteredOnly -> "FILTERED"
+            hlsOnly -> "HLS"
+            else -> "LOG"
+        }
         val totalParts = chunks.size
         exportChunks = chunks.mapIndexed { chunkIndex, chunkRecords ->
             val json = JSONArray()
