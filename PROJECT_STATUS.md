@@ -65,12 +65,15 @@ A fresh session should be able to answer:
 
 - [x] Inspect the existing HLS Lab Playlist Inspector parser and its regression-test coverage.
 - [x] Define a minimal analysis record linked to the exact raw capture part and source digest.
-- [ ] Import an actual Anixio master or media playlist body into Investigation Lab as raw evidence.
-- [ ] Run the parser against that exact part and compare the summary with the existing Playlist Inspector.
-- [ ] Add versioned IndexedDB analysis records and a compact Analyze/results UI.
-- [ ] Verify reload recovery and confirm analysis never changes the raw part.
+- [x] Add shared-parser integration and an isolated synthetic master-playlist test capture.
+- [x] Add version-2 IndexedDB `analyses` store while preserving existing stores.
+- [x] Add digest-verified, evidence-linked analysis records and compact results UI.
+- [x] Include analyses in workspace export/import; preserve compatibility with older exports.
+- [ ] Verify migration, synthetic results, reload recovery, export/import, and invalid-text handling in Chrome 109.
+- [ ] Confirm raw evidence digest remains unchanged after analysis.
+- [ ] Validate against an actual Anixio playlist body when available.
 
-**M3 feasibility result:** reuse is preferable to creating another parser. `preview/playlist-inspector.js` already extracts master variants, renditions, media playlist metadata, segments, keys, maps, and discontinuities. Existing tests cover representative master/media/rendition cases. The actual Anixio playlist bytes are not yet present in the verified Investigation Lab test capture, so no real Anixio analysis result is claimed. See [M3_PLAN.md](M3_PLAN.md) for the two validation gates and exact next action.
+**M3 implementation result:** the Investigation Lab now loads the shared `preview/playlist-inspector.js`, upgrades IndexedDB from version 1 to 2 without deleting existing stores, and stores sanitized analysis records in a separate `analyses` store. Each record is linked to the exact raw part and its SHA-256; the digest is checked before parsing. A dedicated action creates an isolated, clearly labelled synthetic master-playlist capture and runs analysis. Workspace backup includes analyses and still accepts older exports without them. Browser verification is pending. No real Anixio playlist body is available, so no Anixio behavior is claimed. See [M3_PLAN.md](M3_PLAN.md) for the validation steps.
 
 ## Repository baseline and branch boundary
 
