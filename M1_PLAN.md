@@ -157,6 +157,14 @@ If the target browser cannot meet persistence or quota requirements, stop and ev
 - One focused fix/retest: up to 30 minutes.
 - If the browser environment is unavailable, record the test as blocked. Do not substitute a Node-only mock and call the assumption proven.
 
+## Probe artifact
+
+The isolated probe is now available at `research/lab-storage-probe/index.html`. A dependency-free Node.js server compatible with the repository's Node 13-era environment is provided at `research/lab-storage-probe/serve-probe.js`.
+
+From the repository root, run `node research/lab-storage-probe/serve-probe.js`, then open `http://127.0.0.1:8765/`. Run step 1, reload, run step 2, then steps 3 and 4. The page uses synthetic 4 × 512 KiB payloads and reports browser capability, persistence, digest, duplicate, missing, conflict, and round-trip results.
+
+The artifact has been committed, but no real-browser execution result exists yet. The browser connector remains unavailable without its originating browser context; execution is still pending user-side browser access.
+
 ## Current environment limitation
 
 The connected browser tool was unavailable in this session because it requires an originating browser context. Therefore the real IndexedDB test has **not** been run. This is a known blocker, not a pass. The next execution step is to make the isolated probe available in a browser context and run the matrix above.
