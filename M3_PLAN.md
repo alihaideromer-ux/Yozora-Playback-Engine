@@ -48,7 +48,7 @@ Turn one preserved raw HLS playlist part into a reproducible, versioned analysis
 - [x] Confirm the parser recognizes the fixture as a master playlist and saves an analysis record with the exact source digest.
 - [x] Reload and confirm the analysis record remains available with the same source digest.
 - [x] Confirm the raw part remains unchanged after analysis.
-- [ ] Confirm the displayed variant details: 1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps.
+- [x] Confirm the displayed variant details: 1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps.
 - Compare the summary with the existing Playlist Inspector using the same synthetic body.
 
 ### Gate A2 — real Anixio evidence (pending)
@@ -62,11 +62,11 @@ Turn one preserved raw HLS playlist part into a reproducible, versioned analysis
 - [x] Add an Analyze action for a selected raw part and a compact results panel.
 - [x] Verify the source digest before parsing; store a versioned summary linked to capture ID, part ID, part number, and source digest.
 - [x] Include analysis records in workspace export/import; old schema-1 exports without an `analyses` array remain importable.
-- [ ] Verify invalid-text handling in Chrome 109.
+- [x] Verify invalid-text handling in Chrome 109: `playlist-parse-failed` was saved for the non-HLS text part; the raw evidence digest remained unchanged (`0cdbb205e6229c5d79b91ea9d35fbf17ac5f6ba623073fe58aee96d5c5fef6c0`).
 - [x] Verify synthetic analysis record survives page reload with the same source digest.
 - [x] Verify workspace JSON export/import in a fresh Incognito profile restores the synthetic raw part and its linked analysis record with matching SHA-256.
 - [x] Confirm the raw part digest is unchanged after analysis and after export/import.
-- [ ] Verify the displayed variant details (720p / 2,800,000 bps and 480p / 1,200,000 bps) against the synthetic fixture.
+- [x] Verify the displayed variant details (720p / 2,800,000 bps and 480p / 1,200,000 bps) against the synthetic fixture.
 - Keep all changes inside the Investigation Lab module; do not change playback/provider runtime, Worker, Tsukiro, or production.
 
 ## Block/park criteria
@@ -75,6 +75,6 @@ Turn one preserved raw HLS playlist part into a reproducible, versioned analysis
 - If parser behavior disagrees with the existing Playlist Inspector, stop and fix/test the shared parser before building a second parser.
 - If a database version upgrade risks existing data, stop and validate the upgrade on a disposable browser profile first.
 
-## Exact next action
+## Validation result and next action
 
-In the synthetic capture's analysis result, verify the two extracted variants (1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps). Then create or select a harmless text part that is not an HLS playlist and run Analyze; confirm it produces an explicit failed analysis without changing the raw part digest. Real Anixio evidence remains a separate pending validation.
+Synthetic M3 browser validation is complete in Chrome 109. The master fixture displayed both expected variants: 1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps. A harmless non-HLS text part produced a saved `playlist-parse-failed` analysis; the UI reported `Raw evidence unchanged`, with source SHA-256 `0cdbb205e6229c5d79b91ea9d35fbf17ac5f6ba623073fe58aee96d5c5fef6c0`. The synthetic parser slice is validated for success display, failure recording, reload persistence, and workspace export/import. The next meaningful validation is against an actual Anixio playlist body when available. Do not infer Anixio behavior from synthetic fixtures.
