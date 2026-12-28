@@ -142,7 +142,7 @@ class MainActivity : Activity() {
 
     private inner class ProbeBridge {
         @JavascriptInterface
-        fun onResponse(url: String, status: Int, contentType: String, body: String) {
+        fun onResponse(url: String, pageUrl: String, status: Int, contentType: String, body: String) {
             val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { null }
             val host = uri?.host.orEmpty().lowercase(Locale.ROOT)
             val path = uri?.path.orEmpty()
@@ -156,13 +156,42 @@ class MainActivity : Activity() {
                 else -> "API_RESPONSE"
             }
             val details = JSONObject()
+                .put("pageUrl", redactUrl(pageUrl))
                 .put("status", status)
                 .put("contentType", contentType.take(160))
                 .put("classification", kind)
                 .put("bodyLength", body.length)
                 .put("bodyTruncated", body.length > 48000)
-                .put("body", safeBody)
+            if (kind == "HLS_MEDIA" || kind == "HLS_MASTER") {
+                val segmentUrls = Regex("(?m)^https?://[^\\r\\n]+")
+                    .findAll(body).map { it.value.trim() }.toList()
+                val durations = Regex("#EXTINF:([0-9.]+)")
+                    .findAll(body).mapNotNull { it.groupValues[1].toDoubleOrNull() }.toList()
+                val hosts = segmentUrls.mapNotNull {
+                    try { android.net.Uri.parse(it).host } catch (_: Exception) { null }
+                }.distinct()
+                val fingerprintInput = segmentUrls.joinToString("\\n")
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(fingerprintInput.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                details.put("playlistUrlCount", segmentUrls.size)
+                    .put("segmentCount", if (kind == "HLS_MEDIA") segmentUrls.size else 0)
+                    .put("totalDurationSeconds", durations.sum())
+                    .put("segmentHosts", JSONArray(hosts))
+                    .put("playlistFingerprint", digest.take(20))
+            }
+            details.put("body", safeBody)
             record("API_RESPONSE", redactUrl(url), "GET", details)
+        }
+
+        @JavascriptInterface
+        fun onPageState(url: String, reason: String) {
+            val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { null }
+            if (uri?.host?.lowercase(Locale.ROOT) != "anixo.buzz") return
+            if (!Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(uri.path.orEmpty())) return
+            record("PLAYER_NAVIGATION", redactUrl(url), details = JSONObject()
+                .put("reason", reason.take(40))
+                .put("episodePath", uri.path))
         }
     }
 
@@ -185,11 +214,31 @@ class MainActivity : Activity() {
           function report(url, status, type, body) {
             try {
               if (window.YozoraProbe && typeof window.YozoraProbe.onResponse === "function") {
-                window.YozoraProbe.onResponse(String(url), Number(status || 0),
-                  String(type || ""), String(body == null ? "" : body).slice(0, 48000));
+                window.YozoraProbe.onResponse(String(url), String(location.href),
+                  Number(status || 0), String(type || ""),
+                  String(body == null ? "" : body).slice(0, 48000));
               }
             } catch(e) {}
           }
+          function reportPageState(reason) {
+            try {
+              if (window.YozoraProbe && typeof window.YozoraProbe.onPageState === "function") {
+                window.YozoraProbe.onPageState(String(location.href), String(reason || "navigation"));
+              }
+            } catch(e) {}
+          }
+          // Record in-player episode navigation even when the app's address field is unchanged.
+          ["pushState", "replaceState"].forEach(function(name) {
+            var original = history[name];
+            history[name] = function() {
+              var result = original.apply(this, arguments);
+              reportPageState("history." + name);
+              return result;
+            };
+          });
+          window.addEventListener("popstate", function() { reportPageState("popstate"); });
+          window.addEventListener("hashchange", function() { reportPageState("hashchange"); });
+          reportPageState("document-start");
           var originalFetch = window.fetch;
           if (typeof originalFetch === "function") {
             window.fetch = function() {
