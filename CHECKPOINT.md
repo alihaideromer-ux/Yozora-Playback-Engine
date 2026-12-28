@@ -7,11 +7,13 @@ Updated: 2026-12-29
 - **Project:** LAB-001 — Yozora Investigation Lab
 - **Lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
-- **Milestone:** M1 — First usable capture workflow — complete
-- **Active milestone:** M2 — Investigation Lab workspace integration
+- **M0:** Continuity foundation — complete
+- **M1:** First usable capture workflow — complete
+- **M2:** HLS Lab workspace integration — complete
+- **Active milestone:** M3 — define and validate the first structured-analysis slice
 - **Branch:** `feat/lab-investigation-workspace-v1`
 - **Latest verified code commit:** `4224228125fc14f3f851797bd05a0e13aeeee8fa`
-- **Latest verified milestone evidence:** M1 browser recovery confirmed by user on 2026-12-29
+- **Latest milestone evidence:** User confirmed on 2026-12-29 that Investigation Lab opens from inside HLS Lab; final M1 import/recovery also passed.
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
 ## Completed
@@ -21,29 +23,26 @@ Updated: 2026-12-29
 - Investigation Lab page created with project, investigation, capture, multipart raw evidence, digest, export/import.
 - Browser checks: reload recovery, duplicate rejection without overwrite, missing-part detection, capture JSON download.
 - Workspace JSON downloaded and imported in Incognito; importer accepted 10 records.
-- Capture list and explicit selection added; project/investigation selection initializes automatically.
-- **Final M1 verification:** selected imported capture `capture-my7rkayo-af42e8c` in Incognito. It recovered 2/2 parts, 13,685 raw bytes, no missing parts, and `INTEGRITY: COMPLETE`. Part 1 (`README.txt`, 820 bytes) and Part 2 (`styles.css`, 12,865 bytes) both displayed SHA-256 digests.
+- Imported capture `capture-my7rkayo-af42e8c` recovered as 2/2 parts, 13,685 raw bytes, no missing parts, and `INTEGRITY: COMPLETE`.
+- Part 1 (`README.txt`, 820 bytes) SHA-256: `85472dda4e177029ee2cc4177a443337e6363f836b42b210f6881f0b81f446ab`.
+- Part 2 (`styles.css`, 12,865 bytes) SHA-256: `69765c62e985c40cc3e59a170f0d149a75c357ac2fc07292cac8216b625d9144`.
+- Investigation Lab entry is available inside the HLS Lab navigation and Engineering tools grid. User confirmed it opens from inside the HLS Lab.
 
-M1 is complete. The actual downloaded workspace JSON import and raw payload recovery have been verified. Larger-payload quota behavior remains unmeasured; it is not a blocker for moving to M2.
+## Next action — define M3 narrowly
 
-## Next action — verify M2 navigation
+The local-first capture foundation and internal HLS Lab entry are verified. Before coding, choose one small structured-analysis outcome that can be generated from existing raw evidence and checked against a known capture. Keep raw evidence immutable and analysis rebuildable.
 
-The Investigation Lab entry has been added to both the main workspace navigation and Engineering tools card grid in `preview/index.html` (commit `4224228125fc14f3f851797bd05a0e13aeeee8fa`).
+Suggested first validation: parse one captured Anixio HLS master/media playlist into a small, versioned analysis record, preserving a link to the exact source capture/part. Time-box the parser feasibility test before expanding it.
 
-1. Pull the latest branch in VS Code.
-2. Refresh the main HLS Lab page opened through Live Server.
-3. Click **Investigation Lab** from either the navigation or Engineering tools card.
-4. Confirm `preview/investigation-lab.html` opens.
-
-M2 remains in progress until this browser smoke test is confirmed. Do not open/retarget PRs, merge, or deploy without explicit authorization.
+Do not open/retarget PRs, merge, or deploy without explicit authorization.
 
 ## Scope and boundaries
 
+- Investigation Lab is an internal module within HLS Lab, opened from the existing workspace.
 - Keep this branch isolated from provider/playback runtime, Cloudflare Worker, Tsukiro, and production.
-- Do not merge, open/retarget PRs, or deploy without explicit authorization.
-- M1 is complete. M2 navigation code is committed; browser smoke test is pending. Defer HLS parsing and provider integration.
 - Preserve raw evidence; never overwrite an existing part on duplicate input.
 - Keep Anixio capture research separate; matched Episode 1 SUB/DUB capture remains its own investigation task.
+- Larger-payload quota behavior remains unmeasured; do not represent it as tested.
 
 ## Fast workflow rule
 
