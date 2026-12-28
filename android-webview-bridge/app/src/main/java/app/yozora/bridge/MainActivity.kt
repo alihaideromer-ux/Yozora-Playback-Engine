@@ -18,6 +18,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -94,7 +96,6 @@ class MainActivity : Activity() {
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     record("PAGE_FINISH", redactUrl(url.orEmpty()))
-                    view?.postDelayed({ injectProbe() }, 250)
                 }
                 override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
                     record("HTTP_ERROR", redactUrl(request?.url?.toString().orEmpty()),
@@ -109,6 +110,12 @@ class MainActivity : Activity() {
                     }
                 }
             }
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, probeScript(), setOf("https://anixo.buzz"))
+            record("PROBE_READY", "https://anixo.buzz", details = JSONObject().put("mode", "document-start"))
+        } else {
+            record("PROBE_LIMITED", "https://anixo.buzz", details = JSONObject().put("reason", "DOCUMENT_START_SCRIPT unsupported; use ARM PROBE after page load"))
         }
         root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(TextView(this).apply {
@@ -133,7 +140,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun onResponse(url: String, status: Int, contentType: String, body: String) {
             val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { null }
+            val host = uri?.host.orEmpty().lowercase(Locale.ROOT)
             val path = uri?.path.orEmpty()
+            if (host != "anixo.buzz") return
             if (path != "/api/stream/resolve" && path != "/api/stream/m3u8") return
             val safeBody = redactBody(body).take(48000)
             val kind = when {
@@ -154,68 +163,74 @@ class MainActivity : Activity() {
     }
 
     private fun injectProbe() {
-        val script = """
-            (function() {
-              if (window.__yozoraProbeInstalled) {
-                try { YozoraProbe.onResponse(location.href, 200, "probe-status", "Probe already armed"); } catch(e) {}
-                return;
+        web.evaluateJavascript(probeScript(), null)
+    }
+
+    // Registered before the first navigation so page scripts cannot outrun the hooks.
+    private fun probeScript(): String = """
+        (function() {
+          if (window.__yozoraProbeInstalled) return;
+          window.__yozoraProbeInstalled = true;
+          function allowed(raw) {
+            try {
+              var u = new URL(raw, location.href);
+              return u.origin === "https://anixo.buzz" &&
+                (u.pathname === "/api/stream/resolve" || u.pathname === "/api/stream/m3u8");
+            } catch(e) { return false; }
+          }
+          function report(url, status, type, body) {
+            try {
+              if (window.YozoraProbe && typeof window.YozoraProbe.onResponse === "function") {
+                window.YozoraProbe.onResponse(String(url), Number(status || 0),
+                  String(type || ""), String(body == null ? "" : body).slice(0, 48000));
               }
-              window.__yozoraProbeInstalled = true;
-              function allowed(raw) {
+            } catch(e) {}
+          }
+          var originalFetch = window.fetch;
+          if (typeof originalFetch === "function") {
+            window.fetch = function() {
+              var args = arguments;
+              var requested = args[0] && (args[0].url || args[0]);
+              return originalFetch.apply(this, args).then(function(response) {
                 try {
-                  var u = new URL(raw, location.href);
-                  return u.origin === location.origin &&
-                    (u.pathname === "/api/stream/resolve" || u.pathname === "/api/stream/m3u8");
-                } catch(e) { return false; }
-              }
-              function report(url, status, type, body) {
-                try { YozoraProbe.onResponse(String(url), Number(status || 0), String(type || ""), String(body || "").slice(0, 48000)); }
-                catch(e) {}
-              }
-              var originalFetch = window.fetch;
-              if (originalFetch) {
-                window.fetch = function() {
-                  var args = arguments;
-                  var requested = args[0] && (args[0].url || args[0]);
-                  return originalFetch.apply(this, args).then(function(response) {
-                    try {
-                      var finalUrl = response.url || requested;
-                      if (allowed(finalUrl)) {
-                        response.clone().text().then(function(body) {
-                          report(finalUrl, response.status, response.headers.get("content-type") || "", body);
-                        }).catch(function(){});
-                      }
-                    } catch(e) {}
-                    return response;
-                  });
-                };
-              }
-              var originalOpen = XMLHttpRequest.prototype.open;
-              var originalSend = XMLHttpRequest.prototype.send;
-              XMLHttpRequest.prototype.open = function(method, url) {
-                this.__yozoraUrl = new URL(url, location.href).href;
-                return originalOpen.apply(this, arguments);
-              };
-              XMLHttpRequest.prototype.send = function() {
-                try {
-                  if (allowed(this.__yozoraUrl)) {
-                    this.addEventListener("load", function() {
-                      try {
-                        if (!this.responseType || this.responseType === "text") {
-                          report(this.responseURL || this.__yozoraUrl, this.status,
-                            this.getResponseHeader("content-type") || "", this.responseText || "");
-                        }
-                      } catch(e) {}
-                    });
+                  var finalUrl = response.url || requested;
+                  if (allowed(finalUrl)) {
+                    var status = response.status;
+                    var contentType = response.headers.get("content-type") || "";
+                    response.clone().text().then(function(body) {
+                      report(finalUrl, status, contentType, body);
+                    }).catch(function(){});
                   }
                 } catch(e) {}
-                return originalSend.apply(this, arguments);
-              };
-              try { YozoraProbe.onResponse(location.href, 200, "probe-status", "Probe armed; replay the episode request now"); } catch(e) {}
-            })();
-        """.trimIndent()
-        web.evaluateJavascript(script, null)
-    }
+                return response;
+              });
+            };
+          }
+          var originalOpen = XMLHttpRequest.prototype.open;
+          var originalSend = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function(method, url) {
+            try { this.__yozoraUrl = new URL(url, location.href).href; }
+            catch(e) { this.__yozoraUrl = String(url || ""); }
+            return originalOpen.apply(this, arguments);
+          };
+          XMLHttpRequest.prototype.send = function() {
+            try {
+              if (allowed(this.__yozoraUrl)) {
+                this.addEventListener("load", function() {
+                  try {
+                    if (!this.responseType || this.responseType === "text") {
+                      report(this.responseURL || this.__yozoraUrl, this.status,
+                        this.getResponseHeader("content-type") || "", this.responseText || "");
+                    }
+                  } catch(e) {}
+                });
+              }
+            } catch(e) {}
+            return originalSend.apply(this, arguments);
+          };
+          report("https://anixo.buzz/", 200, "probe-status", "Document-start response probe armed");
+        })();
+    """.trimIndent()
 
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
