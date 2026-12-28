@@ -10,7 +10,7 @@ Yozora Lab is the evidence workspace for investigating streaming behavior and de
 
 | ID | Project | Lifecycle | Purpose achievement | Current location |
 |---|---|---|---|---|
-| LAB-001 | Investigation Lab foundation | Active | Not yet achieved | This branch; see [PROJECT_STATUS.md](PROJECT_STATUS.md) |
+| LAB-001 | Investigation Lab foundation | Active | Partially achieved | M1 complete; M2 workspace integration next. See [PROJECT_STATUS.md](PROJECT_STATUS.md) |
 | INV-ANIXIO-001 | Anixio playback-resolution investigation | Active | Partially achieved | Capture inventory and current checkpoint below |
 
 Lifecycle and purpose achievement are independent. A project may be paused while its purpose is partially achieved, or completed while a broader objective remains unachieved.
@@ -71,3 +71,4 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 
 - 2026-12-28: Initial index created on `feat/lab-investigation-workspace-v1`.
 - 2026-12-28: Added M1 vertical-slice plan and storage feasibility criteria.
+- 2026-12-29: M1 capture workflow verified end-to-end, including import of the downloaded workspace JSON in Incognito and recovery of both raw parts with complete integrity status. M2 workspace navigation integration is next.
