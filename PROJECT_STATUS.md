@@ -8,7 +8,7 @@ Updated: 2026-12-29
 - **Name:** Yozora Investigation Lab
 - **Lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
-- **Active workstream:** M1 — First vertical slice feasibility
+- **Active workstream:** M2 — Investigation Lab workspace integration
 - **Base branch:** `lab-provider-platform-v1`
 - **Base commit:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 - **Working branch:** `feat/lab-investigation-workspace-v1`
@@ -41,7 +41,7 @@ A fresh session should be able to answer:
 
 ### M1 — First vertical slice feasibility
 
-<badge color="warning">In progress</badge>
+<badge color="success">Complete</badge>
 
 - [x] Inspect existing Lab page and module structure.
 - [x] Identify separate-page integration pattern.
@@ -51,9 +51,11 @@ A fresh session should be able to answer:
 - [x] Record reload persistence, duplicate rejection, missing-part detection, and capture export results.
 - [x] Implement project/investigation/capture creation, raw multipart storage, SHA-256, workspace export/import, and recovery page.
 - [x] Add visible capture selection so imported captures can be opened directly.
-- [ ] Verify imported raw parts after selecting an imported capture; then close M1.
+- [x] Import the downloaded workspace JSON in Incognito and recover the original capture with 2/2 parts, 13,685 bytes, no missing parts, and complete integrity status.
 
-**Current M1 status:** the 2 MiB IndexedDB feasibility probe passed reload persistence and SHA-256 checks in Chrome 109. The first-slice page has also passed manual browser checks for reload recovery, duplicate-part rejection, missing-part reporting, capture JSON download, and workspace JSON import acceptance (10 records). The imported workspace's raw parts have not yet been confirmed through the UI. Quota/larger-payload behavior remains unmeasured. The page now exposes a visible capture list with explicit selection; re-open the imported capture and verify its parts, then close M1.
+**M1 result:** the first usable local capture workflow is complete. The actual downloaded workspace file was imported in Incognito; capture `capture-my7rkayo-af42e8c` recovered both raw parts and displayed their byte lengths and SHA-256 digests. The synthetic 2 MiB IndexedDB probe also passed reload persistence and digest checks in Chrome 109. Quota and larger-payload behavior remain unmeasured and are non-blocking capacity questions.
+
+**Next:** M2 — add a single navigation/tool-card entry from the existing Lab workspace to `preview/investigation-lab.html`, then run a browser smoke test. Keep this limited to workspace integration.
 
 ## Repository baseline and branch boundary
 
@@ -133,9 +135,9 @@ Current evidence establishes that the page-path classifier labels the Episode 1 
 
 ## Risks and open questions
 
-- Larger-payload quota behavior and actual downloaded-file re-import remain untested; the tested 2 MiB workload passed reload persistence and generated-envelope round-trip.
+- Larger-payload quota behavior remains unmeasured; the tested 2 MiB workload and the downloaded workspace-file import/recovery passed.
 - Confirm whether merged PR #35 Anixo source-profile work should be integrated into provider-platform baseline; inspect ancestry and changed files before deciding.
-- Define the capture envelope/schema only after storage feasibility testing.
+- Structured HLS analysis and Anixio matched SUB/DUB capture remain later work; do not mix them into the M2 navigation integration.
 
 ## Non-goals for M1
 
