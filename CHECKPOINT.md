@@ -10,11 +10,10 @@ Updated: 2026-12-29
 - **M0:** Continuity foundation — complete
 - **M1:** First usable capture workflow — complete
 - **M2:** HLS Lab workspace integration — complete
-- **Active milestone:** M3 — reuse the existing HLS parser on preserved raw evidence
+- **Active milestone:** M3 — finish synthetic parser validation on preserved raw evidence
 - **Branch:** `feat/lab-investigation-workspace-v1`
 - **Latest verified code commit:** `418087669f9e5f47ac3b4ca34a3a967707a36c1e`
-- **Latest branch HEAD (documentation):** updated by this checkpoint commit
-- **Latest milestone evidence:** User confirmed on 2026-12-29 that Investigation Lab opens from inside HLS Lab; final M1 import/recovery also passed.
+- **Latest milestone evidence:** On 2026-12-29, user verified synthetic analysis reload persistence, unchanged raw-part SHA-256, and full workspace export/import in a fresh Incognito profile (19 records accepted).
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
 ## Completed
@@ -34,12 +33,14 @@ Updated: 2026-12-29
 - Existing parser: `preview/playlist-inspector.js` (`YozoraPlaylistInspector.parse`).
 - Existing tests: `tests/playlist-inspector.test.js` covers master variants, media playlist metadata/segments, audio/subtitle renditions, and invalid input. Test source inspected; suite not executed in this session.
 - Implemented: shared parser script loaded by Investigation Lab; IndexedDB version 2 adds `analyses` without replacing existing stores; digest-verified analysis records; synthetic master capture action; compact results list; workspace export/import includes analyses and accepts older exports.
-- Browser verification is pending. The synthetic capture must remain visibly labelled and separate from Anixio evidence.
+- User verified synthetic analysis reload persistence and full workspace export/import in a fresh Incognito profile. Import accepted 19 records; the 222-byte `SYNTHETIC-master.m3u8` raw part and linked analysis record both restored with SHA-256 `e53a15a9bba151c1251f12b91254d1e773a9c90dd13516a8fa1d942a4526274d`.
+- Raw evidence digest remained unchanged after analysis and after import.
+- Remaining synthetic checks: confirm the displayed 720p/480p variant details and test invalid-text handling.
 - Real Anixio playlist body is not available. Do not infer Anixio behavior from synthetic output.
 
 ## Exact next action
 
-Refresh the Investigation Lab in Chrome 109. Select the Anixio investigation and click **Create synthetic test capture**. Confirm the new synthetic capture reports a master playlist with two variants (1280×720 / 2,800,000 bps and 854×480 / 1,200,000 bps), and that the analysis lists its source part ID and digest. Reload and confirm both raw part and analysis recover. Then test workspace export/import and an invalid text part as described in `M3_PLAN.md`.
+Open the imported synthetic capture's analysis result and verify the two extracted variants: 1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps. Then analyze a harmless non-HLS text part and confirm an explicit failed-analysis result while its raw digest remains unchanged. Record both outcomes in `M3_PLAN.md` and `PROJECT_STATUS.md`. Real Anixio playlist validation remains separate and pending.
 
 Do not open/retarget PRs, merge, or deploy without explicit authorization.
 
