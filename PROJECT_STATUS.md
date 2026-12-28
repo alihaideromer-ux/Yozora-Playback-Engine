@@ -88,6 +88,12 @@ Two data layers:
 
 Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. This remains a hypothesis until the real-browser feasibility probe passes.
 
+### Probe artifact availability
+
+- [x] Added isolated browser probe: `research/lab-storage-probe/index.html`.
+- [x] Added dependency-free Node local server: `research/lab-storage-probe/serve-probe.js`.
+- [ ] Run the probe in the target browser and record actual results. The browser connector remains unavailable without an originating browser context; no pass is claimed.
+
 ## M1 first vertical slice
 
 Create project → create investigation → import multipart capture → validate parts/integrity → save raw and structured data → close/reopen → recover the same investigation and evidence.
