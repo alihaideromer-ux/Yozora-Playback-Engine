@@ -163,13 +163,15 @@ The isolated probe is now available at `research/lab-storage-probe/index.html`. 
 
 From the repository root, run `node research/lab-storage-probe/serve-probe.js`, then open `http://127.0.0.1:8765/`. Run step 1, reload, run step 2, then steps 3 and 4. The page uses synthetic 4 × 512 KiB payloads and reports browser capability, persistence, digest, duplicate, missing, conflict, and round-trip results.
 
-The real-browser probe was executed by the user in Chrome 109 on Windows 7 (user-agent: `Mozilla/5.0 (Windows NT 6.1; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36` was not supplied; the captured user-agent reported `Windows NT 10.0`, so record the browser evidence as Chrome 109 on the reported Windows browser environment rather than inferring the OS version). IndexedDB was available. Four synthetic 512 KiB parts (2,097,152 payload bytes total) were written in shuffled order. Immediate reads, byte lengths, reconstruction, duplicate detection in the validation model, missing-part detection, conflicting metadata detection, and all four SHA-256 checks passed. After page reload, all four raw parts and the import session were recovered; all byte lengths and SHA-256 digests matched, and numeric reconstruction passed. A JSON export downloaded successfully (2,797,805 bytes). The clean-database round-trip restored all four parts and every byte-length and SHA-256 check passed.
+The real-browser probe was executed by the user in Chrome 109. Do not infer an OS version from the browser user-agent. IndexedDB was available. Four synthetic 512 KiB parts (2,097,152 payload bytes total) were written in shuffled order. Immediate reads, byte lengths, reconstruction, duplicate detection in the validation model, missing-part detection, conflicting metadata detection, and all four SHA-256 checks passed. After page reload, all four raw parts and the import session were recovered; all byte lengths and SHA-256 digests matched, and numeric reconstruction passed. A JSON export downloaded successfully (2,797,805 bytes). The clean-database round-trip restored all four parts and every byte-length and SHA-256 check passed.
 
 **Interpretation:** IndexedDB is supported for this tested 2 MiB workload and survived reload. The probe's step 4 constructs the export envelope again from the persisted IndexedDB records and imports that generated object into a separate database; it does not read the downloaded JSON file from disk. Therefore, downloaded-file re-import remains untested. Browser quota limits and larger payload behavior also remain unmeasured. Duplicate/missing/conflicting cases were exercised in the probe's validation model; this does not yet prove production importer transaction semantics.
 
-## Current environment limitation
+## First-slice browser results
 
-The connected browser tool was unavailable in this session because it requires an originating browser context. Therefore the real IndexedDB test has **not** been run. This is a known blocker, not a pass. The next execution step is to make the isolated probe available in a browser context and run the matrix above.
+The user tested `preview/investigation-lab.html` in Chrome 109 via VS Code Live Server. Confirmed: project/investigation/capture creation; two raw parts persisted across reload and were manually recovered; duplicate part 1 was rejected without overwriting the original; an incomplete 1-of-2 capture reported part 2 missing; capture JSON downloaded; workspace JSON imported in Incognito and the importer reported 10 records. The imported capture's raw parts have not yet been visually verified because the original page lacked a capture list. A visible capture selector was added so each capture can be opened directly. Next: select the imported project/investigation/capture and verify the restored part count, byte lengths, and SHA-256 values.
+
+The isolated storage probe independently passed a 2 MiB reload and digest test. The generated-envelope clean-database round-trip passed; actual downloaded-file import was not tested by that probe. The later Incognito import tested the actual workspace JSON file and accepted 10 records, but payload recovery remains to be verified from the UI.
 
 ## Non-goals
 
@@ -184,4 +186,4 @@ The connected browser tool was unavailable in this session because it requires a
 
 ## Exit criteria
 
-M1 is complete only when the browser probe passes and the vertical slice can create, import, validate, persist, reload, and recover one investigation/capture. Record browser evidence and test output in the checkpoint before expanding scope.
+M1 is complete when the browser workflow can create, import, validate, persist, reload, and recover one investigation/capture with raw parts. The remaining single verification is to open the imported capture using the new capture list and confirm its raw parts/digests. Then update the checkpoint and move on; do not expand into HLS parsing or provider integration.
