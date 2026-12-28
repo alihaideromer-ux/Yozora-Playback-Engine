@@ -13,6 +13,7 @@ Updated: 2026-12-29
 - **Active milestone:** M3 — reuse the existing HLS parser on preserved raw evidence
 - **Branch:** `feat/lab-investigation-workspace-v1`
 - **Latest verified code commit:** `4224228125fc14f3f851797bd05a0e13aeeee8fa`
+- **Latest branch HEAD (documentation):** `1408a6e69b63141908516a886337b4d7b5d89fb2`
 - **Latest milestone evidence:** User confirmed on 2026-12-29 that Investigation Lab opens from inside HLS Lab; final M1 import/recovery also passed.
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
