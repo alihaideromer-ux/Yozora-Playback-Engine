@@ -66,6 +66,7 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 - [DECISIONS.md](DECISIONS.md) — durable decisions and their rationale.
 - [CHECKPOINT.md](CHECKPOINT.md) — exact session recovery and next action.
 - [M1_PLAN.md](M1_PLAN.md) — first vertical slice, record model, feasibility probe, and exit criteria.
+- [M3_PLAN.md](M3_PLAN.md) — first structured-analysis slice, parser reuse, validation gates, and exact next action.
 
 ## Change log
 
@@ -73,3 +74,4 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 - 2026-12-28: Added M1 vertical-slice plan and storage feasibility criteria.
 - 2026-12-29: M1 capture workflow verified end-to-end, including import of the downloaded workspace JSON in Incognito and recovery of both raw parts with complete integrity status.
 - 2026-12-29: Added and verified the Investigation Lab entry inside the HLS Lab navigation and Engineering tools grid; M2 complete.
+- 2026-12-29: M3 feasibility review found an existing reusable HLS playlist parser and regression tests; real Anixio playlist analysis awaits importing the actual playlist body as raw evidence.
