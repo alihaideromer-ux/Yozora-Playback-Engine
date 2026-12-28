@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private var exportChunks: List<String> = emptyList()
     private var exportChunkIndex = 0
     private var exportLabel = "LOG"
+    private lateinit var exportStatus: TextView
     private lateinit var pauseButton: Button
     private lateinit var compactButton: Button
     private lateinit var filterButton: Button
@@ -89,6 +90,13 @@ class MainActivity : Activity() {
         exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
         exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
         root.addView(exportControls)
+        exportStatus = TextView(this).apply {
+            text = "EXPORT: idle · Choose COPY HLS or COPY LOG"
+            textSize = 11f
+            setTextColor(Color.rgb(120, 210, 180))
+            setPadding(5, 2, 5, 7)
+        }
+        root.addView(exportStatus)
 
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -427,12 +435,9 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Diagnostics copied (session values redacted)", Toast.LENGTH_LONG).show()
     }
 
-    // Clipboard-safe export: each copied part is a valid JSON array. Long playlist
-    // bodies are split into separate records with exportBodyPart/exportBodyParts.
+    // Clipboard-safe export. Each copied JSON array carries explicit part metadata.
     private fun prepareChunkedExport(hlsOnly: Boolean) {
         val snapshot = synchronized(events) { events.toList() }
-        // HLS export contains only captured HLS playlist responses.
-        // Navigation and resource-request noise belongs in COPY LOG, not COPY HLS.
         val selected = if (hlsOnly) snapshot.filter { event ->
             event.optString("type") == "API_RESPONSE" &&
                 event.optJSONObject("details")?.optString("classification") in
@@ -440,71 +445,85 @@ class MainActivity : Activity() {
         } else snapshot
 
         val records = mutableListOf<JSONObject>()
-        selected.forEach { event ->
+        selected.forEachIndexed { sourceIndex, event ->
             val originalBody = event.optJSONObject("details")?.optString("body")
-            if (!originalBody.isNullOrEmpty() && originalBody.length > 3500) {
-                val parts = originalBody.chunked(3500)
-                parts.forEachIndexed { index, bodyPart ->
+            if (!originalBody.isNullOrEmpty() && originalBody.length > 2200) {
+                val bodyParts = originalBody.chunked(2200)
+                bodyParts.forEachIndexed { index, bodyPart ->
                     val piece = JSONObject(event.toString())
                     piece.optJSONObject("details")?.put("body", bodyPart)
-                    piece.put("exportBodyPart", index + 1)
-                        .put("exportBodyParts", parts.size)
+                    piece.put("_exportBodyPart", index + 1)
+                        .put("_exportBodyParts", bodyParts.size)
+                        .put("_exportSourceRecord", sourceIndex + 1)
                     records.add(piece)
                 }
             } else {
-                records.add(JSONObject(event.toString()))
+                val copy = JSONObject(event.toString())
+                copy.put("_exportSourceRecord", sourceIndex + 1)
+                records.add(copy)
             }
         }
 
-        val chunks = mutableListOf<String>()
+        val chunks = mutableListOf<MutableList<JSONObject>>()
         var current = mutableListOf<JSONObject>()
         records.forEach { record ->
             val candidate = JSONArray()
             current.forEach { candidate.put(it) }
             candidate.put(record)
-            if (current.isNotEmpty() && candidate.toString().length > 7000) {
-                val completed = JSONArray()
-                current.forEach { completed.put(it) }
-                chunks.add(completed.toString(2))
+            if (current.isNotEmpty() && candidate.toString(2).length > 6000) {
+                chunks.add(current)
                 current = mutableListOf()
             }
             current.add(record)
         }
-        if (current.isNotEmpty()) {
-            val completed = JSONArray()
-            current.forEach { completed.put(it) }
-            chunks.add(completed.toString(2))
-        }
+        if (current.isNotEmpty()) chunks.add(current)
 
-        exportChunks = chunks
-        exportChunkIndex = 0
         exportLabel = if (hlsOnly) "HLS" else "LOG"
+        val totalParts = chunks.size
+        exportChunks = chunks.mapIndexed { chunkIndex, chunkRecords ->
+            val json = JSONArray()
+            chunkRecords.forEachIndexed { recordIndex, record ->
+                val copy = JSONObject(record.toString())
+                copy.put("_export", JSONObject()
+                    .put("type", exportLabel)
+                    .put("clipboardPart", chunkIndex + 1)
+                    .put("clipboardParts", totalParts)
+                    .put("recordInPart", recordIndex + 1)
+                    .put("recordsInPart", chunkRecords.size))
+                json.put(copy)
+            }
+            json.toString(2)
+        }
+        exportChunkIndex = 0
         if (exportChunks.isEmpty()) {
-            Toast.makeText(this, "No events to export", Toast.LENGTH_SHORT).show()
+            exportStatus.text = "EXPORT: no " + exportLabel + " records found"
+            Toast.makeText(this, "No " + exportLabel + " events to export", Toast.LENGTH_SHORT).show()
         } else {
+            exportStatus.text = exportLabel + " EXPORT READY · " + totalParts + " part(s) · Press NEXT PART after each paste"
             copyNextChunk()
         }
     }
 
     private fun copyNextChunk() {
         if (exportChunks.isEmpty()) {
+            exportStatus.text = "EXPORT: idle · Choose COPY HLS or COPY LOG"
             Toast.makeText(this, "Tap COPY HLS or COPY LOG first", Toast.LENGTH_SHORT).show()
             return
         }
         if (exportChunkIndex >= exportChunks.size) {
-            Toast.makeText(this, "All $exportLabel parts copied; tap COPY $exportLabel to restart", Toast.LENGTH_LONG).show()
+            exportStatus.text = exportLabel + " EXPORT COMPLETE · " + exportChunks.size + "/" + exportChunks.size + " parts copied · Start again with COPY " + exportLabel
+            Toast.makeText(this, "All " + exportLabel + " parts copied", Toast.LENGTH_LONG).show()
             return
         }
         val partNumber = exportChunkIndex + 1
+        val totalParts = exportChunks.size
         val content = exportChunks[exportChunkIndex]
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        manager.setPrimaryClip(ClipData.newPlainText("Yozora $exportLabel part $partNumber", content))
+        manager.setPrimaryClip(ClipData.newPlainText("Yozora " + exportLabel + " part " + partNumber + " of " + totalParts, content))
         exportChunkIndex++
-        Toast.makeText(
-            this,
-            "$exportLabel part $partNumber/${exportChunks.size} copied",
-            Toast.LENGTH_SHORT
-        ).show()
+        val remaining = totalParts - exportChunkIndex
+        exportStatus.text = exportLabel + " · COPIED PART " + partNumber + "/" + totalParts + " · " + remaining + " remaining · Tap NEXT PART after pasting"
+        Toast.makeText(this, exportLabel + " PART " + partNumber + "/" + totalParts + " copied", Toast.LENGTH_SHORT).show()
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     override fun onDestroy() {
