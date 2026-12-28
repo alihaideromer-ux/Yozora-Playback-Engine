@@ -45,9 +45,10 @@ Turn one preserved raw HLS playlist part into a reproducible, versioned analysis
 - Refresh the Investigation Lab page so the shared parser and latest module code load.
 - Select the Anixio investigation and click **Create synthetic test capture**.
 - Confirm a separately labelled `SYNTHETIC · HLS parser validation` capture is created with one raw `.m3u8` part.
-- Confirm the parser reports a master playlist with two variants: 1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps.
-- Confirm the analysis record shows the exact source part ID and SHA-256 digest.
-- Reload and confirm the synthetic capture, raw part, and analysis record remain available.
+- [x] Confirm the parser recognizes the fixture as a master playlist and saves an analysis record with the exact source digest.
+- [x] Reload and confirm the analysis record remains available with the same source digest.
+- [x] Confirm the raw part remains unchanged after analysis.
+- [ ] Confirm the displayed variant details: 1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps.
 - Compare the summary with the existing Playlist Inspector using the same synthetic body.
 
 ### Gate A2 — real Anixio evidence (pending)
@@ -61,8 +62,11 @@ Turn one preserved raw HLS playlist part into a reproducible, versioned analysis
 - [x] Add an Analyze action for a selected raw part and a compact results panel.
 - [x] Verify the source digest before parsing; store a versioned summary linked to capture ID, part ID, part number, and source digest.
 - [x] Include analysis records in workspace export/import; old schema-1 exports without an `analyses` array remain importable.
-- [ ] Verify migration, synthetic analysis, reload recovery, export/import, and invalid-text handling in Chrome 109.
-- [ ] Confirm the raw part digest is unchanged after analysis.
+- [ ] Verify invalid-text handling in Chrome 109.
+- [x] Verify synthetic analysis record survives page reload with the same source digest.
+- [x] Verify workspace JSON export/import in a fresh Incognito profile restores the synthetic raw part and its linked analysis record with matching SHA-256.
+- [x] Confirm the raw part digest is unchanged after analysis and after export/import.
+- [ ] Verify the displayed variant details (720p / 2,800,000 bps and 480p / 1,200,000 bps) against the synthetic fixture.
 - Keep all changes inside the Investigation Lab module; do not change playback/provider runtime, Worker, Tsukiro, or production.
 
 ## Block/park criteria
@@ -73,4 +77,4 @@ Turn one preserved raw HLS playlist part into a reproducible, versioned analysis
 
 ## Exact next action
 
-Run Gate A in the browser: refresh the Investigation Lab, select the Anixio investigation, click **Create synthetic test capture**, and verify the two-variant result and source digest. Then reload and confirm persistence. Real Anixio evidence remains a separate pending validation.
+In the synthetic capture's analysis result, verify the two extracted variants (1280×720 at 2,800,000 bps and 854×480 at 1,200,000 bps). Then create or select a harmless text part that is not an HLS playlist and run Analyze; confirm it produces an explicit failed analysis without changing the raw part digest. Real Anixio evidence remains a separate pending validation.
