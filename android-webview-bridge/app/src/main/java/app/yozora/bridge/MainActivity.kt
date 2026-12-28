@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
         root.addView(exportControls)
         exportStatus = TextView(this).apply {
-            text = "EXPORT: idle · Choose COPY HLS or COPY LOG"
+            text = "EXPORT: idle · Choose COPY HLS, COPY LOG, or COPY FILTER"
             textSize = 11f
             setTextColor(Color.rgb(120, 210, 180))
             setPadding(5, 2, 5, 7)
@@ -563,7 +563,7 @@ class MainActivity : Activity() {
     private fun copyNextChunk() {
         if (exportChunks.isEmpty()) {
             exportStatus.text = "EXPORT: idle · Choose COPY HLS or COPY LOG"
-            Toast.makeText(this, "Tap COPY HLS or COPY LOG first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Tap COPY HLS, COPY LOG, or COPY FILTER first", Toast.LENGTH_SHORT).show()
             return
         }
         if (exportChunkIndex >= exportChunks.size) {
