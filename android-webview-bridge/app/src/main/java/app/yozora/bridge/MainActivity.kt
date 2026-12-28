@@ -462,21 +462,23 @@ class MainActivity : Activity() {
         val value = raw.lowercase(Locale.ROOT)
         val param = Regex("[?&]track=(sub|dub)\\b").find(value)
         if (param != null) return param.groupValues[1].uppercase(Locale.ROOT)
-        val jsonField = Regex("""\\"track\\"\\s*:\\s*\\"(sub|dub)\\"""").find(value)
-        if (jsonField != null) return jsonField.groupValues[1].uppercase(Locale.ROOT)
-        val path = Regex("/e/[0-9]+/[0-9]+/(sub|dub)(?:[/?#]|$)").find(value)
-        return path?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+        val jsonField = Regex(""""track"\\s*:\\s*"(sub|dub)"""").find(value)
+        return jsonField?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
     }
 
     private fun trackForEvent(event: JSONObject): Pair<String, String> {
         val details = event.optJSONObject("details") ?: JSONObject()
-        val candidates = listOf(event.optString("url"), details.optString("pageUrl"),
-            details.optString("episodePath"), details.optString("selectedLabel"), details.optString("body"))
-        candidates.forEach { candidate ->
+        val explicitCandidates = listOf(event.optString("url"), details.optString("selectedLabel"), details.optString("body"))
+        explicitCandidates.forEach { candidate ->
             val explicit = explicitTrackFromText(candidate)
-            if (explicit.isNotEmpty()) return explicit to "explicit-event-context"
+            if (explicit.isNotEmpty()) return explicit to "explicit-track-signal"
         }
         if (activePlayerTrack != "UNKNOWN") return activePlayerTrack to activePlayerTrackSource
+        val pageCandidates = listOf(details.optString("pageUrl"), details.optString("episodePath"))
+        pageCandidates.forEach { candidate ->
+            val path = Regex("/e/[0-9]+/[0-9]+/(sub|dub)(?:[/?#]|$)").find(candidate.lowercase(Locale.ROOT))
+            if (path != null) return path.groupValues[1].uppercase(Locale.ROOT) to "page-path-context"
+        }
         return "UNKNOWN" to "unclassified"
     }
 
@@ -549,7 +551,15 @@ class MainActivity : Activity() {
             val event = JSONObject().put("time", timeFormat.format(Date()))
                 .put("type", type).put("url", redactUrl(url)).put("method", method).put("details", details)
             val trackInfo = trackForEvent(event)
-            event.put("track", trackInfo.first).put("trackSource", trackInfo.second)
+            val confidence = when {
+                trackInfo.second == "explicit-track-signal" -> "HIGH"
+                trackInfo.second.startsWith("jwplayer-") -> "MEDIUM"
+                trackInfo.second == "page-path-context" -> "LOW"
+                else -> "NONE"
+            }
+            event.put("track", trackInfo.first)
+                .put("trackSource", trackInfo.second)
+                .put("trackConfidence", confidence)
             synchronized(events) {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
