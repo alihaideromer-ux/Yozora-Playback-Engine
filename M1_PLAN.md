@@ -169,9 +169,13 @@ The real-browser probe was executed by the user in Chrome 109. Do not infer an O
 
 ## First-slice browser results
 
-The user tested `preview/investigation-lab.html` in Chrome 109 via VS Code Live Server. Confirmed: project/investigation/capture creation; two raw parts persisted across reload and were manually recovered; duplicate part 1 was rejected without overwriting the original; an incomplete 1-of-2 capture reported part 2 missing; capture JSON downloaded; workspace JSON imported in Incognito and the importer reported 10 records. The imported capture's raw parts have not yet been visually verified because the original page lacked a capture list. A visible capture selector was added so each capture can be opened directly. Next: select the imported project/investigation/capture and verify the restored part count, byte lengths, and SHA-256 values.
+The user tested `preview/investigation-lab.html` in Chrome 109 via VS Code Live Server. Confirmed: project/investigation/capture creation; two raw parts persisted across reload and were manually recovered; duplicate part 1 was rejected without overwriting the original; an incomplete 1-of-2 capture reported part 2 missing; capture JSON downloaded; workspace JSON downloaded and imported in Incognito.
 
-The isolated storage probe independently passed a 2 MiB reload and digest test. The generated-envelope clean-database round-trip passed; actual downloaded-file import was not tested by that probe. The later Incognito import tested the actual workspace JSON file and accepted 10 records, but payload recovery remains to be verified from the UI.
+**Final M1 recovery verification passed:** the actual imported capture `capture-my7rkayo-af42e8c` was selected in Incognito and recovered as 2/2 parts, 13,685 raw bytes, no missing parts, and `INTEGRITY: COMPLETE`. Both raw part records were present with their byte lengths and SHA-256 digests:
+- Part 1, `README.txt`: 820 bytes; SHA-256 `85472dda4e177029ee2cc4177a443337e6363f836b42b210f6881f0b81f446ab`.
+- Part 2, `styles.css`: 12,865 bytes; SHA-256 `69765c62e985c40cc3e59a170f0d149a75c357ac2fc07292cac8216b625d9144`.
+
+This closes the actual downloaded-workspace-file import gap for the tested capture. The separate synthetic storage probe independently passed 2 MiB reload and digest checks. Browser quota and larger-payload limits remain unmeasured and are tracked as future capacity risks, not blockers to this first slice.
 
 ## Non-goals
 
@@ -186,4 +190,8 @@ The isolated storage probe independently passed a 2 MiB reload and digest test. 
 
 ## Exit criteria
 
-M1 is complete when the browser workflow can create, import, validate, persist, reload, and recover one investigation/capture with raw parts. The remaining single verification is to open the imported capture using the new capture list and confirm its raw parts/digests. Then update the checkpoint and move on; do not expand into HLS parsing or provider integration.
+<badge color="success">Complete</badge>
+
+M1 is complete. The browser workflow created the project, investigation, and capture; stored multipart raw evidence; rejected duplicate input; reported missing parts; exported a workspace JSON file; imported that actual downloaded file in Incognito; and recovered the selected capture with 2/2 parts, 13,685 bytes, no missing parts, and complete integrity status with both SHA-256 digests displayed.
+
+**Next milestone — M2: Integrate the Investigation Lab into the existing Lab workspace.** Inspect the current `preview/index.html` navigation/tool-card structure, add one entry to the standalone Investigation Lab page, and perform a browser smoke test. Keep this integration limited to navigation; do not add HLS parsing or provider integration as part of M2.
