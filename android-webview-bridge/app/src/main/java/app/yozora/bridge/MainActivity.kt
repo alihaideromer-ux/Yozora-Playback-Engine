@@ -462,7 +462,7 @@ class MainActivity : Activity() {
         val value = raw.lowercase(Locale.ROOT)
         val param = Regex("[?&]track=(sub|dub)\\b").find(value)
         if (param != null) return param.groupValues[1].uppercase(Locale.ROOT)
-        val jsonField = Regex(""""track"\\s*:\\s*"(sub|dub)"""").find(value)
+        val jsonField = Regex(""""track"\s*:\s*"(sub|dub)"""").find(value)
         return jsonField?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
     }
 
