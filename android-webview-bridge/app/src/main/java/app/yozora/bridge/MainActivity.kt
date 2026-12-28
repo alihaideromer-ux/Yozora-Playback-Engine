@@ -31,6 +31,12 @@ class MainActivity : Activity() {
     private lateinit var address: EditText
     private lateinit var logView: TextView
     private val events = mutableListOf<JSONObject>()
+    @Volatile private var capturePaused = false
+    private var compactMode = true
+    private var eventFilter = "ALL"
+    private lateinit var pauseButton: Button
+    private lateinit var compactButton: Button
+    private lateinit var filterButton: Button
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private val defaultUrl = "https://anixo.buzz/e/180136/1/sub?autoPlay=1&autoNext=1"
 
@@ -67,6 +73,14 @@ class MainActivity : Activity() {
         controls.addView(makeButton("CLEAR") { synchronized(events) { events.clear() }; refreshLog() }, weightParams())
         controls.addView(makeButton("COPY JSON") { copyDiagnostics() }, weightParams())
         root.addView(controls)
+        val logControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pauseButton = makeButton("PAUSE LOG") { togglePause() }
+        compactButton = makeButton("COMPACT: ON") { compactMode = !compactMode; compactButton.text = if (compactMode) "COMPACT: ON" else "COMPACT: OFF"; refreshLog() }
+        filterButton = makeButton("FILTER: ALL") { cycleFilter() }
+        logControls.addView(pauseButton, weightParams())
+        logControls.addView(compactButton, weightParams())
+        logControls.addView(filterButton, weightParams())
+        root.addView(logControls)
 
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -313,8 +327,28 @@ class MainActivity : Activity() {
             .put("note", "Loading selected Anixio episode; previous capture logs retained"))
         web.loadUrl(value)
     }
+    private fun togglePause() {
+        capturePaused = !capturePaused
+        pauseButton.text = if (capturePaused) "RESUME LOG" else "PAUSE LOG"
+        Toast.makeText(this, if (capturePaused) "Log capture paused; playback continues" else "Log capture resumed", Toast.LENGTH_SHORT).show()
+    }
+    private fun cycleFilter() {
+        eventFilter = when (eventFilter) { "ALL" -> "KEY"; "KEY" -> "HLS"; else -> "ALL" }
+        filterButton.text = "FILTER: $eventFilter"
+        refreshLog()
+    }
+    private fun matchesFilter(event: JSONObject): Boolean {
+        val type = event.optString("type")
+        return when (eventFilter) {
+            "KEY" -> type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH", "API_RESPONSE", "HTTP_ERROR", "LOAD_ERROR", "PROBE_READY", "PROBE_LIMITED")
+            "HLS" -> type == "API_RESPONSE" && event.optJSONObject("details")?.optString("classification") in setOf("HLS_MASTER", "HLS_MEDIA")
+            else -> true
+        }
+    }
     private fun record(type: String, url: String, method: String = "", details: JSONObject = JSONObject()) {
+        if (capturePaused) return
         runOnUiThread {
+            if (capturePaused) return@runOnUiThread
             val event = JSONObject().put("time", timeFormat.format(Date()))
                 .put("type", type).put("url", redactUrl(url)).put("method", method).put("details", details)
             synchronized(events) {
@@ -324,15 +358,29 @@ class MainActivity : Activity() {
             refreshLog()
         }
     }
-    private fun refreshLog() {
+    private fun visibleEvents(): List<JSONObject> {
         val snapshot = synchronized(events) { events.toList() }
-        logView.text = snapshot.takeLast(45).joinToString("\n") {
-            val detail = it.optJSONObject("details")
-            val suffix = if (it.optString("type") == "API_RESPONSE" && detail != null)
-                " [${detail.optString("classification")} · ${detail.optInt("status")}]"
-                else ""
-            "${it.optString("time")}  ${it.optString("type")}$suffix\n${it.optString("method")} ${it.optString("url")}"
-        }
+        return snapshot.filter { matchesFilter(it) }
+    }
+    private fun refreshLog() {
+        val snapshot = visibleEvents()
+        logView.text = if (snapshot.isEmpty()) {
+            "No events for this filter.\nFilter: $eventFilter · Captured: ${synchronized(events) { events.size }}"
+        } else snapshot.takeLast(45).joinToString("\n") { event ->
+            val detail = event.optJSONObject("details")
+            val type = event.optString("type")
+            val suffix = if (type == "API_RESPONSE" && detail != null) {
+                val classification = detail.optString("classification")
+                if (compactMode) {
+                    val segments = detail.optInt("segmentCount")
+                    val duration = detail.optDouble("totalDurationSeconds")
+                    val fingerprint = detail.optString("playlistFingerprint")
+                    " [$classification · ${detail.optInt("status")}" +
+                        (if (classification == "HLS_MEDIA") " · $segments seg · ${"%.1f".format(Locale.US, duration)}s · ${fingerprint.take(10)}]" else "]")
+                } else " [$classification · ${detail.optInt("status")}]
+            } else ""
+            "${event.optString("time")}  $type$suffix\n${event.optString("method")} ${event.optString("url")}"
+        } + "\n\nShowing ${minOf(snapshot.size, 45)} / ${snapshot.size} · Captured: ${synchronized(events) { events.size }} · $eventFilter"
     }
     private fun redactUrl(raw: String): String = try {
         val uri = android.net.Uri.parse(raw)
@@ -361,7 +409,11 @@ class MainActivity : Activity() {
     }
     private fun copyDiagnostics() {
         val json = JSONArray()
-        synchronized(events) { events.forEach { json.put(it) } }
+        visibleEvents().forEach { event ->
+            val copy = JSONObject(event.toString())
+            if (compactMode) copy.optJSONObject("details")?.remove("body")
+            json.put(copy)
+        }
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         manager.setPrimaryClip(ClipData.newPlainText("Yozora Bridge diagnostics", json.toString(2)))
         Toast.makeText(this, "Diagnostics copied (session values redacted)", Toast.LENGTH_LONG).show()
