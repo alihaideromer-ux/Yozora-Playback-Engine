@@ -65,7 +65,9 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — current objective, scope, status, milestones, and evidence inventory.
 - [DECISIONS.md](DECISIONS.md) — durable decisions and their rationale.
 - [CHECKPOINT.md](CHECKPOINT.md) — exact session recovery and next action.
+- [M1_PLAN.md](M1_PLAN.md) — first vertical slice, record model, feasibility probe, and exit criteria.
 
 ## Change log
 
 - 2026-12-28: Initial index created on `feat/lab-investigation-workspace-v1`.
+- 2026-12-28: Added M1 vertical-slice plan and storage feasibility criteria.
