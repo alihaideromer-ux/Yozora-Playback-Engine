@@ -8,7 +8,7 @@ Updated: 2026-12-29
 - **Name:** Yozora Investigation Lab
 - **Lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
-- **Active workstream:** M3 — define and validate the first structured-analysis slice
+- **Active workstream:** M3 — integrate the existing HLS playlist parser with preserved raw evidence
 - **Base branch:** `lab-provider-platform-v1`
 - **Base commit:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 - **Working branch:** `feat/lab-investigation-workspace-v1`
@@ -61,9 +61,16 @@ A fresh session should be able to answer:
 
 ### M3 — First structured-analysis slice
 
-<badge>Planned</badge>
+<badge color="warning">Feasibility checked · evidence pending</badge>
 
-Define the smallest useful analysis workflow on top of preserved raw evidence. Choose one capture format and one reproducible extraction, link every result to its source evidence, and test it against the existing Anixio captures before expanding scope.
+- [x] Inspect the existing HLS Lab Playlist Inspector parser and its regression-test coverage.
+- [x] Define a minimal analysis record linked to the exact raw capture part and source digest.
+- [ ] Import an actual Anixio master or media playlist body into Investigation Lab as raw evidence.
+- [ ] Run the parser against that exact part and compare the summary with the existing Playlist Inspector.
+- [ ] Add versioned IndexedDB analysis records and a compact Analyze/results UI.
+- [ ] Verify reload recovery and confirm analysis never changes the raw part.
+
+**M3 feasibility result:** reuse is preferable to creating another parser. `preview/playlist-inspector.js` already extracts master variants, renditions, media playlist metadata, segments, keys, maps, and discontinuities. Existing tests cover representative master/media/rendition cases. The actual Anixio playlist bytes are not yet present in the verified Investigation Lab test capture, so no real Anixio analysis result is claimed. See [M3_PLAN.md](M3_PLAN.md) for the two validation gates and exact next action.
 
 ## Repository baseline and branch boundary
 
@@ -118,7 +125,8 @@ Do not use the Episode 2 SUB and Episode 1 DUB pair to infer track-specific diff
 
 - Larger-payload browser quota behavior remains unmeasured.
 - Confirm whether merged PR #35 Anixo source-profile work should be integrated into provider-platform baseline; inspect ancestry and changed files before deciding.
-- Structured HLS analysis and Anixio matched SUB/DUB capture remain later work; choose the first structured-analysis slice before expanding either.
+- Real-evidence structured HLS analysis remains pending until an actual Anixio playlist body is imported into the Investigation Lab. The parser reuse path is defined in [M3_PLAN.md](M3_PLAN.md).
+- Anixio matched Episode 1 SUB/DUB capture remains a separate investigation task.
 
 ## Scope boundaries
 
@@ -134,5 +142,6 @@ Do not use the Episode 2 SUB and Episode 1 DUB pair to infer track-specific diff
 - [Decision log](DECISIONS.md)
 - [Recovery checkpoint](CHECKPOINT.md)
 - [M1 plan](M1_PLAN.md)
+- [M3 plan](M3_PLAN.md)
 - [Existing provider workflow](docs/provider-lab-workflow.md)
 - [Existing provider checkpoint](docs/provider-platform-checkpoint.md)
