@@ -8,12 +8,11 @@ Updated: 2026-12-29
 - **Name:** Yozora Investigation Lab
 - **Lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
-- **Active workstream:** M2 — Investigation Lab workspace integration
+- **Active workstream:** M3 — define and validate the first structured-analysis slice
 - **Base branch:** `lab-provider-platform-v1`
 - **Base commit:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 - **Working branch:** `feat/lab-investigation-workspace-v1`
-- **M1 plan:** [M1_PLAN.md](M1_PLAN.md)
-- **Scope:** Durable organization and recovery for streaming research. M1 does not change playback runtime, provider adapters, Worker behavior, Tsukiro, or production routing.
+- **Scope:** Durable organization and recovery for streaming research. The Investigation Lab is an internal module of the existing HLS Lab, not a separate top-level application. M1/M2 do not change playback runtime, provider adapters, Worker behavior, Tsukiro, or production routing.
 
 ## Objective
 
@@ -37,32 +36,41 @@ A fresh session should be able to answer:
 - [x] Establish four continuity documents.
 - [x] Record Lab purpose, scope, Anixio investigation, capture inventory and comparison gaps.
 - [x] Cross-check documents and perform clean-session recovery simulation.
-- [x] Verify the feature branch was six commits ahead after final M0 updates, zero behind, with only the four intended continuity files at that milestone.
 
 ### M1 — First vertical slice feasibility
 
 <badge color="success">Complete</badge>
 
-- [x] Inspect existing Lab page and module structure.
-- [x] Identify separate-page integration pattern.
-- [x] Define minimum records and relationships.
-- [x] Define browser IndexedDB multipart persistence and export/import probe.
-- [x] Run real-browser storage feasibility probe in Chrome 109.
-- [x] Record reload persistence, duplicate rejection, missing-part detection, and capture export results.
+- [x] Verify browser-local IndexedDB persistence in Chrome 109.
 - [x] Implement project/investigation/capture creation, raw multipart storage, SHA-256, workspace export/import, and recovery page.
-- [x] Add visible capture selection so imported captures can be opened directly.
-- [x] Import the downloaded workspace JSON in Incognito and recover the original capture with 2/2 parts, 13,685 bytes, no missing parts, and complete integrity status.
+- [x] Verify reload recovery, duplicate rejection, and missing-part detection.
+- [x] Import the actual downloaded workspace JSON in Incognito.
+- [x] Recover the original capture with 2/2 parts, 13,685 bytes, no missing parts, and complete integrity status.
 
-**M1 result:** the first usable local capture workflow is complete. The actual downloaded workspace file was imported in Incognito; capture `capture-my7rkayo-af42e8c` recovered both raw parts and displayed their byte lengths and SHA-256 digests. The synthetic 2 MiB IndexedDB probe also passed reload persistence and digest checks in Chrome 109. Quota and larger-payload behavior remain unmeasured and are non-blocking capacity questions.
+**M1 result:** the first usable local capture workflow is complete. Capture `capture-my7rkayo-af42e8c` recovered both raw parts from the downloaded workspace file in Incognito. Both byte lengths and SHA-256 digests matched. The separate synthetic 2 MiB IndexedDB probe also passed reload persistence and digest checks in Chrome 109. Quota and larger-payload behavior remain unmeasured and are non-blocking capacity questions.
 
-**M2 status:** the Investigation Lab link is now present in the main workspace navigation and Engineering tools card grid (commit `4224228125fc14f3f851797bd05a0e13aeeee8fa`). Pull the branch, refresh the main Lab page in Live Server, and verify the link opens the standalone page. Browser smoke test is pending.
+### M2 — HLS Lab workspace integration
+
+<badge color="success">Complete</badge>
+
+- [x] Add Investigation Lab entry to the existing HLS Lab navigation and Engineering tools grid.
+- [x] Verify that it opens from inside the HLS Lab workspace.
+- [x] Confirm the page is an internal Lab module, not a separate top-level application.
+
+**M2 result:** the Investigation Lab is accessed from within the existing HLS Lab. Its page is a separate module/page in the same Lab workspace; it does not replace or fork the HLS Lab.
+
+### M3 — First structured-analysis slice
+
+<badge>Planned</badge>
+
+Define the smallest useful analysis workflow on top of preserved raw evidence. Choose one capture format and one reproducible extraction, link every result to its source evidence, and test it against the existing Anixio captures before expanding scope.
 
 ## Repository baseline and branch boundary
 
 Repository: [Yozora-Playback-Engine](https://github.com/alihaideromer-ux/Yozora-Playback-Engine)
 
 - Base branch `lab-provider-platform-v1` was verified at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`.
-- The feature branch `feat/lab-investigation-workspace-v1` was created from that exact commit.
+- Working branch: `feat/lab-investigation-workspace-v1`.
 - PR #33 is open and unmerged, based on `main`; this Investigation Lab branch does not merge or retarget it.
 - PR #34 (Lab UI redesign) is merged into the provider-platform workstream.
 - PR #35 (Anixo source profile) is merged, but its recorded target was `test/anixo-playlist-host`, not `lab-provider-platform-v1`. Do not assume its code is present in this branch. Inspect and reconcile it deliberately if needed.
@@ -71,11 +79,11 @@ Repository: [Yozora-Playback-Engine](https://github.com/alihaideromer-ux/Yozora-
 
 ## Existing Lab capabilities and integration point
 
-The provider-platform baseline contains a substantial HLS Lab in `preview/index.html`, including Playback Studio, Provider Lab, Playlist Inspector, Embed Explorer, Source Registry, Proxy Compatibility, Provider Compatibility, Embed Adapter, Customization Studio, and Diagnostics.
+The provider-platform baseline contains the existing HLS Lab in `preview/index.html`, including Playback Studio, Provider Lab, Playlist Inspector, Embed Explorer, Source Registry, Proxy Compatibility, Provider Compatibility, Embed Adapter, Customization Studio, and Diagnostics.
 
-The workspace overview already uses tool cards and links to separate pages/scripts. Existing standalone modules include Source Registry, Proxy Compatibility, Provider Compatibility, and Embed Adapter.
+The Investigation Lab is integrated into this workspace through its navigation and Engineering tools card. Its implementation page is `preview/investigation-lab.html`, opened from inside the HLS Lab. Other Lab modules also use separate pages/scripts; this is an internal module pattern, not a separate application.
 
-**Integration direction:** build the Investigation Lab as a separate `preview/investigation-lab.html` page, then add one tool-card and navigation link to the existing workspace after the storage probe passes. Keep investigation persistence independent from playback/provider scripts.
+Keep investigation persistence independent from playback/provider scripts.
 
 ## Data and architecture direction
 
@@ -89,23 +97,7 @@ Two data layers:
 1. **Raw evidence:** original export, part order and totals, metadata/timestamps, reassembled body, integrity/completeness information. Preserve it unchanged.
 2. **Structured analysis:** parsed event timeline, request/response relationships, HLS master/media details, variants, segments, track/server context, errors, and observations. It must be rebuildable from raw evidence.
 
-Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. The browser probe supports IndexedDB for the tested 2 MiB workload; downloaded-file re-import and quota limits remain open.
-
-### Probe artifact availability
-
-- [x] Added isolated browser probe: `research/lab-storage-probe/index.html`.
-- [x] Added dependency-free Node local server: `research/lab-storage-probe/serve-probe.js`.
-- [x] Run the probe in Chrome 109 and record actual results: 4 × 512 KiB parts, reload recovery, SHA-256 integrity, JSON download, and clean-database round-trip passed.\n- [x] Downloaded workspace JSON was imported in a clean Incognito profile; import accepted 10 records.
-- [ ] Verify the imported capture's raw parts and SHA-256 digests using the new capture list.
-- [ ] Larger-payload/quota behavior remains unmeasured.
-
-## M1 first vertical slice
-
-Create project → create investigation → import multipart capture → validate parts/integrity → save raw and structured data → close/reopen → recover the same investigation and evidence.
-
-Import must support incomplete/resumable multi-part captures, duplicate/missing-part detection, and explicit validation status. No HLS parsing is required in this first slice.
-
-See [M1_PLAN.md](M1_PLAN.md) for record fields, test matrix, timebox, pass/fail criteria and non-goals.
+Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. Browser testing supports the implemented workflow for the tested captures and a synthetic 2 MiB workload. Larger quota limits remain unmeasured.
 
 ## Active investigation: Anixio
 
@@ -122,31 +114,19 @@ See [M1_PLAN.md](M1_PLAN.md) for record fields, test matrix, timebox, pass/fail 
 
 Do not use the Episode 2 SUB and Episode 1 DUB pair to infer track-specific differences. The next comparison must match episode, server, and settings: Episode 1 SUB versus Episode 1 DUB.
 
-### Investigation checkpoints
-
-1. Establish page and resolver behavior.
-2. Establish how audio tracks are represented.
-3. Establish HLS master and media playlist behavior.
-4. Compare matched SUB/DUB captures.
-5. Test live player track switching.
-6. Record implementation requirements for Yozora.
-
-Current evidence establishes that the page-path classifier labels the Episode 1 capture DUB at LOW confidence. It does not establish that the live player independently detected or switched the audio track.
-
 ## Risks and open questions
 
-- Larger-payload quota behavior remains unmeasured; the tested 2 MiB workload and the downloaded workspace-file import/recovery passed.
+- Larger-payload browser quota behavior remains unmeasured.
 - Confirm whether merged PR #35 Anixo source-profile work should be integrated into provider-platform baseline; inspect ancestry and changed files before deciding.
-- Structured HLS analysis and Anixio matched SUB/DUB capture remain later work; do not mix them into the M2 navigation integration.
+- Structured HLS analysis and Anixio matched SUB/DUB capture remain later work; choose the first structured-analysis slice before expanding either.
 
-## Non-goals for M1
+## Scope boundaries
 
-- No HLS playlist parsing.
-- No provider resolver or playback changes.
+- No HLS playlist parsing was required for M1/M2.
+- No provider resolution or playback changes.
 - No live Anixio capture ingestion.
 - No cloud sync, backend APIs, or multi-user collaboration.
-- No full relationship graph visualization.
-- No merge, deployment, Worker change, or Tsukiro integration.
+- No merge, deployment, Worker change, or Tsukiro integration without explicit authorization.
 
 ## Related records
 
