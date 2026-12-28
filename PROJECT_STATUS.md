@@ -1,6 +1,6 @@
 # Investigation Lab Project Status
 
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Project identity
 
@@ -52,7 +52,7 @@ A fresh session should be able to answer:
 - [ ] Implement create investigation → import → validate → save → reload → recover.
 - [ ] Verify M1 exit criteria and checkpoint.
 
-**Current M1 status:** planning is complete; the real-browser IndexedDB test is blocked because the connected browser tool requires an originating browser context that was unavailable. No Node-only mock has been treated as proof.
+**Current M1 status:** the browser storage feasibility gate is conditionally passed for a 2 MiB synthetic workload in Chrome 109. All four parts and the import session survived reload; byte lengths and SHA-256 digests matched. A 2,797,805-byte JSON export downloaded, and an equivalent generated envelope round-tripped into a clean database with matching lengths/digests. The downloaded file itself was not re-imported from disk, and quota/larger-payload behavior remains unmeasured. M1 implementation is now unblocked; the full vertical slice remains incomplete.
 
 ## Repository baseline and branch boundary
 
@@ -86,13 +86,13 @@ Two data layers:
 1. **Raw evidence:** original export, part order and totals, metadata/timestamps, reassembled body, integrity/completeness information. Preserve it unchanged.
 2. **Structured analysis:** parsed event timeline, request/response relationships, HLS master/media details, variants, segments, track/server context, errors, and observations. It must be rebuildable from raw evidence.
 
-Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. This remains a hypothesis until the real-browser feasibility probe passes.
+Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. The browser probe supports IndexedDB for the tested 2 MiB workload; downloaded-file re-import and quota limits remain open.
 
 ### Probe artifact availability
 
 - [x] Added isolated browser probe: `research/lab-storage-probe/index.html`.
 - [x] Added dependency-free Node local server: `research/lab-storage-probe/serve-probe.js`.
-- [ ] Run the probe in the target browser and record actual results. The browser connector remains unavailable without an originating browser context; no pass is claimed.
+- [x] Run the probe in Chrome 109 and record actual results: 4 × 512 KiB parts, reload recovery, SHA-256 integrity, JSON download, and clean-database round-trip passed.\n- [ ] Import the downloaded JSON file itself and measure quota/larger-payload behavior.
 
 ## M1 first vertical slice
 
@@ -130,7 +130,7 @@ Current evidence establishes that the page-path classifier labels the Episode 1 
 
 ## Risks and open questions
 
-- Real-browser IndexedDB persistence, quota, and export behavior are untested.
+- Larger-payload quota behavior and actual downloaded-file re-import remain untested; the tested 2 MiB workload passed reload persistence and generated-envelope round-trip.
 - Confirm whether merged PR #35 Anixo source-profile work should be integrated into provider-platform baseline; inspect ancestry and changed files before deciding.
 - Define the capture envelope/schema only after storage feasibility testing.
 
