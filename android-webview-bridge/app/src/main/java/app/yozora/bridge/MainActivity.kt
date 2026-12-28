@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             setPadding(10, 10, 10, 8)
         }
         root.addView(TextView(this).apply {
-            text = "YOZORA  /  MOBILE BRIDGE  0.2"
+            text = "YOZORA  /  MOBILE BRIDGE  0.3"
             textSize = 15f
             setTextColor(Color.WHITE)
             setPadding(4, 5, 4, 10)
@@ -62,7 +62,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        controls.addView(makeButton("OPEN") { loadAddress() }, weightParams())
+        controls.addView(makeButton("LOAD EPISODE") { loadAddress() }, weightParams())
         controls.addView(makeButton("ARM PROBE") { injectProbe() }, weightParams())
         controls.addView(makeButton("CLEAR") { synchronized(events) { events.clear() }; refreshLog() }, weightParams())
         controls.addView(makeButton("COPY JSON") { copyDiagnostics() }, weightParams())
@@ -246,10 +246,22 @@ class MainActivity : Activity() {
     }
     private fun loadAddress() {
         val value = address.text.toString().trim()
-        if (!value.startsWith("https://")) {
-            Toast.makeText(this, "HTTPS URL required", Toast.LENGTH_SHORT).show()
+        val uri = try { android.net.Uri.parse(value) } catch (_: Exception) { null }
+        val validPath = Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(uri?.path.orEmpty())
+        val validUrl = uri != null &&
+            uri.scheme.equals("https", true) &&
+            uri.host.equals("anixo.buzz", true) &&
+            (uri.port == -1 || uri.port == 443) &&
+            uri.userInfo == null &&
+            validPath
+        if (!validUrl) {
+            Toast.makeText(this, "Use an Anixio episode URL: https://anixo.buzz/e/{id}/{episode}/sub or /dub", Toast.LENGTH_LONG).show()
             return
         }
+        web.stopLoading()
+        record("EPISODE_LOAD", redactUrl(value), details = JSONObject()
+            .put("episodePath", uri!!.path)
+            .put("note", "Loading selected Anixio episode; previous capture logs retained"))
         web.loadUrl(value)
     }
     private fun record(type: String, url: String, method: String = "", details: JSONObject = JSONObject()) {
