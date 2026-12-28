@@ -7,6 +7,7 @@ import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -41,7 +42,7 @@ class MainActivity : Activity() {
             setPadding(10, 10, 10, 8)
         }
         root.addView(TextView(this).apply {
-            text = "YOZORA  /  MOBILE BRIDGE"
+            text = "YOZORA  /  MOBILE BRIDGE  0.2"
             textSize = 15f
             setTextColor(Color.WHITE)
             setPadding(4, 5, 4, 10)
@@ -60,7 +61,8 @@ class MainActivity : Activity() {
         ))
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         controls.addView(makeButton("OPEN") { loadAddress() }, weightParams())
-        controls.addView(makeButton("CLEAR LOG") { synchronized(events) { events.clear() }; refreshLog() }, weightParams())
+        controls.addView(makeButton("ARM PROBE") { injectProbe() }, weightParams())
+        controls.addView(makeButton("CLEAR") { synchronized(events) { events.clear() }; refreshLog() }, weightParams())
         controls.addView(makeButton("COPY JSON") { copyDiagnostics() }, weightParams())
         root.addView(controls)
 
@@ -70,6 +72,7 @@ class MainActivity : Activity() {
             settings.mediaPlaybackRequiresUserGesture = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
+            addJavascriptInterface(ProbeBridge(), "YozoraProbe")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
@@ -91,6 +94,7 @@ class MainActivity : Activity() {
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     record("PAGE_FINISH", redactUrl(url.orEmpty()))
+                    view?.postDelayed({ injectProbe() }, 250)
                 }
                 override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
                     record("HTTP_ERROR", redactUrl(request?.url?.toString().orEmpty()),
@@ -108,7 +112,7 @@ class MainActivity : Activity() {
         }
         root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(TextView(this).apply {
-            text = "REQUEST TIMELINE"
+            text = "REQUEST / RESPONSE TIMELINE"
             setTextColor(Color.rgb(120, 210, 180))
             textSize = 11f
             setPadding(3, 8, 3, 4)
@@ -125,9 +129,97 @@ class MainActivity : Activity() {
         loadAddress()
     }
 
+    private inner class ProbeBridge {
+        @JavascriptInterface
+        fun onResponse(url: String, status: Int, contentType: String, body: String) {
+            val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { null }
+            val path = uri?.path.orEmpty()
+            if (path != "/api/stream/resolve" && path != "/api/stream/m3u8") return
+            val safeBody = redactBody(body).take(48000)
+            val kind = when {
+                safeBody.trimStart().startsWith("#EXTM3U") && safeBody.contains("#EXT-X-STREAM-INF") -> "HLS_MASTER"
+                safeBody.trimStart().startsWith("#EXTM3U") -> "HLS_MEDIA"
+                path.endsWith("/resolve") -> "RESOLVE_JSON_OR_TEXT"
+                else -> "API_RESPONSE"
+            }
+            val details = JSONObject()
+                .put("status", status)
+                .put("contentType", contentType.take(160))
+                .put("classification", kind)
+                .put("bodyLength", body.length)
+                .put("bodyTruncated", body.length > 48000)
+                .put("body", safeBody)
+            record("API_RESPONSE", redactUrl(url), "GET", details)
+        }
+    }
+
+    private fun injectProbe() {
+        val script = """
+            (function() {
+              if (window.__yozoraProbeInstalled) {
+                try { YozoraProbe.onResponse(location.href, 200, "probe-status", "Probe already armed"); } catch(e) {}
+                return;
+              }
+              window.__yozoraProbeInstalled = true;
+              function allowed(raw) {
+                try {
+                  var u = new URL(raw, location.href);
+                  return u.origin === location.origin &&
+                    (u.pathname === "/api/stream/resolve" || u.pathname === "/api/stream/m3u8");
+                } catch(e) { return false; }
+              }
+              function report(url, status, type, body) {
+                try { YozoraProbe.onResponse(String(url), Number(status || 0), String(type || ""), String(body || "").slice(0, 48000)); }
+                catch(e) {}
+              }
+              var originalFetch = window.fetch;
+              if (originalFetch) {
+                window.fetch = function() {
+                  var args = arguments;
+                  var requested = args[0] && (args[0].url || args[0]);
+                  return originalFetch.apply(this, args).then(function(response) {
+                    try {
+                      var finalUrl = response.url || requested;
+                      if (allowed(finalUrl)) {
+                        response.clone().text().then(function(body) {
+                          report(finalUrl, response.status, response.headers.get("content-type") || "", body);
+                        }).catch(function(){});
+                      }
+                    } catch(e) {}
+                    return response;
+                  });
+                };
+              }
+              var originalOpen = XMLHttpRequest.prototype.open;
+              var originalSend = XMLHttpRequest.prototype.send;
+              XMLHttpRequest.prototype.open = function(method, url) {
+                this.__yozoraUrl = new URL(url, location.href).href;
+                return originalOpen.apply(this, arguments);
+              };
+              XMLHttpRequest.prototype.send = function() {
+                try {
+                  if (allowed(this.__yozoraUrl)) {
+                    this.addEventListener("load", function() {
+                      try {
+                        if (!this.responseType || this.responseType === "text") {
+                          report(this.responseURL || this.__yozoraUrl, this.status,
+                            this.getResponseHeader("content-type") || "", this.responseText || "");
+                        }
+                      } catch(e) {}
+                    });
+                  }
+                } catch(e) {}
+                return originalSend.apply(this, arguments);
+              };
+              try { YozoraProbe.onResponse(location.href, 200, "probe-status", "Probe armed; replay the episode request now"); } catch(e) {}
+            })();
+        """.trimIndent()
+        web.evaluateJavascript(script, null)
+    }
+
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
-        textSize = 10f
+        textSize = 9f
         setOnClickListener { action() }
     }
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
@@ -141,10 +233,10 @@ class MainActivity : Activity() {
         }
         web.loadUrl(value)
     }
-    private fun record(type: String, url: String, method: String = "", headers: JSONObject = JSONObject()) {
+    private fun record(type: String, url: String, method: String = "", details: JSONObject = JSONObject()) {
         runOnUiThread {
             val event = JSONObject().put("time", timeFormat.format(Date()))
-                .put("type", type).put("url", url).put("method", method).put("headers", headers)
+                .put("type", type).put("url", redactUrl(url)).put("method", method).put("details", details)
             synchronized(events) {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
@@ -155,7 +247,11 @@ class MainActivity : Activity() {
     private fun refreshLog() {
         val snapshot = synchronized(events) { events.toList() }
         logView.text = snapshot.takeLast(45).joinToString("\n") {
-            "${it.optString("time")}  ${it.optString("type")}\n${it.optString("method")} ${it.optString("url")}"
+            val detail = it.optJSONObject("details")
+            val suffix = if (it.optString("type") == "API_RESPONSE" && detail != null)
+                " [${detail.optString("classification")} · ${detail.optInt("status")}]"
+                else ""
+            "${it.optString("time")}  ${it.optString("type")}$suffix\n${it.optString("method")} ${it.optString("url")}"
         }
     }
     private fun redactUrl(raw: String): String = try {
@@ -163,19 +259,32 @@ class MainActivity : Activity() {
         val builder = uri.buildUpon().clearQuery()
         uri.queryParameterNames.forEach { name ->
             val sensitive = name.lowercase(Locale.ROOT).let {
-                it.contains("token") || it.contains("key") || it.contains("auth") ||
-                    it.contains("sig") || it.contains("secret") || it.contains("pass")
+                it == "t" || it.contains("token") || it.contains("key") || it.contains("auth") ||
+                    it.contains("sig") || it.contains("secret") || it.contains("pass") ||
+                    it.contains("session") || it.contains("device") || it.contains("uid")
             }
             builder.appendQueryParameter(name, if (sensitive) "[REDACTED]" else uri.getQueryParameter(name))
         }
         builder.build().toString()
     } catch (_: Exception) { raw }
+    private fun redactBody(raw: String): String {
+        var value = raw
+        value = value.replace(
+            Regex("(?i)([?&](?:t|token|api[_-]?key|key|auth|signature|sig|secret|session|device|uid|password)=)[^&\\s\\\"']+"),
+            "$1[REDACTED]"
+        )
+        value = value.replace(
+            Regex("(?i)(\"(?:token|api[_-]?key|key|authorization|auth|signature|sig|secret|session|password)\"\\s*:\\s*\")[^\"]*(\")"),
+            "$1[REDACTED]$2"
+        )
+        return value
+    }
     private fun copyDiagnostics() {
         val json = JSONArray()
         synchronized(events) { events.forEach { json.put(it) } }
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         manager.setPrimaryClip(ClipData.newPlainText("Yozora Bridge diagnostics", json.toString(2)))
-        Toast.makeText(this, "Diagnostics copied (sensitive query values redacted)", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Diagnostics copied (session values redacted)", Toast.LENGTH_LONG).show()
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     override fun onDestroy() {
