@@ -18,7 +18,7 @@ Prove that one investigation and one multi-part capture can be created, imported
 
 ## Integration direction
 
-Create the Investigation Lab as a separate page/module in the existing `preview/` workspace and add one navigation/tool-card entry to `preview/index.html` after the first slice is proven.
+Create the Investigation Lab as an internal module in the existing `preview/` workspace. Its implementation is a separate page (`preview/investigation-lab.html`) opened from the HLS Lab navigation/tool-card; it is not a separate top-level application.
 
 Proposed page: `preview/investigation-lab.html`
 
@@ -194,4 +194,4 @@ This closes the actual downloaded-workspace-file import gap for the tested captu
 
 M1 is complete. The browser workflow created the project, investigation, and capture; stored multipart raw evidence; rejected duplicate input; reported missing parts; exported a workspace JSON file; imported that actual downloaded file in Incognito; and recovered the selected capture with 2/2 parts, 13,685 bytes, no missing parts, and complete integrity status with both SHA-256 digests displayed.
 
-**Next milestone — M2: Integrate the Investigation Lab into the existing Lab workspace.** Inspect the current `preview/index.html` navigation/tool-card structure, add one entry to the standalone Investigation Lab page, and perform a browser smoke test. Keep this integration limited to navigation; do not add HLS parsing or provider integration as part of M2.
+**M2 integration is complete.** The Investigation Lab entry is available inside the existing HLS Lab workspace, and the user confirmed that it opens from there. The module remains a separate page within the same Lab, not a separate top-level application. The next milestone is to define a small, testable structured-analysis slice; see `CHECKPOINT.md`.
