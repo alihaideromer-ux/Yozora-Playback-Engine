@@ -10,7 +10,7 @@ Updated: 2026-12-29
 - **M0:** Continuity foundation — complete
 - **M1:** First usable capture workflow — complete
 - **M2:** HLS Lab workspace integration — complete
-- **Active milestone:** M3 — define and validate the first structured-analysis slice
+- **Active milestone:** M3 — reuse the existing HLS parser on preserved raw evidence
 - **Branch:** `feat/lab-investigation-workspace-v1`
 - **Latest verified code commit:** `4224228125fc14f3f851797bd05a0e13aeeee8fa`
 - **Latest milestone evidence:** User confirmed on 2026-12-29 that Investigation Lab opens from inside HLS Lab; final M1 import/recovery also passed.
@@ -28,11 +28,16 @@ Updated: 2026-12-29
 - Part 2 (`styles.css`, 12,865 bytes) SHA-256: `69765c62e985c40cc3e59a170f0d149a75c357ac2fc07292cac8216b625d9144`.
 - Investigation Lab entry is available inside the HLS Lab navigation and Engineering tools grid. User confirmed it opens from inside the HLS Lab.
 
-## Next action — define M3 narrowly
+## M3 feasibility checkpoint
 
-The local-first capture foundation and internal HLS Lab entry are verified. Before coding, choose one small structured-analysis outcome that can be generated from existing raw evidence and checked against a known capture. Keep raw evidence immutable and analysis rebuildable.
+- Existing parser: `preview/playlist-inspector.js` (`YozoraPlaylistInspector.parse`).
+- Existing tests: `tests/playlist-inspector.test.js` covers master variants, media playlist metadata/segments, audio/subtitle renditions, and invalid input. Test source inspected; test suite was not executed in this session.
+- Architecture: analyze a selected raw part, save a versioned sanitized analysis record linked to capture ID, part ID, part number, and source SHA-256. Keep raw evidence immutable; do not persist signed query strings, credentials, key URIs, full segment URLs, or raw playlist text.
+- Blocker: the verified two-part browser test capture contains `README.txt` and `styles.css`, not an actual Anixio playlist. The Anixio master/media size and host details in the notes do not replace the raw playlist body.
 
-Suggested first validation: parse one captured Anixio HLS master/media playlist into a small, versioned analysis record, preserving a link to the exact source capture/part. Time-box the parser feasibility test before expanding it.
+## Exact next action
+
+Import one actual Anixio master or media playlist body into the existing Anixio investigation as a raw evidence part, preserving its original bytes and recording its source capture context. Then run Gate A in `M3_PLAN.md`: parse that exact body and compare the output with the existing HLS Lab Playlist Inspector. Do not build the browser analysis UI until this real-evidence parser check passes.
 
 Do not open/retarget PRs, merge, or deploy without explicit authorization.
 
