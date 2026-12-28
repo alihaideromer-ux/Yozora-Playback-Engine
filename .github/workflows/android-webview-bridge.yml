@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/android-webview-bridge-poc
+      - feat/android-webview-response-probe
     paths:
       - "android-webview-bridge/**"
       - ".github/workflows/android-webview-bridge.yml"
