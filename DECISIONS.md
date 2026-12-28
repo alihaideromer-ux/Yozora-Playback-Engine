@@ -57,3 +57,11 @@ This log records durable decisions and why they were made. New decisions are app
 - **Decision:** Complete and validate the continuity foundation before adding application code or UI.
 - **Why:** The project needs a reliable map and exact recovery route before the feature surface grows.
 - **Consequences:** No new UI, database, parser, importer, provider code, Worker changes, deployment, or Tsukiro integration in M0.
+
+## D-008 — Investigation Lab is an internal HLS Lab module
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+- **Decision:** The Investigation Lab belongs inside the existing HLS Lab workspace and is opened from within it. Its implementation may use a separate page/module under `preview/`, but it is not a separate top-level application.
+- **Why:** The goal is to extend the existing Lab with durable investigation and evidence management while preserving the established workspace and its playback/provider tools.
+- **Consequences:** Keep its entry point in the HLS Lab navigation/tool grid. Describe and plan it as an integrated Lab module, not as a standalone product or parallel application.
