@@ -8,12 +8,12 @@ Updated: 2026-12-28
 - **Name:** Yozora Investigation Lab
 - **Lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
-- **Active workstream:** M0 — Continuity foundation
+- **Active workstream:** M1 — First vertical slice feasibility
 - **Base branch:** `lab-provider-platform-v1`
 - **Base commit:** `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 - **Working branch:** `feat/lab-investigation-workspace-v1`
-- **Last verified documentation commit before final checkpoint refresh:** `5fdea29401facb8ceb67d6e9af0235634d578b10`
-- **Scope:** Durable organization and recovery for streaming research. No changes to playback runtime, provider adapters, Worker behavior, Tsukiro, or production routing in M0.
+- **M1 plan:** [M1_PLAN.md](M1_PLAN.md)
+- **Scope:** Durable organization and recovery for streaming research. M1 does not change playback runtime, provider adapters, Worker behavior, Tsukiro, or production routing.
 
 ## Objective
 
@@ -26,19 +26,33 @@ A fresh session should be able to answer:
 4. What is established, uncertain, or disproven?
 5. What is the exact next action?
 
-## M0 acceptance criteria
+## Milestones
+
+### M0 — Continuity foundation
+
+<badge>Complete</badge>
 
 - [x] Verify repository, target branch, base commit, and PR boundary.
 - [x] Create an isolated feature branch from the verified provider-platform head.
-- [x] Establish the four continuity documents.
-- [x] Record Lab purpose and scope boundaries.
-- [x] Register Anixio as the first investigation.
-- [x] Record known capture inventory and comparison gaps.
-- [x] Fetch and cross-check all four documents and their links/record IDs.
-- [x] Simulate a clean-session recovery using only the four documents; project purpose, active investigation, capture inventory, evidence limitations, and next action were recoverable.
-- [x] Verify the feature branch is exactly four commits ahead of the selected base, with only the four intended documentation files added.
+- [x] Establish four continuity documents.
+- [x] Record Lab purpose, scope, Anixio investigation, capture inventory and comparison gaps.
+- [x] Cross-check documents and perform clean-session recovery simulation.
+- [x] Verify the feature branch was six commits ahead after final M0 updates, zero behind, with only the four intended continuity files at that milestone.
 
-**M0 status: Complete.** The first implementation milestone is now eligible for scoping; no application code has been started.
+### M1 — First vertical slice feasibility
+
+<badge color="warning">In progress</badge>
+
+- [x] Inspect existing Lab page and module structure.
+- [x] Identify separate-page integration pattern.
+- [x] Define minimum records and relationships.
+- [x] Define browser IndexedDB multipart persistence and export/import probe.
+- [ ] Run real-browser storage probe.
+- [ ] Record measured results and decide whether IndexedDB remains the first storage layer.
+- [ ] Implement create investigation → import → validate → save → reload → recover.
+- [ ] Verify M1 exit criteria and checkpoint.
+
+**Current M1 status:** planning is complete; the real-browser IndexedDB test is blocked because the connected browser tool requires an originating browser context that was unavailable. No Node-only mock has been treated as proof.
 
 ## Repository baseline and branch boundary
 
@@ -46,18 +60,19 @@ Repository: [Yozora-Playback-Engine](https://github.com/alihaideromer-ux/Yozora-
 
 - Base branch `lab-provider-platform-v1` was verified at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`.
 - The feature branch `feat/lab-investigation-workspace-v1` was created from that exact commit.
-- The branch comparison confirmed four commits ahead, zero behind, and exactly four added documentation files.
 - PR #33 is open and unmerged, based on `main`; this Investigation Lab branch does not merge or retarget it.
 - PR #34 (Lab UI redesign) is merged into the provider-platform workstream.
 - PR #35 (Anixo source profile) is merged, but its recorded target was `test/anixo-playlist-host`, not `lab-provider-platform-v1`. Do not assume its code is present in this branch. Inspect and reconcile it deliberately if needed.
 - PR #36 is a separate open Android WebView probe. Do not mix it into this workstream.
 - Existing provider workflow and provider checkpoint docs remain the provider-specific technical source of truth.
 
-## Existing Lab capabilities
+## Existing Lab capabilities and integration point
 
-The provider-platform baseline already contains a substantial HLS Lab in `preview/index.html`, including Playback Studio, Provider Lab, Playlist Inspector, Embed Explorer, Source Registry, Proxy Compatibility, Provider Compatibility, Embed Adapter, Customization Studio, and Diagnostics.
+The provider-platform baseline contains a substantial HLS Lab in `preview/index.html`, including Playback Studio, Provider Lab, Playlist Inspector, Embed Explorer, Source Registry, Proxy Compatibility, Provider Compatibility, Embed Adapter, Customization Studio, and Diagnostics.
 
-M0 adds no UI or runtime code. The existing Lab remains the engine for playback/provider experiments; the Investigation Lab adds durable structure around it.
+The workspace overview already uses tool cards and links to separate pages/scripts. Existing standalone modules include Source Registry, Proxy Compatibility, Provider Compatibility, and Embed Adapter.
+
+**Integration direction:** build the Investigation Lab as a separate `preview/investigation-lab.html` page, then add one tool-card and navigation link to the existing workspace after the storage probe passes. Keep investigation persistence independent from playback/provider scripts.
 
 ## Data and architecture direction
 
@@ -71,13 +86,15 @@ Two data layers:
 1. **Raw evidence:** original export, part order and totals, metadata/timestamps, reassembled body, integrity/completeness information. Preserve it unchanged.
 2. **Structured analysis:** parsed event timeline, request/response relationships, HLS master/media details, variants, segments, track/server context, errors, and observations. It must be rebuildable from raw evidence.
 
-Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. Confirm browser/storage constraints with a small feasibility test before implementing persistence.
+Initial storage direction: local-first; IndexedDB for records and raw payload blobs; portable JSON/ZIP export with manifest, schema version, relationships, and integrity checks. This remains a hypothesis until the real-browser feasibility probe passes.
 
-## First vertical slice after M0
+## M1 first vertical slice
 
-Create investigation → import capture → validate parts/integrity → save raw and structured data → close/reopen → recover the same investigation and evidence.
+Create project → create investigation → import multipart capture → validate parts/integrity → save raw and structured data → close/reopen → recover the same investigation and evidence.
 
-Import must support incomplete/resumable multi-part captures, duplicate/missing-part detection, and explicit validation status. Do not require users to paste large capture bodies into chat.
+Import must support incomplete/resumable multi-part captures, duplicate/missing-part detection, and explicit validation status. No HLS parsing is required in this first slice.
+
+See [M1_PLAN.md](M1_PLAN.md) for record fields, test matrix, timebox, pass/fail criteria and non-goals.
 
 ## Active investigation: Anixio
 
@@ -107,23 +124,24 @@ Current evidence establishes that the page-path classifier labels the Episode 1 
 
 ## Risks and open questions
 
-- Confirm whether the Anixo source-profile changes from PR #35 should be integrated into the provider-platform baseline, without mixing that integration into the completed M0.
-- Validate whether browser IndexedDB quotas and export sizes support the expected capture payloads.
-- Define a safe, portable capture format and integrity strategy before implementing import.
+- Real-browser IndexedDB persistence, quota, and export behavior are untested.
+- Confirm whether merged PR #35 Anixo source-profile work should be integrated into provider-platform baseline; inspect ancestry and changed files before deciding.
+- Define the capture envelope/schema only after storage feasibility testing.
 
-## Non-goals for M0
+## Non-goals for M1
 
-- No new Lab UI screens.
-- No parser, database, or importer implementation.
+- No HLS playlist parsing.
 - No provider resolver or playback changes.
-- No live provider experiments.
+- No live Anixio capture ingestion.
+- No cloud sync, backend APIs, or multi-user collaboration.
+- No full relationship graph visualization.
 - No merge, deployment, Worker change, or Tsukiro integration.
-- No merging or retargeting unrelated PRs.
 
 ## Related records
 
 - [Lab index](LAB_INDEX.md)
 - [Decision log](DECISIONS.md)
 - [Recovery checkpoint](CHECKPOINT.md)
+- [M1 plan](M1_PLAN.md)
 - [Existing provider workflow](docs/provider-lab-workflow.md)
 - [Existing provider checkpoint](docs/provider-platform-checkpoint.md)
