@@ -349,7 +349,53 @@ class MainActivity : Activity() {
         pauseButton.text = if (capturePaused) "RESUME LOG" else "PAUSE LOG"
         Toast.makeText(this, if (capturePaused) "Log capture paused; playback continues" else "Log capture resumed", Toast.LENGTH_SHORT).show()
     }
-NaN    private fun matchesFilter(event: JSONObject): Boolean {
+    private fun cycleFilter() {
+        eventFilter = when (eventFilter) {
+            "ALL" -> "KEY"
+            "KEY" -> "HLS"
+            "HLS" -> "EPISODE"
+            else -> "ALL"
+        }
+        filterButton.text = "FILTER: $eventFilter"
+        refreshLog()
+    }
+
+    private fun episodePathFrom(raw: String): String {
+        return try {
+            val path = android.net.Uri.parse(raw).path.orEmpty()
+            if (Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(path)) path else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun eventEpisodePath(event: JSONObject): String {
+        val details = event.optJSONObject("details") ?: JSONObject()
+        val candidates = mutableListOf<String>()
+        candidates.add(event.optString("url"))
+        candidates.add(details.optString("pageUrl"))
+        candidates.add(details.optString("episodePath"))
+        val headers = details.optJSONObject("headers")
+        if (headers != null) {
+            val keys = headers.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (key.equals("referer", true)) candidates.add(headers.optString(key))
+            }
+        }
+        val detailKeys = details.keys()
+        while (detailKeys.hasNext()) {
+            val key = detailKeys.next()
+            if (key.equals("referer", true)) candidates.add(details.optString(key))
+        }
+        for (candidate in candidates) {
+            val path = episodePathFrom(candidate)
+            if (path.isNotEmpty()) return path
+        }
+        return ""
+    }
+
+    private fun matchesFilter(event: JSONObject): Boolean {
         val type = event.optString("type")
         return when (eventFilter) {
             "KEY" -> type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH", "API_RESPONSE", "HTTP_ERROR", "LOAD_ERROR", "PROBE_READY", "PROBE_LIMITED")
