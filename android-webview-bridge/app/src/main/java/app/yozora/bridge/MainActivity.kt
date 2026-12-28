@@ -377,7 +377,7 @@ class MainActivity : Activity() {
                     val fingerprint = detail.optString("playlistFingerprint")
                     " [$classification · ${detail.optInt("status")}" +
                         (if (classification == "HLS_MEDIA") " · $segments seg · ${"%.1f".format(Locale.US, duration)}s · ${fingerprint.take(10)}]" else "]")
-                } else " [$classification · ${detail.optInt("status")}]
+                } else " [$classification · ${detail.optInt("status")}]"
             } else ""
             "${event.optString("time")}  $type$suffix\n${event.optString("method")} ${event.optString("url")}"
         } + "\n\nShowing ${minOf(snapshot.size, 45)} / ${snapshot.size} · Captured: ${synchronized(events) { events.size }} · $eventFilter"
