@@ -99,7 +99,7 @@ async function makeExport(){
  var db=await openDB(DB),parts=await getAll(db,'parts'),sessions=await getAll(db,'sessions');db.close();
  if(parts.length!==TOTAL)throw new Error('Expected persisted parts first. Run step 1 and reload/verify.');
  var out={format:'yozora-lab-probe-export',schemaVersion:1,exportedAt:new Date().toISOString(),sessions:sessions,parts:[]};
- for(var i=0;i<parts.length;i++){var p=parts[i];out.parts.push({id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payloadByteLength:p.payloadByteLength,digest:p.digest,payloadBase64:btoa(String.fromCharCode.apply(null,new Uint8Array(p.payload))),receivedAt:p.receivedAt})}
+ for(var i=0;i<parts.length;i++){var p=parts[i];out.parts.push({id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payloadByteLength:p.payloadByteLength,digest:p.digest,payloadBase64:(function(buf){var u=new Uint8Array(buf),s='',step=0x8000;for(var k=0;k<u.length;k+=step)s+=String.fromCharCode.apply(null,u.subarray(k,Math.min(k+step,u.length)));return btoa(s)})(p.payload),receivedAt:p.receivedAt})}
  var blob=new Blob([JSON.stringify(out)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='yozora-storage-probe-export.json';a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000);
  log('Exported '+parts.length+' parts; JSON size '+blob.size+' bytes.');status('Export generated.');
 }
@@ -108,7 +108,7 @@ async function roundtrip(){
  var db=await openDB(DB),parts=await getAll(db,'parts'),sessions=await getAll(db,'sessions');db.close();
  if(parts.length!==TOTAL)throw new Error('Run step 1 and reload first.');
  var payload={format:'yozora-lab-probe-export',schemaVersion:1,sessions:sessions,parts:[]};
- for(var i=0;i<parts.length;i++){var p=parts[i];payload.parts.push({id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payloadByteLength:p.payloadByteLength,digest:p.digest,payloadBase64:btoa(String.fromCharCode.apply(null,new Uint8Array(p.payload))),receivedAt:p.receivedAt})}
+ for(var i=0;i<parts.length;i++){var p=parts[i];payload.parts.push({id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payloadByteLength:p.payloadByteLength,digest:p.digest,payloadBase64:(function(buf){var u=new Uint8Array(buf),s='',step=0x8000;for(var k=0;k<u.length;k+=step)s+=String.fromCharCode.apply(null,u.subarray(k,Math.min(k+step,u.length)));return btoa(s)})(p.payload),receivedAt:p.receivedAt})}
  await new Promise(function(resolve,reject){var r=indexedDB.deleteDatabase(ROUND);r.onsuccess=resolve;r.onerror=function(){reject(r.error)};r.onblocked=function(){reject(new Error('Round-trip DB delete blocked'))}});
  var target=await openDB(ROUND),restored=payload.parts.map(function(p){var b=fromBase64(p.payloadBase64);return{id:p.id,captureId:p.captureId,partNumber:p.partNumber,totalParts:p.totalParts,metadata:p.metadata,payload:b,payloadByteLength:p.payloadByteLength,digest:p.digest,receivedAt:p.receivedAt}});
  await putMany(target,'parts',restored);await putMany(target,'sessions',payload.sessions);
