@@ -61,7 +61,7 @@ A fresh session should be able to answer:
 
 ### M3 — First structured-analysis slice
 
-<badge color="warning">Feasibility checked · evidence pending</badge>
+<badge color="warning">Synthetic persistence verified · parser checks remaining</badge>
 
 - [x] Inspect the existing HLS Lab Playlist Inspector parser and its regression-test coverage.
 - [x] Define a minimal analysis record linked to the exact raw capture part and source digest.
@@ -69,11 +69,14 @@ A fresh session should be able to answer:
 - [x] Add version-2 IndexedDB `analyses` store while preserving existing stores.
 - [x] Add digest-verified, evidence-linked analysis records and compact results UI.
 - [x] Include analyses in workspace export/import; preserve compatibility with older exports.
-- [ ] Verify migration, synthetic results, reload recovery, export/import, and invalid-text handling in Chrome 109.
-- [ ] Confirm raw evidence digest remains unchanged after analysis.
+- [x] Verify synthetic master-playlist analysis is saved and survives reload with the same source digest.
+- [x] Verify full workspace export/import in a fresh Incognito profile; 19 records accepted.
+- [x] Verify the synthetic raw part and its linked analysis record both restore with the same SHA-256.
+- [ ] Verify displayed variant details against the synthetic fixture.
+- [ ] Verify invalid-text handling in Chrome 109.
 - [ ] Validate against an actual Anixio playlist body when available.
 
-**M3 implementation result:** the Investigation Lab now loads the shared `preview/playlist-inspector.js`, upgrades IndexedDB from version 1 to 2 without deleting existing stores, and stores sanitized analysis records in a separate `analyses` store. Each record is linked to the exact raw part and its SHA-256; the digest is checked before parsing. A dedicated action creates an isolated, clearly labelled synthetic master-playlist capture and runs analysis. Workspace backup includes analyses and still accepts older exports without them. Browser verification is pending. No real Anixio playlist body is available, so no Anixio behavior is claimed. See [M3_PLAN.md](M3_PLAN.md) for the validation steps.
+**M3 implementation and browser result:** the Investigation Lab loads the shared `preview/playlist-inspector.js`, stores sanitized analysis records separately, and links each record to the exact raw part and SHA-256. The user verified that synthetic master-playlist analysis survives reload with the same digest. A full workspace export/import was then tested in a fresh Incognito profile: 19 records were accepted, and both the 222-byte `SYNTHETIC-master.m3u8` raw part and its linked analysis record were restored with matching SHA-256 `e53a15a9bba151c1251f12b91254d1e773a9c90dd13516a8fa1d942a4526274d`. The same digest before/after analysis confirms the raw part was not modified. Remaining M3 browser checks are detailed variant display and invalid-text handling. No real Anixio playlist body is available, so no Anixio behavior is claimed. See [M3_PLAN.md](M3_PLAN.md) for the exact next action.
 
 ## Repository baseline and branch boundary
 
@@ -128,7 +131,7 @@ Do not use the Episode 2 SUB and Episode 1 DUB pair to infer track-specific diff
 
 - Larger-payload browser quota behavior remains unmeasured.
 - Confirm whether merged PR #35 Anixo source-profile work should be integrated into provider-platform baseline; inspect ancestry and changed files before deciding.
-- Real-evidence structured HLS analysis remains pending until an actual Anixio playlist body is imported into the Investigation Lab. The parser reuse path is defined in [M3_PLAN.md](M3_PLAN.md).
+- Real-evidence structured HLS analysis remains pending until an actual Anixio playlist body is imported into the Investigation Lab. Synthetic persistence and workspace export/import are verified; detailed variant display and invalid-text handling remain open. See [M3_PLAN.md](M3_PLAN.md).
 - Anixio matched Episode 1 SUB/DUB capture remains a separate investigation task.
 
 ## Scope boundaries
