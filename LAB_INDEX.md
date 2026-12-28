@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Yozora Lab is the evidence workspace for investigating streaming behavior and developing playback/provider capabilities. The existing HLS Lab remains the working playback and provider test environment; this workstream adds durable project, investigation, capture, evidence, decision, and checkpoint organization around it.
+Yozora Lab is the evidence workspace for investigating streaming behavior and developing playback/provider capabilities. The existing HLS Lab remains the working playback and provider test environment; the Investigation Lab is an internal module opened from within that workspace. It adds durable project, investigation, capture, evidence, decision, and checkpoint organization around the existing tools.
 
 **Primary rule:** manage states and evidence, not conversations. A fresh session must be able to recover why work exists, where it stands, what evidence supports it, and the exact next action.
 
@@ -10,7 +10,7 @@ Yozora Lab is the evidence workspace for investigating streaming behavior and de
 
 | ID | Project | Lifecycle | Purpose achievement | Current location |
 |---|---|---|---|---|
-| LAB-001 | Investigation Lab foundation | Active | Partially achieved | M1 complete; M2 workspace integration next. See [PROJECT_STATUS.md](PROJECT_STATUS.md) |
+| LAB-001 | Investigation Lab foundation | Active | Partially achieved | M1 and M2 complete; M3 structured-analysis slice to be defined. See [PROJECT_STATUS.md](PROJECT_STATUS.md) |
 | INV-ANIXIO-001 | Anixio playback-resolution investigation | Active | Partially achieved | Capture inventory and current checkpoint below |
 
 Lifecycle and purpose achievement are independent. A project may be paused while its purpose is partially achieved, or completed while a broader objective remains unachieved.
@@ -72,4 +72,4 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 - 2026-12-28: Initial index created on `feat/lab-investigation-workspace-v1`.
 - 2026-12-28: Added M1 vertical-slice plan and storage feasibility criteria.
 - 2026-12-29: M1 capture workflow verified end-to-end, including import of the downloaded workspace JSON in Incognito and recovery of both raw parts with complete integrity status.
-- 2026-12-29: Added the Investigation Lab link to the main HLS Lab navigation and Engineering tools grid; M2 browser smoke test is pending.
+- 2026-12-29: Added and verified the Investigation Lab entry inside the HLS Lab navigation and Engineering tools grid; M2 complete.
