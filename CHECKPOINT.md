@@ -8,10 +8,10 @@ Updated: 2026-12-29
 - **Lifecycle:** Active
 - **Purpose achievement:** Not yet achieved
 - **Milestone:** M1 — First usable capture workflow — complete
-- **Next milestone:** M2 — Investigation Lab workspace integration
+- **Active milestone:** M2 — Investigation Lab workspace integration
 - **Branch:** `feat/lab-investigation-workspace-v1`
-- **Latest verified code commit:** `575de14be77d594c3ef2854b89cc16fbb4e9f830`
-- **Latest milestone documentation commit before this checkpoint update:** `9ef911809ab7ed62f76e8c408dab0aeedd68cc06`
+- **Latest verified code commit:** `4224228125fc14f3f851797bd05a0e13aeeee8fa`
+- **Latest verified milestone evidence:** M1 browser recovery confirmed by user on 2026-12-29
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
 ## Completed
@@ -26,20 +26,22 @@ Updated: 2026-12-29
 
 M1 is complete. The actual downloaded workspace JSON import and raw payload recovery have been verified. Larger-payload quota behavior remains unmeasured; it is not a blocker for moving to M2.
 
-## Next action — M2 workspace integration
+## Next action — verify M2 navigation
 
-1. Open `preview/index.html` and inspect its existing navigation/tool-card pattern.
-2. Add one clearly named Investigation Lab entry linking to `./investigation-lab.html`.
-3. Keep the change limited to navigation; do not alter playback/provider code or existing tools.
-4. Open the main Lab workspace through VS Code Live Server and verify the new entry opens the Investigation Lab page.
+The Investigation Lab entry has been added to both the main workspace navigation and Engineering tools card grid in `preview/index.html` (commit `4224228125fc14f3f851797bd05a0e13aeeee8fa`).
 
-Do not open/retarget PRs, merge, or deploy without explicit authorization.
+1. Pull the latest branch in VS Code.
+2. Refresh the main HLS Lab page opened through Live Server.
+3. Click **Investigation Lab** from either the navigation or Engineering tools card.
+4. Confirm `preview/investigation-lab.html` opens.
+
+M2 remains in progress until this browser smoke test is confirmed. Do not open/retarget PRs, merge, or deploy without explicit authorization.
 
 ## Scope and boundaries
 
 - Keep this branch isolated from provider/playback runtime, Cloudflare Worker, Tsukiro, and production.
 - Do not merge, open/retarget PRs, or deploy without explicit authorization.
-- M1 is complete. M2 is navigation integration only; defer HLS parsing and provider integration.
+- M1 is complete. M2 navigation code is committed; browser smoke test is pending. Defer HLS parsing and provider integration.
 - Preserve raw evidence; never overwrite an existing part on duplicate input.
 - Keep Anixio capture research separate; matched Episode 1 SUB/DUB capture remains its own investigation task.
 
