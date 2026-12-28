@@ -65,3 +65,12 @@ This log records durable decisions and why they were made. New decisions are app
 - **Decision:** The Investigation Lab belongs inside the existing HLS Lab workspace and is opened from within it. Its implementation may use a separate page/module under `preview/`, but it is not a separate top-level application.
 - **Why:** The goal is to extend the existing Lab with durable investigation and evidence management while preserving the established workspace and its playback/provider tools.
 - **Consequences:** Keep its entry point in the HLS Lab navigation/tool grid. Describe and plan it as an integrated Lab module, not as a standalone product or parallel application.
+
+
+## D-009 — Reuse the existing HLS playlist parser for structured analysis
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+- **Decision:** The Investigation Lab will call the existing `preview/playlist-inspector.js` parser rather than implement a second HLS parser. Structured analysis will be stored separately from immutable raw evidence and linked to the exact source part and SHA-256 digest.
+- **Why:** The HLS Lab already has a parser and regression tests for master playlists, media playlists, variants, renditions, segments, and related metadata. A second parser would duplicate behavior and risk inconsistent results.
+- **Consequences:** Add a versioned analysis record layer and a narrow UI to analyze a selected raw part. Persist sanitized summaries only; never copy signed URLs, credentials, key URIs, or raw playlist text into analysis records. Validate against actual Anixio playlist bytes before claiming real-evidence support.
