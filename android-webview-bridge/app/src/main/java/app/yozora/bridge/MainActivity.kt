@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     @Volatile private var capturePaused = false
     private var compactMode = true
     private var eventFilter = "ALL"
+    @Volatile private var activeEpisodePath = ""
     private var exportChunks: List<String> = emptyList()
     private var exportChunkIndex = 0
     private var exportLabel = "LOG"
@@ -348,20 +349,20 @@ class MainActivity : Activity() {
         pauseButton.text = if (capturePaused) "RESUME LOG" else "PAUSE LOG"
         Toast.makeText(this, if (capturePaused) "Log capture paused; playback continues" else "Log capture resumed", Toast.LENGTH_SHORT).show()
     }
-    private fun cycleFilter() {
-        eventFilter = when (eventFilter) { "ALL" -> "KEY"; "KEY" -> "HLS"; else -> "ALL" }
-        filterButton.text = "FILTER: $eventFilter"
-        refreshLog()
-    }
-    private fun matchesFilter(event: JSONObject): Boolean {
+NaN    private fun matchesFilter(event: JSONObject): Boolean {
         val type = event.optString("type")
         return when (eventFilter) {
             "KEY" -> type in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PAGE_START", "PAGE_FINISH", "API_RESPONSE", "HTTP_ERROR", "LOAD_ERROR", "PROBE_READY", "PROBE_LIMITED")
             "HLS" -> type == "API_RESPONSE" && event.optJSONObject("details")?.optString("classification") in setOf("HLS_MASTER", "HLS_MEDIA")
+            "EPISODE" -> activeEpisodePath.isNotEmpty() && eventEpisodePath(event) == activeEpisodePath
             else -> true
         }
     }
     private fun record(type: String, url: String, method: String = "", details: JSONObject = JSONObject()) {
+        if (type == "EPISODE_LOAD" || type == "PLAYER_NAVIGATION") {
+            val candidate = episodePathFrom(url).ifEmpty { details.optString("episodePath") }
+            if (candidate.isNotEmpty()) activeEpisodePath = candidate
+        }
         if (capturePaused) return
         runOnUiThread {
             if (capturePaused) return@runOnUiThread
