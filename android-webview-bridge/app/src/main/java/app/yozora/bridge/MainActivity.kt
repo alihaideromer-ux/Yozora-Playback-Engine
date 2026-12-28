@@ -498,11 +498,16 @@ class MainActivity : Activity() {
 
         val records = mutableListOf<JSONObject>()
         selected.forEachIndexed { sourceIndex, event ->
-            val originalBody = event.optJSONObject("details")?.optString("body")
+            // Filtered export mirrors the visible compact log unless the user turns compact mode off.
+            val exportEvent = JSONObject(event.toString())
+            if (filteredOnly && compactMode) {
+                exportEvent.optJSONObject("details")?.remove("body")
+            }
+            val originalBody = exportEvent.optJSONObject("details")?.optString("body")
             if (!originalBody.isNullOrEmpty() && originalBody.length > 2200) {
                 val bodyParts = originalBody.chunked(2200)
                 bodyParts.forEachIndexed { index, bodyPart ->
-                    val piece = JSONObject(event.toString())
+                    val piece = JSONObject(exportEvent.toString())
                     piece.optJSONObject("details")?.put("body", bodyPart)
                     piece.put("_exportBodyPart", index + 1)
                         .put("_exportBodyParts", bodyParts.size)
@@ -510,7 +515,7 @@ class MainActivity : Activity() {
                     records.add(piece)
                 }
             } else {
-                val copy = JSONObject(event.toString())
+                val copy = JSONObject(exportEvent.toString())
                 copy.put("_exportSourceRecord", sourceIndex + 1)
                 records.add(copy)
             }
