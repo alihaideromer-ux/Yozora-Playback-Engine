@@ -47,12 +47,13 @@ A fresh session should be able to answer:
 - [x] Identify separate-page integration pattern.
 - [x] Define minimum records and relationships.
 - [x] Define browser IndexedDB multipart persistence and export/import probe.
-- [ ] Run real-browser storage probe.
-- [ ] Record measured results and decide whether IndexedDB remains the first storage layer.
-- [ ] Implement create investigation → import → validate → save → reload → recover.
-- [ ] Verify M1 exit criteria and checkpoint.
+- [x] Run real-browser storage feasibility probe in Chrome 109.
+- [x] Record reload persistence, duplicate rejection, missing-part detection, and capture export results.
+- [x] Implement project/investigation/capture creation, raw multipart storage, SHA-256, workspace export/import, and recovery page.
+- [x] Add visible capture selection so imported captures can be opened directly.
+- [ ] Verify imported raw parts after selecting an imported capture; then close M1.
 
-**Current M1 status:** the browser storage feasibility gate is conditionally passed for a 2 MiB synthetic workload in Chrome 109. All four parts and the import session survived reload; byte lengths and SHA-256 digests matched. A 2,797,805-byte JSON export downloaded, and an equivalent generated envelope round-tripped into a clean database with matching lengths/digests. The downloaded file itself was not re-imported from disk, and quota/larger-payload behavior remains unmeasured. M1 implementation is now unblocked; the full vertical slice remains incomplete.
+**Current M1 status:** the 2 MiB IndexedDB feasibility probe passed reload persistence and SHA-256 checks in Chrome 109. The first-slice page has also passed manual browser checks for reload recovery, duplicate-part rejection, missing-part reporting, capture JSON download, and workspace JSON import acceptance (10 records). The imported workspace's raw parts have not yet been confirmed through the UI. Quota/larger-payload behavior remains unmeasured. The page now exposes a visible capture list with explicit selection; re-open the imported capture and verify its parts, then close M1.
 
 ## Repository baseline and branch boundary
 
@@ -92,7 +93,9 @@ Initial storage direction: local-first; IndexedDB for records and raw payload bl
 
 - [x] Added isolated browser probe: `research/lab-storage-probe/index.html`.
 - [x] Added dependency-free Node local server: `research/lab-storage-probe/serve-probe.js`.
-- [x] Run the probe in Chrome 109 and record actual results: 4 × 512 KiB parts, reload recovery, SHA-256 integrity, JSON download, and clean-database round-trip passed.\n- [ ] Import the downloaded JSON file itself and measure quota/larger-payload behavior.
+- [x] Run the probe in Chrome 109 and record actual results: 4 × 512 KiB parts, reload recovery, SHA-256 integrity, JSON download, and clean-database round-trip passed.\n- [x] Downloaded workspace JSON was imported in a clean Incognito profile; import accepted 10 records.
+- [ ] Verify the imported capture's raw parts and SHA-256 digests using the new capture list.
+- [ ] Larger-payload/quota behavior remains unmeasured.
 
 ## M1 first vertical slice
 
