@@ -111,11 +111,9 @@ class MainActivity : Activity() {
                 }
             }
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        val documentStartSupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        if (documentStartSupported) {
             WebViewCompat.addDocumentStartJavaScript(web, probeScript(), setOf("https://anixo.buzz"))
-            record("PROBE_READY", "https://anixo.buzz", details = JSONObject().put("mode", "document-start"))
-        } else {
-            record("PROBE_LIMITED", "https://anixo.buzz", details = JSONObject().put("reason", "DOCUMENT_START_SCRIPT unsupported; use ARM PROBE after page load"))
         }
         root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(TextView(this).apply {
@@ -133,6 +131,12 @@ class MainActivity : Activity() {
         root.addView(ScrollView(this).apply { addView(logView) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)))
         setContentView(root)
+        // Initialize the UI before recording: record() updates logView.
+        if (documentStartSupported) {
+            record("PROBE_READY", "https://anixo.buzz", details = JSONObject().put("mode", "document-start"))
+        } else {
+            record("PROBE_LIMITED", "https://anixo.buzz", details = JSONObject().put("reason", "DOCUMENT_START_SCRIPT unsupported; use ARM PROBE after page load"))
+        }
         loadAddress()
     }
 
