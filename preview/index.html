@@ -192,11 +192,11 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <p class="small">Sample data is isolated and does not contact real providers.</p></details>
 <div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
 <section class="stx-probe-setup" aria-labelledby="stx-probe-title">
- <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Pair your Yozora Response Probe APK with this investigation. Captured requests, responses and playlists will sync into the selected workspace automatically.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
- <div class="actions"><button id="stxProbePair" class="primary" type="button">Pair probe with this workspace</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Disconnect</button></div>
+ <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Connect your phone in one step. STX automatically uses the current investigation, or creates one when needed. Captured requests, responses and playlists sync into it.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
+ <div class="actions"><button id="stxProbePair" class="primary" type="button">Connect Android Probe</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Disconnect</button></div>
  <div class="field"><label for="stxProbeKeyDisplay">Temporary pairing key · paste into the Android APK</label><input id="stxProbeKeyDisplay" type="text" readonly hidden autocomplete="off" spellcheck="false"></div>
- <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this workspace.</p>
- <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Create or open an investigation above, then pair the Android probe here.</div>
+ <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this investigation.</p>
+ <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Tap Connect Android Probe. STX will prepare the investigation and pair your device.</div>
 </section>
   <section class="stx-provider-setup" aria-labelledby="stx-provider-setup-title">
    <div class="stx-provider-setup-head"><div><div class="stx-step-label">NEXT · PROVIDER PROFILE</div><h3 id="stx-provider-setup-title">Who serves this playlist?</h3><p class="small">Give the source a name first. The technical details are optional and can be filled in after the investigation.</p></div><span class="stx-step-count">01 / 02</span></div>
@@ -941,9 +941,27 @@ try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX s
 try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
 syncProviderChips();
 mountPlayer();
-// Expose only the narrow STX repository bridge required by the separately loaded probe connector.
+// Expose the narrow workspace bridge used by the separately loaded probe connector.
 window.stxRepository=stxRepository;
 window.stxCurrentPlaylistId=stxCurrentPlaylistId;
+window.stxEnsureWorkspaceForProbe=async function(){
+ var repo=stxRepository(),catalog=await repo.listPlaylists(),currentId=stxCurrentPlaylistId();
+ var match=catalog.filter(function(item){return item.playlist.id===currentId;})[0]||catalog[0]||null;
+ if(match){
+  var opened=await repo.openWorkspace(match.workspace.id);
+  var playlist=opened.playlists.filter(function(item){return item.id===match.playlist.id;})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  if(!playlist)throw new Error('The selected investigation has no playlist.');
+  await stxRefreshPlaylists(repo,playlist.id);stxShowWorkspace(opened.workspace,playlist);
+  $('stxRegisterProvider').disabled=!playlist.data.sourceId;
+  return {workspaceId:opened.workspace.id,playlistId:playlist.id,created:false};
+ }
+ var title=$('stxWorkspaceTitle').value.trim()||'Android probe investigation';
+ var created=await repo.createWorkspace({title:title,format:'hls'});
+ await stxRefreshPlaylists(repo,created.playlist.id);stxShowWorkspace(created.workspace,created.playlist);
+ stxStatus('Investigation created automatically for Android probe capture.','good');
+ log('STX probe investigation created',{workspaceId:created.workspace.id,playlistId:created.playlist.id});
+ return {workspaceId:created.workspace.id,playlistId:created.playlist.id,created:true};
+};
 })();
 </script>
 </body>
