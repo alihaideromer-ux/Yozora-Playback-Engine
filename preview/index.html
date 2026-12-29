@@ -508,6 +508,7 @@ async function stxBuildProviderBlueprint(quiet){
   host.appendChild(list);
   var strategy=result.strategy;
   if(strategy&&strategy.data.actions&&strategy.data.actions.length){var actionTitle=document.createElement('strong');actionTitle.textContent='Recommended investigation actions';host.appendChild(actionTitle);var actions=document.createElement('ol');strategy.data.actions.forEach(function(action){var row=document.createElement('li');row.textContent=action.action;actions.appendChild(row);});host.appendChild(actions);}
+  var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlistId);stxRenderGuidedWorkflow(workflow);
   stxRefreshTimeline();
   if(!quiet)stxStatus('Provider blueprint '+result.status+' · '+result.mechanisms.length+' evidence-linked mechanism(s).','good');
   return result;
