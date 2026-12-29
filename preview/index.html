@@ -120,6 +120,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-tool-card{border-color:#697384;background:linear-gradient(145deg,#1a202a,#11151c)}.stx-tool-card .tool-state{color:#e2e6ed;border-color:#626c7d}.stx-tool-card:hover{border-color:#c0c7d2}#stx-lab-entry{scroll-margin-top:76px}.stx-workflow-guide{margin:12px 0;padding:14px;border:1px solid #343b47;border-radius:12px;background:linear-gradient(145deg,#151a22,#10141b)}.stx-workflow-guide-kicker{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#aeb7c5;font-weight:700}.stx-workflow-guide h3{font-size:16px;margin:6px 0;color:#f1f3f6}.stx-workflow-guide>p{max-width:850px;line-height:1.6}.stx-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.stx-guide-grid>div{min-width:0;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-guide-grid strong{font-size:10px;color:#e1e5eb}.stx-guide-grid p{margin:5px 0 0;line-height:1.55}.stx-workflow-stage.active{border-color:#aeb7c5;box-shadow:inset 0 0 0 1px #aeb7c5;background:#252c37}.stx-workflow-stage:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}@media(max-width:560px){.stx-guide-grid{grid-template-columns:1fr}.stx-workflow-guide{padding:11px}}
 
 .stx-intelligence-panel{margin:0 0 16px;border-color:#3b414d}.stx-intelligence-panel h3{font-size:15px;margin:3px 0 5px}.stx-intel-summary{padding:12px;border:1px solid #303641;border-radius:9px;background:#0d1015;color:#d5dae2;font-size:12px;line-height:1.6}.stx-intel-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:10px}.stx-intel-stat{padding:9px 10px;border:1px solid #2a303a;border-radius:8px;background:#11151b;color:#bfc6d1;font-size:10px}.stx-intel-recommendations{margin-top:11px;padding:11px 12px;border:1px solid #2a303a;border-radius:9px;background:#11151b;color:#cbd1da;font-size:11px;line-height:1.6}.stx-intel-recommendations strong{font-size:11px;color:#f0f2f5}.stx-intel-recommendations ol{margin:7px 0 0;padding-left:19px}.stx-intel-recommendations li+li{margin-top:4px}
+.stx-timeline{margin-top:14px}.stx-timeline-list{display:grid;gap:7px;margin-top:10px}.stx-timeline-item{display:grid;grid-template-columns:125px minmax(0,1fr);gap:10px;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-timeline-time{font-size:10px;color:#98a2b1;line-height:1.5}.stx-timeline-main{min-width:0}.stx-timeline-main strong{display:block;font-size:11px;color:#e4e8ee;overflow-wrap:anywhere}.stx-timeline-meta{font-size:10px;color:#9ca6b5;margin-top:4px;overflow-wrap:anywhere}.stx-timeline-details{margin-top:6px}.stx-timeline-details summary{font-size:10px;color:#aeb7c5;cursor:pointer}.stx-timeline-details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#c4ccd7;max-height:220px;overflow:auto}.stx-timeline-empty{padding:12px;border:1px dashed #343b47;border-radius:9px;color:#9ca6b5;font-size:11px}@media(max-width:560px){.stx-timeline-item{grid-template-columns:1fr;gap:3px}}
 </style>
 </head>
 <body>
@@ -253,6 +254,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
   <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Live status from the selected playlist</span></div><div id="stxWorkflowStages" class="stx-workflow-stages" aria-label="Nine-stage provider investigation workflow"></div><section class="stx-workflow-guide" id="stxWorkflowGuide" aria-live="polite"><div class="stx-workflow-guide-kicker">STAGE INSTRUCTIONS</div><h3 id="stxGuideTitle">Select a workflow stage</h3><p id="stxGuidePurpose" class="small"></p><div class="stx-guide-grid"><div><strong>What you need</strong><p id="stxGuideNeeds" class="small"></p></div><div><strong>What to do</strong><p id="stxGuideAction" class="small"></p></div><div><strong>Success looks like</strong><p id="stxGuideSuccess" class="small"></p></div><div><strong>Next step</strong><p id="stxGuideNext" class="small"></p></div></div><div class="actions"><button id="stxGuideGo" class="primary" type="button">Go to this stage</button></div></section><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
  </section>
+
+<section class="panel stx-timeline" id="stxWorkspaceTimeline" aria-labelledby="stxTimelineTitle"><div class="panel-head"><div><div class="stx-step-label">SHARED EVENT HISTORY</div><h3 id="stxTimelineTitle">Workspace timeline</h3><p class="small">Correlated activity from playlist ingestion, provider registration, probe captures and playback sessions.</p></div><button id="stxRefreshTimeline" type="button">Refresh timeline</button></div><div id="stxTimelineSummary" class="small">Select a playlist to load its event history.</div><div id="stxTimelineList" class="stx-timeline-list" aria-live="polite"><div class="stx-timeline-empty">No timeline loaded.</div></div></section>
 
 <section class="panel inspector-panel" id="playlist-inspector-panel">
  <div class="panel-head"><div class="panel-title"><span class="panel-index">05</span> Playlist Inspector</div><span class="panel-hint">HLS manifest analysis · read-only</span></div>
@@ -450,7 +453,7 @@ function stxRecordPlaybackSignal(name,detail){
  return repo.saveRecord(next).then(function(saved){
   stxActivePlaybackSession=saved;
   var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
-  return repo.appendEvent(event).then(function(){return saved;});
+  return repo.appendEvent(event).then(function(){stxRefreshTimeline();return saved;});
  });
 }
 function stxRecordFinding(category,message,detail){
@@ -770,6 +773,32 @@ async function stxSelectPlaylist(repo,playlistId){
 }
 function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
 function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;}
+async function stxRefreshTimeline(){
+ var list=$('stxTimelineList'),summary=$('stxTimelineSummary'),playlistId=stxCurrentPlaylistId();
+ if(!playlistId){summary.textContent='Select a playlist to load its event history.';list.innerHTML='<div class="stx-timeline-empty">No playlist selected.</div>';return;}
+ try{
+  var repo=stxRepository(),catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
+  if(!match)throw new Error('Selected playlist is not available in STX storage.');
+  var events=await repo.listEvents(),filtered=events.filter(function(event){return event.workspaceId===match.workspace.id&&(!event.playlistId||event.playlistId===playlistId);});
+  filtered.sort(function(a,b){return String(b.occurredAt||'').localeCompare(String(a.occurredAt||''));});
+  summary.textContent=filtered.length+' event(s) · '+new Set(filtered.map(function(event){return event.correlationId;})).size+' correlation group(s) · newest first';
+  list.textContent='';
+  if(!filtered.length){var empty=document.createElement('div');empty.className='stx-timeline-empty';empty.textContent='No persisted events for this playlist yet. New probe, provider, ingestion and playback activity will appear here.';list.appendChild(empty);return;}
+  filtered.slice(0,100).forEach(function(event){
+   var item=document.createElement('article');item.className='stx-timeline-item';
+   var time=document.createElement('time');time.className='stx-timeline-time';var date=new Date(event.occurredAt);time.textContent=isNaN(date.getTime())?'Time unavailable':date.toLocaleString();
+   var main=document.createElement('div');main.className='stx-timeline-main';
+   var title=document.createElement('strong');title.textContent=String(event.kind||'unknown event').replace(/\./g,' · ');main.appendChild(title);
+   var meta=document.createElement('div');meta.className='stx-timeline-meta';meta.textContent=(event.producer&&event.producer.module||'unknown module')+' · '+(event.producer&&event.producer.runtime||'unknown runtime')+' · '+String(event.correlationId||'no correlation id');main.appendChild(meta);
+   var details=document.createElement('details');details.className='stx-timeline-details';var detailSummary=document.createElement('summary');detailSummary.textContent='Event relationships and payload';details.appendChild(detailSummary);
+   var pre=document.createElement('pre');pre.textContent=JSON.stringify({eventId:event.eventId,correlationId:event.correlationId,causationId:event.causationId,workspaceId:event.workspaceId,playlistId:event.playlistId,providerId:event.providerId,sourceId:event.sourceId,playbackSessionId:event.playbackSessionId,payload:event.payload},null,2);details.appendChild(pre);main.appendChild(details);
+   item.appendChild(time);item.appendChild(main);list.appendChild(item);
+  });
+  if(filtered.length>100){var more=document.createElement('div');more.className='stx-timeline-empty';more.textContent='Showing the latest 100 of '+filtered.length+' events.';list.appendChild(more);}
+ }catch(error){summary.textContent='Timeline could not be loaded · '+(error.message||String(error));list.innerHTML='<div class="stx-timeline-empty">Refresh after STX storage is available.</div>';}
+}
+$('stxRefreshTimeline').onclick=stxRefreshTimeline;
+
 
 $('inspectPlaylist').onclick=async function(){
  var rawUrl=$('playlistUrl').value.trim(),referer=$('playlistReferer').value.trim(),base=workerBase();
@@ -850,6 +879,7 @@ $('stxLinkCapture').onclick=async function(){
   var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId);stxRenderGuidedWorkflow(refreshedWorkflow);
   stxEvidenceStatus((linked.alreadyLinked?'Existing evidence link verified.':'Capture linked successfully.')+'\\nSTX capture: '+linked.capture.id+'\\nEvidence references: '+linked.evidenceParts.length+'\\nRaw bytes copied: 0\\nSource evidence remains unchanged.','good');
   log('STX Investigation Lab capture linked',{playlistId:playlistId,captureId:linked.capture.id,parts:linked.evidenceParts.length});
+   stxRefreshTimeline();
  }catch(error){stxEvidenceStatus(error.message||String(error),'bad');}
  finally{button.disabled=false;stxRenderExternalCaptures();}
 };
@@ -923,6 +953,7 @@ $('stxRegisterProvider').onclick=async function(){
   var linked=await STXProviderRegistry.linkSourceProvider(repo,{workspaceId:workspaceId,playlistId:playlist.id,sourceId:playlist.data.sourceId,providerId:registered.provider.id,confidence:confidence});
   stxStatus('Provider '+registered.provider.data.providerKey+' '+(registered.created?'registered':'updated')+' and linked. '+evidenceRefs.length+' playlist evidence record(s) attached.','good');
   log('STX provider registered and linked',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:linked.source.id,providerId:registered.provider.id,created:registered.created,classification:classification,evidenceRefs:evidenceRefs});
+   stxRefreshTimeline();
  }catch(error){var message=registered?'Provider profile '+registered.provider.data.providerKey+' was saved, but source linking did not finish. Retry Register & Link to complete the same provider link. · '+(error.message||String(error)):(error.message||String(error));stxStatus(message,'bad');log('STX provider registration/link failed',{providerId:registered&&registered.provider.id,error:error.message||String(error)});}
  finally{button.disabled=false;}
 };
@@ -969,6 +1000,7 @@ syncProviderChips();
 mountPlayer();
 // Expose the narrow workspace bridge used by the separately loaded probe connector.
 window.stxRenderEvidenceIntelligence=function(report){
+  stxRefreshTimeline();
  var summary=$('stxIntelSummary'),details=$('stxIntelDetails'),recommendations=$('stxIntelRecommendations'),confidence=$('stxIntelConfidence');
  if(!summary||!report)return;
  summary.textContent=(report.profiles&&report.profiles.length?report.profiles.length+' provider host profile(s) updated. ':'')+(report.automation?'Automatically generated '+report.automation.mechanisms.length+' mechanism profile(s), '+report.automation.strategies.length+' strategy/strategies and '+report.automation.regressionTests.length+' regression test draft(s). ':'')+(report.summary||[]).join(' ');
