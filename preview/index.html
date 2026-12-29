@@ -15,6 +15,9 @@
 <script src="../src/source-health.js"></script>
 <script src="../src/provider-delivery-diagnostics.js"></script>
 <script src="../src/yozora-stream.js"></script>
+<script src="../src/stx-contracts.js"></script>
+<script src="../src/stx-workspace-repository.js"></script>
+<script src="../src/stx-playlist-ingestion.js"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
 <style>
@@ -42,6 +45,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 @media(max-width:760px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-overview-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:430px){.tool-grid{grid-template-columns:1fr}.tool-card{padding:12px}}
 
+.stx-ingestion{margin-top:14px;padding:13px;border:1px solid #343a45;border-radius:10px;background:#0e1116}.stx-workspace-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}.stx-workspace-controls .field{margin:8px 0}.stx-workspace-meta,.stx-workspace-status{margin-top:10px;padding:9px 10px;border:1px solid #292e38;border-radius:8px;background:#090c10;color:#9ea6b3;font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}.stx-workspace-status[data-state="good"]{color:#a8e6b4}.stx-workspace-status[data-state="bad"]{color:#ff9c9c}.stx-workspace-controls .actions{margin:0 0 8px}@media(max-width:600px){.stx-workspace-controls{grid-template-columns:1fr}.stx-workspace-controls .actions button{width:100%}}
 .inspector-panel{margin-top:16px}.inspector-inputs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}.inspector-status{margin:12px 0;padding:10px 12px;border:1px solid #292e37;border-radius:9px;background:#0d1015;color:#c5cbd4;font-size:11px;line-height:1.5}.inspector-status[data-state="bad"]{color:#ff9c9c}.inspector-status[data-state="good"]{color:#a8e6b4}.inspector-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.inspector-summary[hidden]{display:none}.inspector-stat{padding:10px;border:1px solid #292e38;border-radius:9px;background:#0d1015;min-width:0}.inspector-stat span{display:block;color:#858c99;font-size:9px;text-transform:uppercase;letter-spacing:.08em}.inspector-stat strong{display:block;margin-top:5px;font:600 15px ui-monospace,monospace;color:#e6e9ee;overflow-wrap:anywhere}.inspector-results{display:grid;gap:12px;margin-top:12px}.inspector-subhead{font-size:11px;font-weight:650;color:#d7dbe2;margin:2px 0 7px}.inspector-table-wrap{overflow:auto;border:1px solid #292e38;border-radius:9px}.inspector-table{width:100%;border-collapse:collapse;min-width:580px;font-size:10px}.inspector-table th,.inspector-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #252a33;vertical-align:top}.inspector-table th{background:#0d1015;color:#9ba2af;font-weight:600;white-space:nowrap}.inspector-table td{color:#cbd0d9;overflow-wrap:anywhere;max-width:360px}.inspector-table tr:last-child td{border-bottom:0}.inspector-table a{color:#d8dce4;overflow-wrap:anywhere}.inspector-raw{margin-top:12px;border:1px solid #292e38;border-radius:9px;background:#0d1015}.inspector-raw summary{padding:10px 12px;color:#aeb5c0;font-size:10px;cursor:pointer}.inspector-raw pre{max-height:280px;overflow:auto;margin:0;padding:12px;border-top:1px solid #292e38;color:#c1c8d3;font:10px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tool-card[href="#playlist-inspector-panel"]{border-color:#59616e}.tool-card[href="#playlist-inspector-panel"]:hover{border-color:#aab0ba}
 @media(max-width:760px){.inspector-inputs{grid-template-columns:1fr}.inspector-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -143,6 +147,22 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div id="playlistStatus" class="inspector-status" aria-live="polite">Ready. Enter a playlist URL and inspect it through the configured Worker.</div>
  <div id="playlistSummary" class="inspector-summary" hidden></div>
  <div id="playlistResults" class="inspector-results"></div>
+
+ <section class="stx-ingestion">
+  <div class="panel-head"><div class="panel-title">STX Playlist Workspace</div><span class="panel-hint">Persistent · local browser database</span></div>
+  <p class="small">Create a workspace or reopen one by ID. After inspecting a playlist, save its parsed structure as linked STX records.</p>
+  <div class="stx-workspace-controls">
+   <div class="field"><label for="stxWorkspaceTitle">New workspace title</label><input id="stxWorkspaceTitle" value="HLS investigation workspace" maxlength="100"></div>
+   <div class="actions"><button id="stxCreateWorkspace" class="primary">Create workspace</button></div>
+  </div>
+  <div class="stx-workspace-controls">
+   <div class="field"><label for="stxWorkspaceId">Workspace ID</label><input id="stxWorkspaceId" placeholder="ws_…" autocomplete="off"></div>
+   <div class="actions"><button id="stxOpenWorkspace">Open workspace</button></div>
+  </div>
+  <div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
+  <div class="actions"><button id="stxSaveInspection" class="primary" disabled>Save inspected playlist to STX</button></div>
+  <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
+ </section>
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
 
@@ -481,7 +501,11 @@ function renderPlaylistInspection(result){
  if(result.keys.length)host.appendChild(inspectorTable('Encryption declarations',['Method','Key format','IV','Key URI'],result.keys.map(function(item){return [item.method,item.keyFormat||'—',item.iv||'—',item.uri?{href:item.uri,label:item.uri}:'—'];})));
  if(result.maps.length)host.appendChild(inspectorTable('Initialization maps',['URI','Byte range'],result.maps.map(function(item){return [{href:item.uri,label:item.uri},item.byterange||'—'];})));
 }
-var playlistRequestSequence=0;
+var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="";
+function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
+function stxRepository(){if(!window.STXContracts||!window.STXWorkspaceRepository||!window.STXPlaylistIngestion)throw new Error('STX modules did not load. Refresh the page and retry.');return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});}
+function stxShowWorkspace(workspace,playlist){$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Primary playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');}
+
 $('inspectPlaylist').onclick=async function(){
  var rawUrl=$('playlistUrl').value.trim(),referer=$('playlistReferer').value.trim(),base=workerBase();
  if(!rawUrl){$('playlistStatus').textContent='Enter a playlist URL first.';$('playlistStatus').dataset.state='bad';return;}
@@ -497,6 +521,7 @@ $('inspectPlaylist').onclick=async function(){
   var body=await response.text();
   if(sequence!==playlistRequestSequence)return;
   var result=YozoraPlaylistInspector.parse(body,response.url||proxyUrl);
+  lastInspectedPlaylist=result;lastInspectedSourceUrl=rawUrl;$("stxSaveInspection").disabled=false;
   renderPlaylistInspection(result);$('playlistRaw').textContent=body;
   $('playlistStatus').textContent='Inspection complete · '+(result.kind==='master'?'master playlist':'media playlist')+' · '+result.variants.length+' variant(s), '+result.segments.length+' segment(s).';
   $('playlistStatus').dataset.state='good';
@@ -506,6 +531,43 @@ $('inspectPlaylist').onclick=async function(){
   $('playlistStatus').textContent=error.message||String(error);$('playlistStatus').dataset.state='bad';
   log('Playlist inspection failed',error.message||String(error));
  }finally{if(sequence===playlistRequestSequence)$('inspectPlaylist').disabled=false;}
+};
+
+$('stxCreateWorkspace').onclick=async function(){
+ var title=$('stxWorkspaceTitle').value.trim();if(!title){stxStatus('Enter a workspace title first.','bad');return;}
+ var button=$('stxCreateWorkspace');button.disabled=true;
+ try{var repo=stxRepository(),created=await repo.createWorkspace({title:title,format:'hls'});stxShowWorkspace(created.workspace,created.playlist);stxStatus('Workspace created and persisted in IndexedDB. You can now save the inspected playlist.','good');log('STX workspace created',{workspaceId:created.workspace.id,playlistId:created.playlist.id});}
+ catch(error){stxStatus(error.message||String(error),'bad');log('STX workspace creation failed',error.message||String(error));}
+ finally{button.disabled=false;}
+};
+$('stxOpenWorkspace').onclick=async function(){
+ var id=$('stxWorkspaceId').value.trim();if(!id){stxStatus('Enter a workspace ID first.','bad');return;}
+ var button=$('stxOpenWorkspace');button.disabled=true;
+ try{var repo=stxRepository(),opened=await repo.openWorkspace(id),playlist=opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];if(!playlist)throw new Error('Workspace has no playlist to open.');stxShowWorkspace(opened.workspace,playlist);stxStatus('Workspace reopened from IndexedDB · '+opened.records.length+' records available.','good');log('STX workspace reopened',{workspaceId:id,recordCount:opened.records.length});}
+ catch(error){stxStatus(error.message||String(error),'bad');log('STX workspace open failed',error.message||String(error));}
+ finally{button.disabled=false;}
+};
+$('stxSaveInspection').onclick=async function(){
+ var workspaceId=$('stxWorkspaceId').value.trim(),parsed=lastInspectedPlaylist,sourceUrl=lastInspectedSourceUrl;
+ if(!parsed||!sourceUrl){stxStatus('Inspect a playlist first.','bad');return;}
+ if(!workspaceId){stxStatus('Create or open an STX workspace first.','bad');return;}
+ var button=$('stxSaveInspection');button.disabled=true;
+ try{
+  var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId),playlist=opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  if(!playlist)throw new Error('Workspace has no playlist to receive this inspection.');
+  var raw=$('playlistRaw').textContent,bytes=new TextEncoder().encode(raw),digest=null;
+  if(window.crypto&&window.crypto.subtle){var hash=await window.crypto.subtle.digest('SHA-256',bytes);digest=Array.from(new Uint8Array(hash)).map(function(value){return value.toString(16).padStart(2,'0');}).join('');}
+  var result=await STXPlaylistIngestion.ingestParsedPlaylist(repo,{
+   workspaceId:workspaceId,playlistId:playlist.id,
+   source:{url:sourceUrl,deliveryMode:'worker-proxy',provenance:'playlist-inspector'},
+   parsed:parsed,inputDigest:digest,inputByteLength:bytes.byteLength,
+   parserId:'YozoraPlaylistInspector',parserVersion:'current'
+  });
+  stxShowWorkspace(result.workspace,result.playlist);
+  stxStatus('Saved · '+result.resources.length+' resource records · analysis '+result.analysis.id+' · source '+result.source.id+'. Raw manifest text and URL values were not stored in STX records.','good');
+  log('Playlist inspection saved to STX',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:result.source.id,analysisId:result.analysis.id,resources:result.resources.length,inputDigest:digest});
+ }catch(error){stxStatus(error.message||String(error),'bad');log('STX playlist ingestion failed',error.message||String(error));}
+ finally{button.disabled=!lastInspectedPlaylist;}
 };
 $('clearPlaylist').onclick=function(){playlistRequestSequence++;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
 
