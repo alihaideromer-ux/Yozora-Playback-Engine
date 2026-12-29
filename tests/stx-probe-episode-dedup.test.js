@@ -31,6 +31,10 @@ function episodeEvents(number){
   {type:'API_RESPONSE',url:'https://anixo.buzz/api/stream/m3u8',method:'GET',track:'SUB',trackConfidence:'HIGH',details:{pageUrl:page,status:200,contentType:'application/vnd.apple.mpegurl',classification:'HLS_MEDIA',body:'#EXTM3U\n#EXTINF:10,\nhttps://cdn.example.test/segment.ts',bodyLength:62,playlistFingerprint:'same-manifest',segmentCount:1,totalDurationSeconds:10}}
  ];
 }
+function unknownEpisodeEvents(){
+ var response={type:'API_RESPONSE',url:'https://anixo.buzz/api/stream/m3u8',method:'GET',track:'SUB',trackConfidence:'HIGH',details:{status:200,contentType:'application/vnd.apple.mpegurl',classification:'HLS_MEDIA',body:'#EXTM3U\\n#EXTINF:10,\\nhttps://cdn.example.test/unknown.ts',bodyLength:68,playlistFingerprint:'unknown-manifest',segmentCount:1,totalDurationSeconds:10}};
+ return [{type:'PAGE_START',url:'https://anixo.buzz/',method:'GET',details:{}},response,Object.assign({},response,{details:Object.assign({},response.details)})];
+}
 async function run(){
  var repo=Workspace.createRepository({driver:new MemoryDriver()}),created=await repo.createWorkspace({title:'[TEST] episode-scoped probe evidence',format:'hls'});
  selectedPlaylistId=created.playlist.id;
@@ -53,6 +57,16 @@ async function run(){
  assert.deepStrictEqual(requests.filter(function(record){return record.data.episodeKey==='anixo.buzz:180136:1';}).length,2);
  assert.deepStrictEqual(requests.filter(function(record){return record.data.episodeKey==='anixo.buzz:180136:2';}).length,2);
  assert.strictEqual(opened.workspace.data.probeActiveEpisodeKey,'anixo.buzz:180136:2','active episode context survives separate probe batches');
+ var unknownFirst=await importBatch(repo,created.workspace.id,{id:'unknown-capture-one',events:unknownEpisodeEvents()});
+ var unknownSecond=await importBatch(repo,created.workspace.id,{id:'unknown-capture-two',events:unknownEpisodeEvents()});
+ assert.strictEqual(unknownFirst.newEvents,2,'unknown episode evidence is deduplicated within its own batch');
+ assert.strictEqual(unknownFirst.duplicateEvents,1);
+ assert.strictEqual(unknownSecond.newEvents,2,'unknown episode evidence is not deduplicated against a different capture batch');
+ assert.strictEqual(unknownSecond.duplicateEvents,1);
+ var afterUnknown=await repo.openWorkspace(created.workspace.id);
+ var unknownRequests=afterUnknown.records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId&&record.data.probeBatchId.indexOf('unknown-capture-')===0;});
+ assert.strictEqual(unknownRequests.length,4,'both unknown-episode captures remain available as separate evidence batches');
+ assert.ok(unknownRequests.every(function(record){return record.data.episodeKey===null;}));
  console.log('STX episode-scoped probe deduplication tests passed.');
 }
 run().catch(function(error){console.error(error);process.exitCode=1;});
