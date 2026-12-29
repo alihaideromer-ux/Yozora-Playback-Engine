@@ -527,7 +527,7 @@ function stxRenderGuidedWorkflow(workflow){
  panel.hidden=false;
 }
 function stxRepository(){
- var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry'];
+ var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow'];
  var missing=required.filter(function(name){return !window[name];});
  if(missing.length){
   var failed=(window.__STX_SCRIPT_ERRORS||[]).slice();
