@@ -13,7 +13,7 @@ async function api(path,method,body,secret){
 }
 function safeUrl(raw){try{var u=new URL(raw);return u.origin+u.pathname+(u.search?'?'+Array.from(u.searchParams.keys()).join('&'):'');}catch(e){return String(raw||'').slice(0,1000);}}
 async function importBatch(repo,workspaceId,batch){
- var opened=await repo.openWorkspace(workspaceId),playlist=opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+ var opened=await repo.openWorkspace(workspaceId),selectedId=typeof stxCurrentPlaylistId==='function'?stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
  if(!playlist)throw new Error('Selected STX workspace has no playlist.');
  var records=[],events=[];
  batch.events.forEach(function(ev){
@@ -21,8 +21,8 @@ async function importBatch(repo,workspaceId,batch){
   var details=ev.details||{},url=safeUrl(ev.url||''),isPlaylist=ev.type==='API_RESPONSE'&&/^HLS_(MASTER|MEDIA)$/.test(details.classification||'');
   var request=STXContracts.createRecord('request',{workspaceId:workspaceId,playlistId:playlist.id,providerKey:(function(){try{return new URL(ev.url).hostname;}catch(e){return 'unknown';}})(),eventType:ev.type||'PROBE_EVENT',method:ev.method||'',url:url,status:Number(details.status)||null,contentType:String(details.contentType||''),track:ev.track||'UNKNOWN',trackConfidence:ev.trackConfidence||'NONE',observedAt:at,probeDetails:Object.assign({},details,{body:undefined}),synthetic:false});
   records.push(request);
-  if(isPlaylist){
-   records.push(STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,resourceType:'hls-playlist',classification:details.classification,location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false}));
+  if(ev.type==='API_RESPONSE'){
+   records.push(STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,resourceType:isPlaylist?'hls-playlist':'provider-api-response',classification:String(details.classification||'API_RESPONSE'),location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false}));
   }
   if(ev.type==='HTTP_ERROR'||ev.type==='LOAD_ERROR'){
    records.push(STXContracts.createRecord('finding',{workspaceId:workspaceId,playlistId:playlist.id,title:'Probe observed '+ev.type,category:'probe-http-error',severity:'warning',status:'observed',summary:'The probe browser observed a failed provider request.',observations:{url:url,status:Number(details.status)||Number(details.code)||null,reason:String(details.reason||details.description||'')},evidenceRefs:[request.id],synthetic:false,observedAt:at}));
