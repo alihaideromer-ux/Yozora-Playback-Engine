@@ -53,6 +53,17 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-guided-workflow{margin-top:13px;padding:12px;border:1px solid #343a45;border-radius:10px;background:#101319}.stx-guided-workflow[hidden]{display:none}.stx-workflow-stages{display:grid;gap:6px}.stx-workflow-stage{width:100%;font:inherit;text-align:left;color:inherit;cursor:pointer;transition:border-color .15s,background .15s}.stx-workflow-stage:hover,.stx-workflow-stage:focus-visible{border-color:#8b96a8;background:#151a22;outline:2px solid #69778d;outline-offset:2px}.stx-workflow-copy{display:grid;min-width:0;text-align:left}
  .stx-workflow-stage{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px;border:1px solid #292e38;border-radius:8px;background:#0c0f14}.stx-workflow-number{display:grid;place-items:center;width:23px;height:23px;border:1px solid #414753;border-radius:7px;font:10px ui-monospace,monospace;color:#c4cad4}.stx-workflow-stage strong{font-size:10px;color:#e4e7ec}.stx-workflow-stage .small{margin-top:3px}.stx-workflow-state{font:9px ui-monospace,monospace;color:#929aa7;text-transform:uppercase}.stx-workflow-stage.complete .stx-workflow-state{color:#a8e6b4}.stx-workflow-stage.next{border-color:#646b78}.stx-workflow-stage.next .stx-workflow-state{color:#e6d29c}.stx-workflow-stage.queued{opacity:.72}.stx-workflow-stage.queued .stx-workflow-state{color:#818895}.stx-guided-workflow #stxWorkflowArtifacts{margin-top:10px;overflow-wrap:anywhere}
  
+.stx-start-here{margin:12px 0 16px;padding:14px;border:1px solid #3a414d;border-radius:11px;background:#11151c}
+.stx-start-heading h3{font-size:16px;margin:5px 0}.stx-start-heading p{max-width:720px;margin:0}
+.stx-start-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:13px}
+.stx-start-step{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #303743;border-radius:9px;background:#0b0e13;min-width:0}
+.stx-start-number{display:grid;place-items:center;flex:0 0 25px;height:25px;border:1px solid #687384;border-radius:50%;font:600 11px ui-monospace,monospace;color:#eef1f5}
+.stx-start-step h4{font-size:12px;margin:2px 0 5px}.stx-start-step p{margin:0 0 10px;line-height:1.5}
+.stx-start-step>div{min-width:0;flex:1}.stx-start-step button{width:100%}
+.stx-secondary-actions{margin:12px 0;padding:10px 12px;border:1px solid #303743;border-radius:9px;background:#0c0f14}
+.stx-secondary-actions summary{cursor:pointer;color:#cbd1da;font-size:11px;font-weight:650}
+.stx-secondary-actions .stx-workspace-controls:first-of-type{margin-top:10px}
+@media(max-width:760px){.stx-start-steps{grid-template-columns:1fr}.stx-start-step{padding:10px}}
 .stx-provider-setup{margin-top:14px;padding:13px;border:1px solid #3a414d;border-radius:10px;background:#101319}
 .stx-provider-setup-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
 .stx-provider-setup-head h3{font-size:13px;margin:4px 0 3px;color:#e8ebf0}
@@ -164,35 +175,23 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  </section>
 </div>
 
-<section class="panel inspector-panel" id="playlist-inspector-panel">
- <div class="panel-head"><div class="panel-title"><span class="panel-index">05</span> Playlist Inspector</div><span class="panel-hint">HLS manifest analysis · read-only</span></div>
- <p class="small">Paste a master or media playlist URL. The inspector retrieves it through the configured HLS Proxy Worker and analyzes the manifest without starting playback.</p>
- <div class="inspector-inputs">
-  <div class="field"><label for="playlistUrl">Playlist URL</label><input id="playlistUrl" type="url" placeholder="https://example.com/master.m3u8"></div>
-  <div class="field"><label for="playlistReferer">Optional referer</label><input id="playlistReferer" type="url" placeholder="https://provider.example/"></div>
- </div>
- <div class="actions"><button id="inspectPlaylist" class="primary">Inspect playlist</button><button id="clearPlaylist">Clear results</button></div>
- <div id="playlistStatus" class="inspector-status" aria-live="polite">Ready. Enter a playlist URL and inspect it through the configured Worker.</div>
- <div id="playlistSummary" class="inspector-summary" hidden></div>
- <div id="playlistResults" class="inspector-results"></div>
-
- <section class="stx-ingestion" id="stx-lab-entry" aria-labelledby="stx-lab-title">
-  <div class="panel-head"><div class="panel-title" id="stx-lab-title">STX Lab · Provider Investigation</div><span class="panel-hint">Persistent · local browser database</span></div>
+<section class="panel stx-ingestion" id="stx-lab-entry" aria-labelledby="stx-lab-title">
+  <div class="panel-head"><div class="panel-title" id="stx-lab-title">STX Lab · Provider Investigation</div><span class="panel-hint">Start here · guided process</span></div>
+<div class="stx-start-here"><div class="stx-start-heading"><span class="stx-step-label">YOUR FIRST INVESTIGATION</span><h3>Start with these 3 steps</h3><p class="small">Create a workspace, inspect one playlist, then save it. STX will guide the investigation from there.</p></div>
+<div class="stx-start-steps">
+<article class="stx-start-step"><span class="stx-start-number">1</span><div><h4>Create your investigation</h4><p class="small">Keep this provider’s playlist, evidence, tests and findings together.</p><div class="field"><label for="stxWorkspaceTitle">Workspace name</label><input id="stxWorkspaceTitle" value="Provider investigation" maxlength="100"></div><button id="stxCreateWorkspace" class="primary" type="button">Create workspace</button></div></article>
+<article class="stx-start-step"><span class="stx-start-number">2</span><div><h4>Inspect the provider playlist</h4><p class="small">Paste the provider’s M3U8 playlist URL. This reads its structure; it does not start playback.</p><button id="stxGoInspect" type="button">Go to playlist inspection</button></div></article>
+<article class="stx-start-step"><span class="stx-start-number">3</span><div><h4>Save it into this investigation</h4><p class="small">After inspection, return here and save the parsed playlist. This unlocks the guided workflow.</p><button id="stxSaveInspection" class="primary" disabled type="button">Save inspected playlist</button></div></article>
+</div></div>
   <div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Load ready-made test scenario</label><select id="stxTestScenario"><option value="public-static">Public · static multi-variant</option><option value="token-expiring">Token · expiring media playlist</option><option value="session-header">Session · header-dependent delivery</option><option value="encrypted-hls">Encrypted · rotating key declarations</option></select></div><div class="actions"><button id="stxLoadTestScenario" class="primary">Load test data</button></div></div>
   <p class="small">Creates a separate [TEST] workspace with a parsed playlist, source, resource records, analysis, provider profile and linked finding. No live provider calls or real evidence are used.</p>
   <p class="small">Create a workspace or reopen one by ID. After inspecting a playlist, save its parsed structure as linked STX records.</p>
-  <div class="stx-workspace-controls">
-   <div class="field"><label for="stxWorkspaceTitle">New workspace title</label><input id="stxWorkspaceTitle" value="HLS investigation workspace" maxlength="100"></div>
-   <div class="actions"><button id="stxCreateWorkspace" class="primary">Create workspace</button></div>
-  </div>
-  <div class="stx-workspace-controls">
-   <div class="field"><label for="stxWorkspaceId">Workspace ID</label><input id="stxWorkspaceId" placeholder="ws_…" autocomplete="off"></div>
-   <div class="actions"><button id="stxOpenWorkspace">Open workspace</button></div>
-  </div>
-  <div class="stx-workspace-controls"><div class="field"><label for="stxPlaylistSelect">Saved and test playlists</label><select id="stxPlaylistSelect"><option value="">Open STX storage to load playlists…</option></select></div><div class="actions"><button id="stxRefreshPlaylists" type="button">Refresh list</button></div></div>
-  <p class="small">Choose any saved playlist or [TEST] fixture. The workspace and all playlist-linked actions follow this selection.</p>
-  <div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
-  <div class="actions"><button id="stxSaveInspection" class="primary" disabled>Save inspected playlist to STX</button></div>
+<details class="stx-secondary-actions"><summary>Continue an existing investigation or load sample data</summary>
+<div class="stx-workspace-controls"><div class="field"><label for="stxWorkspaceId">Existing workspace ID</label><input id="stxWorkspaceId" placeholder="ws_…" autocomplete="off"></div><div class="actions"><button id="stxOpenWorkspace" type="button">Open workspace</button></div></div>
+<div class="stx-workspace-controls"><div class="field"><label for="stxPlaylistSelect">Saved and test playlists</label><select id="stxPlaylistSelect"><option value="">Open STX storage to load playlists…</option></select></div><div class="actions"><button id="stxRefreshPlaylists" type="button">Refresh list</button></div></div>
+<div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Sample investigation</label><select id="stxTestScenario"><option value="public-static">Public · multiple qualities</option><option value="token-expiring">Token · expiring access</option><option value="session-header">Session · special headers</option><option value="encrypted-hls">Encrypted · rotating keys</option></select></div><div class="actions"><button id="stxLoadTestScenario" type="button">Load sample</button></div></div>
+<p class="small">Sample data is isolated and does not contact real providers.</p></details>
+<div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
   <section class="stx-provider-setup" aria-labelledby="stx-provider-setup-title">
    <div class="stx-provider-setup-head"><div><div class="stx-step-label">NEXT · PROVIDER PROFILE</div><h3 id="stx-provider-setup-title">Who serves this playlist?</h3><p class="small">Give the source a name first. The technical details are optional and can be filled in after the investigation.</p></div><span class="stx-step-count">01 / 02</span></div>
    <div class="field"><label for="stxProviderName">Provider name</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div>
@@ -222,6 +221,20 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
   <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Live status from the selected playlist</span></div><div id="stxWorkflowStages" class="stx-workflow-stages" aria-label="Nine-stage provider investigation workflow"></div><section class="stx-workflow-guide" id="stxWorkflowGuide" aria-live="polite"><div class="stx-workflow-guide-kicker">STAGE INSTRUCTIONS</div><h3 id="stxGuideTitle">Select a workflow stage</h3><p id="stxGuidePurpose" class="small"></p><div class="stx-guide-grid"><div><strong>What you need</strong><p id="stxGuideNeeds" class="small"></p></div><div><strong>What to do</strong><p id="stxGuideAction" class="small"></p></div><div><strong>Success looks like</strong><p id="stxGuideSuccess" class="small"></p></div><div><strong>Next step</strong><p id="stxGuideNext" class="small"></p></div></div><div class="actions"><button id="stxGuideGo" class="primary" type="button">Go to this stage</button></div></section><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
  </section>
+
+<section class="panel inspector-panel" id="playlist-inspector-panel">
+ <div class="panel-head"><div class="panel-title"><span class="panel-index">05</span> Playlist Inspector</div><span class="panel-hint">HLS manifest analysis · read-only</span></div>
+ <p class="small">Paste a master or media playlist URL. The inspector retrieves it through the configured HLS Proxy Worker and analyzes the manifest without starting playback.</p>
+ <div class="inspector-inputs">
+  <div class="field"><label for="playlistUrl">Playlist URL</label><input id="playlistUrl" type="url" placeholder="https://example.com/master.m3u8"></div>
+  <div class="field"><label for="playlistReferer">Optional referer</label><input id="playlistReferer" type="url" placeholder="https://provider.example/"></div>
+ </div>
+ <div class="actions"><button id="inspectPlaylist" class="primary">Inspect playlist</button><button id="clearPlaylist">Clear results</button></div>
+ <div id="playlistStatus" class="inspector-status" aria-live="polite">Ready. Enter a playlist URL and inspect it through the configured Worker.</div>
+ <div id="playlistSummary" class="inspector-summary" hidden></div>
+ <div id="playlistResults" class="inspector-results"></div>
+
+ 
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
 
