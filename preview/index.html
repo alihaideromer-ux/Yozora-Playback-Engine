@@ -28,6 +28,7 @@
 <script src="./stx-live-investigation.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-live-investigation-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-episode-identity.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-workspace-timeline.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-probe-connector.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./embed-explorer.js"></script>
 <style>
@@ -744,7 +745,7 @@ function stxRenderGuidedWorkflow(workflow){
 }
 document.addEventListener('click',function(event){if(event.target&&event.target.id==='stxGuideGo')stxNavigateWorkflowStage(stxActiveWorkflowStage);});
 function stxRepository(){
- var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge','STXEvidenceIntelligence'];
+ var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge','STXEvidenceIntelligence','STXWorkspaceTimeline'];
  var missing=required.filter(function(name){return !window[name];});
  if(missing.length){
   var failed=(window.__STX_SCRIPT_ERRORS||[]).slice();
@@ -779,22 +780,21 @@ async function stxRefreshTimeline(){
  try{
   var repo=stxRepository(),catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
   if(!match)throw new Error('Selected playlist is not available in STX storage.');
-  var events=await repo.listEvents(),filtered=events.filter(function(event){return event.workspaceId===match.workspace.id&&(!event.playlistId||event.playlistId===playlistId);});
-  filtered.sort(function(a,b){return String(b.occurredAt||'').localeCompare(String(a.occurredAt||''));});
-  summary.textContent=filtered.length+' event(s) · '+new Set(filtered.map(function(event){return event.correlationId;})).size+' correlation group(s) · newest first';
+  var events=await repo.listEvents(),selection=STXWorkspaceTimeline.selectEvents(events,match.workspace.id,playlistId,100),filtered=selection.items;
+  summary.textContent=selection.total+' event(s) · '+selection.correlationCount+' correlation group(s) · newest first';
   list.textContent='';
   if(!filtered.length){var empty=document.createElement('div');empty.className='stx-timeline-empty';empty.textContent='No persisted events for this playlist yet. New probe, provider, ingestion and playback activity will appear here.';list.appendChild(empty);return;}
-  filtered.slice(0,100).forEach(function(event){
+  filtered.forEach(function(event){
    var item=document.createElement('article');item.className='stx-timeline-item';
    var time=document.createElement('time');time.className='stx-timeline-time';var date=new Date(event.occurredAt);time.textContent=isNaN(date.getTime())?'Time unavailable':date.toLocaleString();
    var main=document.createElement('div');main.className='stx-timeline-main';
    var title=document.createElement('strong');title.textContent=String(event.kind||'unknown event').replace(/\./g,' · ');main.appendChild(title);
    var meta=document.createElement('div');meta.className='stx-timeline-meta';meta.textContent=(event.producer&&event.producer.module||'unknown module')+' · '+(event.producer&&event.producer.runtime||'unknown runtime')+' · '+String(event.correlationId||'no correlation id');main.appendChild(meta);
    var details=document.createElement('details');details.className='stx-timeline-details';var detailSummary=document.createElement('summary');detailSummary.textContent='Event relationships and payload';details.appendChild(detailSummary);
-   var pre=document.createElement('pre');pre.textContent=JSON.stringify({eventId:event.eventId,correlationId:event.correlationId,causationId:event.causationId,workspaceId:event.workspaceId,playlistId:event.playlistId,providerId:event.providerId,sourceId:event.sourceId,playbackSessionId:event.playbackSessionId,payload:event.payload},null,2);details.appendChild(pre);main.appendChild(details);
+   var pre=document.createElement('pre');pre.textContent=JSON.stringify(STXWorkspaceTimeline.safeEvent(event),null,2);details.appendChild(pre);main.appendChild(details);
    item.appendChild(time);item.appendChild(main);list.appendChild(item);
   });
-  if(filtered.length>100){var more=document.createElement('div');more.className='stx-timeline-empty';more.textContent='Showing the latest 100 of '+filtered.length+' events.';list.appendChild(more);}
+  if(selection.total>filtered.length){var more=document.createElement('div');more.className='stx-timeline-empty';more.textContent='Showing the latest '+filtered.length+' of '+selection.total+' events.';list.appendChild(more);}
  }catch(error){summary.textContent='Timeline could not be loaded · '+(error.message||String(error));list.innerHTML='<div class="stx-timeline-empty">Refresh after STX storage is available.</div>';}
 }
 $('stxRefreshTimeline').onclick=stxRefreshTimeline;
