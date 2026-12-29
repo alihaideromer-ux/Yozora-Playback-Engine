@@ -49,7 +49,9 @@ async function run(){
  await repo.saveRecords([request3]);
  var secondBatch=await Intelligence.process(repo,w,p,{batchId:'batch-b'});
  var cumulative=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider'&&r.data.providerKey==='cdn-example-test';})[0];
- assert.strictEqual(secondBatch.requestCount,1,'each report analyzes only its own capture batch');
+ assert.strictEqual(secondBatch.requestCount,3,'latest report accumulates playback requests across capture batches');
+ assert.strictEqual(secondBatch.totalObservedRequestCount,6,'latest report accumulates all traffic across capture batches');
+ assert.deepStrictEqual(secondBatch.trafficCounts,{playback:3,advertising:1,'page-infrastructure':1,unknown:1},'traffic totals accumulate across batches');
  assert.strictEqual(cumulative.data.observed.requestCount,2,'provider profiles accumulate observations across captures');
  assert.strictEqual(cumulative.data.observed.endpoints.length,2,'new endpoints are added to the stored inventory');
  var latest=await Intelligence.latest(repo,w,p);
