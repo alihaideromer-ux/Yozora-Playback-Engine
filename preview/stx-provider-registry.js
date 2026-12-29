@@ -51,6 +51,9 @@ function registerProvider(repository,input){
  input=input||{};
  try{requireRepository(repository);}catch(error){return Promise.reject(error);}
  if(!text(input.workspaceId)||!text(input.name))return Promise.reject(new TypeError('Workspace ID and provider name are required.'));
+ var asserted=input.classification||{};
+ var assertedFields=Object.keys(FIELDS).filter(function(field){return String(asserted[field]||'unknown').toLowerCase()!=='unknown';});
+ if(assertedFields.length&&(!Array.isArray(input.evidenceRefs)||input.evidenceRefs.length===0))return Promise.reject(new TypeError('Provider classification requires at least one linked evidence record.'));
  var providerKey,classification,confidence,evidenceRefs;
  try{
   providerKey=keyOf(input.providerKey||input.name);
