@@ -12,8 +12,8 @@ async function digest(value) {
 }
 function cleanText(value, max = 12000) {
   return String(value == null ? "" : value).slice(0, max)
-    .replace(/([?&](?:token|key|auth|sig|signature|session|device|secret|password)=)[^&\s]+/gi, "$1[REDACTED]")
-    .replace(/("(?:token|api[_-]?key|authorization|cookie|set-cookie|secret|password)"\s*:\s*")[^"]*"/gi, '$1[REDACTED]"');
+    .replace(/([?&](?:t|token|access[_-]?token|refresh[_-]?token|api[_-]?key|key|auth|sig|signature|session|device|secret|password|jwt|expires?|exp|policy|hdnts?|hdnea)=)[^&\s]+/gi, "$1[REDACTED]")
+    .replace(/("(?:token|api[_-]?key|authorization|cookie|set-cookie|secret|password|jwt|access[_-]?token|refresh[_-]?token)"\s*:\s*")[^"]*"/gi, '$1[REDACTED]"');
 }
 function cleanEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) return null;
