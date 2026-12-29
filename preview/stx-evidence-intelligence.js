@@ -90,6 +90,9 @@ function process(repository,workspaceId,playlistId,imported){
   var ordered=requests.slice().sort(function(a,b){return String(a.data.observedAt||a.createdAt).localeCompare(String(b.data.observedAt||b.createdAt));});
   var flowByHost={};ordered.forEach(function(r){var host=String(r.data.providerKey||'unknown'),entry=flowByHost[host]||(flowByHost[host]={host:host,requestCount:0,methods:[],statuses:{},endpoints:[],firstSeen:r.data.observedAt||r.createdAt,lastSeen:r.data.observedAt||r.createdAt});entry.requestCount++;entry.methods.push(String(r.data.method||'UNKNOWN').toUpperCase());var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;var endpoint=String(r.data.url||'').split('?')[0];if(endpoint&&entry.endpoints.indexOf(endpoint)===-1)entry.endpoints.push(endpoint);entry.lastSeen=r.data.observedAt||r.createdAt;});
   var requestFlow=Object.keys(flowByHost).map(function(host){var e=flowByHost[host];e.methods=unique(e.methods);return e;});
+   var profileRequests=imported.batchId?requests.filter(function(r){return r.data.probeBatchId===imported.batchId;}):requests;
+   var profileFlowByHost={};profileRequests.forEach(function(r){var host=String(r.data.providerKey||'unknown'),entry=profileFlowByHost[host]||(profileFlowByHost[host]={host:host,requestCount:0,methods:[],statuses:{},endpoints:[],firstSeen:r.data.observedAt||r.createdAt,lastSeen:r.data.observedAt||r.createdAt});entry.requestCount++;entry.methods.push(String(r.data.method||'UNKNOWN').toUpperCase());var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;var endpoint=String(r.data.url||'').split('?')[0];if(endpoint&&entry.endpoints.indexOf(endpoint)===-1)entry.endpoints.push(endpoint);entry.lastSeen=r.data.observedAt||r.createdAt;});
+   var profileFlow=Object.keys(profileFlowByHost).map(function(host){var e=profileFlowByHost[host];e.methods=unique(e.methods);return e;});
   var requestSequence=ordered.map(function(r){var c=classifyTraffic(Object.assign({},r.data,{classification:r.data.classification||r.data.probeDetails&&r.data.probeDetails.classification}));return {requestId:r.id,batchId:r.data.probeBatchId||null,host:String(r.data.providerKey||'unknown'),method:String(r.data.method||'UNKNOWN').toUpperCase(),eventType:String(r.data.eventType||''),status:Number(r.data.status)||null,endpoint:String(r.data.url||'').split('?')[0],trafficClass:c.trafficClass,classificationConfidence:c.confidence,classificationReason:c.reason,observedAt:r.data.observedAt||r.createdAt};});
   var dependencies=[],sequenceGroups={};
   requestSequence.forEach(function(item){var key=item.batchId||'unbatched';(sequenceGroups[key]||(sequenceGroups[key]=[])).push(item);});
@@ -121,10 +124,10 @@ function process(repository,workspaceId,playlistId,imported){
    {id:'adapter',label:'Prepare reusable provider adapter',status:'needs-validation'}
   ],recommendations:recommendations,evidenceRefs:unique(refs).concat([analysis.id])},{createdAt:timestamp});
   var existingProviders=opened.records.filter(function(r){return r.kind==='provider'&&r.data&&r.data.workspaceId===workspaceId;}),providerProfiles=[],providerRecords=[];
-  requestFlow.forEach(function(flow){
+  profileFlow.forEach(function(flow){
    var providerKey=String(flow.host||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)||'unknown';
    var priorProvider=existingProviders.filter(function(r){return r.data.providerKey===providerKey;})[0],endpointMap={};
-   ordered.filter(function(r){return String(r.data.providerKey||'unknown')===flow.host;}).forEach(function(r){
+   profileRequests.filter(function(r){return String(r.data.providerKey||'unknown')===flow.host;}).forEach(function(r){
     var raw=String(r.data.url||''),path=raw.split('?')[0],entry=endpointMap[path]||(endpointMap[path]={path:path,methods:[],count:0,statuses:{},queryKeys:[]});
     entry.count++;var method=String(r.data.method||'UNKNOWN').toUpperCase();if(entry.methods.indexOf(method)===-1)entry.methods.push(method);
     var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;
@@ -136,7 +139,7 @@ function process(repository,workspaceId,playlistId,imported){
    var authSignals=[];if(flow.statuses[401])authSignals.push('HTTP 401 observed');if(flow.statuses[403])authSignals.push('HTTP 403 observed');
    if(!authSignals.length)authSignals=arr(priorObserved.authSignals).filter(function(v){return v!=='No authentication failure observed in this capture';});
    if(!authSignals.length)authSignals.push('No authentication failure observed in this capture');
-   var hostPlaylist=playlistAnalyses.filter(function(item){var resource=resources.filter(function(r){return r.id===item.resourceId;})[0];return resource&&hostOf(resource.data.location)===flow.host;});
+   var hostPlaylist=playlistAnalyses.filter(function(item){var resource=resources.filter(function(r){return r.id===item.resourceId;})[0];return resource&&hostOf(resource.data.location)===flow.host&&(!imported.batchId||resource.data.requestId&&profileRequests.some(function(r){return r.id===resource.data.requestId;}));});
    var variantCount=hostPlaylist.reduce(function(n,item){return n+(item.result&&item.result.variantCount||0);},0),hasEncryption=hostPlaylist.some(function(item){return item.result&&item.result.keyMethods&&item.result.keyMethods.length;});
    var playlistMode=hasEncryption?'encrypted':variantCount?'multi-variant':String(priorProvider&&priorProvider.data.classification&&priorProvider.data.classification.playlist||'unknown');
    var combinedStatuses=Object.assign({},priorObserved.statuses||{});Object.keys(flow.statuses||{}).forEach(function(k){combinedStatuses[k]=(combinedStatuses[k]||0)+flow.statuses[k];});
