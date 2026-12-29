@@ -644,7 +644,7 @@ class MainActivity : Activity() {
             synchronized(pendingProbeEvents) { repeat(minOf(batch.size, pendingProbeEvents.size)) { pendingProbeEvents.removeAt(0) } }
             runOnUiThread { probeSyncStatus.text = "STX LINK: sent " + result.optInt("accepted") + " event(s) · queued " + synchronized(pendingProbeEvents) { pendingProbeEvents.size } }
             if (synchronized(pendingProbeEvents) { pendingProbeEvents.isNotEmpty() }) scheduleProbeSync(false)
-        } catch (error: Exception) { runOnUiThread { probeSyncStatus.text = "STX LINK: sync retry · " + (error.message ?: "network error") } }
+        } catch (error: Exception) { runOnUiThread { probeSyncStatus.text = "STX LINK: sync retry · " + (error.message ?: "network error") }; mainHandler.postDelayed({ scheduleProbeSync(true) }, 5000) }
     }
     private fun visibleEvents(): List<JSONObject> {
         val snapshot = synchronized(events) { events.toList() }
