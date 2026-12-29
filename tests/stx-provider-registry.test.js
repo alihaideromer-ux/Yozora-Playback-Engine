@@ -23,6 +23,9 @@ async function run(){
  var unknown=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unverified Provider',providerKey:'Unverified Provider',correlationId:'corr-provider-link'});
  assert.strictEqual(unknown.created,true);
  assert.strictEqual(unknown.provider.data.providerKey,'unverified-provider');
+ assert.strictEqual(Registry.normalizeKey('www.anixo.example'),Registry.normalizeKey('anixo.example'),'www and apex hosts share one canonical key');
+ assert.strictEqual(Registry.normalizeKey('https://www.anixo.example/path'),Registry.normalizeKey('anixo.example'),'provider URLs normalize to their hostname');
+ assert.notStrictEqual(Registry.normalizeKey('anixo.example'),Registry.normalizeKey('cdn.anixo.example'),'distinct subdomains remain distinct provider identities');
  assert.deepStrictEqual(unknown.provider.data.classification,{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'});
  assert.strictEqual(unknown.provider.data.confidence,'unknown');
  var same=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unverified Provider v2',providerKey:'unverified provider'});
