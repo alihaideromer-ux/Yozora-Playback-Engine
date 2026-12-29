@@ -24,11 +24,16 @@ async function run(){
   var validation=await Workflow.runChecks(repo,seeded.playlist.id);
   assert.strictEqual(validation.run.kind,'analysis');
   assert.strictEqual(validation.run.data.analysisType,'stx-regression-run');
-  assert.strictEqual(validation.summary.total,6);
+  assert.strictEqual(validation.summary.total,8);
   assert.strictEqual(validation.summary.failed,0);
-  assert.strictEqual(validation.summary.pending,3);
+  assert.strictEqual(validation.summary.pending,5);
   assert.ok(validation.checks.some(function(check){return check.id==='live-resolution'&&check.status==='pending';}));
-  assert.ok(validation.checks.some(function(check){return check.id==='playback-repeatability'&&check.status==='pending';}));
+  assert.ok(validation.checks.some(function(check){return check.id==='playback-session'&&check.status==='pending';}));
+  var playbackSession= require('../src/stx-contracts').createRecord('playback-session',{workspaceId:seeded.workspace.id,playlistId:seeded.playlist.id,status:'playing',synthetic:false,events:[{name:'playback-started'},{name:'seeking'},{name:'seeked'},{name:'waiting'},{name:'canplay'}]});
+  await repo.saveRecord(playbackSession);
+  var playbackValidation=await Workflow.runChecks(repo,seeded.playlist.id);
+  assert.strictEqual(playbackValidation.checks.filter(function(check){return check.id.indexOf('playback-')===0&&check.status==='pass';}).length,3);
+  assert.strictEqual(playbackValidation.summary.pending,2);
   var after=await repo.openWorkspace(seeded.workspace.id);
   assert.ok(after.records.some(function(r){return r.id===validation.run.id&&r.data.playlistId===seeded.playlist.id;}));
 
