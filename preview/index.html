@@ -24,6 +24,7 @@
 <script src="./stx-test-data.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
  <script src="./stx-guided-workflow.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-evidence-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-evidence-intelligence.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-probe-connector.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./embed-explorer.js"></script>
 <style>
@@ -101,6 +102,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .delivery-panel{margin-bottom:14px}.delivery-list{display:grid;gap:8px}.delivery-trace{border:1px solid #292e38;border-radius:9px;background:#0d1015;padding:10px}.delivery-trace-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.delivery-trace-head strong{font-size:11px}.delivery-trace-meta{font-size:9px;color:#858c99;margin-top:4px}.delivery-state{font:9px ui-monospace,monospace;text-transform:uppercase;color:#c2c7d0}.delivery-state.verified{color:#9dd7a8}.delivery-state.failed{color:#e9a0a0}.delivery-state.playing{color:#e5c58d}.delivery-stages{display:grid;gap:5px;margin-top:9px}.delivery-stage{display:grid;grid-template-columns:minmax(115px,.7fr) minmax(0,2fr) auto;gap:8px;align-items:start;padding-top:6px;border-top:1px solid #242933;font-size:9px}.delivery-stage-name{color:#cbd0d9}.delivery-stage-detail{color:#929aa7;overflow-wrap:anywhere}.delivery-stage-time{color:#7f8794;font:9px ui-monospace,monospace;white-space:nowrap}
 @media(max-width:560px){.delivery-stage{grid-template-columns:1fr auto}.delivery-stage-detail{grid-column:1/-1;grid-row:2}}
 .stx-tool-card{border-color:#697384;background:linear-gradient(145deg,#1a202a,#11151c)}.stx-tool-card .tool-state{color:#e2e6ed;border-color:#626c7d}.stx-tool-card:hover{border-color:#c0c7d2}#stx-lab-entry{scroll-margin-top:76px}.stx-workflow-guide{margin:12px 0;padding:14px;border:1px solid #343b47;border-radius:12px;background:linear-gradient(145deg,#151a22,#10141b)}.stx-workflow-guide-kicker{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#aeb7c5;font-weight:700}.stx-workflow-guide h3{font-size:16px;margin:6px 0;color:#f1f3f6}.stx-workflow-guide>p{max-width:850px;line-height:1.6}.stx-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.stx-guide-grid>div{min-width:0;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-guide-grid strong{font-size:10px;color:#e1e5eb}.stx-guide-grid p{margin:5px 0 0;line-height:1.55}.stx-workflow-stage.active{border-color:#aeb7c5;box-shadow:inset 0 0 0 1px #aeb7c5;background:#252c37}.stx-workflow-stage:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}@media(max-width:560px){.stx-guide-grid{grid-template-columns:1fr}.stx-workflow-guide{padding:11px}}
+
+.stx-intelligence-panel{margin:0 0 16px;border-color:#3b414d}.stx-intelligence-panel h3{font-size:15px;margin:3px 0 5px}.stx-intel-summary{padding:12px;border:1px solid #303641;border-radius:9px;background:#0d1015;color:#d5dae2;font-size:12px;line-height:1.6}.stx-intel-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:10px}.stx-intel-stat{padding:9px 10px;border:1px solid #2a303a;border-radius:8px;background:#11151b;color:#bfc6d1;font-size:10px}.stx-intel-recommendations{margin-top:11px;padding:11px 12px;border:1px solid #2a303a;border-radius:9px;background:#11151b;color:#cbd1da;font-size:11px;line-height:1.6}.stx-intel-recommendations strong{font-size:11px;color:#f0f2f5}.stx-intel-recommendations ol{margin:7px 0 0;padding-left:19px}.stx-intel-recommendations li+li{margin-top:4px}
 </style>
 </head>
 <body>
@@ -184,6 +187,12 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="field"><label for="stxProbeKeyDisplay">Temporary pairing key · paste into the Android APK</label><input id="stxProbeKeyDisplay" type="text" readonly hidden autocomplete="off" spellcheck="false"></div>
  <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this investigation.</p>
  <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Tap Connect Android Probe. STX will prepare the investigation and pair your device.</div>
+</section>
+<section class="panel stx-intelligence-panel" id="stx-intelligence-panel" aria-labelledby="stx-intelligence-title">
+ <div class="panel-head"><div><div class="stx-step-label">AUTOMATIC · EVIDENCE INTELLIGENCE</div><h3 id="stx-intelligence-title">Investigation report</h3><p class="small">STX organizes incoming probe evidence, parses captured playlists and generates evidence-linked findings and next steps.</p></div><span class="stx-step-count" id="stxIntelConfidence">AWAITING CAPTURE</span></div>
+ <div id="stxIntelSummary" class="stx-intel-summary" aria-live="polite">Connect the Android Probe and load an episode. STX will build the first report automatically.</div>
+ <div id="stxIntelDetails" class="stx-intel-details" hidden></div>
+ <div id="stxIntelRecommendations" class="stx-intel-recommendations" hidden></div>
 </section>
 <div class="stx-start-here"><div class="stx-start-heading"><span class="stx-step-label">MANUAL PLAYLIST INVESTIGATION</span><h3>Investigate a playlist manually</h3><p class="small">For Android capture, use Connect Android Probe above—STX prepares the workspace automatically. These steps are for manually inspecting and saving a playlist.</p></div>
 <div class="stx-start-steps">
@@ -716,7 +725,7 @@ function stxRenderGuidedWorkflow(workflow){
 }
 document.addEventListener('click',function(event){if(event.target&&event.target.id==='stxGuideGo')stxNavigateWorkflowStage(stxActiveWorkflowStage);});
 function stxRepository(){
- var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge'];
+ var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge','STXEvidenceIntelligence'];
  var missing=required.filter(function(name){return !window[name];});
  if(missing.length){
   var failed=(window.__STX_SCRIPT_ERRORS||[]).slice();
@@ -943,6 +952,30 @@ try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX s
 syncProviderChips();
 mountPlayer();
 // Expose the narrow workspace bridge used by the separately loaded probe connector.
+window.stxRenderEvidenceIntelligence=function(report){
+ var summary=$('stxIntelSummary'),details=$('stxIntelDetails'),recommendations=$('stxIntelRecommendations'),confidence=$('stxIntelConfidence');
+ if(!summary||!report)return;
+ summary.textContent=(report.summary||[]).join(' ');
+ if(confidence)confidence.textContent='CONFIDENCE · '+String(report.confidence||'unknown').toUpperCase();
+ if(details){
+  details.hidden=false;details.textContent='';
+  var items=[
+   'Requests organized: '+report.requestCount,
+   'Response resources: '+report.responseCount,
+   'HLS playlists detected: '+report.playlistCount,
+   'HLS playlists parsed: '+report.parsedPlaylistCount,
+   'New diagnostic findings: '+((report.findings||[]).length)
+  ];
+  items.forEach(function(value){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent=value;details.appendChild(row);});
+ }
+ if(recommendations){
+  recommendations.hidden=false;recommendations.textContent='';
+  var heading=document.createElement('strong');heading.textContent='Recommended next steps';recommendations.appendChild(heading);
+  var list=document.createElement('ol');
+  (report.recommendations||[]).forEach(function(value){var item=document.createElement('li');item.textContent=value;list.appendChild(item);});
+  recommendations.appendChild(list);
+ }
+};
 window.stxRepository=stxRepository;
 window.stxCurrentPlaylistId=stxCurrentPlaylistId;
 window.stxEnsureWorkspaceForProbe=async function(){
