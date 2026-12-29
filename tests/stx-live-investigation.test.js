@@ -34,6 +34,11 @@ async function run(){
  assert.deepStrictEqual(second.mechanisms.map(function(item){return item.id;}),first.mechanisms.map(function(item){return item.id;}),'reprocessing updates the same mechanism records');
  assert.deepStrictEqual(second.strategies.map(function(item){return item.id;}),first.strategies.map(function(item){return item.id;}));
  assert.deepStrictEqual(second.regressionTests.map(function(item){return item.id;}),first.regressionTests.map(function(item){return item.id;}));
+ var Workflow=require('../preview/stx-guided-workflow');
+ await Workflow.runForPlaylist(repo,p);
+ var afterWorkflow=await Automation.process(repo,w,p,report);
+ assert.deepStrictEqual(afterWorkflow.mechanisms.map(function(item){return item.id;}),first.mechanisms.map(function(item){return item.id;}),'guided workflow refresh preserves auto-generated artifact identity');
+ assert.deepStrictEqual(afterWorkflow.regressionTests.map(function(item){return item.id;}),first.regressionTests.map(function(item){return item.id;}));
  var opened=await repo.openWorkspace(w);
  ['mechanism','strategy','regression-test'].forEach(function(kind){assert.strictEqual(opened.records.filter(function(record){return record.kind===kind;}).length,2,'one '+kind+' per provider, without duplicates');});
  assert.ok(opened.records.some(function(record){return record.kind==='mechanism'&&record.data.providerId===providerA.id&&record.data.observations.variantCount===2;}));
