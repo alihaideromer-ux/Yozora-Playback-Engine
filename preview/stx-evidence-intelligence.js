@@ -24,7 +24,7 @@ function classifyTraffic(data){
  var adHosts=['doubleclick','googlesyndication','adservice','adserver','adnxs','taboola','outbrain','criteo','exoclick','popads','propellerads','trafficjunky','hilltopads'];
  var playlist=kind.indexOf('HLS_MASTER')>=0||kind.indexOf('HLS_MEDIA')>=0||kind.indexOf('PLAYLIST')>=0;
  var media=['m3u8','mpd','m4s','ts','m4v','mp4','aac','m4a','vtt','srt','ass','key'].indexOf(ext)>=0;
- var api=url.indexOf('/api/stream/resolve')>=0||url.indexOf('/api/stream/m3u8')>=0;
+ var api=url.indexOf('/api/stream/resolve')>=0||url.indexOf('/api/stream/m3u8')>=0||path.endsWith('/resolve');
  if(playlist||media||api||mime.indexOf('video/')===0||mime.indexOf('audio/')===0||mime.indexOf('text/vtt')===0)return {trafficClass:'playback',confidence:'high',reason:playlist?'captured HLS playlist response':media?'media or subtitle resource path':api?'known playback resolver endpoint':'media response content type',classifierVersion:1};
  if(adHosts.some(function(token){return host.indexOf(token)>=0;})||adTokens.some(function(token){return path.indexOf(token)>=0;}))return {trafficClass:'advertising',confidence:'medium',reason:'advertising or tracking endpoint pattern',classifierVersion:1};
  if(['css','js','mjs','png','jpg','jpeg','gif','webp','svg','ico','woff','woff2','ttf','otf'].indexOf(ext)>=0||mime.indexOf('text/css')===0||mime.indexOf('image/')===0||mime.indexOf('font/')===0||mime.indexOf('javascript')>=0)return {trafficClass:'page-infrastructure',confidence:'high',reason:'page asset extension or content type',classifierVersion:1};
