@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         root.addView(exportStatus)
         probeKeyInput = EditText(this).apply {
             setSingleLine(true); textSize = 11f; setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
-            hint = "Paste STX pairing key"; inputType = android.text.InputType.TYPE_CLASS_TEXT
+            hint = "Paste STX pairing key"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         root.addView(probeKeyInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         val probeControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
