@@ -564,3 +564,19 @@ The contract phase is complete when:
 - Existing modules can be bridged incrementally without changing their current runtime behavior.
 
 The next code change should be the smallest pure contract/validation module, followed by a synthetic-fixture test—not a broad workspace rewrite.
+
+## 16. Initial implementation checkpoint
+
+The first dependency-free contract utility now exists at `src/stx-contracts.js`. It provides:
+
+- STX contract/version constants and the supported record-kind registry.
+- Opaque prefixed ID generation with browser crypto when available.
+- Shared record and event envelope factories.
+- Basic envelope validators.
+- Safe location metadata that retains host, query-key names, and path shape while excluding path/query values.
+
+Focused tests live at `tests/stx-contracts.test.js` and run as an explicit step in the existing Node 13.14 / Node 22 CI matrix. The focused STX test passed on both Node versions in the 2026-12-29 workflow run.
+
+The full pre-existing `npm test` command currently fails earlier in `tests/provider-delivery-diagnostics.test.js`: the test expects a configured history limit of 2, while `src/provider-delivery-diagnostics.js` enforces a minimum of 5. Both the implementation and assertion were already present at the audited baseline commit `46276e548eafe54019e301981141ba68c0d2ae2b`; this is a pre-existing baseline mismatch, not a failure in the STX contract test. Worker tests passed.
+
+This initial utility is deliberately not yet a complete validator for every record's `data` shape and does not introduce persistence, workspace repositories, or module integration. Those remain subsequent, separately tested steps.
