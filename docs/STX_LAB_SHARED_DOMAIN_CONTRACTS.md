@@ -580,3 +580,24 @@ Focused tests live at `tests/stx-contracts.test.js` and run as an explicit step 
 The full pre-existing `npm test` command currently fails earlier in `tests/provider-delivery-diagnostics.test.js`: the test expects a configured history limit of 2, while `src/provider-delivery-diagnostics.js` enforces a minimum of 5. Both the implementation and assertion were already present at the audited baseline commit `46276e548eafe54019e301981141ba68c0d2ae2b`; this is a pre-existing baseline mismatch, not a failure in the STX contract test. Worker tests passed.
 
 This initial utility is deliberately not yet a complete validator for every record's `data` shape and does not introduce persistence, workspace repositories, or module integration. Those remain subsequent, separately tested steps.
+
+## 17. Local-first workspace repository checkpoint
+
+The first repository adapter now exists at `src/stx-workspace-repository.js`.
+
+- Uses a separate IndexedDB database, `stx_lab_workspace_v1`, version 1, with `records` and `events` stores.
+- Does not open, migrate, or write to `yozora_investigation_lab_v1`.
+- Creates a workspace and its primary playlist in one IndexedDB read/write transaction.
+- Uses stable workspace and playlist IDs, with the playlist linked back to its workspace.
+- Reopens a workspace by ID and returns its playlist and child records.
+- Saves versioned records and increments their revision.
+- Rejects updates to existing Evidence Part records.
+- Stores correlated events separately from domain records.
+
+Repository behavior is covered by `tests/stx-workspace-repository.test.js` using a deterministic in-memory driver. This validates repository logic and identity continuity across repository instances; it does not emulate browser IndexedDB.
+
+For actual browser persistence, `preview/stx-workspace-smoke.html` is an isolated smoke page. Create one synthetic workspace, refresh the page, then reopen the saved workspace. It tests the real IndexedDB adapter without touching Investigation Lab evidence or playback state.
+
+The initial CI attempt found an API consistency issue: invalid workspace titles threw synchronously instead of returning a rejected promise. This was corrected so the repository's asynchronous create operation has consistent promise behavior. The latest fix commit is `6761d3ed6e49ba30ccd68450429a2e2d64ba557f`; a post-fix CI result has not yet been observed.
+
+The repository is an isolated persistence foundation only. It is not yet wired into the main Lab UI, Investigation Lab, parser, playback SDK, or Worker.
