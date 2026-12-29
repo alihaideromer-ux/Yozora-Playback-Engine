@@ -49,6 +49,15 @@ function create(options){
   if(!investigation)return Promise.reject(new Error('The selected capture investigation is unavailable.'));
   var parts=(input.parts||[]).filter(function(part){return part.captureId===capture.id;}).sort(function(a,b){return a.partNumber-b.partNumber;});
   if(!parts.length)return Promise.reject(new Error('Selected capture has no stored evidence parts.'));
+  var expected=Number(capture.expectedPartCount||((parts[0]&&parts[0].totalParts)||0));
+  if(!Number.isInteger(expected)||expected<1||parts.length!==expected)return Promise.reject(new Error('Capture is incomplete: expected '+expected+' evidence parts but found '+parts.length+'.'));
+  var seen={};
+  for(var i=0;i<parts.length;i++){
+   var part=parts[i];
+   if(!Number.isInteger(part.partNumber)||!Number.isInteger(part.totalParts)||part.totalParts!==expected||part.partNumber<1||part.partNumber>expected||seen[part.partNumber])return Promise.reject(new Error('Capture evidence part numbering is inconsistent.'));
+   seen[part.partNumber]=true;
+  }
+  for(var n=1;n<=expected;n++)if(!seen[n])return Promise.reject(new Error('Capture is incomplete: evidence part '+n+' is missing.'));
   return parts.reduce(function(chain,part){
    return chain.then(function(){
     if(!(part.payload instanceof ArrayBuffer))throw new Error('Evidence part '+part.id+' has no readable ArrayBuffer payload.');
