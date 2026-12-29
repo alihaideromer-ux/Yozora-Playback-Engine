@@ -143,7 +143,7 @@ function mergeProviderProfiles(repository,input){
   if(!duplicateKeys.some(function(k){return canonicalKeys.indexOf(k)!==-1;}))throw new Error('Profiles do not share an exact normalized host identity; merge refused.');
   var timestamp=new Date().toISOString(),nextRecords=[],sourceIds=(canonical.data.sourceIds||[]).slice();
   records.forEach(function(record){
-   if(record.kind==='provider')return;
+   if(record.kind==='provider'||record.kind==='workspace')return;
    var data=record.data||{},changed=false,nextData=Object.assign({},data);
    if(data.providerId===duplicate.id){nextData.providerId=canonical.id;changed=true;}
    if(Array.isArray(data.providerIds)&&data.providerIds.indexOf(duplicate.id)!==-1){
