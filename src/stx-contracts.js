@@ -7,6 +7,7 @@ if(root)root.STXContracts=api;
 'use strict';
 var CONTRACT='stx';
 var CONTRACT_VERSION=1;
+var PREFIX_BY_KIND={workspace:'ws',playlist:'pl',provider:'prv',source:'src',resource:'res',request:'req','playback-session':'pbs',capture:'cap','evidence-part':'evp',analysis:'anl',finding:'fnd',mechanism:'mec',strategy:'sty','regression-test':'tst'};
 var RECORD_KINDS=[
  'workspace','playlist','provider','source','resource','request',
  'playback-session','capture','evidence-part','analysis','finding',
@@ -49,7 +50,7 @@ function createRecord(kind,data,options){
   contract:CONTRACT,
   contractVersion:CONTRACT_VERSION,
   kind:String(kind),
-  id:options.id||createId(String(kind).slice(0,3)),
+  id:options.id||createId(PREFIX_BY_KIND[kind]||String(kind).slice(0,3)),
   schemaVersion:1,
   revision:1,
   createdAt:timestamp,
@@ -121,10 +122,10 @@ function redactLocation(value){
  try{
   var url=new URL(value);
   var path=url.pathname||'/';
-  var fingerprint=path.length>1?path.split('/').map(function(part){
-   if(!part)return '';
-   return part.length>32?'[long]':part.replace(/[A-Za-z0-9_-]{20,}/g,'[redacted]');
-  }).join('/'):'/';
+  var segments=path.split('/').filter(Boolean);
+  var last=segments.length?segments[segments.length-1]:'';
+  var extension=(last.indexOf('.')!==-1?last.split('.').pop():'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
+  var fingerprint='segments:'+segments.length+(extension?';ext:'+extension:'');
   return {
    scheme:url.protocol.replace(':',''),
    host:url.host,
