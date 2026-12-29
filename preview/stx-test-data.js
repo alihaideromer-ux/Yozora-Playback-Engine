@@ -1,8 +1,7 @@
 (function(root,factory){
 'use strict';
-var api=factory(root.STXContracts,root.STXPlaylistIngestion,root.STXProviderRegistry,root.YozoraPlaylistInspector);
-if(typeof module==='object'&&module.exports)module.exports=api;
-else root.STXTestData=api;
+if(typeof module==='object'&&module.exports){module.exports=factory(require('../src/stx-contracts'),require('../src/stx-playlist-ingestion'),require('../src/stx-provider-registry'),require('./playlist-inspector'));}
+else root.STXTestData=factory(root.STXContracts,root.STXPlaylistIngestion,root.STXProviderRegistry,root.YozoraPlaylistInspector);
 })(typeof window!=='undefined'?window:globalThis,function(Contracts,Ingestion,Registry,Inspector){
 'use strict';
 if(!Contracts||!Ingestion||!Registry)throw new Error('STX core modules must load before test data.');
