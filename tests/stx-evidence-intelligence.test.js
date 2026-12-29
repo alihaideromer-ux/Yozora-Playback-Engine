@@ -19,9 +19,14 @@ async function run(){
  var request2=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'api.example.test',eventType:'HTTP_ERROR',method:'GET',url:'https://api.example.test/resolve?id',status:403,observedAt:'2026-12-30T00:00:01.000Z',probeBatchId:'batch-a',synthetic:false});
  var master='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1280x720\n720/index.m3u8\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="sub/en.m3u8"';
  var resource=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:request1.id,resourceType:'hls-playlist',classification:'HLS_MASTER',location:'https://cdn.example.test/master.m3u8',body:master,bodyLength:master.length,synthetic:false});
- await repo.saveRecords([request1,request2,resource]);
+ var adRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'ads.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://ads.example.test/vast/impression',status:204,observedAt:'2026-12-30T00:00:00.500Z',probeBatchId:'batch-a',synthetic:false});
+ var assetRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://cdn.example.test/assets/player.css',status:200,contentType:'text/css',observedAt:'2026-12-30T00:00:00.750Z',probeBatchId:'batch-a',synthetic:false});
+ var unknownRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'misc.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://misc.example.test/x/collect',status:200,observedAt:'2026-12-30T00:00:00.900Z',probeBatchId:'batch-a',synthetic:false});
+ await repo.saveRecords([request1,request2,adRequest,assetRequest,unknownRequest,resource]);
  var report=await Intelligence.process(repo,w,p,{batchId:'batch-a'});
- assert.strictEqual(report.requestCount,2);
+ assert.strictEqual(report.requestCount,2,'only playback requests contribute to provider analysis');
+ assert.strictEqual(report.totalObservedRequestCount,5);
+ assert.deepStrictEqual(report.trafficCounts,{playback:2,advertising:1,'page-infrastructure':1,unknown:1});
  assert.strictEqual(report.playlistCount,1);
  assert.strictEqual(report.parsedPlaylistCount,1);
  assert.strictEqual(report.requestFlow.length,2);
@@ -34,6 +39,7 @@ async function run(){
  assert.strictEqual(report.profiles.length,2,'one reusable provider profile is created per observed host');
  var savedProfiles=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider';});
  assert.strictEqual(savedProfiles.length,2);
+ assert.ok(!savedProfiles.some(function(r){return r.data.providerKey==='ads-example-test';}),'advertising host is excluded from provider profiles');
  var cdnProfile=savedProfiles.filter(function(r){return r.data.providerKey==='cdn-example-test';})[0];
  assert.ok(cdnProfile.data.observed.endpoints.some(function(endpoint){return endpoint.path.indexOf('/master.m3u8')!==-1;}));
  assert.ok(cdnProfile.data.evidenceRefs.some(function(ref){return ref.recordId===report.analysis.id;}));
