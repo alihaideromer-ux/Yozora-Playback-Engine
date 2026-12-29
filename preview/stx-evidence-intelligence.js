@@ -1,0 +1,87 @@
+(function(root,factory){
+'use strict';
+if(typeof module==='object'&&module.exports)module.exports=factory(require('../src/stx-contracts'));
+else root.STXEvidenceIntelligence=factory(root.STXContracts);
+})(typeof window!=='undefined'?window:globalThis,function(Contracts){
+'use strict';
+if(!Contracts)throw new Error('STXContracts must load before evidence intelligence.');
+function arr(v){return Array.isArray(v)?v:[];}
+function unique(values){var seen={};return values.filter(function(v){if(!v||seen[v])return false;seen[v]=true;return true;});}
+function hostOf(value){try{return new URL(value).hostname.toLowerCase();}catch(e){return 'unknown';}}
+function classifyStatus(status){
+ if(status===401)return {category:'authentication',label:'Authentication required or credentials rejected',severity:'warning'};
+ if(status===403)return {category:'authorization',label:'Request forbidden by provider',severity:'warning'};
+ if(status===429)return {category:'rate-limit',label:'Provider rate limit observed',severity:'warning'};
+ if(status>=500)return {category:'upstream',label:'Provider or upstream server error',severity:'error'};
+ if(status>=400)return {category:'http',label:'HTTP request failed',severity:'warning'};
+ return null;
+}
+function analyzePlaylist(resource){
+ var body=String(resource.data.body||''),declared=Number(resource.data.bodyLength)||0;
+ if(body.indexOf('#EXTM3U')!==0)return null;
+ if(declared&&declared>body.length)return {status:'partial',reason:'Playlist response was truncated; structural counts are not treated as complete.'};
+ if(!root.YozoraPlaylistInspector)return {status:'unavailable',reason:'Playlist parser is not loaded.'};
+ try{
+  var parsed=root.YozoraPlaylistInspector.parse(body,resource.data.location||'');
+  return {status:'parsed',kind:parsed.kind,lineCount:parsed.lineCount,variantCount:parsed.variants.length,renditionCount:parsed.renditions.length,subtitleRenditionCount:parsed.renditions.filter(function(x){return String(x.type).toUpperCase()==='SUBTITLES';}).length,segmentCount:parsed.segments.length,keyMethods:unique(parsed.keys.map(function(x){return String(x.method||'').toUpperCase();})),mapCount:parsed.maps.length,endList:!!parsed.metadata.endList,targetDuration:parsed.metadata.targetDuration,mediaSequence:parsed.metadata.mediaSequence};
+ }catch(error){return {status:'invalid',reason:String(error.message||error).slice(0,240)};}
+}
+function process(repository,workspaceId,playlistId,imported){
+ if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
+ imported=imported||{};
+ return repository.openWorkspace(workspaceId).then(function(opened){
+  var requests=arr(imported.requestIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='request';})[0];}).filter(Boolean);
+  var resources=arr(imported.resourceIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='resource';})[0];}).filter(Boolean);
+  var existingFindings=arr(imported.findingIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='finding';})[0];}).filter(Boolean);
+  var playlist=opened.playlists.filter(function(p){return p.id===playlistId;})[0];
+  if(!playlist)throw new Error('Evidence intelligence could not find the selected playlist.');
+  var hosts=unique(requests.map(function(r){return String(r.data.providerKey||'unknown');}));
+  var statusCounts={},diagnoses=[],refs=requests.map(function(r){return r.id;}).concat(resources.map(function(r){return r.id;}),existingFindings.map(function(r){return r.id;}));
+  requests.forEach(function(r){
+   var status=Number(r.data.status)||0;
+   if(status)statusCounts[status]=(statusCounts[status]||0)+1;
+   var diagnosis=classifyStatus(status);
+   if(diagnosis&&!existingFindings.some(function(f){return arr(f.data.evidenceRefs).indexOf(r.id)!==-1;})){
+    diagnoses.push(Contracts.createRecord('finding',{workspaceId:workspaceId,playlistId:playlistId,title:diagnosis.label,category:'probe-'+diagnosis.category,severity:diagnosis.severity,status:'observed',summary:diagnosis.label+'. This is an observed HTTP status, not a confirmed root cause.',observations:{httpStatus:status,host:String(r.data.providerKey||'unknown'),method:String(r.data.method||'')},evidenceRefs:[r.id],synthetic:false,observedAt:new Date().toISOString()}));
+   }
+  });
+  var playlistResources=resources.filter(function(r){return r.data.resourceType==='hls-playlist'||/^HLS_(MASTER|MEDIA)$/.test(String(r.data.classification||''));});
+  var playlistAnalyses=playlistResources.map(function(r){return {resourceId:r.id,result:analyzePlaylist(r)};}).filter(function(x){return !!x.result;});
+  var parsed=playlistAnalyses.filter(function(x){return x.result.status==='parsed';});
+  var complete=playlistAnalyses.length>0&&parsed.length===playlistAnalyses.length;
+  var methods=unique(parsed.reduce(function(all,x){return all.concat(x.result.keyMethods||[]);},[]));
+  var observations={requestCount:requests.length,responseCount:resources.length,providerHosts:hosts,statusCounts:statusCounts,playlistResponseCount:playlistResources.length,playlistParsedCount:parsed.length,playlistAnalyses:playlistAnalyses.map(function(x){return {resourceId:x.resourceId,result:x.result};}),encryptionMethods:methods,observedAt:new Date().toISOString()};
+  var summary=[];
+  summary.push(requests.length+' request(s) organized across '+hosts.length+' provider host(s).');
+  summary.push(resources.length+' response resource(s) stored.');
+  if(playlistResources.length)summary.push(parsed.length+' of '+playlistResources.length+' HLS playlist response(s) parsed.');
+  if(diagnoses.length||existingFindings.length)summary.push((diagnoses.length+existingFindings.length)+' diagnostic finding(s) linked.');
+  if(!playlistResources.length)summary.push('No HLS playlist response was present in this capture batch; playlist structure remains unknown.');
+  var recommendations=[];
+  if(!playlistResources.length)recommendations.push('Capture an episode load that includes the provider playlist response.');
+  if(playlistAnalyses.some(function(x){return x.result.status==='partial';}))recommendations.push('Capture the complete playlist response; one or more responses were truncated.');
+  if(statusCounts[401]||statusCounts[403])recommendations.push('Inspect authentication and authorization dependencies for the failed requests.');
+  if(statusCounts[429])recommendations.push('Check request frequency and provider rate limits.');
+  if(statusCounts[500]||statusCounts[502]||statusCounts[503]||statusCounts[504])recommendations.push('Compare the failed upstream requests with a fresh capture before attributing the failure to the adapter.');
+  if(!recommendations.length)recommendations.push('Capture a second episode load and compare the request sequence to identify repeatable provider behavior.');
+  var timestamp=new Date().toISOString();
+  var analysis=Contracts.createRecord('analysis',{workspaceId:workspaceId,playlistId:playlistId,analysisType:'stx-auto-evidence-intelligence',status:'complete',synthetic:false,confidence:complete?'medium':'low',summary:summary.join(' '),observations:observations,diagnoses:diagnoses.map(function(f){return {findingId:f.id,category:f.data.category,severity:f.data.severity};}),recommendations:recommendations,evidenceRefs:unique(refs),createdBy:'stx-evidence-intelligence-v1'},{createdAt:timestamp});
+  var report=Contracts.createRecord('strategy',{workspaceId:workspaceId,playlistId:playlistId,title:'Automatic investigation plan',status:'active',synthetic:false,analysisId:analysis.id,steps:[
+   {id:'organize',label:'Organize probe evidence',status:'complete'},
+   {id:'parse',label:'Parse captured HLS playlists',status:playlistAnalyses.length?(complete?'complete':'partial'):'blocked'},
+   {id:'diagnose',label:'Classify observed HTTP failures',status:diagnoses.length||existingFindings.length?'complete':'complete'},
+   {id:'dependencies',label:'Determine authentication and request dependencies',status:'needs-evidence'},
+   {id:'playback',label:'Verify playback, seeking and quality switching',status:'needs-live-test'},
+   {id:'adapter',label:'Prepare reusable provider adapter',status:'needs-validation'}
+  ],recommendations:recommendations,evidenceRefs:unique(refs).concat([analysis.id])},{createdAt:timestamp});
+  var records=[analysis,report].concat(diagnoses);
+  return repository.saveRecords(records).then(function(saved){
+   var event=Contracts.createEvent('evidence.intelligence.completed',{analysisId:analysis.id,strategyId:report.id,requestCount:requests.length,responseCount:resources.length,playlistParsedCount:parsed.length,diagnosticCount:diagnoses.length,recommendations:recommendations},{workspaceId:workspaceId,playlistId:playlistId,producer:{runtime:'lab',module:'stx-evidence-intelligence',version:'1'}});
+   return repository.appendEvent(event).then(function(){
+    return {analysis:saved[0],strategy:saved[1],findings:saved.slice(2),requestCount:requests.length,responseCount:resources.length,playlistCount:playlistResources.length,parsedPlaylistCount:parsed.length,summary:summary,recommendations:recommendations,confidence:analysis.data.confidence};
+   });
+  });
+ });
+}
+return {process:process,classifyStatus:classifyStatus};
+});
