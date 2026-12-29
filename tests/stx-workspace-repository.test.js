@@ -55,6 +55,36 @@ async function run(){
  await repository.saveRecord(evidence);
  await assert.rejects(repository.saveRecord(Object.assign({},evidence,{data:{captureId:'cap_test',partNumber:1,sha256:'changed',immutable:true}})),/immutable/);
 
+ var externalCapture={id:'capture-original-1',label:'Verified HLS capture',track:'SUB',expectedPartCount:2,state:'receiving'};
+ var externalParts=[
+  {id:'capture-original-1:1',captureId:externalCapture.id,partNumber:1,totalParts:2,byteLength:128,digest:'a'.repeat(64),mimeType:'application/vnd.apple.mpegurl',receivedAt:'2026-12-29T10:00:00.000Z',payload:new ArrayBuffer(128)},
+  {id:'capture-original-1:2',captureId:externalCapture.id,partNumber:2,totalParts:2,byteLength:64,digest:'b'.repeat(64),mimeType:'application/octet-stream',receivedAt:'2026-12-29T10:01:00.000Z',payload:new ArrayBuffer(64)}
+ ];
+ var linked=await repository.linkInvestigationCapture({
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,
+  investigationId:'investigation-original-1',capture:externalCapture,parts:externalParts
+ });
+ assert.strictEqual(linked.alreadyLinked,false);
+ assert.strictEqual(linked.evidenceParts.length,2);
+ assert.strictEqual(linked.capture.data.externalCaptureId,externalCapture.id);
+ assert.strictEqual(linked.capture.data.evidenceStorage,'external-reference-only');
+ assert.strictEqual(linked.evidenceParts[0].data.externalPartId,externalParts[0].id);
+ assert.strictEqual(linked.evidenceParts[0].data.digest,externalParts[0].digest);
+ assert.strictEqual(Object.prototype.hasOwnProperty.call(linked.evidenceParts[0].data,'payload'),false,'raw evidence bytes are not copied into STX');
+ var linkedAgain=await repository.linkInvestigationCapture({
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,
+  investigationId:'investigation-original-1',capture:externalCapture,parts:externalParts
+ });
+ assert.strictEqual(linkedAgain.alreadyLinked,true,'repeating a matching bridge operation is idempotent');
+ assert.strictEqual(linkedAgain.capture.id,linked.capture.id);
+ assert.strictEqual((await repository.openWorkspace(created.workspace.id)).records.filter(function(record){return record.kind==='evidence-part';}).length,2);
+ assert.ok((await repository.openWorkspace(created.workspace.id)).playlists[0].data.captureIds.indexOf(linked.capture.id)!==-1);
+ await assert.rejects(repository.linkInvestigationCapture({
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,
+  investigationId:'investigation-original-1',capture:externalCapture,
+  parts:[Object.assign({},externalParts[0],{digest:'c'.repeat(64)}),externalParts[1]]
+ }),/does not match source part|different evidence-part count/);
+
  var event=Contracts.createEvent('workspace.opened',{source:'test'},{
   correlationId:'cor_repository_test',
   workspaceId:created.workspace.id,
