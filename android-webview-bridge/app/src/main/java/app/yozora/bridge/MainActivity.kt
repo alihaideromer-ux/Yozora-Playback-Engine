@@ -146,7 +146,7 @@ class MainActivity : Activity() {
                         it.requestHeaders.forEach { (key, value) ->
                             if (key.equals("referer", true) || key.equals("origin", true) ||
                                 key.equals("accept", true) || key.equals("content-type", true)) {
-                                safeHeaders.put(key, value)
+                                safeHeaders.put(key, if (key.equals("referer", true) || key.equals("origin", true)) redactUrl(value) else value)
                             }
                         }
                         record(if (it.isForMainFrame) "DOCUMENT_REQUEST" else "RESOURCE_REQUEST",
@@ -637,7 +637,7 @@ class MainActivity : Activity() {
     private fun flushProbeEvents() {
         if (!syncEnabled) return
         val key = activeProbeKey
-        val batch = synchronized(pendingProbeEvents) { pendingProbeEvents.take(30).map { JSONObject(it.toString()) } }
+        val batch = synchronized(pendingProbeEvents) { pendingProbeEvents.take(6).map { JSONObject(it.toString()) } }
         if (batch.isEmpty()) return
         try {
             val result = relayRequest("events", "POST", key, JSONObject().put("events", JSONArray(batch)))
