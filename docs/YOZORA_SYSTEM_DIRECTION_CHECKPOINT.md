@@ -196,3 +196,10 @@ The agreed name for the unified, playlist-centric streaming engineering environm
 STX Lab is the overarching engineering environment for playlist workspaces, provider blueprints, mechanism and strategy libraries, investigations, delivery, playback, diagnostics, and regression validation. It is not limited to HLS or to the former Investigation Lab.
 
 This naming decision establishes the product identity only. It does not authorize repository renaming, package renaming, deployment changes, or changes to existing URLs and integrations; those should be considered separately during implementation planning.
+
+
+## STX Lab architecture audit
+
+The initial repository-level audit is recorded in [docs/STX_LAB_ARCHITECTURE_AUDIT.md](STX_LAB_ARCHITECTURE_AUDIT.md). It maps the current engine, Lab modules, persistence islands, Worker boundary, identified gaps, proposed shared domain concepts, and the recommended first end-to-end playlist vertical slice.
+
+The audit is a planning artifact, not an implementation or deployment authorization. Existing module-specific checkpoints remain authoritative for their verified implementation and test status.
