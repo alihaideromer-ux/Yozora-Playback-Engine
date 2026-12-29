@@ -8,6 +8,7 @@ var requiredScripts=[
  '../src/stx-workspace-repository.js',
  './stx-playlist-ingest.js',
  './stx-provider-registry.js',
+ './stx-test-data.js',
  './playlist-inspector.js'
 ];
 assert(fs.existsSync(__dirname+'/../preview/stx-playlist-ingest.js'),'preview-local STX ingestion asset must exist');
@@ -24,7 +25,7 @@ requiredScripts.forEach(function(path){
 });
 [
  'stxCreateWorkspace','stxOpenWorkspace','stxSaveInspection',
- 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','stxRegisterProvider','lastInspectedPlaylist'
+ 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','lastInspectedPlaylist'
 ].forEach(function(marker){
  assert(html.indexOf(marker)!==-1,'missing Playlist Inspector → STX integration marker: '+marker);
 });
