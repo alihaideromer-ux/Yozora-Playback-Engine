@@ -178,7 +178,14 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 
 <section class="panel stx-ingestion" id="stx-lab-entry" aria-labelledby="stx-lab-title">
   <div class="panel-head"><div class="panel-title" id="stx-lab-title">STX Lab · Provider Investigation</div><span class="panel-hint">Start here · guided process</span></div>
-<div class="stx-start-here"><div class="stx-start-heading"><span class="stx-step-label">YOUR FIRST INVESTIGATION</span><h3>Start with these 3 steps</h3><p class="small">Create a workspace, inspect one playlist, then save it. STX will guide the investigation from there.</p></div>
+<section class="stx-probe-setup" aria-labelledby="stx-probe-title">
+ <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Connect your phone in one step. STX automatically uses the current investigation, or creates one when needed. Captured requests, responses and playlists sync into it.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
+ <div class="actions"><button id="stxProbePair" class="primary" type="button">Connect Android Probe</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Disconnect</button></div>
+ <div class="field"><label for="stxProbeKeyDisplay">Temporary pairing key · paste into the Android APK</label><input id="stxProbeKeyDisplay" type="text" readonly hidden autocomplete="off" spellcheck="false"></div>
+ <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this investigation.</p>
+ <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Tap Connect Android Probe. STX will prepare the investigation and pair your device.</div>
+</section>
+<div class="stx-start-here"><div class="stx-start-heading"><span class="stx-step-label">MANUAL PLAYLIST INVESTIGATION</span><h3>Investigate a playlist manually</h3><p class="small">For Android capture, use Connect Android Probe above—STX prepares the workspace automatically. These steps are for manually inspecting and saving a playlist.</p></div>
 <div class="stx-start-steps">
 <article class="stx-start-step"><span class="stx-start-number">1</span><div><h4>Create your investigation</h4><p class="small">Keep this provider’s playlist, evidence, tests and findings together.</p><div class="field"><label for="stxWorkspaceTitle">Workspace name</label><input id="stxWorkspaceTitle" value="Provider investigation" maxlength="100"></div><button id="stxCreateWorkspace" class="primary" type="button">Create workspace</button></div></article>
 <article class="stx-start-step"><span class="stx-start-number">2</span><div><h4>Inspect the provider playlist</h4><p class="small">Paste the provider’s M3U8 playlist URL. This reads its structure; it does not start playback.</p><button id="stxGoInspect" type="button">Go to playlist inspection</button></div></article>
@@ -191,13 +198,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Sample investigation</label><select id="stxTestScenario"><option value="public-static">Public · multiple qualities</option><option value="token-expiring">Token · expiring access</option><option value="session-header">Session · special headers</option><option value="encrypted-hls">Encrypted · rotating keys</option></select></div><div class="actions"><button id="stxLoadTestScenario" type="button">Load sample</button></div></div>
 <p class="small">Sample data is isolated and does not contact real providers.</p></details>
 <div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
-<section class="stx-probe-setup" aria-labelledby="stx-probe-title">
- <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Connect your phone in one step. STX automatically uses the current investigation, or creates one when needed. Captured requests, responses and playlists sync into it.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
- <div class="actions"><button id="stxProbePair" class="primary" type="button">Connect Android Probe</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Disconnect</button></div>
- <div class="field"><label for="stxProbeKeyDisplay">Temporary pairing key · paste into the Android APK</label><input id="stxProbeKeyDisplay" type="text" readonly hidden autocomplete="off" spellcheck="false"></div>
- <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this investigation.</p>
- <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Tap Connect Android Probe. STX will prepare the investigation and pair your device.</div>
-</section>
+
   <section class="stx-provider-setup" aria-labelledby="stx-provider-setup-title">
    <div class="stx-provider-setup-head"><div><div class="stx-step-label">NEXT · PROVIDER PROFILE</div><h3 id="stx-provider-setup-title">Who serves this playlist?</h3><p class="small">Give the source a name first. The technical details are optional and can be filled in after the investigation.</p></div><span class="stx-step-count">01 / 02</span></div>
    <div class="field"><label for="stxProviderName">Provider name</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div>
