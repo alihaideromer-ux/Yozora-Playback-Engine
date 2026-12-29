@@ -15,9 +15,9 @@
 <script src="../src/source-health.js"></script>
 <script src="../src/provider-delivery-diagnostics.js"></script>
 <script src="../src/yozora-stream.js"></script>
-<script src="../src/stx-contracts.js"></script>
-<script src="../src/stx-workspace-repository.js"></script>
-<script src="./stx-playlist-ingest.js"></script>
+<script src="../src/stx-contracts.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="../src/stx-workspace-repository.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-playlist-ingest.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
 <style>
@@ -503,7 +503,17 @@ function renderPlaylistInspection(result){
 }
 var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="";
 function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
-function stxRepository(){if(!window.STXContracts||!window.STXWorkspaceRepository||!window.STXPlaylistIngestion)throw new Error('STX modules did not load. Refresh the page and retry.');return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});}
+function stxRepository(){
+ var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion'];
+ var missing=required.filter(function(name){return !window[name];});
+ if(missing.length){
+  var failed=(window.__STX_SCRIPT_ERRORS||[]).slice();
+  var details=failed.length?' · failed script request(s): '+failed.join(', '):' · no script error event recorded; check module execution and deployment paths.';
+  throw new Error('STX initialization failed. Missing global(s): '+missing.join(', ')+details);
+ }
+ if(!window.indexedDB)throw new Error('STX modules loaded, but IndexedDB is unavailable in this browser context.');
+ return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
+}
 function stxShowWorkspace(workspace,playlist){$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Primary playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');}
 
 $('inspectPlaylist').onclick=async function(){
