@@ -6,9 +6,10 @@ var html=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
 var requiredScripts=[
  '../src/stx-contracts.js',
  '../src/stx-workspace-repository.js',
- '../src/stx-playlist-ingest.js',
+ './stx-playlist-ingest.js',
  './playlist-inspector.js'
 ];
+assert(fs.existsSync(__dirname+'/../preview/stx-playlist-ingest.js'),'preview-local STX ingestion asset must exist');
 var previous=-1;
 requiredScripts.forEach(function(path){
  var index=html.indexOf('<script src="'+path+'"></script>');
