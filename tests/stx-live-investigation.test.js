@@ -28,7 +28,8 @@ async function run(){
  assert.strictEqual(first.findings.length,1,'an unparsed playlist creates an evidence-linked finding');
  assert.ok(first.findings[0].data.evidenceRefs.indexOf(resourceB.id)!==-1);
  assert.strictEqual(first.regressionTests[0].data.status,'draft');
- assert.ok(first.regressionTests.every(function(test){return test.data.checks.filter(function(check){return check.status==='pass';}).length===1;}),'only provider identity is automatically marked passed');
+ assert.strictEqual(first.regressionTests.filter(function(test){return test.data.providerId===providerA.id;})[0].data.checks.filter(function(check){return check.status==='pass';}).length,2,'parsed playlist evidence satisfies identity and parse checks');
+ assert.strictEqual(first.regressionTests.filter(function(test){return test.data.providerId===providerB.id;})[0].data.checks.filter(function(check){return check.status==='pass';}).length,1,'unparsed playlist evidence does not satisfy the parse check');
  var second=await Automation.process(repo,w,p,report);
  assert.deepStrictEqual(second.mechanisms.map(function(item){return item.id;}),first.mechanisms.map(function(item){return item.id;}),'reprocessing updates the same mechanism records');
  assert.deepStrictEqual(second.strategies.map(function(item){return item.id;}),first.strategies.map(function(item){return item.id;}));
