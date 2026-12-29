@@ -118,6 +118,20 @@ function createRepository(options){
   },{id:playlistId,createdAt:timestamp});
   return driver.putMany([workspace,playlist]).then(function(){return {workspace:workspace,playlist:playlist};});
  }
+ function listPlaylists(){
+  return driver.getAll().then(function(records){
+   records=records||[];
+   var workspaces={};
+   records.forEach(function(record){if(record.kind==='workspace')workspaces[record.id]=record;});
+   return records.filter(function(record){return record.kind==='playlist'&&record.data&&workspaces[record.data.workspaceId];}).map(function(playlist){
+    var workspace=workspaces[playlist.data.workspaceId];
+    return {playlist:playlist,workspace:workspace,workspaceTitle:String(workspace.data.title||'Untitled workspace'),isTest:/^\\[TEST\\]/i.test(String(workspace.data.title||''))};
+   }).sort(function(a,b){
+    var aTime=String(a.playlist.updatedAt||a.playlist.createdAt||''),bTime=String(b.playlist.updatedAt||b.playlist.createdAt||'');
+    return bTime.localeCompare(aTime);
+   });
+  });
+ }
  function openWorkspace(workspaceId){
   if(!workspaceId) return Promise.reject(new TypeError('Workspace ID is required.'));
   return Promise.all([driver.get(workspaceId),driver.getAll()]).then(function(values){
@@ -247,6 +261,7 @@ function createRepository(options){
   databaseVersion:DB_VERSION,
   createWorkspace:createWorkspace,
   openWorkspace:openWorkspace,
+  listPlaylists:listPlaylists,
   saveRecord:saveRecord,
   saveRecords:saveRecords,
   linkInvestigationCapture:linkInvestigationCapture,
