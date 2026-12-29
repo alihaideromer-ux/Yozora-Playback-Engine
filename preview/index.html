@@ -29,6 +29,7 @@
 <script src="./stx-live-investigation-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-episode-identity.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-workspace-navigation.js"></script>
+<script src="./stx-provider-blueprints.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-runtime-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-workspace-timeline.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-probe-connector.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
@@ -255,7 +256,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="actions"><button id="stxRegisterProvider" class="primary" disabled>Save provider profile &amp; link playlist</button></div>
   </section>
   <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
-  <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Live status from the selected playlist</span></div><div id="stxWorkflowStages" class="stx-workflow-stages" aria-label="Nine-stage provider investigation workflow"></div><section class="stx-workflow-guide" id="stxWorkflowGuide" aria-live="polite"><div class="stx-workflow-guide-kicker">STAGE INSTRUCTIONS</div><h3 id="stxGuideTitle">Select a workflow stage</h3><p id="stxGuidePurpose" class="small"></p><div class="stx-guide-grid"><div><strong>What you need</strong><p id="stxGuideNeeds" class="small"></p></div><div><strong>What to do</strong><p id="stxGuideAction" class="small"></p></div><div><strong>Success looks like</strong><p id="stxGuideSuccess" class="small"></p></div><div><strong>Next step</strong><p id="stxGuideNext" class="small"></p></div></div><div class="actions"><button id="stxGuideGo" class="primary" type="button">Go to this stage</button></div></section><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
+     <section class="stx-ingestion" id="stxProviderBlueprintPanel"><div class="panel-head"><div><div class="stx-step-label">G4 · PROVIDER KNOWLEDGE</div><div class="panel-title">Provider blueprint</div></div><span class="panel-hint">Evidence-backed · reusable</span></div><p class="small">Combine the selected provider's classification, captured observations, runtime capabilities and health history into one reusable blueprint. Unknown traits remain unknown until evidence supports them.</p><div class="actions"><button id="stxBuildBlueprint" class="primary" type="button">Build / refresh provider blueprint</button></div><div id="stxBlueprintSummary" class="stx-workspace-status" aria-live="polite">Select a playlist and link a provider to build its blueprint.</div><div id="stxBlueprintDetails" class="stx-intel-details" hidden></div></section>
+   <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Live status from the selected playlist</span></div><div id="stxWorkflowStages" class="stx-workflow-stages" aria-label="Nine-stage provider investigation workflow"></div><section class="stx-workflow-guide" id="stxWorkflowGuide" aria-live="polite"><div class="stx-workflow-guide-kicker">STAGE INSTRUCTIONS</div><h3 id="stxGuideTitle">Select a workflow stage</h3><p id="stxGuidePurpose" class="small"></p><div class="stx-guide-grid"><div><strong>What you need</strong><p id="stxGuideNeeds" class="small"></p></div><div><strong>What to do</strong><p id="stxGuideAction" class="small"></p></div><div><strong>Success looks like</strong><p id="stxGuideSuccess" class="small"></p></div><div><strong>Next step</strong><p id="stxGuideNext" class="small"></p></div></div><div class="actions"><button id="stxGuideGo" class="primary" type="button">Go to this stage</button></div></section><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
  </section>
 
 <section class="panel stx-timeline" id="stxWorkspaceTimeline" aria-labelledby="stxTimelineTitle"><div class="panel-head"><div><div class="stx-step-label">SHARED EVENT HISTORY</div><h3 id="stxTimelineTitle">Workspace timeline</h3><p class="small">Correlated activity from playlist ingestion, provider registration, probe captures and playback sessions.</p></div><button id="stxRefreshTimeline" type="button">Refresh timeline</button></div><div id="stxTimelineSummary" class="small">Select a playlist to load its event history.</div><div id="stxTimelineList" class="stx-timeline-list" aria-live="polite"><div class="stx-timeline-empty">No timeline loaded.</div></div></section>
@@ -488,6 +490,31 @@ $('searchAniList').onclick=function(){searchAniList($('animeQuery').value,false)
 $('aniListQuickPicks').innerHTML=aniListQuickTitles.map(function(title){return '<button type="button" data-anilist-quick="'+title.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+title.replace(/&/g,'&amp;')+'</button>';}).join('');
 $('aniListQuickPicks').addEventListener('click',function(event){var button=event.target.closest('[data-anilist-quick]');if(button)searchAniList(button.getAttribute('data-anilist-quick'),true);});
 renderAniListRecent();
+
+
+async function stxBuildProviderBlueprint(quiet){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId){$('stxBlueprintSummary').textContent='Select a playlist before building a provider blueprint.';return null;}
+ var button=$('stxBuildBlueprint');if(button)button.disabled=true;
+ try{
+  var repo=stxRepository(),catalog=await repo.listPlaylists(),selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
+  if(!selected)throw new Error('Selected playlist is no longer available.');
+  var result=await STXProviderBlueprints.build(repo,selected.workspace.id,playlistId);
+  $('stxBlueprintSummary').textContent=result.status==='needs-provider'?result.message:'Blueprint '+result.status+' · '+result.provider.data.providerKey+' · '+result.blueprint.data.status.toUpperCase()+' · confidence '+String(result.blueprint.data.confidence||'unknown').toUpperCase()+' · '+result.mechanisms.length+' mechanism(s) · '+(result.verified?'real-provider validation complete':'verification still required')+'.';
+  var host=$('stxBlueprintDetails');host.textContent='';host.hidden=result.status!=='built'&&result.status!=='unchanged';
+  if(host.hidden)return result;
+  var heading=document.createElement('strong');heading.textContent='Observed mechanisms and next actions';host.appendChild(heading);
+  var list=document.createElement('ol');
+  result.mechanisms.forEach(function(item){var row=document.createElement('li');row.textContent=item.data.title+' · '+item.data.status+' · '+item.data.confidence+' confidence';list.appendChild(row);});
+  host.appendChild(list);
+  var strategy=result.strategy;
+  if(strategy&&strategy.data.actions&&strategy.data.actions.length){var actionTitle=document.createElement('strong');actionTitle.textContent='Recommended investigation actions';host.appendChild(actionTitle);var actions=document.createElement('ol');strategy.data.actions.forEach(function(action){var row=document.createElement('li');row.textContent=action.action;actions.appendChild(row);});host.appendChild(actions);}
+  stxRefreshTimeline();
+  if(!quiet)stxStatus('Provider blueprint '+result.status+' · '+result.mechanisms.length+' evidence-linked mechanism(s).','good');
+  return result;
+ }catch(error){$('stxBlueprintSummary').textContent='Blueprint could not be built · '+(error.message||String(error));if(!quiet)stxStatus(error.message||String(error),'bad');return null;}
+ finally{if(button)button.disabled=false;}
+}
+$('stxBuildBlueprint').onclick=function(){stxBuildProviderBlueprint(false);};
 
 function stxRecordPlaybackSignal(name,detail){
  if(!stxActivePlaybackSession)return Promise.resolve(null);
@@ -808,7 +835,7 @@ function stxRenderGuidedWorkflow(workflow){
 }
 document.addEventListener('click',function(event){if(event.target&&event.target.id==='stxGuideGo')stxNavigateWorkflowStage(stxActiveWorkflowStage);});
 function stxRepository(){
- var required=['STXContracts','STXWorkspaceRepository','STXRuntimeBridge','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge','STXEvidenceIntelligence','STXWorkspaceTimeline'];
+ var required=['STXContracts','STXWorkspaceRepository','STXRuntimeBridge','STXProviderBlueprints','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge','STXEvidenceIntelligence','STXWorkspaceTimeline'];
  var missing=required.filter(function(name){return !window[name];});
  if(missing.length){
   var failed=(window.__STX_SCRIPT_ERRORS||[]).slice();
