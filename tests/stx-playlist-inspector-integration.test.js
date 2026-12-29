@@ -12,7 +12,9 @@ var requiredScripts=[
 assert(fs.existsSync(__dirname+'/../preview/stx-playlist-ingest.js'),'preview-local STX ingestion asset must exist');
 var previous=-1;
 requiredScripts.forEach(function(path){
- var index=html.indexOf('<script src="'+path+'"></script>');
+ var scriptPattern=new RegExp('<script\\s+src="'+path.replace(/[.*+?^${}()|[\\]\\]/g,'\\var index=html.indexOf('<script src="'+path+'"></script>');')+'"[^>]*><\\/script>');
+ var match=scriptPattern.exec(html);
+ var index=match?match.index:-1;
  assert(index!==-1,'missing script include: '+path);
  assert(index>previous,'STX dependencies and playlist inspector scripts must load in order');
  previous=index;
