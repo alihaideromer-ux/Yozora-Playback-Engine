@@ -1,44 +1,20 @@
-# Yozora Mobile Bridge — WebView POC
+# Yozora Response Probe
 
-A deliberately small Android app for testing what Android System WebView can observe while loading a provider embed. This is a diagnostic browser surface, not a full browser and not part of the playback engine runtime.
+Android WebView capture bridge for provider playback investigation.
 
-## First test
+## Connect to STX Lab
 
-The app opens the previously tested Anixio embed by default:
+1. Open the stable Yozora preview and create or open an STX workspace.
+2. In STX Lab, choose **Pair probe with this workspace**.
+3. Copy the temporary pairing key.
+4. Paste it into this app and tap **CONNECT STX**.
+5. Load an Anixio episode and allow the player to run. Captured events are uploaded in small batches automatically.
+6. Return to STX Lab; incoming requests, API responses, HLS playlists and HTTP failures are imported into the selected workspace.
 
-`https://anixo.buzz/e/180136/1/sub?autoPlay=1&autoNext=1`
+Pairing keys expire after one hour. The probe queues events locally in memory while disconnected and retries uploads when the network returns. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
 
-Use **OPEN** to reload the address, **CLEAR LOG** to reset the timeline, and **COPY JSON** to copy the captured diagnostics.
-
-## What it records
-
-- Main-frame navigation start and finish.
-- Resource request URLs and HTTP methods exposed through `WebViewClient.shouldInterceptRequest`.
-- A small allowlist of request headers when Android WebView supplies them: Referer, Origin, Accept, and Content-Type.
-- HTTP errors and main-frame load errors.
-- Query values whose parameter names look like credentials (token, key, auth, signature, secret, password) are redacted before display/export.
-
-The log is capped at 400 events and the visible timeline shows the latest 45.
-
-## Known limits — this POC is testing these
-
-- This API is an observation hook, not a complete network debugger. It does not provide response bodies or a complete view of all browser/network activity.
-- Redirect chains, service-worker traffic, browser-internal requests, and some media/network paths may not be fully represented.
-- A missing playlist event does not prove the page did not request a playlist; it may mean this WebView hook did not expose that request.
-- Request-header availability varies. Do not assume Referer or other headers will always be present.
-- This build does not extract page secrets, defeat DRM, bypass provider access controls, or automatically inject credentials into Yozora.
+The current capture adapter is scoped to Anixio's stream resolve and M3U8 API endpoints. Other provider adapters can be added after this first end-to-end capture is verified.
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK with JDK 17, Android SDK, and Gradle 8.9. Open the workflow run and download the `yozora-webview-bridge-debug` artifact. No local Android Studio installation is required for the cloud build.
-
-For local builds, use Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17, and Android SDK 35.
-
-## Pass/fail for the first experiment
-
-1. APK installs and opens the embed.
-2. Timeline shows page and resource events.
-3. We can identify whether an `.m3u8` URL appears.
-4. We can compare visible request metadata with the already-working manual Anixio playlist setup.
-
-If the playlist is not visible, the next step is a focused diagnostic to establish which request path WebView omits—not an expansion into a full browser.
+The GitHub Actions workflow **Android Probe APK** builds app-debug.apk and publishes it as the artifact yozora-response-probe-debug-apk.
