@@ -3,6 +3,7 @@ var assert=require('assert');
 var Contracts=require('../preview/src/stx-contracts');
 var createRepository=require('../preview/src/stx-workspace-repository').createRepository;
 var Blueprints=require('../preview/stx-provider-blueprints');
+var Workflow=require('../preview/stx-guided-workflow');
 var rows={},events=[];
 var driver={
  get:function(id){return Promise.resolve(rows[id]||null);},
@@ -36,7 +37,8 @@ repository.createWorkspace({title:'Blueprint test'}).then(function(created){
       assert.strictEqual(third.blueprint.data.status,'verified');
       assert.ok(third.mechanisms.every(function(item){return item.data.status==='verified';}));
       assert.strictEqual(third.regressionTest.data.status,'validated');
-      assert.ok(events.some(function(event){return event.kind==='provider.blueprint-built';}));
+      var checkCount=third.regressionTest.data.checks.length;
+      return Workflow.runForPlaylist(repository,created.playlist.id).then(function(workflow){assert.strictEqual(workflow.regressionTest.data.checks.length,checkCount,'guided refresh must preserve blueprint regression checks');}).then(function(){assert.ok(events.some(function(event){return event.kind==='provider.blueprint-built';}));
      });
     });
    });
