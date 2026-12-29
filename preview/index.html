@@ -174,7 +174,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <div class="stx-workspace-controls"><div class="field"><label for="stxProviderName">Provider identity</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div><div class="actions"><button id="stxRegisterProvider" disabled>Register &amp; link provider</button></div></div>
   <p class="small">Provider classification starts as unknown until evidence supports a more specific value. Registration links the provider to the saved playlist source.</p>
   <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
-  <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Generated from the selected scenario</span></div><div id="stxWorkflowStages" class="stx-workflow-stages"></div><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
+  <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Live status from the selected playlist</span></div><div id="stxWorkflowStages" class="stx-workflow-stages"></div><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
  </section>
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
@@ -577,7 +577,7 @@ function stxRenderGuidedWorkflow(workflow){
   title.textContent=stage.label;detail.className='small';detail.textContent=stage.detail;state.className='stx-workflow-state';state.textContent=stage.status==='complete'?'Complete':stage.status==='next'?'Next':'Queued';
   body.appendChild(title);body.appendChild(detail);item.appendChild(number);item.appendChild(body);item.appendChild(state);host.appendChild(item);
  });
- $('stxWorkflowArtifacts').textContent='Generated records · mechanism '+workflow.mechanism.id+' · strategy '+workflow.strategy.id+' · regression test '+workflow.regressionTest.id+'. Synthetic fixture only; live-provider validation remains pending.';
+ $('stxWorkflowArtifacts').textContent='Generated records · mechanism '+workflow.mechanism.id+' · strategy '+workflow.strategy.id+' · regression test '+workflow.regressionTest.id+'. '+(workflow.synthetic?'Synthetic fixture':'Saved workspace')+' · statuses reflect linked evidence and actual playback.';
  panel.hidden=false;
 }
 function stxRepository(){
@@ -605,6 +605,7 @@ async function stxSelectPlaylist(repo,playlistId){
  var catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!match)throw new Error('Selected playlist is no longer available.');
  var opened=await repo.openWorkspace(match.workspace.id),playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
  selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
+ var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(workflow);
  log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
 }
 function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
@@ -686,6 +687,7 @@ $('stxLinkCapture').onclick=async function(){
   if(!playlistId)throw new Error('Select a saved or test playlist first.');
   var selected=await stxSelectPlaylist(stxRepository(),playlistId);
   var linked=await stxEvidenceBridge.link({workspaceId:selected.workspace.id,playlistId:playlistId,captureId:captureId,investigations:stxExternalInvestigations,captures:stxExternalCaptures,parts:stxExternalParts});
+  var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId);stxRenderGuidedWorkflow(refreshedWorkflow);
   stxEvidenceStatus((linked.alreadyLinked?'Existing evidence link verified.':'Capture linked successfully.')+'\\nSTX capture: '+linked.capture.id+'\\nEvidence references: '+linked.evidenceParts.length+'\\nRaw bytes copied: 0\\nSource evidence remains unchanged.','good');
   log('STX Investigation Lab capture linked',{playlistId:playlistId,captureId:linked.capture.id,parts:linked.evidenceParts.length});
  }catch(error){stxEvidenceStatus(error.message||String(error),'bad');}
@@ -696,6 +698,7 @@ $('stxRunChecks').onclick=async function(){
  try{
   if(!playlistId)throw new Error('Select a saved or test playlist first.');
   var result=await STXGuidedWorkflow.runChecks(stxRepository(),playlistId);
+  var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId);stxRenderGuidedWorkflow(refreshedWorkflow);
   var lines=result.checks.map(function(check){return (check.status==='pass'?'PASS':check.status==='fail'?'FAIL':'PENDING')+' · '+check.label+' — '+check.detail;});
   $('stxCheckResults').textContent='Validation run '+result.run.id+' · '+result.summary.passed+' passed · '+result.summary.failed+' failed · '+result.summary.pending+' pending.\\n'+lines.join('\\n');
   $('stxCheckResults').dataset.state=result.summary.failed?'bad':'good';
