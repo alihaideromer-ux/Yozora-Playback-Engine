@@ -41,5 +41,41 @@ function run(repository,seeded){
   ]};});
  });
 }
-return {run:run};
+
+function runChecks(repository,playlistId){
+ if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
+ if(typeof playlistId!=='string'||!playlistId.trim())return Promise.reject(new TypeError('Select a playlist before running checks.'));
+ return repository.listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
+  if(!selected)throw new Error('Selected playlist is no longer available.');
+  return repository.openWorkspace(selected.workspace.id);
+ }).then(function(opened){
+  var playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];
+  var records=opened.records||[],data=playlist.data||{};
+  if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
+  var resources=records.filter(function(r){return r.kind==='resource'&&r.data&&r.data.playlistId===playlistId;});
+  var analyses=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId;});
+  var captures=records.filter(function(r){return r.kind==='capture'&&r.data&&r.data.playlistId===playlistId;});
+  var provider=records.filter(function(r){return r.kind==='provider'&&r.id===data.providerId;})[0]||null;
+  var declared=(data.resourceIds||[]),resourceIds=resources.map(function(r){return r.id;});
+  var allResourcesPresent=declared.every(function(id){return resourceIds.indexOf(id)!==-1;});
+  var checks=[
+   {id:'playlist-analysis',label:'Playlist has a completed structural analysis',status:analyses.some(function(r){return r.data.status==='complete'})?'pass':'fail',detail:analyses.length?'Analysis record found':'No analysis is linked to this playlist'},
+   {id:'resource-integrity',label:'Declared resources exist in the workspace',status:declared.length&&allResourcesPresent?'pass':declared.length?'fail':'pending',detail:resources.length+' resource record(s) · '+declared.length+' declared'},
+   {id:'provider-link',label:'Provider identity is linked to this playlist',status:provider?'pass':'pending',detail:provider?provider.data.providerKey:'No provider linked'},
+   {id:'evidence-link',label:'Capture evidence is available for review',status:captures.length?'pass':'pending',detail:captures.length+' capture(s) linked'},
+   {id:'live-resolution',label:'Fresh live source resolution',status:'pending',detail:'Requires a new live provider capture; not simulated'},
+   {id:'playback-repeatability',label:'Playback, seeking and recovery repeatability',status:'pending',detail:'Requires an actual playback session; not simulated'}
+  ];
+  var passed=checks.filter(function(c){return c.status==='pass';}).length,failed=checks.filter(function(c){return c.status==='fail';}).length,pending=checks.filter(function(c){return c.status==='pending';}).length;
+  var run=Contracts.createRecord('analysis',{workspaceId:opened.workspace.id,playlistId:playlistId,analysisType:'stx-regression-run',status:failed?'issues':pending?'partial':'complete',synthetic:/^\\[TEST\\]/i.test(String(opened.workspace.data.title||'')),result:{checks:checks,summary:{passed:passed,failed:failed,pending:pending,total:checks.length},resourceCount:resources.length,analysisCount:analyses.length,captureCount:captures.length,providerId:provider&&provider.id||null}});
+  var existing=records.filter(function(r){return r.kind==='regression-test'&&r.data&&r.data.playlistId===playlistId;})[0];
+  var regression=existing?Object.assign({},existing,{revision:existing.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},existing.data,{lastRunId:run.id,lastRunAt:run.createdAt,lastRunSummary:run.data.result.summary})}):Contracts.createRecord('regression-test',{workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||null,title:'Playlist validation · '+(data.title||playlistId),status:'draft',synthetic:run.data.synthetic,checks:checks,evidenceRefs:analyses.map(function(r){return r.id;})});
+  return repository.saveRecords([run,regression]).then(function(){
+   var event=Contracts.createEvent('investigation.checks-completed',{runId:run.id,passed:passed,failed:failed,pending:pending,total:checks.length,synthetic:run.data.synthetic},{workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||undefined,producer:{runtime:'lab',module:'stx-guided-workflow',version:'1'}});
+   return repository.appendEvent(event).then(function(){return {run:run,regressionTest:regression,checks:checks,summary:run.data.result.summary,workspace:opened.workspace,playlist:playlist};});
+  });
+ });
+}
+return {run:run,runChecks:runChecks};
 });
