@@ -93,7 +93,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-intel-stat span{display:block;font-size:9px;color:#858c99;text-transform:uppercase;letter-spacing:.06em}
 .stx-intel-stat strong{display:block;font-size:17px;margin-top:4px;color:#e7eaf0}
 .stx-intel-section-title{font-size:12px;margin:12px 0 8px;color:#e2e6ed}
-.stx-provider-profile{padding:11px;border:1px solid #303743;border-radius:9px;background:#0c1016;margin:7px 0}
+.stx-provider-profile{padding:11px;border:1px solid #303743;border-radius:9px;background:#0c1016;margin:7px 0}.stx-provider-profile[role=link]{cursor:pointer;transition:border-color .15s,background .15s}.stx-provider-profile[role=link]:hover,.stx-provider-profile[role=link]:focus-visible{border-color:#7b8492;background:#141922;outline:2px solid #687487;outline-offset:2px}
 .stx-provider-profile-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .stx-provider-profile-top strong{font-size:12px;overflow-wrap:anywhere}
 .stx-provider-profile-top span{font:9px ui-monospace,monospace;color:#aeb7c5}
@@ -1106,6 +1106,8 @@ window.stxRenderEvidenceIntelligence=function(report){
   var heading=document.createElement('h4');heading.className='stx-intel-section-title';heading.textContent='Provider profiles';details.appendChild(heading);
   (report.profiles||[]).forEach(function(profile){
    var card=document.createElement('article');card.className='stx-provider-profile';
+   var providerId=profile.record&&profile.record.id;
+   if(providerId){card.tabIndex=0;card.setAttribute('role','link');card.setAttribute('aria-label','Open provider profile '+profile.host);var openProfile=function(event){if(event&&event.target&&event.target.closest&&event.target.closest('details'))return;location.href='./provider-profile.html?workspaceId='+encodeURIComponent(profile.record.data.workspaceId)+'&providerId='+encodeURIComponent(providerId);};card.addEventListener('click',openProfile);card.addEventListener('keydown',function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile(event);}});}
    var top=document.createElement('div');top.className='stx-provider-profile-top';
    var name=document.createElement('strong');name.textContent=profile.host;var badge=document.createElement('span');badge.textContent=String(profile.confidence||'unknown').toUpperCase()+' CONFIDENCE';top.appendChild(name);top.appendChild(badge);card.appendChild(top);
    var meta=document.createElement('p');meta.className='small';meta.textContent=profile.requestCount+' requests · '+profile.endpointCount+' endpoints · profile stored';card.appendChild(meta);
