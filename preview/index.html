@@ -513,7 +513,7 @@ function renderPlaylistInspection(result){
  if(result.keys.length)host.appendChild(inspectorTable('Encryption declarations',['Method','Key format','IV','Key URI'],result.keys.map(function(item){return [item.method,item.keyFormat||'—',item.iv||'—',item.uri?{href:item.uri,label:item.uri}:'—'];})));
  if(result.maps.length)host.appendChild(inspectorTable('Initialization maps',['URI','Byte range'],result.maps.map(function(item){return [{href:item.uri,label:item.uri},item.byterange||'—'];})));
 }
-var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="";,selectedStxPlaylistId=null;
+var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="",selectedStxPlaylistId=null;
 function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
 function stxRenderGuidedWorkflow(workflow){
  var panel=$('stxGuidedWorkflow'),host=$('stxWorkflowStages');
@@ -690,6 +690,7 @@ $('loadEmbed').onclick=function(){
 $('clearEmbed').onclick=function(){activeEmbedUrl='';$('embedFrameHost').className='embed-preview-empty';$('embedFrameHost').textContent='Player cleared. Choose a provider and load an embed to preview it here.';$('embedGeneratedUrl').textContent='Generated embed URL will appear here.';$('embedHost').textContent='No provider loaded';$('embedStatus').textContent='Player cleared.';$('embedStatus').style.color='';$('openEmbed').disabled=true;};
 $('openEmbed').onclick=function(){if(activeEmbedUrl)window.open(activeEmbedUrl,'_blank','noopener,noreferrer');};
 
+try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
 syncProviderChips();
 mountPlayer();
 })();
