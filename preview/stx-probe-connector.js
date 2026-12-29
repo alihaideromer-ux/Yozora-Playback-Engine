@@ -55,13 +55,16 @@ function init(){
  if(!pair)return;
  pair.onclick=async function(){
   try{
-   var workspaceId=$('stxWorkspaceId').value.trim();
-   if(!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId))throw new Error('Create or open an STX workspace first.');
+   pair.disabled=true;pair.textContent='Preparing investigation…';
+   if(typeof window.stxEnsureWorkspaceForProbe!=='function')throw new Error('STX workspace setup is unavailable. Refresh STX Lab and retry.');
+   var ready=await window.stxEnsureWorkspaceForProbe(),workspaceId=ready.workspaceId;
+   if(!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId))throw new Error('STX could not prepare a valid investigation workspace.');
    var secret=makeKey();await api('pair','POST',{workspaceId:workspaceId,key:secret});
    sessionStorage.setItem('stxProbeKey',secret);sessionStorage.setItem('stxProbeWorkspace',workspaceId);
    keyDisplay.value=secret;keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;
-   setStatus('Paired · enter this key in Yozora Response Probe APK. STX is listening.',true);startPolling();
+   setStatus('Connected to '+(ready.created?'a new investigation':'the current investigation')+' · enter the pairing key in Yozora Response Probe APK. STX is listening.',true);pair.textContent='Reconnect Android Probe';startPolling();
   }catch(error){setStatus(error.message||String(error),false);}
+  finally{pair.disabled=false;if(pair.textContent==='Preparing investigation…')pair.textContent='Connect Android Probe';}
  };
  copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied. Paste it into the APK.',true);});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied.',true);}};
  disconnect.onclick=function(){if(pollTimer)clearInterval(pollTimer);sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;setStatus('Probe disconnected from this STX session.',false);};
