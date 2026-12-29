@@ -84,3 +84,25 @@ Continue to preserve the current isolated workstreams and their verified behavio
 ## Source of truth
 
 This document records the system-wide direction agreed on 2026-12-29. Existing module-specific checkpoints remain authoritative for their detailed implementation status and test evidence until they are deliberately reconciled with the system-wide audit.
+
+## Provider integration principle
+
+Provider onboarding should be an adapter/integration task within the shared playlist lifecycle—not a separate implementation of the streaming system.
+
+A provider should contribute its provider-specific capabilities and behavior through a defined contract. Yozora's shared systems should then handle the common stages:
+
+1. **Discover:** identify provider support and available content.
+2. **Resolve:** obtain the source, playlist, or embedded stream.
+3. **Normalize:** translate provider-specific output into the shared source and playlist model.
+4. **Inspect:** parse the playlist and identify variants, renditions, segments, and dependencies.
+5. **Deliver:** apply the appropriate request, header, proxy, origin, and resource policies.
+6. **Play:** hand the normalized source to the existing playback engine.
+7. **Diagnose:** correlate provider requests, delivery outcomes, playback sessions, and failures.
+8. **Improve:** turn findings into provider capability updates, compatibility rules, and regression tests.
+
+Provider-specific adapters remain responsible for genuinely provider-specific extraction, identity, request, and delivery behavior. Common playlist parsing, playback, diagnostics, investigation, evidence handling, and regression infrastructure should be reused wherever applicable.
+
+Each provider integration should declare or expose its supported capabilities and requirements, and its outputs should carry stable provider/source/playlist identities and correlation context through the lifecycle.
+
+**Expected outcome:** adding a provider becomes simpler and more predictable because it plugs into an established sequence. A new provider automatically benefits from the shared features and modules, while its results and failures become visible to the rest of Yozora. Provider integration is complete only when the end-to-end path works—not merely when extraction returns a URL.
+
