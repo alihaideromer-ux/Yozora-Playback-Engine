@@ -13,13 +13,14 @@ async function api(path,method,body,secret){
 }
 function safeUrl(raw){try{var u=new URL(raw);return u.origin+u.pathname+(u.search?'?'+Array.from(u.searchParams.keys()).join('&'):'');}catch(e){return String(raw||'').slice(0,1000);}}
 async function importBatch(repo,workspaceId,batch){
- var opened=await repo.openWorkspace(workspaceId),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+ var opened=await repo.openWorkspace(workspaceId),priorRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
  if(!playlist)throw new Error('Selected STX workspace has no playlist.');
+ if(priorRequests.length){var priorIds=priorRequests.map(function(r){return r.id;}),priorResources=opened.records.filter(function(r){return r.kind==='resource'&&priorIds.indexOf(r.data.requestId)!==-1;}),priorFindings=opened.records.filter(function(r){return r.kind==='finding'&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return priorIds.indexOf(id)!==-1;});});return {events:batch.events.length,records:priorRequests.length+priorResources.length+priorFindings.length,playlistId:playlist.id,requestIds:priorIds,resourceIds:priorResources.map(function(r){return r.id;}),findingIds:priorFindings.map(function(r){return r.id;})};}
  var records=[],events=[],requestIds=[],resourceIds=[],findingIds=[];
  batch.events.forEach(function(ev){
   var at=ev.time?new Date().toISOString():new Date().toISOString();
   var details=ev.details||{},url=safeUrl(ev.url||''),isPlaylist=ev.type==='API_RESPONSE'&&/^HLS_(MASTER|MEDIA)$/.test(details.classification||'');
-  var request=STXContracts.createRecord('request',{workspaceId:workspaceId,playlistId:playlist.id,providerKey:(function(){try{return new URL(ev.url).hostname;}catch(e){return 'unknown';}})(),eventType:ev.type||'PROBE_EVENT',method:ev.method||'',url:url,status:Number(details.status)||null,contentType:String(details.contentType||''),track:ev.track||'UNKNOWN',trackConfidence:ev.trackConfidence||'NONE',observedAt:at,probeDetails:Object.assign({},details,{body:undefined}),synthetic:false});
+  var request=STXContracts.createRecord('request',{workspaceId:workspaceId,playlistId:playlist.id,providerKey:(function(){try{return new URL(ev.url).hostname;}catch(e){return 'unknown';}})(),eventType:ev.type||'PROBE_EVENT',method:ev.method||'',url:url,status:Number(details.status)||null,contentType:String(details.contentType||''),track:ev.track||'UNKNOWN',trackConfidence:ev.trackConfidence||'NONE',probeBatchId:batch.id,observedAt:at,probeDetails:Object.assign({},details,{body:undefined}),synthetic:false});
   records.push(request);requestIds.push(request.id);
   if(ev.type==='API_RESPONSE'){
    var resource=STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,resourceType:isPlaylist?'hls-playlist':'provider-api-response',classification:String(details.classification||'API_RESPONSE'),location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false});records.push(resource);resourceIds.push(resource.id);
@@ -38,7 +39,7 @@ async function poll(){
  if(!secret||!workspaceId)return;
  importing=true;
  try{
-  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,acked=[];
+  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,acked=[];
   var repo=window.stxRepository();
   for(var i=0;i<inbox.batches.length;i++){
    var batch=inbox.batches[i],result=await importBatch(repo,workspaceId,batch);
@@ -47,12 +48,13 @@ async function poll(){
     result.batchId=batch.id;
     var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
     if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
+    analyzedCount+=report.requestCount;
     setStatus('Connected · imported '+result.events+' probe event(s), saved '+result.records+' evidence record(s), analyzed '+report.requestCount+' request(s).',true);
    }
    acked.push(batch.id);
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
-  if(count)setStatus('Connected · imported '+count+' probe event(s) and '+recordCount+' STX record(s).',true);
+  if(count)setStatus('Connected · imported '+count+' probe event(s), stored '+recordCount+' evidence record(s), and analyzed '+analyzedCount+' request(s).',true);
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
  finally{importing=false;}
 }
