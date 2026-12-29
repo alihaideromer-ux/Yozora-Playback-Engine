@@ -979,6 +979,7 @@ $('stxRunChecks').onclick=async function(){
  try{
   if(!playlistId)throw new Error('Select a saved or test playlist first.');
   var result=await STXGuidedWorkflow.runChecks(stxRepository(),playlistId);
+  await stxBuildProviderBlueprint(true);
   var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId);stxRenderGuidedWorkflow(refreshedWorkflow);
   var lines=result.checks.map(function(check){return (check.status==='pass'?'PASS':check.status==='fail'?'FAIL':'PENDING')+' · '+check.label+' — '+check.detail;});
   $('stxCheckResults').textContent='Validation run '+result.run.id+' · '+result.summary.passed+' passed · '+result.summary.failed+' failed · '+result.summary.pending+' pending.\\n'+lines.join('\\n');
