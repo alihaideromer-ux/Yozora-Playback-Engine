@@ -598,6 +598,6 @@ Repository behavior is covered by `tests/stx-workspace-repository.test.js` using
 
 For actual browser persistence, `preview/stx-workspace-smoke.html` is an isolated smoke page. Create one synthetic workspace, refresh the page, then reopen the saved workspace. It tests the real IndexedDB adapter without touching Investigation Lab evidence or playback state.
 
-The initial CI attempt found an API consistency issue: invalid workspace titles threw synchronously instead of returning a rejected promise. This was corrected so the repository's asynchronous create operation has consistent promise behavior. The latest fix commit is `6761d3ed6e49ba30ccd68450429a2e2d64ba557f`; a post-fix CI result has not yet been observed.
+The initial CI attempt found an API consistency issue: invalid workspace titles threw synchronously instead of returning a rejected promise. This was corrected so the repository's asynchronous create operation has consistent promise behavior. In workflow run `52505676190` (commit `f8acf1ed3c9bd2e13f84321bc16c09b9a5ec0eec`), all three focused STX test files passed on both Node 13.14 and Node 22, and Worker tests passed. The full engine suite still fails on the pre-existing `provider-delivery-diagnostics.test.js` assertion that expects a history limit of 2 while the implementation retains 3 in that test.
 
 The repository is an isolated persistence foundation only. It is not yet wired into the main Lab UI, Investigation Lab, parser, playback SDK, or Worker.
