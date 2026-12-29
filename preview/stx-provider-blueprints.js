@@ -1,9 +1,9 @@
 (function(root,factory){
 'use strict';
-var api=factory();
-if(typeof module==='object'&&module.exports)module.exports=api;
-if(root)root.STXProviderBlueprints=api;
-})(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this),function(){
+var Contracts=null;
+if(typeof module==='object'&&module.exports){Contracts=require('../src/stx-contracts');module.exports=factory(Contracts);}
+else{root.STXProviderBlueprints=factory(root.STXContracts);}
+})(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this),function(Contracts){
 'use strict';
 var FIELDS=['authMode','validity','authorization','delivery','playlist'];
 var LABELS={
@@ -16,12 +16,7 @@ var LABELS={
 function arr(value){return Array.isArray(value)?value:[];}
 function unique(values){var seen={};return values.filter(function(value){if(!value||seen[value])return false;seen[value]=true;return true;});}
 function refs(values){return unique(arr(values).map(function(value){return typeof value==='string'?value:value&&value.recordId||value&&value.id||null;}));}
-function upsert(kind,data,prior,timestamp){return ContractsRecord(kind,data,prior,timestamp);}
-function ContractsRecord(kind,data,prior,timestamp){
- var C=typeof globalThis!=='undefined'&&globalThis.STXContracts;
- if(!C&&typeof module==='object'&&module.exports)C=require('../src/stx-contracts');
- return C.createRecord(kind,data,{id:prior&&prior.id,createdAt:prior&&prior.createdAt||timestamp,updatedAt:timestamp});
-}
+function upsert(kind,data,prior,timestamp){return Contracts.createRecord(kind,data,{id:prior&&prior.id,createdAt:prior&&prior.createdAt||timestamp,updatedAt:timestamp});}
 function mechanism(key,category,label,status,confidence,evidenceRefs,observations){
  return {key:key,category:category,label:label,status:status,confidence:confidence,evidenceRefs:unique(evidenceRefs),observations:observations||{}};
 }
