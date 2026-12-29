@@ -859,7 +859,7 @@ async function stxSelectPlaylist(repo,playlistId){
  var catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!match)throw new Error('Selected playlist is no longer available.');
  var opened=await repo.openWorkspace(match.workspace.id),playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
  selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
- var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(workflow);
+ var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(workflow);await stxBuildProviderBlueprint(true);var refreshed=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(refreshed);
  log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
 }
 function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
@@ -1044,6 +1044,8 @@ $('stxRegisterProvider').onclick=async function(){
   var linked=await STXProviderRegistry.linkSourceProvider(repo,{workspaceId:workspaceId,playlistId:playlist.id,sourceId:playlist.data.sourceId,providerId:registered.provider.id,confidence:confidence,correlationId:providerCorrelationId,causationId:registered.event.eventId});
   stxStatus('Provider '+registered.provider.data.providerKey+' '+(registered.created?'registered':'updated')+' and linked. '+evidenceRefs.length+' playlist evidence record(s) attached.','good');
   log('STX provider registered and linked',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:linked.source.id,providerId:registered.provider.id,created:registered.created,classification:classification,evidenceRefs:evidenceRefs});
+   await stxBuildProviderBlueprint(true);
+   var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(refreshedWorkflow);
    stxRefreshTimeline();
  }catch(error){var message=registered?'Provider profile '+registered.provider.data.providerKey+' was saved, but source linking did not finish. Retry Register & Link to complete the same provider link. · '+(error.message||String(error)):(error.message||String(error));stxStatus(message,'bad');log('STX provider registration/link failed',{providerId:registered&&registered.provider.id,error:error.message||String(error)});}
  finally{button.disabled=false;}
