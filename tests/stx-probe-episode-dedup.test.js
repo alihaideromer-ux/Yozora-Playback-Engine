@@ -6,7 +6,7 @@ var Contracts=require('../src/stx-contracts');
 var Workspace=require('../src/stx-workspace-repository');
 var Identity=require('../preview/stx-episode-identity');
 global.TextEncoder=util.TextEncoder;
-global.crypto={subtle:{digest:function(algorithm,bytes){return Promise.resolve(nodeCrypto.createHash('sha256').update(Buffer.from(bytes)).digest());}}};
+Object.defineProperty(global,'crypto',{configurable:true,writable:true,value:{subtle:{digest:function(algorithm,bytes){return Promise.resolve(nodeCrypto.createHash('sha256').update(Buffer.from(bytes)).digest());}}}});
 global.STXContracts=Contracts;
 global.document={readyState:'loading',addEventListener:function(){}};
 var selectedPlaylistId=null;
