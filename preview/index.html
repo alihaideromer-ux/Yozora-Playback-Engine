@@ -847,24 +847,24 @@ function stxRepository(){
  return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
 }
 async function stxRefreshPlaylists(repo,preferredId){
- var select=$('stxPlaylistSelect'),catalog=await repo.listPlaylists(),chosen=preferredId||selectedStxPlaylistId||select.value;
+ var select=$('stxPlaylistSelect'),catalog=await repo.listPlaylists(),savedId='';try{savedId=localStorage.getItem('stxSelectedPlaylistId')||'';}catch(ignore){}var chosen=preferredId||selectedStxPlaylistId||select.value||savedId;
  select.textContent='';
  if(!catalog.length){var empty=document.createElement('option');empty.value='';empty.textContent='No saved playlists yet';select.appendChild(empty);selectedStxPlaylistId=null;return catalog;}
  var saved=document.createElement('optgroup');saved.label='Saved playlists';var tests=document.createElement('optgroup');tests.label='Test playlists';
  catalog.forEach(function(item){var option=document.createElement('option');option.value=item.playlist.id;option.textContent=item.workspaceTitle+' · '+(item.playlist.data.title||'Untitled playlist')+' · '+(item.playlist.data.lifecycle||'empty');(item.isTest?tests:saved).appendChild(option);});
  if(saved.children.length)select.appendChild(saved);if(tests.children.length)select.appendChild(tests);
  if(!catalog.some(function(item){return item.playlist.id===chosen;}))chosen=catalog[0].playlist.id;
- select.value=chosen;selectedStxPlaylistId=chosen;return catalog;
+ select.value=chosen;selectedStxPlaylistId=chosen;try{localStorage.setItem('stxSelectedPlaylistId',chosen);}catch(ignore){}return catalog;
 }
 async function stxSelectPlaylist(repo,playlistId){
  var catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!match)throw new Error('Selected playlist is no longer available.');
  var opened=await repo.openWorkspace(match.workspace.id),playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
- selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
+ selectedStxPlaylistId=playlist.id;try{localStorage.setItem('stxSelectedPlaylistId',playlist.id);}catch(ignore){}$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
  var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(workflow);await stxBuildProviderBlueprint(true);var refreshed=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(refreshed);
  log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
 }
 function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
-function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;stxRefreshTimeline();}
+function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;try{localStorage.setItem('stxSelectedPlaylistId',playlist.id);}catch(ignore){}$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;stxRefreshTimeline();}
 async function stxRefreshTimeline(){
  var list=$('stxTimelineList'),summary=$('stxTimelineSummary'),playlistId=stxCurrentPlaylistId();
  if(!playlistId){summary.textContent='Select a playlist to load its event history.';list.innerHTML='<div class="stx-timeline-empty">No playlist selected.</div>';return;}
@@ -1088,8 +1088,7 @@ $('loadEmbed').onclick=function(){
 $('clearEmbed').onclick=function(){activeEmbedUrl='';$('embedFrameHost').className='embed-preview-empty';$('embedFrameHost').textContent='Player cleared. Choose a provider and load an embed to preview it here.';$('embedGeneratedUrl').textContent='Generated embed URL will appear here.';$('embedHost').textContent='No provider loaded';$('embedStatus').textContent='Player cleared.';$('embedStatus').style.color='';$('openEmbed').disabled=true;};
 $('openEmbed').onclick=function(){if(activeEmbedUrl)window.open(activeEmbedUrl,'_blank','noopener,noreferrer');};
 
-try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
-try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
+try{var initialRepository=stxRepository();stxRefreshPlaylists(initialRepository).then(async function(catalog){if(catalog.length)await stxSelectPlaylist(initialRepository,selectedStxPlaylistId||catalog[0].playlist.id);stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
 syncProviderChips();
 mountPlayer();
 // Expose the narrow workspace bridge used by the separately loaded probe connector.
