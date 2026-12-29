@@ -65,7 +65,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-secondary-actions summary{cursor:pointer;color:#cbd1da;font-size:11px;font-weight:650}
 .stx-secondary-actions .stx-workspace-controls:first-of-type{margin-top:10px}
 @media(max-width:760px){.stx-start-steps{grid-template-columns:1fr}.stx-start-step{padding:10px}}
-.stx-provider-setup{margin-top:14px;padding:13px;border:1px solid #3a414d;border-radius:10px;background:#101319}
+.stx-probe-setup{margin-top:14px;padding:13px;border:1px solid #59616e;border-radius:10px;background:#10151d}.stx-probe-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.stx-probe-head h3{font-size:13px;margin:4px 0 3px}.stx-probe-head p{max-width:700px;margin:0}.stx-probe-setup input[hidden],.stx-probe-setup button[hidden]{display:none}@media(max-width:600px){.stx-probe-setup{padding:11px}.stx-probe-head{display:block}.stx-probe-setup .actions button{width:100%}}\n.stx-provider-setup{margin-top:14px;padding:13px;border:1px solid #3a414d;border-radius:10px;background:#101319}
 .stx-provider-setup-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
 .stx-provider-setup-head h3{font-size:13px;margin:4px 0 3px;color:#e8ebf0}
 .stx-provider-setup-head p{margin:0;max-width:560px}
@@ -191,6 +191,13 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Sample investigation</label><select id="stxTestScenario"><option value="public-static">Public · multiple qualities</option><option value="token-expiring">Token · expiring access</option><option value="session-header">Session · special headers</option><option value="encrypted-hls">Encrypted · rotating keys</option></select></div><div class="actions"><button id="stxLoadTestScenario" type="button">Load sample</button></div></div>
 <p class="small">Sample data is isolated and does not contact real providers.</p></details>
 <div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
+<section class="stx-probe-setup" aria-labelledby="stx-probe-title">
+ <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Pair your Yozora Response Probe APK with this investigation. Captured requests, responses and playlists will sync into the selected workspace automatically.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
+ <div class="actions"><button id="stxProbePair" class="primary" type="button">Pair probe with this workspace</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Disconnect</button></div>
+ <div class="field"><label for="stxProbeKeyDisplay">Temporary pairing key · paste into the Android APK</label><input id="stxProbeKeyDisplay" type="text" readonly hidden autocomplete="off" spellcheck="false"></div>
+ <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this workspace.</p>
+ <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Create or open an investigation above, then pair the Android probe here.</div>
+</section>
   <section class="stx-provider-setup" aria-labelledby="stx-provider-setup-title">
    <div class="stx-provider-setup-head"><div><div class="stx-step-label">NEXT · PROVIDER PROFILE</div><h3 id="stx-provider-setup-title">Who serves this playlist?</h3><p class="small">Give the source a name first. The technical details are optional and can be filled in after the investigation.</p></div><span class="stx-step-count">01 / 02</span></div>
    <div class="field"><label for="stxProviderName">Provider name</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div>
