@@ -1,0 +1,42 @@
+'use strict';
+var assert=require('assert');
+var Contracts=require('../src/stx-contracts');
+var Workspace=require('../src/stx-workspace-repository');
+var Automation=require('../preview/stx-live-investigation');
+function MemoryDriver(){this.records={};this.events={};}
+MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
+MemoryDriver.prototype.getAll=function(){var self=this;return Promise.resolve(Object.keys(self.records).map(function(id){return self.records[id];}));};
+MemoryDriver.prototype.getEvents=function(){var self=this;return Promise.resolve(Object.keys(self.events).map(function(id){return self.events[id];}));};
+MemoryDriver.prototype.putMany=function(records){var self=this;records.forEach(function(record){self.records[record.id]=JSON.parse(JSON.stringify(record));});return Promise.resolve();};
+MemoryDriver.prototype.appendEvents=function(events){var self=this;events.forEach(function(event){self.events[event.eventId]=JSON.parse(JSON.stringify(event));});return Promise.resolve();};
+async function run(){
+ var repo=Workspace.createRepository({driver:new MemoryDriver()}),created=await repo.createWorkspace({title:'[TEST] automatic live investigation',format:'hls'}),w=created.workspace.id,p=created.playlist.id;
+ var providerA=Contracts.createRecord('provider',{workspaceId:w,providerKey:'cdn-one-test',name:'cdn-one.test',identityStatus:'observed-host',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',evidenceRefs:[],sourceIds:[],observed:{}});
+ var providerB=Contracts.createRecord('provider',{workspaceId:w,providerKey:'cdn-two-test',name:'cdn-two.test',identityStatus:'observed-host',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',evidenceRefs:[],sourceIds:[],observed:{}});
+ var requestA=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn-one.test',probeBatchId:'batch-a',method:'GET',url:'https://cdn-one.test/master.m3u8',synthetic:false});
+ var requestB=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn-two.test',probeBatchId:'batch-a',method:'GET',url:'https://cdn-two.test/master.m3u8',synthetic:false});
+ var resourceA=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:requestA.id,resourceType:'hls-playlist',synthetic:false});
+ var resourceB=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:requestB.id,resourceType:'hls-playlist',synthetic:false});
+ var analysis=Contracts.createRecord('analysis',{workspaceId:w,playlistId:p,analysisType:'stx-auto-evidence-intelligence',observations:{playlistAnalyses:[{resourceId:resourceA.id,result:{status:'parsed',kind:'master',variantCount:2,renditionCount:1,segmentCount:0,keyMethods:[]}},{resourceId:resourceB.id,result:{status:'invalid',reason:'bad manifest'}}]},recommendations:['Capture a clean playlist response.']});
+ await repo.saveRecords([providerA,providerB,requestA,requestB,resourceA,resourceB,analysis]);
+ var report={analysis:analysis,profiles:[{providerId:providerA.id,host:'cdn-one.test'},{providerId:providerB.id,host:'cdn-two.test'}],findings:[],recommendations:analysis.data.recommendations};
+ var first=await Automation.process(repo,w,p,report);
+ assert.strictEqual(first.providerCount,2);
+ assert.strictEqual(first.mechanisms.length,2);
+ assert.strictEqual(first.strategies.length,2);
+ assert.strictEqual(first.regressionTests.length,2);
+ assert.strictEqual(first.regressionTests[0].data.status,'draft');
+ assert.ok(first.regressionTests.every(function(test){return test.data.checks.filter(function(check){return check.status==='pass';}).length===1;}),'only provider identity is automatically marked passed');
+ var second=await Automation.process(repo,w,p,report);
+ assert.deepStrictEqual(second.mechanisms.map(function(item){return item.id;}),first.mechanisms.map(function(item){return item.id;}),'reprocessing updates the same mechanism records');
+ assert.deepStrictEqual(second.strategies.map(function(item){return item.id;}),first.strategies.map(function(item){return item.id;}));
+ assert.deepStrictEqual(second.regressionTests.map(function(item){return item.id;}),first.regressionTests.map(function(item){return item.id;}));
+ var opened=await repo.openWorkspace(w);
+ ['mechanism','strategy','regression-test'].forEach(function(kind){assert.strictEqual(opened.records.filter(function(record){return record.kind===kind;}).length,2,'one '+kind+' per provider, without duplicates');});
+ assert.ok(opened.records.some(function(record){return record.kind==='mechanism'&&record.data.providerId===providerA.id&&record.data.observations.variantCount===2;}));
+ assert.ok(opened.records.some(function(record){return record.kind==='mechanism'&&record.data.providerId===providerB.id&&record.data.status==='awaiting-evidence';}));
+ assert.ok(opened.workspace.data.mechanismIds&&opened.workspace.data.mechanismIds.length===2);
+ assert.strictEqual((await repo.listEvents()).filter(function(event){return event.kind==='investigation.live-artifacts-generated';}).length,2);
+ console.log('STX live investigation automation tests passed.');
+}
+run().catch(function(error){console.error(error);process.exitCode=1;});
