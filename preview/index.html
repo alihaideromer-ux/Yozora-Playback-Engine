@@ -966,7 +966,8 @@ window.stxRenderEvidenceIntelligence=function(report){
    'HLS playlists parsed: '+report.parsedPlaylistCount,
    'Diagnostic findings: '+(Number(report.diagnosticCount)||((report.findings||[]).length))
   ];
-  items.forEach(function(value){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent=value;details.appendChild(row);});\n  (report.requestFlow||[]).forEach(function(flow){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent='Provider flow · '+flow.host+' · '+flow.requestCount+' request(s) · '+flow.endpoints.length+' unique endpoint(s) · methods '+flow.methods.join(', ');details.appendChild(row);});
+  items.forEach(function(value){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent=value;details.appendChild(row);});
+  (report.requestFlow||[]).forEach(function(flow){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent='Provider flow · '+flow.host+' · '+flow.requestCount+' request(s) · '+flow.endpoints.length+' unique endpoint(s) · methods '+flow.methods.join(', ');details.appendChild(row);});
  }
  if(recommendations){
   recommendations.hidden=false;recommendations.textContent='';
