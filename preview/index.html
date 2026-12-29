@@ -345,6 +345,36 @@ $('aniListQuickPicks').innerHTML=aniListQuickTitles.map(function(title){return '
 $('aniListQuickPicks').addEventListener('click',function(event){var button=event.target.closest('[data-anilist-quick]');if(button)searchAniList(button.getAttribute('data-anilist-quick'),true);});
 renderAniListRecent();
 
+function stxRecordPlaybackSignal(name,detail){
+ if(!stxActivePlaybackSession)return Promise.resolve(null);
+ var record=stxActivePlaybackSession,now=new Date().toISOString(),data=Object.assign({},record.data);
+ data.events=(data.events||[]).concat([{name:name,at:now,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null}]).slice(-100);
+ if(detail&&typeof detail.currentTime==='number')data.lastObservedTime=detail.currentTime;
+ if(name==='ended')data.status='ended';
+ if(name==='error')data.status='failed';
+ if(name==='playing'&&data.status!=='playing')data.status='playing';
+ var next=Object.assign({},record,{revision:record.revision+1,updatedAt:now,data:data});
+ stxActivePlaybackSession=next;
+ var repo;try{repo=stxRepository();}catch(error){return Promise.reject(error);}
+ return repo.saveRecord(next).then(function(saved){
+  stxActivePlaybackSession=saved;
+  var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+  return repo.appendEvent(event).then(function(){return saved;});
+ });
+}
+function stxStartPlaybackSession(detail){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId)return Promise.resolve(null);
+ return stxRepository().listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
+  var source=detail&&detail.source||{},location=source.url?STXContracts.redactLocation(source.url):null;
+  var record=STXContracts.createRecord('playback-session',{workspaceId:selected.workspace.id,playlistId:playlistId,status:'playing',startedAt:new Date().toISOString(),source:{provider:String(source.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:location},events:[{name:'playback-started',at:new Date().toISOString(),currentTime:typeof detail.currentTime==='number'?detail.currentTime:0}],lastObservedTime:typeof detail.currentTime==='number'?detail.currentTime:0,synthetic:selected.isTest});
+  return stxRepository().saveRecord(record).then(function(saved){
+   stxActivePlaybackSession=saved;
+   var event=STXContracts.createEvent('playback.session-started',{sessionId:saved.id,source:saved.data.source,synthetic:saved.data.synthetic},{workspaceId:selected.workspace.id,playlistId:playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+   return stxRepository().appendEvent(event).then(function(){stxStatus('Actual playback session recorded · '+saved.id,'good');return saved;});
+  });
+ });
+}
 function mountPlayer(){
  if(playback)return true;
  if(typeof YozoraPlayback!=='function'){log('Playback SDK unavailable');return false;}
@@ -359,6 +389,7 @@ function mountPlayer(){
     renderProviderStatus();return;
    }
    if(type==='playback-started'){
+    stxStartPlaybackSession(detail).catch(function(error){log('STX playback session capture failed',error.message||String(error));});
     if(deliveryDiagnostics)deliveryDiagnostics.stage('playback_started',{ok:true,message:'Browser media element entered playing state'});
     if(stream&&stream.reportSourceSuccess)stream.reportSourceSuccess(detail.source);
     if(stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
@@ -383,7 +414,13 @@ function mountPlayer(){
    if(tracks&&tracks.subtitles){var s=$('subtitle');s.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(t){var o=document.createElement('option');o.value=t.key;o.textContent=t.label||t.lang||t.key;s.appendChild(o);});}
   }
  });
- playback.mount();log('Playback SDK mounted');return true;
+ playback.mount();
+ if(playback.video&&playback.video.addEventListener){
+  ['seeking','seeked','waiting','canplay','ended','error'].forEach(function(name){
+   playback.video.addEventListener(name,function(){stxRecordPlaybackSignal(name,{currentTime:Number(playback.video.currentTime)||0}).catch(function(error){log('STX playback signal capture failed',error.message||String(error));});});
+  });
+ }
+ log('Playback SDK mounted');return true;
 }
 function makeOrchestrator(){
  var base=workerBase();if(!base){status('Enter the Worker base URL first.','bad');return false;}
