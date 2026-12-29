@@ -125,7 +125,7 @@ function createRepository(options){
    records.forEach(function(record){if(record.kind==='workspace')workspaces[record.id]=record;});
    return records.filter(function(record){return record.kind==='playlist'&&record.data&&workspaces[record.data.workspaceId];}).map(function(playlist){
     var workspace=workspaces[playlist.data.workspaceId];
-    return {playlist:playlist,workspace:workspace,workspaceTitle:String(workspace.data.title||'Untitled workspace'),isTest:/^\\[TEST\\]/i.test(String(workspace.data.title||''))};
+    return {playlist:playlist,workspace:workspace,workspaceTitle:String(workspace.data.title||'Untitled workspace'),isTest:/^\[TEST\]/i.test(String(workspace.data.title||''))};
    }).sort(function(a,b){
     var aTime=String(a.playlist.updatedAt||a.playlist.createdAt||''),bTime=String(b.playlist.updatedAt||b.playlist.createdAt||'');
     return bTime.localeCompare(aTime);
