@@ -28,7 +28,6 @@ function process(repository,workspaceId,playlistId,report){
    var parsed=providerPlaylistAnalyses.filter(function(item){return item.result&&item.result.status==='parsed';});
    var failed=providerPlaylistAnalyses.filter(function(item){return !item.result||item.result.status!=='parsed';});
    var evidenceRefs=unique([analysis.id].concat(providerRequests.map(function(item){return item.id;}),providerResources.map(function(item){return item.id;}),findings.filter(function(item){return arr(item.data.evidenceRefs).some(function(id){return providerRequests.some(function(request){return request.id===id;});});}).map(function(item){return item.id;})));
-   var generatedFindings=[];
    failed.forEach(function(item){
     var resource=resources.filter(function(candidate){return candidate.id===item.resourceId;})[0];
     var request=resource&&requests.filter(function(candidate){return candidate.id===resource.data.requestId;})[0];
