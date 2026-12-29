@@ -183,9 +183,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <article class="stx-start-step"><span class="stx-start-number">2</span><div><h4>Inspect the provider playlist</h4><p class="small">Paste the provider’s M3U8 playlist URL. This reads its structure; it does not start playback.</p><button id="stxGoInspect" type="button">Go to playlist inspection</button></div></article>
 <article class="stx-start-step"><span class="stx-start-number">3</span><div><h4>Save it into this investigation</h4><p class="small">After inspection, return here and save the parsed playlist. This unlocks the guided workflow.</p><button id="stxSaveInspection" class="primary" disabled type="button">Save inspected playlist</button></div></article>
 </div></div>
-  <div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Load ready-made test scenario</label><select id="stxTestScenario"><option value="public-static">Public · static multi-variant</option><option value="token-expiring">Token · expiring media playlist</option><option value="session-header">Session · header-dependent delivery</option><option value="encrypted-hls">Encrypted · rotating key declarations</option></select></div><div class="actions"><button id="stxLoadTestScenario" class="primary">Load test data</button></div></div>
-  <p class="small">Creates a separate [TEST] workspace with a parsed playlist, source, resource records, analysis, provider profile and linked finding. No live provider calls or real evidence are used.</p>
-  <p class="small">Create a workspace or reopen one by ID. After inspecting a playlist, save its parsed structure as linked STX records.</p>
+
 <details class="stx-secondary-actions"><summary>Continue an existing investigation or load sample data</summary>
 <div class="stx-workspace-controls"><div class="field"><label for="stxWorkspaceId">Existing workspace ID</label><input id="stxWorkspaceId" placeholder="ws_…" autocomplete="off"></div><div class="actions"><button id="stxOpenWorkspace" type="button">Open workspace</button></div></div>
 <div class="stx-workspace-controls"><div class="field"><label for="stxPlaylistSelect">Saved and test playlists</label><select id="stxPlaylistSelect"><option value="">Open STX storage to load playlists…</option></select></div><div class="actions"><button id="stxRefreshPlaylists" type="button">Refresh list</button></div></div>
@@ -836,6 +834,7 @@ $('stxRunChecks').onclick=async function(){
  }catch(error){$('stxCheckResults').textContent=error.message||String(error);$('stxCheckResults').dataset.state='bad';stxStatus(error.message||String(error),'bad');}
  finally{button.disabled=false;}
 };
+$('stxGoInspect').onclick=function(){var target=$('playlist-inspector-panel');target.scrollIntoView({behavior:'smooth',block:'start'});window.setTimeout(function(){$('playlistUrl').focus({preventScroll:true});},250);};
 $('stxCreateWorkspace').onclick=async function(){
  var title=$('stxWorkspaceTitle').value.trim();if(!title){stxStatus('Enter a workspace title first.','bad');return;}
  var button=$('stxCreateWorkspace');button.disabled=true;
