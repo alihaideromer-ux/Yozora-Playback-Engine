@@ -19,6 +19,7 @@
 <script src="../src/stx-workspace-repository.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-playlist-ingest.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-provider-registry.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-test-data.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./playlist-inspector.js"></script>
 <script src="./embed-explorer.js"></script>
 <style>
@@ -151,6 +152,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 
  <section class="stx-ingestion">
   <div class="panel-head"><div class="panel-title">STX Playlist Workspace</div><span class="panel-hint">Persistent · local browser database</span></div>
+  <div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Load ready-made test scenario</label><select id="stxTestScenario"><option value="public-static">Public · static multi-variant</option><option value="token-expiring">Token · expiring media playlist</option><option value="session-header">Session · header-dependent delivery</option><option value="encrypted-hls">Encrypted · rotating key declarations</option></select></div><div class="actions"><button id="stxLoadTestScenario" class="primary">Load test data</button></div></div>
+  <p class="small">Creates a separate [TEST] workspace with a parsed playlist, source, resource records, analysis, provider profile and linked finding. No live provider calls or real evidence are used.</p>
   <p class="small">Create a workspace or reopen one by ID. After inspecting a playlist, save its parsed structure as linked STX records.</p>
   <div class="stx-workspace-controls">
    <div class="field"><label for="stxWorkspaceTitle">New workspace title</label><input id="stxWorkspaceTitle" value="HLS investigation workspace" maxlength="100"></div>
@@ -547,6 +550,19 @@ $('inspectPlaylist').onclick=async function(){
  }finally{if(sequence===playlistRequestSequence)$('inspectPlaylist').disabled=false;}
 };
 
+$('stxLoadTestScenario').onclick=async function(){
+ var button=$('stxLoadTestScenario'),scenarioId=$('stxTestScenario').value;
+ button.disabled=true;stxStatus('Loading synthetic test scenario…','');
+ try{
+  var repo=stxRepository(),result=await STXTestData.seed(repo,scenarioId);
+  stxShowWorkspace(result.workspace,result.playlist);
+  $('stxProviderName').value=result.provider.data.name;
+  $('stxRegisterProvider').disabled=true;
+  stxStatus('Test scenario loaded · '+result.resources.length+' resources · provider '+result.provider.data.providerKey+' · analysis '+result.analysis.id+' · finding '+result.finding.id+'. This is isolated synthetic data.','good');
+  log('STX test scenario loaded',{scenario:scenarioId,workspaceId:result.workspace.id,providerId:result.provider.id,resourceCount:result.resources.length});
+ }catch(error){stxStatus(error.message||String(error),'bad');log('STX test scenario failed',error.message||String(error));}
+ finally{button.disabled=false;}
+};
 $('stxCreateWorkspace').onclick=async function(){
  var title=$('stxWorkspaceTitle').value.trim();if(!title){stxStatus('Enter a workspace title first.','bad');return;}
  var button=$('stxCreateWorkspace');button.disabled=true;
