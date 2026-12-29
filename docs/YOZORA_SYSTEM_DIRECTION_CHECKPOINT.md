@@ -203,3 +203,5 @@ This naming decision establishes the product identity only. It does not authoriz
 The initial repository-level audit is recorded in [docs/STX_LAB_ARCHITECTURE_AUDIT.md](STX_LAB_ARCHITECTURE_AUDIT.md). It maps the current engine, Lab modules, persistence islands, Worker boundary, identified gaps, proposed shared domain concepts, and the recommended first end-to-end playlist vertical slice.
 
 The audit is a planning artifact, not an implementation or deployment authorization. Existing module-specific checkpoints remain authoritative for their verified implementation and test status.
+
+The shared domain model and cross-runtime contract proposal is recorded in [docs/STX_LAB_SHARED_DOMAIN_CONTRACTS.md](STX_LAB_SHARED_DOMAIN_CONTRACTS.md). It defines versioned record envelopes, stable identities, relationships, browser/Worker correlation events, data ownership and persistence classes, and first vertical-slice acceptance tests. This remains a design proposal; implementation is the next phase.
