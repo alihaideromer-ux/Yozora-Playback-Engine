@@ -93,6 +93,7 @@ async function importBatch(repo,workspaceId,batch){
  for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
  return {events:batch.events.length,records:records.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint};
 async function poll(){
  if(importing)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
