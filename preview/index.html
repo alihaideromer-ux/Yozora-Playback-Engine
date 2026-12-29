@@ -511,6 +511,7 @@ $('inspectPlaylist').onclick=async function(){
  if(!rawUrl){$('playlistStatus').textContent='Enter a playlist URL first.';$('playlistStatus').dataset.state='bad';return;}
  if(!base){$('playlistStatus').textContent='Set the HLS Proxy Worker base URL in Provider Lab first.';$('playlistStatus').dataset.state='bad';return;}
  var parsedUrl;try{parsedUrl=new URL(rawUrl);if(parsedUrl.protocol!=='http:'&&parsedUrl.protocol!=='https:')throw new Error('Only HTTP and HTTPS playlist URLs are supported.');}catch(error){$('playlistStatus').textContent=error.message||'Enter a valid HTTP(S) URL.';$('playlistStatus').dataset.state='bad';return;}
+ lastInspectedPlaylist=null;lastInspectedSourceUrl='';$('stxSaveInspection').disabled=true;
  var sequence=++playlistRequestSequence,proxyUrl=base+'/proxy/stream?url='+encodeURIComponent(rawUrl);
  if(referer)proxyUrl+='&referer='+encodeURIComponent(referer);
  $('playlistStatus').textContent='Fetching playlist through the configured Worker…';$('playlistStatus').dataset.state='';
@@ -569,7 +570,7 @@ $('stxSaveInspection').onclick=async function(){
  }catch(error){stxStatus(error.message||String(error),'bad');log('STX playlist ingestion failed',error.message||String(error));}
  finally{button.disabled=!lastInspectedPlaylist;}
 };
-$('clearPlaylist').onclick=function(){playlistRequestSequence++;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
+$('clearPlaylist').onclick=function(){playlistRequestSequence++;lastInspectedPlaylist=null;lastInspectedSourceUrl='';$('stxSaveInspection').disabled=true;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
 
 
 var activeEmbedUrl='';
