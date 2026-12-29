@@ -57,7 +57,7 @@ function runForPlaylist(repository,playlistId){
   var provider=records.filter(function(r){return r.kind==='provider'&&r.id===data.providerId;})[0]||null;
   var resolutions=records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&r.data.evidenceType==='provider-source-resolution'&&r.data.ok===true;});
   var sessions=records.filter(function(r){return r.kind==='playback-session'&&r.data&&r.data.playlistId===playlistId;});
-  var validationRuns=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId&&r.data.analysisType==='stx-regression-run';}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
+  var validationRuns=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId&&r.data.analysisType==='stx-regression-run';}).sort(function(a,b){return String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt));});
   var latestRun=validationRuns[0]||null,started=sessions.some(function(r){return (r.data.events||[]).some(function(e){return e.name==='playback-started';});});
   var existing=function(kind){return records.filter(function(r){return r.kind===kind&&r.data&&r.data.playlistId===playlistId;}).sort(function(a,b){return String(b.updatedAt).localeCompare(String(a.updatedAt));})[0]||null;};
   var mechanism=existing('mechanism'),strategy=existing('strategy'),regression=existing('regression-test'),synthetic=!!selected.isTest;
