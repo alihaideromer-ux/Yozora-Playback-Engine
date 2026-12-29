@@ -13,6 +13,7 @@ if(!Contracts)throw new Error('STXContracts must be loaded before the workspace 
 var DB_NAME='stx_lab_workspace_v1';
 var DB_VERSION=1;
 function isObject(value){return !!value&&typeof value==='object'&&!Array.isArray(value);}
+function isNonEmptyString(value){return typeof value==='string'&&value.trim().length>0;}
 function makeError(message){return new Error(message);}
 function createIndexedDBDriver(indexedDBApi){
  if(!indexedDBApi||typeof indexedDBApi.open!=='function')throw new TypeError('A compatible IndexedDB implementation is required.');
