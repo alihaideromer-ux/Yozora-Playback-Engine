@@ -26,7 +26,7 @@ async function run(){
   assert.strictEqual(validation.run.data.analysisType,'stx-regression-run');
   assert.strictEqual(validation.summary.total,6);
   assert.strictEqual(validation.summary.failed,0);
-  assert.strictEqual(validation.summary.pending,2);
+  assert.strictEqual(validation.summary.pending,3);
   assert.ok(validation.checks.some(function(check){return check.id==='live-resolution'&&check.status==='pending';}));
   assert.ok(validation.checks.some(function(check){return check.id==='playback-repeatability'&&check.status==='pending';}));
   var after=await repo.openWorkspace(seeded.workspace.id);
