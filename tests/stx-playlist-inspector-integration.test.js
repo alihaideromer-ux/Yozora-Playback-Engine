@@ -8,8 +8,8 @@ var requiredScripts=[
  '../src/stx-workspace-repository.js',
  './stx-playlist-ingest.js',
  './stx-provider-registry.js',
- './stx-test-data.js',
- './playlist-inspector.js'
+ './playlist-inspector.js',
+ './stx-test-data.js'
 ];
 assert(fs.existsSync(__dirname+'/../preview/stx-playlist-ingest.js'),'preview-local STX ingestion asset must exist');
 assert(fs.existsSync(__dirname+'/../preview/stx-provider-registry.js'),'preview-local STX provider registry asset must exist');
