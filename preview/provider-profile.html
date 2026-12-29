@@ -10,6 +10,7 @@
 <body><main class="shell"><a class="back" href="./index.html">← Back to STX Lab</a><header class="head"><div><div class="eyebrow">STX · Provider intelligence</div><h1 id="name">Loading provider…</h1><div class="muted" id="identity"></div></div><span class="pill" id="confidence">LOADING</span></header><section class="grid">
 <section class="panel wide"><h2>Provider overview</h2><div class="stats" id="stats"></div><div class="item" id="classification"></div></section>
 <section class="panel"><h2>Identity & observed hosts</h2><div id="hosts"></div></section>
+<section class="panel wide"><h2>Identity reconciliation</h2><div id="identityCandidates"></div></section>
 <section class="panel"><h2>Linked sources & playlists</h2><div id="sources"></div></section>
 <section class="panel wide"><h2>Endpoint inventory</h2><div id="endpoints"></div></section>
 <section class="panel"><h2>Evidence & findings</h2><div id="evidence"></div></section>
@@ -23,6 +24,7 @@
 function el(id){return document.getElementById(id)}
 function node(parent,title,detail){var d=document.createElement('div');d.className='item';var s=document.createElement('strong');s.textContent=title;d.appendChild(s);if(detail){var p=document.createElement('div');p.textContent=detail;d.appendChild(p)}parent.appendChild(d)}
 function empty(parent,message){var d=document.createElement('div');d.className='empty';d.textContent=message;parent.appendChild(d)}
+function canonicalHost(value){var raw=String(value||'').trim().toLowerCase();try{if(/^https?:\\/\\//.test(raw))raw=new URL(raw).hostname.toLowerCase();}catch(ignore){}return raw.replace(/^www\\./,'').replace(/\\.$/,'');}
 function tags(parent,values){(values||[]).forEach(function(v){var s=document.createElement('span');s.className='tag';s.textContent=String(v);parent.appendChild(s)})}
 function run(){
  var q=new URLSearchParams(location.search),workspaceId=q.get('workspaceId'),providerId=q.get('providerId');
@@ -45,6 +47,9 @@ function run(){
   var blueprint=related.filter(function(r){return ['mechanism','strategy','regression-test','analysis'].indexOf(r.kind)>=0});
   (hosts.length?hosts:[data.providerKey||'No host alias recorded']).forEach(function(h){node(el('hosts'),h,'Observed provider identity / alias')});
   if(!hosts.length)empty(el('hosts'),'No host aliases have been attached yet.');
+  var identityPanel=el('identityCandidates');var canonicalHosts=hosts.map(canonicalHost);if(data.providerKey)canonicalHosts.push(canonicalHost(data.providerKey));canonicalHosts=canonicalHosts.filter(Boolean);
+  var candidates=records.filter(function(r){if(r.kind!=='provider'||r.id===provider.id)return false;var other=r.data||{},otherHosts=(other.hostAliases||[]).concat([other.name||'',other.providerKey||'']).map(canonicalHost).filter(Boolean);return otherHosts.some(function(h){return canonicalHosts.indexOf(h)!==-1;});});
+  if(candidates.length){var note=document.createElement('div');note.className='muted';note.textContent='Exact normalized host matches found. These records may represent the same provider identity; their evidence has not been merged.';identityPanel.appendChild(note);candidates.forEach(function(candidate){var cd=candidate.data||{},candidateHosts=(cd.hostAliases||[]).concat([cd.name||'',cd.providerKey||'']).map(canonicalHost).filter(Boolean);var match=candidateHosts.filter(function(h){return canonicalHosts.indexOf(h)!==-1;});var link=document.createElement('a');link.className='item';link.href='./provider-profile.html?workspaceId='+encodeURIComponent(workspaceId)+'&providerId='+encodeURIComponent(candidate.id);link.style.display='block';link.style.color='inherit';var strong=document.createElement('strong');strong.textContent=(cd.name||cd.providerKey||candidate.id)+' · '+candidate.id;var detail=document.createElement('div');detail.textContent='Exact host match: '+match.join(', ')+' · '+Number((cd.observed||{}).requestCount||0)+' recorded request(s)';link.appendChild(strong);link.appendChild(detail);identityPanel.appendChild(link);});}else{empty(identityPanel,'No exact-host duplicate candidates found in this workspace. Distinct subdomains and similar names are not merged automatically.');}
   resources.forEach(function(r){node(el('sources'),r.kind+' · '+r.id,(r.data.title||r.data.name||r.data.location||r.data.url||'Linked record')+' · '+(r.data.status||r.data.lifecycle||'stored'))});
   if(!resources.length)empty(el('sources'),'No linked source or playlist records were found.');
   (observed.endpoints||[]).forEach(function(e){node(el('endpoints'),(e.methods||[]).join('/')+' '+e.path,'Observed '+(e.count||0)+' request(s) · statuses '+Object.keys(e.statuses||{}).join(', ')+' · query keys '+(e.queryKeys||[]).join(', '))});
