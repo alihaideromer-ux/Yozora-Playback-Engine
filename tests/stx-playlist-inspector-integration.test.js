@@ -25,7 +25,7 @@ requiredScripts.forEach(function(path){
  previous=index;
 });
 [
- 'stxCreateWorkspace','stxOpenWorkspace','stxSaveInspection',
+ 'stxCreateWorkspace','stxOpenWorkspace','stxSaveInspection','stxPlaylistSelect','stxRefreshPlaylists','stxSelectPlaylist','stxCurrentPlaylistId','listPlaylists',
  'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','lastInspectedPlaylist'
 ].forEach(function(marker){
  assert(html.indexOf(marker)!==-1,'missing Playlist Inspector → STX integration marker: '+marker);
