@@ -13,8 +13,8 @@ async function run(){
  var repo=Workspace.createRepository({driver:new MemoryDriver()}),created=await repo.createWorkspace({title:'[TEST] automatic live investigation',format:'hls'}),w=created.workspace.id,p=created.playlist.id;
  var providerA=Contracts.createRecord('provider',{workspaceId:w,providerKey:'cdn-one-test',name:'cdn-one.test',identityStatus:'observed-host',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',evidenceRefs:[],sourceIds:[],observed:{}});
  var providerB=Contracts.createRecord('provider',{workspaceId:w,providerKey:'cdn-two-test',name:'cdn-two.test',identityStatus:'observed-host',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',evidenceRefs:[],sourceIds:[],observed:{}});
- var requestA=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn-one.test',probeBatchId:'batch-a',method:'GET',url:'https://cdn-one.test/master.m3u8',synthetic:false});
- var requestB=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn-two.test',probeBatchId:'batch-a',method:'GET',url:'https://cdn-two.test/master.m3u8',synthetic:false});
+ var requestA=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn-one.test',probeBatchId:'batch-a',correlationId:'probe-batch-a',lastEventId:'probe-event-last',method:'GET',url:'https://cdn-one.test/master.m3u8',synthetic:false});
+ var requestB=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn-two.test',probeBatchId:'batch-a',correlationId:'probe-batch-a',lastEventId:'probe-event-last',method:'GET',url:'https://cdn-two.test/master.m3u8',synthetic:false});
  var resourceA=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:requestA.id,resourceType:'hls-playlist',synthetic:false});
  var resourceB=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:requestB.id,resourceType:'hls-playlist',synthetic:false});
  var analysis=Contracts.createRecord('analysis',{workspaceId:w,playlistId:p,analysisType:'stx-auto-evidence-intelligence',observations:{playlistAnalyses:[{resourceId:resourceA.id,result:{status:'parsed',kind:'master',variantCount:2,renditionCount:1,segmentCount:0,keyMethods:[]}},{resourceId:resourceB.id,result:{status:'invalid',reason:'bad manifest'}}]},recommendations:['Capture a clean playlist response.']});
@@ -27,6 +27,10 @@ async function run(){
  assert.strictEqual(first.regressionTests.length,2);
  assert.strictEqual(first.findings.length,1,'an unparsed playlist creates an evidence-linked finding');
  assert.ok(first.findings[0].data.evidenceRefs.indexOf(resourceB.id)!==-1);
+ assert.strictEqual(first.findings[0].data.correlationId,'probe-batch-a','generated findings retain their originating capture correlation');
+ var generatedEvent=(await repo.listEvents()).filter(function(event){return event.kind==='investigation.live-artifacts-generated';})[0];
+ assert.strictEqual(generatedEvent.correlationId,'probe-batch-a','generated artifacts continue the probe batch correlation');
+ assert.strictEqual(generatedEvent.causationId,'probe-event-last','generated artifacts explicitly follow the last probe event');
  assert.strictEqual(first.regressionTests[0].data.status,'draft');
  assert.strictEqual(first.regressionTests.filter(function(test){return test.data.providerId===providerA.id;})[0].data.checks.filter(function(check){return check.status==='pass';}).length,2,'parsed playlist evidence satisfies identity and parse checks');
  assert.strictEqual(first.regressionTests.filter(function(test){return test.data.providerId===providerB.id;})[0].data.checks.filter(function(check){return check.status==='pass';}).length,1,'unparsed playlist evidence does not satisfy the parse check');
