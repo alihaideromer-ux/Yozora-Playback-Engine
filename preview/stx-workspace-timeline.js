@@ -25,15 +25,24 @@ function safeValue(value,key,depth){
  }
  return String(value).slice(0,300);
 }
-function selectEvents(events,workspaceId,playlistId,limit){
- var filtered=(Array.isArray(events)?events:[]).filter(function(event){
+function classifyEvent(event){
+ var kind=String(event&&event.kind||'').toLowerCase();
+ if(/error|failed|failure|timeout|rejected/.test(kind))return 'errors';
+ if(/finding|analysis|diagnostic|blueprint|inspected|parsed/.test(kind))return 'analysis';
+ if(/updated|changed|linked|observed|recorded|refreshed|health/.test(kind))return 'changes';
+ if(/created|started|registered|ingested|captured|resolved|added|imported/.test(kind))return 'new';
+ return 'other';
+}
+function selectEvents(events,workspaceId,playlistId,limit,filter){
+ var all=(Array.isArray(events)?events:[]).filter(function(event){
   return event&&event.workspaceId===workspaceId&&(!event.playlistId||event.playlistId===playlistId);
  });
+ var filtered=all.filter(function(event){return !filter||filter==='all'||classifyEvent(event)===filter;});
  filtered.sort(function(a,b){return String(b.occurredAt||'').localeCompare(String(a.occurredAt||''));});
  var groups={};
  filtered.forEach(function(event){var key=event.correlationId||event.eventId||'uncorrelated';groups[key]=true;});
  var maximum=Number.isInteger(limit)&&limit>0?limit:100;
- return {total:filtered.length,correlationCount:Object.keys(groups).length,items:filtered.slice(0,maximum)};
+ return {total:filtered.length,overallTotal:all.length,correlationCount:Object.keys(groups).length,items:filtered.slice(0,maximum)};
 }
 function safeEvent(event){
  event=event||{};
@@ -47,5 +56,5 @@ function safeEvent(event){
   payload:safeValue(event.payload||{},'payload',0)
  };
 }
-return {selectEvents:selectEvents,safeEvent:safeEvent};
+return {selectEvents:selectEvents,safeEvent:safeEvent,classifyEvent:classifyEvent};
 });
