@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Check STX Probe JavaScript
+        if: matrix.node-version == 22
+        run: |
+          node --check preview/stx-probe-connector.js
+          cp 'functions/api/stx-probe/[[path]].js' /tmp/stx-probe-relay.mjs
+          node --check /tmp/stx-probe-relay.mjs
       - run: node tests/stx-contracts.test.js && node tests/stx-playlist-fixture.test.js && node tests/stx-workspace-repository.test.js && node tests/stx-playlist-ingestion.test.js && node tests/stx-playlist-inspector-integration.test.js && node tests/stx-provider-registry.test.js && node tests/stx-test-data.test.js && node tests/stx-guided-workflow.test.js
       - run: npm test
 
