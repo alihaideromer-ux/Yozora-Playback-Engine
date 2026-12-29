@@ -36,7 +36,7 @@ requiredScripts.forEach(function(path){
 });
 [
  'stxCreateWorkspace','stxOpenWorkspace','stxSaveInspection','stxPlaylistSelect','stxRefreshPlaylists','stxSelectPlaylist','stxCurrentPlaylistId','listPlaylists',
- 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','STXGuidedWorkflow.runForPlaylist','STXGuidedWorkflow.runChecks','STXEvidenceBridge.create','stxLoadCaptures','stxLinkCapture','stxEvidenceStatus','stxStartPlaybackSession','stxRecordPlaybackSignal','stxRunChecks','stxCheckResults','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','stxAuthMode','stxValidity','stxAuthorization','stxDelivery','stxPlaylistKind','stxProviderConfidence','evidenceRecords','evidenceRefs','lastInspectedPlaylist'
+ 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','STXGuidedWorkflow.runForPlaylist','STXGuidedWorkflow.runChecks','STXEvidenceBridge.create','stxLoadCaptures','stxLinkCapture','stxEvidenceStatus','stxStartPlaybackSession','stxRecordPlaybackSignal','stxRecordFinding','quality-switched','level-switched','stxRunChecks','stxCheckResults','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','stxAuthMode','stxValidity','stxAuthorization','stxDelivery','stxPlaylistKind','stxProviderConfidence','evidenceRecords','evidenceRefs','lastInspectedPlaylist'
 ].forEach(function(marker){
  assert(html.indexOf(marker)!==-1,'missing Playlist Inspector → STX integration marker: '+marker);
 });
