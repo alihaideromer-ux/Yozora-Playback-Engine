@@ -58,6 +58,7 @@ function registerProvider(repository,input){
   confidence=String(input.confidence||'unknown').toLowerCase();
   if(CONFIDENCE.indexOf(confidence)===-1)throw new TypeError('Unsupported provider confidence: '+confidence);
   evidenceRefs=evidenceOf(input.evidenceRefs);
+  if(Object.keys(classification).some(function(field){return classification[field]!=='unknown';})&&!evidenceRefs.length)throw new TypeError('Provider classification requires at least one linked evidence record.');
  }catch(error){return Promise.reject(error);}
  return repository.openWorkspace(input.workspaceId).then(function(opened){
   var records=opened.records||[];
