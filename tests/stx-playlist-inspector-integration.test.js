@@ -19,6 +19,8 @@ assert(fs.existsSync(__dirname+'/../preview/stx-evidence-bridge.js'),'preview-lo
 ['discover','understand','analyze','normalize','diagnose','test','play','validate','reuse'].forEach(function(step){assert(html.indexOf(step+":{target:")!==-1,'guided step '+step+' must have a navigation destination');});
 assert(html.includes("document.createElement('button')"),'guided steps must be accessible clickable buttons');
 assert(html.includes('stxNavigateWorkflowStage(stage.id)'),'guided step click must navigate to its destination');
+assert(html.includes('stx-workspace-status[data-state="pending"]'),'pending validation must have a distinct visual state');
+assert(html.includes("result.summary.pending?'pending':'good'"),'pending validation must never be marked successful');
 var EvidenceBridge=require('../preview/stx-evidence-bridge');
 assert.strictEqual(EvidenceBridge.databaseName,'yozora_investigation_lab_v1');
 assert.strictEqual(typeof EvidenceBridge.create,'function');
@@ -34,7 +36,7 @@ requiredScripts.forEach(function(path){
 });
 [
  'stxCreateWorkspace','stxOpenWorkspace','stxSaveInspection','stxPlaylistSelect','stxRefreshPlaylists','stxSelectPlaylist','stxCurrentPlaylistId','listPlaylists',
- 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','STXGuidedWorkflow.runForPlaylist','STXGuidedWorkflow.runChecks','STXEvidenceBridge.create','stxLoadCaptures','stxLinkCapture','stxEvidenceStatus','stxStartPlaybackSession','stxRecordPlaybackSignal','stxRunChecks','stxCheckResults','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','lastInspectedPlaylist'
+ 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','STXGuidedWorkflow.runForPlaylist','STXGuidedWorkflow.runChecks','STXEvidenceBridge.create','stxLoadCaptures','stxLinkCapture','stxEvidenceStatus','stxStartPlaybackSession','stxRecordPlaybackSignal','stxRunChecks','stxCheckResults','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','stxAuthMode','stxValidity','stxAuthorization','stxDelivery','stxPlaylistKind','stxProviderConfidence','evidenceRecords','evidenceRefs','lastInspectedPlaylist'
 ].forEach(function(marker){
  assert(html.indexOf(marker)!==-1,'missing Playlist Inspector → STX integration marker: '+marker);
 });
