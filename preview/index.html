@@ -632,6 +632,7 @@ $('stxSaveInspection').onclick=async function(){
    parsed:parsed,inputDigest:digest,inputByteLength:bytes.byteLength,
    parserId:'YozoraPlaylistInspector',parserVersion:'current'
   });
+  await stxRefreshPlaylists(repo,result.playlist.id);
   stxShowWorkspace(result.workspace,result.playlist);
   $('stxRegisterProvider').disabled=false;stxStatus('Saved · '+result.resources.length+' resource records · analysis '+result.analysis.id+' · source '+result.source.id+'. You can now register and link its provider. Raw manifest text and URL values were not stored in STX records.','good');
   log('Playlist inspection saved to STX',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:result.source.id,analysisId:result.analysis.id,resources:result.resources.length,inputDigest:digest});
