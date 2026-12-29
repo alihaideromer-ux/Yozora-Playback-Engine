@@ -501,6 +501,7 @@ async function stxBuildProviderBlueprint(quiet){
   var result=await STXProviderBlueprints.build(repo,selected.workspace.id,playlistId);
   $('stxBlueprintSummary').textContent=result.status==='needs-provider'?result.message:'Blueprint '+result.status+' · '+result.provider.data.providerKey+' · '+result.blueprint.data.status.toUpperCase()+' · confidence '+String(result.blueprint.data.confidence||'unknown').toUpperCase()+' · '+result.mechanisms.length+' mechanism(s) · '+(result.verified?'real-provider validation complete':'verification still required')+'.';
   var host=$('stxBlueprintDetails');host.textContent='';host.hidden=result.status!=='built'&&result.status!=='unchanged';
+  var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlistId);stxRenderGuidedWorkflow(workflow);
   if(host.hidden)return result;
   var heading=document.createElement('strong');heading.textContent='Observed mechanisms and next actions';host.appendChild(heading);
   var list=document.createElement('ol');
@@ -508,7 +509,6 @@ async function stxBuildProviderBlueprint(quiet){
   host.appendChild(list);
   var strategy=result.strategy;
   if(strategy&&strategy.data.actions&&strategy.data.actions.length){var actionTitle=document.createElement('strong');actionTitle.textContent='Recommended investigation actions';host.appendChild(actionTitle);var actions=document.createElement('ol');strategy.data.actions.forEach(function(action){var row=document.createElement('li');row.textContent=action.action;actions.appendChild(row);});host.appendChild(actions);}
-  var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlistId);stxRenderGuidedWorkflow(workflow);
   stxRefreshTimeline();
   if(!quiet)stxStatus('Provider blueprint '+result.status+' · '+result.mechanisms.length+' evidence-linked mechanism(s).','good');
   return result;
@@ -860,7 +860,7 @@ async function stxSelectPlaylist(repo,playlistId){
  var catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!match)throw new Error('Selected playlist is no longer available.');
  var opened=await repo.openWorkspace(match.workspace.id),playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
  selectedStxPlaylistId=playlist.id;try{localStorage.setItem('stxSelectedPlaylistId',playlist.id);}catch(ignore){}$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
- var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(workflow);await stxBuildProviderBlueprint(true);var refreshed=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(refreshed);
+ await stxBuildProviderBlueprint(true);
  log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
 }
 function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
@@ -1046,7 +1046,6 @@ $('stxRegisterProvider').onclick=async function(){
   stxStatus('Provider '+registered.provider.data.providerKey+' '+(registered.created?'registered':'updated')+' and linked. '+evidenceRefs.length+' playlist evidence record(s) attached.','good');
   log('STX provider registered and linked',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:linked.source.id,providerId:registered.provider.id,created:registered.created,classification:classification,evidenceRefs:evidenceRefs});
    await stxBuildProviderBlueprint(true);
-   var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(repo,playlist.id);stxRenderGuidedWorkflow(refreshedWorkflow);
    stxRefreshTimeline();
  }catch(error){var message=registered?'Provider profile '+registered.provider.data.providerKey+' was saved, but source linking did not finish. Retry Register & Link to complete the same provider link. · '+(error.message||String(error)):(error.message||String(error));stxStatus(message,'bad');log('STX provider registration/link failed',{providerId:registered&&registered.provider.id,error:error.message||String(error)});}
  finally{button.disabled=false;}
