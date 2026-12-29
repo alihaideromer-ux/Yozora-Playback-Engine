@@ -154,7 +154,8 @@ function mergeProviderProfiles(repository,input){
    if(changed){nextRecords.push(Object.assign({},record,{data:nextData}));if(record.kind==='source'&&sourceIds.indexOf(record.id)===-1)sourceIds.push(record.id);}
   });
   (duplicate.data.sourceIds||[]).forEach(function(id){if(sourceIds.indexOf(id)===-1)sourceIds.push(id);});
-  var nextCanonical=Object.assign({},canonical,{data:Object.assign({},canonical.data,{sourceIds:sourceIds,hostAliases:Array.from(new Set((canonical.data.hostAliases||[]).concat(duplicate.data.hostAliases||[],[duplicate.data.providerKey]).filter(Boolean)))})});
+  var evidenceRefs=(canonical.data.evidenceRefs||[]).slice();(duplicate.data.evidenceRefs||[]).forEach(function(ref){var id=typeof ref==='string'?ref:ref&&ref.recordId;if(id&&!evidenceRefs.some(function(existing){return (typeof existing==='string'?existing:existing&&existing.recordId)===id;}))evidenceRefs.push(ref);});
+  var nextCanonical=Object.assign({},canonical,{data:Object.assign({},canonical.data,{sourceIds:sourceIds,evidenceRefs:evidenceRefs,hostAliases:Array.from(new Set((canonical.data.hostAliases||[]).concat(duplicate.data.hostAliases||[],[duplicate.data.providerKey]).filter(Boolean)))})});
   var nextDuplicate=Object.assign({},duplicate,{data:Object.assign({},duplicate.data,{identityStatus:'merged',mergedInto:canonical.id,aliasOf:canonical.id,mergedAt:timestamp})});
   var workspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data)});
   workspace.data.providerIds=(workspace.data.providerIds||[]).filter(function(id){return id!==duplicate.id;});
