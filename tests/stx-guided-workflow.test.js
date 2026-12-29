@@ -3,6 +3,7 @@ var assert=require('assert');
 var Workspace=require('../src/stx-workspace-repository');
 var TestData=require('../preview/stx-test-data');
 var Workflow=require('../preview/stx-guided-workflow');
+var Blueprints=require('../preview/stx-provider-blueprints');
 function MemoryDriver(){this.records={};this.events={};}
 MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
 MemoryDriver.prototype.getAll=function(){var self=this;return Promise.resolve(Object.keys(self.records).map(function(id){return self.records[id];}));};
@@ -23,13 +24,16 @@ async function run(){
   assert.ok(opened.records.some(function(r){return r.kind==='strategy'&&r.data.steps.length===6;}));
   var selectedWorkflow=await Workflow.runForPlaylist(repo,seeded.playlist.id);
   assert.strictEqual(selectedWorkflow.stages.length,9);
+  var blueprint=await Blueprints.build(repo,seeded.workspace.id,seeded.playlist.id);
+  assert.strictEqual(blueprint.status,'built');
+  assert.strictEqual(blueprint.blueprint.data.synthetic,true);
   assert.strictEqual(selectedWorkflow.synthetic,true);
   assert.ok(selectedWorkflow.stages.some(function(stage){return stage.id==='understand'&&stage.status==='complete';}));
 
   var validation=await Workflow.runChecks(repo,seeded.playlist.id);
   assert.strictEqual(validation.run.kind,'analysis');
   assert.strictEqual(validation.run.data.analysisType,'stx-regression-run');
-  assert.strictEqual(validation.summary.total,9);
+  assert.strictEqual(validation.summary.total,10);
   assert.strictEqual(validation.summary.failed,0);
   assert.strictEqual(validation.summary.pending,6);
   assert.ok(validation.checks.some(function(check){return check.id==='live-resolution'&&check.status==='pending';}));
@@ -44,7 +48,7 @@ async function run(){
   var playbackValidation=await Workflow.runChecks(repo,seeded.playlist.id);
   assert.strictEqual(playbackValidation.summary.pending,0);
   assert.strictEqual(playbackValidation.checks.filter(function(check){return check.id==='evidence-link';})[0].status,'pass');
-  assert.strictEqual(playbackValidation.checks.filter(function(check){return check.status==='pass';}).length,9);
+  assert.strictEqual(playbackValidation.checks.filter(function(check){return check.status==='pass';}).length,10);
   assert.strictEqual(playbackValidation.checks.filter(function(check){return check.id==='quality-switch';})[0].status,'pass');
   var completedWorkflow=await Workflow.runForPlaylist(repo,seeded.playlist.id);
   assert.ok(completedWorkflow.stages.every(function(stage){return stage.status==='complete';}),'all workflow stages complete only after linked capture, live resolution, playback and zero-pending validation: '+JSON.stringify(completedWorkflow.stages));
