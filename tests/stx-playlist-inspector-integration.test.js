@@ -10,10 +10,15 @@ var requiredScripts=[
  './stx-provider-registry.js',
  './playlist-inspector.js',
  './stx-test-data.js',
- './stx-guided-workflow.js'
+ './stx-guided-workflow.js',
+ './stx-evidence-bridge.js'
 ];
 assert(fs.existsSync(__dirname+'/../preview/stx-playlist-ingest.js'),'preview-local STX ingestion asset must exist');
 assert(fs.existsSync(__dirname+'/../preview/stx-provider-registry.js'),'preview-local STX provider registry asset must exist');
+assert(fs.existsSync(__dirname+'/../preview/stx-evidence-bridge.js'),'preview-local STX evidence bridge asset must exist');
+var EvidenceBridge=require('../preview/stx-evidence-bridge');
+assert.strictEqual(EvidenceBridge.databaseName,'yozora_investigation_lab_v1');
+assert.strictEqual(typeof EvidenceBridge.create,'function');
 var previous=-1;
 requiredScripts.forEach(function(path){
  var index=html.indexOf('<script src="'+path+'"');
@@ -26,7 +31,7 @@ requiredScripts.forEach(function(path){
 });
 [
  'stxCreateWorkspace','stxOpenWorkspace','stxSaveInspection','stxPlaylistSelect','stxRefreshPlaylists','stxSelectPlaylist','stxCurrentPlaylistId','listPlaylists',
- 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','STXGuidedWorkflow.runChecks','stxRunChecks','stxCheckResults','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','lastInspectedPlaylist'
+ 'STXPlaylistIngestion.ingestParsedPlaylist','STXProviderRegistry.registerProvider','STXProviderRegistry.linkSourceProvider','STXTestData.seed','STXGuidedWorkflow.run','STXGuidedWorkflow.runChecks','STXEvidenceBridge.create','stxLoadCaptures','stxLinkCapture','stxEvidenceStatus','stxStartPlaybackSession','stxRecordPlaybackSignal','stxRunChecks','stxCheckResults','stxGuidedWorkflow','stxWorkflowStages','stxTestScenario','stxLoadTestScenario','stxRegisterProvider','lastInspectedPlaylist'
 ].forEach(function(marker){
  assert(html.indexOf(marker)!==-1,'missing Playlist Inspector → STX integration marker: '+marker);
 });
