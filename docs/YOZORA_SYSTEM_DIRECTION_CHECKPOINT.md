@@ -182,3 +182,17 @@ A provider is not complete merely because extraction returns a URL. Its normaliz
 Every completed investigation should improve the reusable knowledge base. Confirmed findings can update a provider blueprint, mechanism description, strategy guidance, capability declarations, compatibility rules, and regression tests. Failed or uncertain findings should remain traceable without being promoted to verified knowledge.
 
 **Expected outcome:** the first provider teaches Yozora how to handle a mechanism; later providers that use the same mechanism can reuse that knowledge. Opening an existing provider teaches us how it works, while starting a new provider gives us a guided path through the entire engineering process.
+
+
+## Product identity: STX Lab
+
+The agreed name for the unified, playlist-centric streaming engineering environment is **STX Lab**, with **StreamX Lab** as its expanded name.
+
+- **Primary product name:** STX Lab
+- **Full name:** StreamX Lab
+- **Short identity/mark:** STX
+- **Descriptor:** Streaming Systems Engineering
+
+STX Lab is the overarching engineering environment for playlist workspaces, provider blueprints, mechanism and strategy libraries, investigations, delivery, playback, diagnostics, and regression validation. It is not limited to HLS or to the former Investigation Lab.
+
+This naming decision establishes the product identity only. It does not authorize repository renaming, package renaming, deployment changes, or changes to existing URLs and integrations; those should be considered separately during implementation planning.
