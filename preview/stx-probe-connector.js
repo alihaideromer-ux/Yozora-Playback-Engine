@@ -19,14 +19,14 @@ async function sha256Text(value){
 async function eventFingerprint(ev,episodeKey){
  var details=ev.details||{},body=ev.type==='API_RESPONSE'?String(details.body||''):'';
  var bodyDigest=body?await sha256Text(body):'';
+ var eventType=String(ev.type||'PROBE_EVENT').toUpperCase(),isEpisodeNavigation=['PAGE_START','PLAYER_NAVIGATION','EPISODE_LOAD'].indexOf(eventType)!==-1;
  var normalized={
   method:String(ev.method||'').toUpperCase(),
-  eventType:String(ev.type||'PROBE_EVENT').toUpperCase(),
-  url:safeUrl(ev.url||''),
+  eventType:eventType,
+  url:isEpisodeNavigation&&episodeKey&&episodeKey!=='unknown'?'episode:'+episodeKey:safeUrl(ev.url||''),
   status:Number(details.status)||Number(details.code)||null,
   contentType:String(details.contentType||'').toLowerCase(),
   classification:String(details.classification||'').toUpperCase(),
-  track:String(ev.track||'UNKNOWN').toUpperCase(),
   bodyDigest:bodyDigest,
   playlistFingerprint:String(details.playlistFingerprint||''),
   segmentCount:Number(details.segmentCount)||0,
@@ -36,14 +36,14 @@ async function eventFingerprint(ev,episodeKey){
 }
 async function legacyFingerprint(request,resource){
  var d=request.data||{},details=d.probeDetails||{},body=resource&&resource.data?String(resource.data.body||''):'';
+ var oldEventType=String(d.eventType||'PROBE_EVENT').toUpperCase(),isEpisodeNavigation=['PAGE_START','PLAYER_NAVIGATION','EPISODE_LOAD'].indexOf(oldEventType)!==-1;
  var normalized={
   method:String(d.method||'').toUpperCase(),
-  eventType:String(d.eventType||'PROBE_EVENT').toUpperCase(),
-  url:String(d.url||''),
+  eventType:oldEventType,
+  url:isEpisodeNavigation&&d.episodeKey?'episode:'+d.episodeKey:String(d.url||''),
   status:Number(d.status)||null,
   contentType:String(d.contentType||'').toLowerCase(),
   classification:String(details.classification||resource&&resource.data&&resource.data.classification||'').toUpperCase(),
-  track:String(d.track||'UNKNOWN').toUpperCase(),
   bodyDigest:body?await sha256Text(body):'',
   playlistFingerprint:String(resource&&resource.data&&resource.data.playlistFingerprint||''),
   segmentCount:Number(resource&&resource.data&&resource.data.segmentCount)||0,
