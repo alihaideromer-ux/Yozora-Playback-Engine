@@ -44,9 +44,10 @@ function process(repository,workspaceId,playlistId,imported){
  return repository.openWorkspace(workspaceId).then(function(opened){
   var prior=imported.batchId&&opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&r.data.batchId===imported.batchId;})[0];
   if(prior)return reportFromRecords(opened,prior);
-  var requests=arr(imported.requestIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='request';})[0];}).filter(Boolean);
-  var resources=arr(imported.resourceIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='resource';})[0];}).filter(Boolean);
-  var existingFindings=arr(imported.findingIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='finding';})[0];}).filter(Boolean);
+  var requests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&!!r.data.probeBatchId;});
+  var requestIds=requests.map(function(r){return r.id;});
+  var resources=opened.records.filter(function(r){return r.kind==='resource'&&r.data&&r.data.playlistId===playlistId&&requestIds.indexOf(r.data.requestId)!==-1;});
+  var existingFindings=opened.records.filter(function(r){return r.kind==='finding'&&r.data&&r.data.playlistId===playlistId&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return requestIds.indexOf(id)!==-1;});});
   var playlist=opened.playlists.filter(function(p){return p.id===playlistId;})[0];
   if(!playlist)throw new Error('Evidence intelligence could not find the selected playlist.');
   var hosts=unique(requests.map(function(r){return String(r.data.providerKey||'unknown');}));
