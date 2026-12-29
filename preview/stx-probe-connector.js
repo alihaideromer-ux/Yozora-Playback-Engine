@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 var API='/api/stx-probe/';
-var pollTimer=null,importing=false;
+var pollTimer=null,importing=false,pairing=false,paired=false;
 function $(id){return document.getElementById(id);}
 function setStatus(message,good){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=good?'good':'bad';}}
 function key(){return sessionStorage.getItem('stxProbeKey')||'';}
@@ -62,22 +62,25 @@ function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=setInter
 function init(){
  var pair=$('stxProbePair'),copy=$('stxProbeCopy'),disconnect=$('stxProbeDisconnect'),keyDisplay=$('stxProbeKeyDisplay');
  if(!pair)return;
+ function syncPairButton(){pair.disabled=pairing||paired;pair.textContent=pairing?'Preparing investigation…':paired?'Probe Connected':'Connect Android Probe';}
  pair.onclick=async function(){
+  if(pairing||paired)return;
+  pairing=true;syncPairButton();
   try{
-   pair.disabled=true;pair.textContent='Preparing investigation…';
    if(typeof window.stxEnsureWorkspaceForProbe!=='function')throw new Error('STX workspace setup is unavailable. Refresh STX Lab and retry.');
    var ready=await window.stxEnsureWorkspaceForProbe(),workspaceId=ready.workspaceId;
    if(!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId))throw new Error('STX could not prepare a valid investigation workspace.');
    var secret=makeKey();await api('pair','POST',{workspaceId:workspaceId,key:secret});
    sessionStorage.setItem('stxProbeKey',secret);sessionStorage.setItem('stxProbeWorkspace',workspaceId);
-   keyDisplay.value=secret;keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;
-   setStatus('Connected to '+(ready.created?'a new investigation':'the current investigation')+' · enter the pairing key in Yozora Response Probe APK. STX is listening.',true);pair.textContent='Reconnect Android Probe';startPolling();
+   keyDisplay.value=secret;keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();
+   paired=true;
+   setStatus('Connected to '+(ready.created?'a new investigation':'the current investigation')+' · enter the pairing key in Yozora Response Probe APK. STX is listening. Disconnect before creating a new pairing.',true);startPolling();
   }catch(error){setStatus(error.message||String(error),false);}
-  finally{pair.disabled=false;if(pair.textContent==='Preparing investigation…')pair.textContent='Connect Android Probe';}
+  finally{pairing=false;syncPairButton();}
  };
  copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied. Paste it into the APK.',true);});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied.',true);}};
- disconnect.onclick=function(){if(pollTimer)clearInterval(pollTimer);sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;setStatus('Probe disconnected from this STX session.',false);};
- if(key()){keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;setStatus('Paired · waiting for probe events.',true);startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
+ disconnect.onclick=function(){if(pairing)return;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;paired=false;syncPairButton();setStatus('Probe disconnected from this STX session.',false);};
+ if(key()){paired=true;syncPairButton();keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();setStatus('Paired · waiting for probe events.',true);startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
