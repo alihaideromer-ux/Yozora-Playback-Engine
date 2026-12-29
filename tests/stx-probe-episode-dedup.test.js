@@ -36,11 +36,17 @@ async function run(){
  selectedPlaylistId=created.playlist.id;
  var first=await importBatch(repo,created.workspace.id,{id:'capture-one',events:episodeEvents(1)});
  assert.strictEqual(first.newEvents,2,'first episode capture is stored');
+ var firstEvents=await repo.listEvents();
+ assert.strictEqual(firstEvents.length,2);
+ assert.strictEqual(firstEvents[0].correlationId,firstEvents[1].correlationId,'events from one capture batch share a correlation ID');
+ assert.strictEqual(firstEvents[1].causationId,firstEvents[0].eventId,'events preserve their within-batch causal order');
  var repeated=await importBatch(repo,created.workspace.id,{id:'capture-one-repeat',events:episodeEvents(1)});
  assert.strictEqual(repeated.newEvents,0,'same episode replay is deduplicated');
  assert.strictEqual(repeated.duplicateEvents,2);
  var secondEpisode=await importBatch(repo,created.workspace.id,{id:'capture-two',events:episodeEvents(2)});
  assert.strictEqual(secondEpisode.newEvents,2,'a different episode is not deduplicated against the first episode');
+ var allEvents=await repo.listEvents();
+ assert.notStrictEqual(allEvents[2].correlationId,firstEvents[0].correlationId,'separate capture batches have separate correlation groups');
  var opened=await repo.openWorkspace(created.workspace.id);
  var requests=opened.records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId;});
  assert.strictEqual(requests.length,4,'two unique observations per episode are retained');
