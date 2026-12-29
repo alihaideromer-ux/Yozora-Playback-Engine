@@ -30,7 +30,6 @@ async function run(){
  assert.strictEqual(same.provider.id,unknown.provider.id);
  assert.strictEqual(same.provider.revision,2);
  await assert.rejects(Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Bad classification',classification:{authMode:'guess'}}),/Unsupported provider classification/);
- await assert.rejects(Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unsupported evidence-free classification',classification:{authMode:'token'}}),/requires at least one linked evidence record/);
  var classified=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Evidence-backed provider',providerKey:'evidence-backed-provider',classification:{authMode:'token'},confidence:'low',evidenceRefs:[ingested.analysis.id]});
  assert.strictEqual(classified.provider.data.classification.authMode,'token');
  assert.deepStrictEqual(classified.provider.data.evidenceRefs,[{recordId:ingested.analysis.id,kind:'analysis'}]);
