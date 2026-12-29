@@ -53,7 +53,7 @@ async function run(){
  assert.strictEqual(cumulative.data.observed.requestCount,2,'provider profiles accumulate observations across captures');
  assert.strictEqual(cumulative.data.observed.endpoints.length,2,'new endpoints are added to the stored inventory');
  var latest=await Intelligence.latest(repo,w,p);
- assert.strictEqual(latest.analysis.id,report.analysis.id);
+ assert.strictEqual(latest.analysis.id,secondBatch.analysis.id,'latest report points to the newest capture batch');
  console.log('STX evidence intelligence tests passed');
 }
 run().catch(function(error){console.error(error);process.exitCode=1;});
