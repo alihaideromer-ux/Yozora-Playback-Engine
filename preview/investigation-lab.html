@@ -24,6 +24,26 @@
 .guide-hint{margin-top:10px;color:#8993a1;font-size:10px;line-height:1.55}
 .panel-intro{font-size:10px;line-height:1.55;color:#9ca5b2;margin:-5px 0 12px}
 @media(max-width:600px){.guide{padding:13px}.guide-steps{grid-template-columns:1fr 1fr}.guide-step:last-child{grid-column:span 2}.guide-head{display:block}}
+
+/* Guided single-panel workspace */
+.layout.wizard-layout{display:block;max-width:920px;margin:0 auto}
+.layout.wizard-layout>.stack{display:contents}
+.layout.wizard-layout .panel{display:none}
+.layout.wizard-layout .panel.wizard-active{display:block;animation:panelIn .16s ease-out}
+@keyframes panelIn{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.wizard-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 auto 12px;max-width:920px;padding:10px 12px;border:1px solid #303743;border-radius:11px;background:#11151b}
+.wizard-nav .wizard-position{font-size:10px;color:#aeb5c0;text-align:center;line-height:1.5}
+.wizard-nav strong{display:block;color:#edf0f4;font-size:11px}
+.wizard-nav button{border:1px solid #414957;background:#202631;color:#e8ebf0;border-radius:7px;padding:9px 13px;font-size:11px;min-width:76px}
+.wizard-nav button.primary{background:#e7e9ed;color:#101216;border-color:#e7e9ed}
+.wizard-nav button:disabled{opacity:.35}
+.guide{padding:12px;margin-bottom:12px}
+.guide-next{margin:9px 0;padding:10px}
+.guide-steps{gap:5px}
+.guide-step{padding:7px 6px}
+.guide-step small{display:none}
+.guide-step button{margin-top:5px}
+@media(max-width:600px){.wizard-nav{position:sticky;top:6px;z-index:5}.wizard-nav button{min-width:68px;padding:9px 10px}.guide-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.guide-step:last-child{grid-column:auto}.guide-step strong{font-size:9px}.guide-step button{font-size:8px;padding:6px 2px}.guide-step .num{font-size:9px}}
 </style></head><body><div class="shell">
 <header class="top"><div><div class="eyebrow">Yozora · Engineering</div><h1>Investigation Lab</h1></div><a href="./index.html">← Back to HLS Lab</a></header>
 <section class="intro"><div class="eyebrow">Evidence workspace · guided mode</div><h2>Investigate with confidence</h2><p>Define a question, collect original evidence, verify it, then analyze and sync. The Lab keeps the evidence separate from your conclusions.</p></section>
@@ -39,15 +59,16 @@
  </div>
  <div class="guide-hint" id="guideHint">Tip: preserve the original evidence first. Analysis creates a separate record and never changes the raw file.</div>
 </section>
-<div class="layout"><aside class="stack">
+<nav class="wizard-nav" id="wizardNav" aria-label="Section navigation"><button id="wizardBack" disabled>← Back</button><div class="wizard-position"><strong id="wizardTitle">Project setup</strong><span id="wizardCount">Step 1 of 6</span></div><button class="primary" id="wizardContinue">Continue →</button></nav>
+<div class="layout wizard-layout"><aside class="stack">
 <section class="panel" id="projectPanel"><h3>1 · Project</h3><p class="panel-intro">Create the workspace that will contain related investigations.</p><div class="field"><label for="projectName">Project name</label><input id="projectName" placeholder="e.g. Anixio playback investigation"></div><div class="field"><label for="projectObjective">Objective</label><textarea id="projectObjective" placeholder="What are we trying to establish?"></textarea></div><div class="actions"><button class="primary" id="createProject">Create project</button></div><div id="projects" class="list"></div></section>
 <section class="panel" id="investigationPanel"><h3>2 · Investigation</h3><p class="panel-intro">Describe the question your evidence needs to answer.</p><div class="field"><label for="investigationTitle">Title</label><input id="investigationTitle" placeholder="e.g. SUB/DUB delivery behavior"></div><div class="field"><label for="investigationQuestion">Question</label><textarea id="investigationQuestion" placeholder="What specific question should evidence answer?"></textarea></div><div class="actions"><button class="primary" id="createInvestigation" disabled>Create investigation</button></div><div id="investigations" class="list"></div><p class="note">Select a project before creating an investigation.</p></section>
 </aside><main class="stack">
 <section class="panel" id="capturePanel"><h3>3 · Capture and multipart evidence</h3><p class="panel-intro">Create a capture, then attach the original evidence files. One capture represents one collection session.</p><div id="selection" class="status">Select a project and investigation to begin.</div><div id="capturesList" class="list"></div><div class="row"><div class="field"><label for="captureLabel">Capture label</label><input id="captureLabel" placeholder="Episode 1 · SUB · Server A"></div><div class="field"><label for="captureTrack">Track / context</label><input id="captureTrack" placeholder="SUB, DUB, unknown…"></div></div><div class="row"><div class="field"><label for="expectedParts">Expected part count</label><input id="expectedParts" type="number" min="1" value="1"></div><div class="field"><label for="partNumber">Part number being added</label><input id="partNumber" type="number" min="1" value="1"></div></div><div class="field"><label for="evidenceFiles">Select one or more raw evidence part files</label><input id="evidenceFiles" type="file" multiple></div><div class="actions"><button class="primary" id="createCapture" disabled>Create capture session</button><button id="addParts" disabled>Add selected part file(s)</button><button id="resumeCapture" disabled>Resume selected capture</button></div><div id="captureStatus" class="status">Create or select an investigation first. File bytes are stored as raw ArrayBuffers; filenames and metadata are retained separately.</div><div class="metrics"><div class="metric"><small>Parts received</small><strong id="receivedMetric">0</strong></div><div class="metric"><small>Missing</small><strong id="missingMetric">—</strong></div><div class="metric"><small>Raw bytes</small><strong id="bytesMetric">0</strong></div><div class="metric"><small>Integrity</small><strong id="integrityMetric">—</strong></div></div><div id="partsList" class="list"></div><div class="actions"><button id="refreshCapture">Refresh validation</button><button id="exportCapture">Export selected capture</button></div><p class="note">Part numbering is explicit. For a multi-file selection, files are assigned sequentially from the entered starting part number. Existing part numbers are never overwritten; duplicates are rejected. Each raw part receives a SHA-256 digest.</p></section>
 <section class="panel" id="analysisPanel"><h3>4 · Structured playlist analysis</h3><p class="panel-intro">Choose a saved raw part to inspect its HLS structure. This step is optional for non-playlist evidence.</p><p class="muted">Analyze a selected raw part with the shared HLS Lab parser. Synthetic fixtures are clearly labelled; analysis never edits raw evidence.</p><div class="field"><label for="analysisPart">Raw evidence part</label><select id="analysisPart"><option value="">Select a capture first</option></select></div><div class="field"><label for="analysisBaseUrl">Optional base URL for relative URI resolution</label><input id="analysisBaseUrl" placeholder="https://example.invalid/path/master.m3u8"></div><div class="actions"><button class="primary" id="analyzePart" disabled>Analyze selected part</button><button id="addSyntheticFixture" disabled>Create synthetic test capture</button></div><div id="analysisStatus" class="status">Select a capture to analyze its raw parts.</div><div id="analysisResults" class="list"></div><p class="note">Analysis schema v1 · shared parser · source SHA-256 verified before parsing. Stored summaries omit full URLs, query strings, key URIs and raw playlist text.</p></section>
-<section class="panel"><h3>5 · Workspace recovery and portability</h3><div class="actions"><button id="exportWorkspace">Export workspace JSON</button><button id="importWorkspace">Import workspace JSON</button><input id="workspaceFile" type="file" accept="application/json" class="hidden"></div><div id="workspaceStatus" class="status">Workspace records are stored in this browser's IndexedDB. Export a backup before moving browsers or clearing site data.</div><p class="note">Workspace export includes project/investigation/capture records and original part bytes encoded in base64. Imports validate IDs and digests before writing. Schema version: 1.</p></section>
+<section class="panel" id="workspacePanel"><h3>5 · Workspace recovery and portability</h3><div class="actions"><button id="exportWorkspace">Export workspace JSON</button><button id="importWorkspace">Import workspace JSON</button><input id="workspaceFile" type="file" accept="application/json" class="hidden"></div><div id="workspaceStatus" class="status">Workspace records are stored in this browser's IndexedDB. Export a backup before moving browsers or clearing site data.</div><p class="note">Workspace export includes project/investigation/capture records and original part bytes encoded in base64. Imports validate IDs and digests before writing. Schema version: 1.</p></section>
 <section class="panel" id="syncPanel"><h3>6 · GitHub shared workspace</h3><p class="panel-intro">Sync only after the records you need are present on this device.</p><p class="muted">Sync this investigation workspace between devices through a private repository file. Token stays in this page memory and is not saved to browser storage.</p><div class="field"><label for="githubToken">Fine-grained GitHub token · Contents read/write</label><input id="githubToken" type="password" autocomplete="off" placeholder="Paste repository-scoped token"></div><div class="actions"><button id="githubPull">Pull from GitHub</button><button class="primary" id="githubPush">Push workspace</button></div><div id="githubStatus" class="status">Repository: alihaideromer-ux/Yozora-Playback-Engine · Branch: feat/lab-investigation-workspace-v1 · Path: investigations/shared-workspace.json</div><p class="note">Pull merges remote records by ID without deleting local-only records. Push checks the remote file revision first and stops if another device has changed it since your last pull.</p></section>
-<section class="panel"><h3>Activity log</h3><pre id="log">Investigation Lab ready.</pre></section>
+<section class="panel" id="activityPanel"><h3>Activity log</h3><pre id="log">Investigation Lab ready.</pre></section>
 </main></div></div>
 <script src="./playlist-inspector.js"></script><script>
 (function(){
@@ -100,9 +121,39 @@ Promise.all([render()]).then(sync).catch(error);
 </script>
 <script>
 (function(){
+ 'use strict';
  var dbName='yozora_investigation_lab_v1';
- function go(id){var el=document.getElementById(id);if(el){el.scrollIntoView({behavior:'smooth',block:'start'});}}
- document.querySelectorAll('[data-guide-target]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-guide-target'));});});
+ var steps=[
+  {id:'projectPanel',title:'Create project',short:'Project'},
+  {id:'investigationPanel',title:'Define question',short:'Question'},
+  {id:'capturePanel',title:'Capture evidence',short:'Capture'},
+  {id:'analysisPanel',title:'Analyze evidence',short:'Analyze'},
+  {id:'workspacePanel',title:'Backup workspace',short:'Backup'},
+  {id:'syncPanel',title:'Sync across devices',short:'Sync'}
+ ];
+ var current=0;
+ function panel(id){return document.getElementById(id)}
+ function show(index,scroll){
+  current=Math.max(0,Math.min(steps.length-1,index));
+  document.querySelectorAll('.wizard-layout .panel').forEach(function(el){el.classList.remove('wizard-active')});
+  var active=panel(steps[current].id);if(active)active.classList.add('wizard-active');
+  document.getElementById('wizardTitle').textContent=steps[current].title;
+  document.getElementById('wizardCount').textContent='Step '+(current+1)+' of '+steps.length;
+  document.getElementById('wizardBack').disabled=current===0;
+  document.getElementById('wizardContinue').textContent=current===steps.length-1?'Finish':'Continue →';
+  document.querySelectorAll('[data-guide-target]').forEach(function(b){
+   var target=b.getAttribute('data-guide-target'),idx=steps.findIndex(function(x){return x.id===target});
+   b.classList.toggle('primary',idx===current);
+  });
+  if(scroll)document.getElementById('wizardNav').scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ function go(id){var i=steps.findIndex(function(x){return x.id===id});if(i>=0)show(i,true)}
+ document.getElementById('wizardBack').addEventListener('click',function(){show(current-1,true)});
+ document.getElementById('wizardContinue').addEventListener('click',function(){
+  if(current<steps.length-1)show(current+1,true);
+  else document.getElementById('wizardNav').scrollIntoView({behavior:'smooth',block:'start'});
+ });
+ document.querySelectorAll('[data-guide-target]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-guide-target'))})});
  async function readAll(db,store){return new Promise(function(resolve,reject){var tx=db.transaction(store,'readonly'),r=tx.objectStore(store).getAll();r.onsuccess=function(){resolve(r.result||[])};r.onerror=function(){reject(r.error)}})}
  async function refreshGuide(){
   var db;
@@ -111,28 +162,26 @@ Promise.all([render()]).then(sync).catch(error);
    var names=['projects','investigations','captures','parts','analyses'],data={};
    for(var i=0;i<names.length;i++)data[names[i]]=await readAll(db,names[i]);
    db.close();
-   var p=data.projects.length>0, inv=data.investigations.length>0, cap=data.captures.length>0, raw=data.parts.length>0, analyzed=data.analyses.length>0;
-   var steps=[p&&inv,cap,raw,analyzed,false],done=steps.filter(Boolean).length;
-   var next={title:'Create your project',text:'Give this investigation a home and a clear purpose. Then create the question you want to answer.',button:'Go to project setup',target:'projectPanel',hint:'Start with one project and one focused investigation. You can add more later.'};
-   if(p&&!inv)next={title:'Define your investigation',text:'Write one clear question. For a comparison, name both sides, such as Episode 1 SUB vs DUB.',button:'Go to investigation setup',target:'investigationPanel',hint:'A good investigation question tells you what evidence to collect.'};
-   else if(p&&inv&&!cap)next={title:'Create your first capture',text:'A capture is one collection session. Give it a label that identifies the episode, track and source.',button:'Go to capture setup',target:'capturePanel',hint:'For a SUB/DUB comparison, create one capture for SUB and another for DUB.'};
-   else if(cap&&!raw)next={title:'Add original evidence',text:'Choose the evidence file from your phone. The Lab stores its bytes and calculates a SHA-256 fingerprint.',button:'Add evidence',target:'capturePanel',hint:'Use one file for a simple test. For multipart evidence, set the expected part count to the total number of files.'};
-   else if(raw&&!analyzed)next={title:'Verify, then analyze',text:'Check that all expected parts are present. If the file is an HLS playlist, open Analyze and choose the raw part.',button:'Review evidence',target:'capturePanel',hint:'Analysis is optional for non-playlist evidence. Your raw evidence remains unchanged.'};
-   else if(analyzed)next={title:'Sync your workspace',text:'Your evidence and analysis are stored locally. Push the workspace to make it available on your other devices.',button:'Go to GitHub sync',target:'syncPanel',hint:'After syncing, use Pull on the other device. Pull before making a later push from a second device.'};
+   var p=data.projects.length>0,inv=data.investigations.length>0,cap=data.captures.length>0,raw=data.parts.length>0,analyzed=data.analyses.length>0;
+   var next={title:'Create your project',text:'Give this investigation a home and a clear purpose. Then create the question you want to answer.',button:'Go to project setup',target:'projectPanel',hint:'Start with one project and one focused investigation.'};
+   if(p&&!inv)next={title:'Define your investigation',text:'Write one clear question. For a comparison, name both sides, such as Episode 1 SUB vs DUB.',button:'Go to question setup',target:'investigationPanel',hint:'A good question tells you what evidence to collect.'};
+   else if(p&&inv&&!cap)next={title:'Create your first capture',text:'A capture is one collection session. Label the episode, track and source.',button:'Go to capture setup',target:'capturePanel',hint:'For a SUB/DUB comparison, create one capture for each track.'};
+   else if(cap&&!raw)next={title:'Add original evidence',text:'Choose the evidence file from your phone. The Lab stores its bytes and calculates a SHA-256 fingerprint.',button:'Add evidence',target:'capturePanel',hint:'Use one file for a simple test. Set the expected count for multipart evidence.'};
+   else if(raw&&!analyzed)next={title:'Verify, then analyze',text:'Check that all expected parts are present. If the file is an HLS playlist, open Analyze and choose the raw part.',button:'Review evidence',target:'capturePanel',hint:'Analysis is optional for non-playlist evidence.'};
+   else if(analyzed)next={title:'Sync your workspace',text:'Your evidence and analysis are stored locally. Push the workspace to make it available on your other devices.',button:'Go to GitHub sync',target:'syncPanel',hint:'Pull on another device before editing or pushing there.'};
    document.getElementById('guideNextTitle').textContent=next.title;
    document.getElementById('guideNextText').textContent=next.text;
    document.getElementById('guideNextButton').textContent=next.button;
    document.getElementById('guideNextButton').onclick=function(){go(next.target)};
    document.getElementById('guideHint').textContent='Tip: '+next.hint;
+   var milestones=[p&&inv,cap,raw,analyzed,false],done=milestones.filter(Boolean).length;
    document.getElementById('guideProgress').textContent=done+' / 4 milestones';
-   var labels=[p&&inv,cap,raw,analyzed,false];
-   labels.forEach(function(v,i){var el=document.getElementById('guideStep'+(i+1));el.classList.toggle('done',!!v);el.classList.toggle('current',i===Math.min(done,4));});
-   document.getElementById('guideTitle').textContent=p&&inv?'Your investigation is taking shape':'Let's build your investigation';
-   document.getElementById('guideLead').textContent='Follow the steps in order. Completed stages are marked; the next recommended action is highlighted.';
-  }catch(e){document.getElementById('guideLead').textContent='Create a project to begin. The guide will update as you add evidence.'; }
+   milestones.forEach(function(v,i){var el=document.getElementById('guideStep'+(i+1));el.classList.toggle('done',!!v);el.classList.toggle('current',i===Math.min(done,4))});
+   document.getElementById('guideTitle').textContent=p&&inv?'Your investigation is taking shape':'Let’s build your investigation';
+   document.getElementById('guideLead').textContent='One section at a time. Use Continue when you are ready; completed work stays saved.';
+  }catch(e){document.getElementById('guideLead').textContent='Create a project to begin. The guide will update as you add evidence.'}
  }
- document.addEventListener('click',function(e){if(e.target&&e.target.matches('button'))setTimeout(refreshGuide,500);});
- document.getElementById('guideNextButton').addEventListener('click',function(){});
- refreshGuide();
+ document.addEventListener('click',function(e){if(e.target&&e.target.matches('button'))setTimeout(refreshGuide,700)});
+ show(0,false);refreshGuide();
 })();
 </script></body></html>
