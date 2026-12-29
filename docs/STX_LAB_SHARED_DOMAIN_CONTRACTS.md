@@ -601,3 +601,18 @@ For actual browser persistence, `preview/stx-workspace-smoke.html` is an isolate
 The initial CI attempt found an API consistency issue: invalid workspace titles threw synchronously instead of returning a rejected promise. This was corrected so the repository's asynchronous create operation has consistent promise behavior. In workflow run `52505676190` (commit `f8acf1ed3c9bd2e13f84321bc16c09b9a5ec0eec`), all three focused STX test files passed on both Node 13.14 and Node 22, and Worker tests passed. The full engine suite still fails on the pre-existing `provider-delivery-diagnostics.test.js` assertion that expects a history limit of 2 while the implementation retains 3 in that test.
 
 The repository is an isolated persistence foundation only. It is not yet wired into the main Lab UI, Investigation Lab, parser, playback SDK, or Worker.
+
+
+## 18. Investigation evidence reference bridge checkpoint
+
+The workspace repository now exposes `linkInvestigationCapture()` for the first bridge to the existing Investigation Lab database.
+
+- The caller supplies the existing Investigation Lab capture metadata, its existing investigation ID, and the existing parts metadata.
+- STX creates a workspace-scoped Capture record and immutable Evidence Part reference records.
+- Each Evidence Part stores the original Investigation Lab database/store and record IDs, part number, byte length, SHA-256 digest, MIME type, and receive time.
+- Raw `payload` bytes are deliberately not copied into the STX database. The original `yozora_investigation_lab_v1` records remain the canonical evidence storage.
+- Workspace and Playlist capture relationships are updated in the same STX repository write batch as the new reference records.
+- Repeating an identical link operation is idempotent. A repeated operation whose part count, IDs, digest, or byte length no longer matches is rejected rather than silently replacing the link.
+- Partial captures remain linkable as partial evidence; the bridge does not claim that all expected parts have arrived.
+
+The repository test now exercises the reference-only bridge, idempotent relinking, playlist relationship, digest mismatch rejection, and absence of copied raw payload bytes. This is a repository-level test using the deterministic memory driver; the next validation step is a real-browser bridge test against an existing Investigation Lab capture, followed by wiring the bridge into the Investigation Lab UI. No existing evidence data or UI behavior has been changed by this checkpoint.
