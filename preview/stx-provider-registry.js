@@ -17,7 +17,10 @@ var CONFIDENCE=['unknown','low','medium','high'];
 function object(value){return !!value&&typeof value==='object'&&!Array.isArray(value);}
 function text(value){return typeof value==='string'&&value.trim().length>0;}
 function keyOf(value){
- var key=String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64);
+ var raw=String(value||'').trim().toLowerCase();
+ try{if(raw.indexOf('://')!==-1)raw=new URL(raw).hostname;else if(raw.indexOf('.')!==-1)raw=raw.split('/')[0].split(':')[0];}catch(ignore){}
+ raw=raw.replace(/^www\\./,'').replace(/\\.$/,'');
+ var key=raw.replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64);
  if(!key)throw new TypeError('A providerKey is required.');
  return key;
 }
