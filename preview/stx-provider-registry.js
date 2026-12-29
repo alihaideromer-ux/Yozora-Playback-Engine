@@ -43,8 +43,8 @@ function evidenceOf(value){
 function requireRepository(repository){
  if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function'||typeof repository.appendEvent!=='function')throw new TypeError('A compatible STX workspace repository is required.');
 }
-function emit(repository,kind,payload,workspaceId,providerId,sourceId){
- var event=Contracts.createEvent(kind,payload,{correlationId:Contracts.createId('cor'),workspaceId:workspaceId,providerId:providerId,sourceId:sourceId,producer:{runtime:'lab',module:'stx-provider-registry',version:'1'}});
+function emit(repository,kind,payload,workspaceId,providerId,sourceId,correlationId,causationId){
+ var event=Contracts.createEvent(kind,payload,{correlationId:correlationId||Contracts.createId('cor'),causationId:causationId,workspaceId:workspaceId,providerId:providerId,sourceId:sourceId,producer:{runtime:'lab',module:'stx-provider-registry',version:'1'}});
  return repository.appendEvent(event).then(function(){return event;});
 }
 function registerProvider(repository,input){
@@ -80,7 +80,7 @@ function registerProvider(repository,input){
   if(ids.indexOf(provider.id)===-1)ids.push(provider.id);
   workspace.data.providerIds=ids;workspace.data.lastActivityAt=timestamp;
   return repository.saveRecords([workspace,provider]).then(function(saved){
-   return emit(repository,prior?'provider.updated':'provider.registered',{providerKey:providerKey,confidence:confidence,evidenceCount:evidence.length},input.workspaceId,provider.id).then(function(event){
+   return emit(repository,prior?'provider.updated':'provider.registered',{providerKey:providerKey,confidence:confidence,evidenceCount:evidence.length},input.workspaceId,provider.id,null,input.correlationId).then(function(event){
     return {workspace:saved[0],provider:saved[1],event:event,created:!prior};
    });
   });
@@ -113,7 +113,7 @@ function linkSourceProvider(repository,input){
   if(providerIds.indexOf(provider.id)===-1)providerIds.push(provider.id);
   nextWorkspace.data.providerIds=providerIds;nextWorkspace.data.lastActivityAt=timestamp;
   return repository.saveRecords([nextWorkspace,nextPlaylist,nextSource,nextProvider]).then(function(saved){
-   return emit(repository,'source.provider-linked',{providerKey:provider.data.providerKey,linkConfidence:confidence},input.workspaceId,provider.id,source.id).then(function(event){
+   return emit(repository,'source.provider-linked',{providerKey:provider.data.providerKey,linkConfidence:confidence},input.workspaceId,provider.id,source.id,input.correlationId,input.causationId).then(function(event){
     return {workspace:saved[0],playlist:saved[1],source:saved[2],provider:saved[3],event:event};
    });
   });
