@@ -882,7 +882,7 @@ async function stxRefreshTimeline(){
    var item=document.createElement('article');item.className='stx-timeline-item';
    var time=document.createElement('time');time.className='stx-timeline-time';var date=new Date(event.occurredAt);time.textContent=isNaN(date.getTime())?'Time unavailable':date.toLocaleString();
    var main=document.createElement('div');main.className='stx-timeline-main';
-   var title=document.createElement('strong');title.textContent=String(event.kind||'unknown event').replace(/\\./g,' · ');main.appendChild(title);
+   var title=document.createElement('strong');title.textContent=String(event.kind||'unknown event').replace(/\./g,' · ');main.appendChild(title);
    var meta=document.createElement('div');meta.className='stx-timeline-meta';meta.textContent=(event.producer&&event.producer.module||'unknown module')+' · '+(event.producer&&event.producer.runtime||'unknown runtime')+' · '+String(event.correlationId||'no correlation id');main.appendChild(meta);
    var details=document.createElement('details');details.className='stx-timeline-details';var detailSummary=document.createElement('summary');detailSummary.textContent='Event relationships and payload';details.appendChild(detailSummary);
    var pre=document.createElement('pre');pre.textContent=JSON.stringify(STXWorkspaceTimeline.safeEvent(event),null,2);details.appendChild(pre);main.appendChild(details);
