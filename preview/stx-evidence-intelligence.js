@@ -1,8 +1,8 @@
 (function(root,factory){
 'use strict';
-if(typeof module==='object'&&module.exports)module.exports=factory(require('../src/stx-contracts'));
-else root.STXEvidenceIntelligence=factory(root.STXContracts);
-})(typeof window!=='undefined'?window:globalThis,function(Contracts){
+if(typeof module==='object'&&module.exports)module.exports=factory(typeof globalThis!=='undefined'?globalThis:this,require('../src/stx-contracts'));
+else root.STXEvidenceIntelligence=factory(root,root.STXContracts);
+})(typeof window!=='undefined'?window:globalThis,function(root,Contracts){
 'use strict';
 if(!Contracts)throw new Error('STXContracts must load before evidence intelligence.');
 function arr(v){return Array.isArray(v)?v:[];}
