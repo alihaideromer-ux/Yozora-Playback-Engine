@@ -800,6 +800,7 @@ $('stxRegisterProvider').onclick=async function(){
   var evidenceRecords=(opened.records||[]).filter(function(record){return record.data&&record.data.playlistId===playlist.id&&['analysis','capture','finding','evidence-part'].indexOf(record.kind)!==-1;});
   var evidenceRefs=evidenceRecords.map(function(record){return record.id;});
   var confidence=$('stxProviderConfidence').value;
+  if(Object.keys(classification).some(function(field){return classification[field]!=='unknown';})&&!evidenceRefs.length)throw new Error('Attach at least one saved analysis, capture or finding before applying a non-unknown classification.');
   registered=await STXProviderRegistry.registerProvider(repo,{workspaceId:workspaceId,name:name,providerKey:name,classification:classification,confidence:confidence,evidenceRefs:evidenceRefs});
   var linked=await STXProviderRegistry.linkSourceProvider(repo,{workspaceId:workspaceId,playlistId:playlist.id,sourceId:playlist.data.sourceId,providerId:registered.provider.id,confidence:confidence});
   stxStatus('Provider '+registered.provider.data.providerKey+' '+(registered.created?'registered':'updated')+' and linked. '+evidenceRefs.length+' playlist evidence record(s) attached.','good');
