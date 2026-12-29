@@ -45,7 +45,7 @@ async function run(){
  assert.ok(cdnProfile.data.evidenceRefs.some(function(ref){return ref.recordId===report.analysis.id;}));
  var again=await Intelligence.process(repo,w,p,{batchId:'batch-a'});
  assert.strictEqual(again.analysis.id,report.analysis.id,'processing the same batch is idempotent');
- var request3=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn.example.test',eventType:'API_RESPONSE',method:'GET',url:'https://cdn.example.test/720/index.m3u8',status:200,observedAt:'2026-12-30T00:00:02.000Z',probeBatchId:'batch-b',synthetic:false});
+ var request3=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'www.cdn.example.test',eventType:'API_RESPONSE',method:'GET',url:'https://www.cdn.example.test/720/index.m3u8',status:200,observedAt:'2026-12-30T00:00:02.000Z',probeBatchId:'batch-b',synthetic:false});
  await repo.saveRecords([request3]);
  var secondBatch=await Intelligence.process(repo,w,p,{batchId:'batch-b'});
  var cumulative=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider'&&r.data.providerKey==='cdn-example-test';})[0];
@@ -54,6 +54,8 @@ async function run(){
  assert.deepStrictEqual(secondBatch.trafficCounts,{playback:3,advertising:1,'page-infrastructure':1,unknown:1},'traffic totals accumulate across batches');
  assert.strictEqual(cumulative.data.observed.requestCount,2,'provider profiles accumulate observations across captures');
  assert.strictEqual(cumulative.data.observed.endpoints.length,2,'new endpoints are added to the stored inventory');
+ assert.ok(cumulative.data.hostAliases.indexOf('www.cdn.example.test')!==-1,'www and apex host aliases share one canonical provider profile');
+ assert.strictEqual((await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider'&&r.data.providerKey==='cdn-example-test';}).length,1,'host aliases do not create a second provider profile');
  var latest=await Intelligence.latest(repo,w,p);
  assert.strictEqual(latest.analysis.id,secondBatch.analysis.id,'latest report points to the newest capture batch');
  console.log('STX evidence intelligence tests passed');
