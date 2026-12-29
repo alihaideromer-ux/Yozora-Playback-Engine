@@ -525,7 +525,7 @@ function stxRecordSourceResolution(sources,detail){
  return stxRepository().listPlaylists().then(function(catalog){
   var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
   var descriptors=sources.slice(0,20).map(function(source){return {provider:String(source.provider||detail.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:source.url?STXContracts.redactLocation(source.url):null};});
-  var correlationId=STXContracts.createId('cor');
+  var correlationId=stxCurrentCorrelationId||STXContracts.createId('cor');
   var record=STXContracts.createRecord('request',{workspaceId:selected.workspace.id,playlistId:playlistId,evidenceType:'provider-source-resolution',providerKey:String(detail.provider||''),episode:Number(detail.episode)||null,mode:String(detail.mode||''),sourceCount:sources.length,sources:descriptors,ok:true,synthetic:false,correlationId:correlationId,resolvedAt:new Date().toISOString()});
   return stxRepository().saveRecord(record).then(function(saved){
    var event=STXContracts.createEvent('provider.source-resolved',{requestId:saved.id,providerKey:saved.data.providerKey,sourceCount:saved.data.sourceCount,synthetic:false},{workspaceId:selected.workspace.id,playlistId:playlistId,requestId:saved.id,correlationId:correlationId,producer:{runtime:'browser',module:'yozora-stream',version:'1'}});
