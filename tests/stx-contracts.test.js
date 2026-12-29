@@ -15,6 +15,8 @@ assert.throws(function(){Contracts.createId('');},/prefix/);
 var record=Contracts.createRecord('playlist',{format:'hls',resourceIds:[]},{id:firstId,createdAt:'2026-12-29T00:00:00.000Z'});
 assert.strictEqual(record.id,firstId);
 assert.strictEqual(record.revision,1);
+var generatedPlaylist=Contracts.createRecord('playlist',{format:'hls'});
+assert.ok(/^pl_[a-f0-9]{32}$/.test(generatedPlaylist.id),'playlist records use the documented pl_ prefix');
 assert.deepStrictEqual(Contracts.validateRecord(record,'playlist'),{valid:true,errors:[]});
 assert.strictEqual(Contracts.validateRecord(record,'source').valid,false);
 assert.strictEqual(Contracts.validateRecord(Object.assign({},record,{contractVersion:2})).valid,false);
@@ -36,6 +38,8 @@ assert.throws(function(){Contracts.createEvent('test',[]);},/object/);
 
 var redacted=Contracts.redactLocation('https://cdn.example/path/master.m3u8?token=secret&quality=720');
 assert.strictEqual(redacted.host,'cdn.example');
+assert.strictEqual(redacted.pathFingerprint,'segments:2;ext:m3u8');
+assert.strictEqual(redacted.pathFingerprint.indexOf('master'),-1,'path values must not be persisted');
 assert.deepStrictEqual(redacted.queryKeys,['quality','token']);
 assert.strictEqual(JSON.stringify(redacted).indexOf('secret'),-1,'redacted locations must not retain query values');
 assert.strictEqual(Contracts.redactLocation('not a URL').redaction,'full');
