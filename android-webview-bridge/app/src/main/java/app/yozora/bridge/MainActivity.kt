@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private val syncExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var syncEnabled = false
+    @Volatile private var activeProbeKey = ""
     private var syncScheduled = false
     private lateinit var probeKeyInput: EditText
     private lateinit var probeSyncStatus: TextView
@@ -598,6 +599,7 @@ class MainActivity : Activity() {
         if (!Regex("^[A-Za-z0-9_-]{32,96}$").matches(key)) {
             Toast.makeText(this, "Paste the pairing key from STX Lab first", Toast.LENGTH_LONG).show(); return
         }
+        activeProbeKey = key
         probeSyncStatus.text = "STX LINK: checking pairing…"
         syncExecutor.execute {
             try {
@@ -634,7 +636,7 @@ class MainActivity : Activity() {
     }
     private fun flushProbeEvents() {
         if (!syncEnabled) return
-        val key = probeKeyInput.text.toString().trim()
+        val key = activeProbeKey
         val batch = synchronized(pendingProbeEvents) { pendingProbeEvents.take(30).map { JSONObject(it.toString()) } }
         if (batch.isEmpty()) return
         try {
