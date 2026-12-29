@@ -5,7 +5,7 @@ function safeUrl(value){
  try{var u=new URL(String(value),root.location&&root.location.href||'https://local.invalid');return u.host+u.pathname;}catch(error){return String(value).slice(0,120).replace(/[?#].*$/,'?[redacted]');}
 }
 function DeliveryDiagnostics(options){
- options=options||{};this.limit=Math.max(5,Number(options.limit)||30);this.history=[];this.current=null;this.listeners=[];
+ options=options||{};this.limit=Math.max(1,Number(options.limit)||30);this.history=[];this.current=null;this.listeners=[];
 }
 DeliveryDiagnostics.prototype.subscribe=function(fn){if(typeof fn!=='function')return function(){};this.listeners.push(fn);var self=this;return function(){self.listeners=self.listeners.filter(function(item){return item!==fn;});};};
 DeliveryDiagnostics.prototype._notify=function(){var snapshot=this.snapshot();this.listeners.slice().forEach(function(fn){try{fn(snapshot);}catch(error){}});};
