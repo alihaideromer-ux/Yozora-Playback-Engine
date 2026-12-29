@@ -43,14 +43,42 @@ var reopenButton=document.getElementById('reopen');
 var clearButton=document.getElementById('clear');
 function show(message,ok){status.textContent=message;status.className='status '+(ok?'ok':'bad');}
 function print(value){output.textContent=JSON.stringify(value,null,2);}
-function repository(){return window.STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});}
+function storageDiagnostics(){
+ var idb=null,local=null,idbError=null,localError=null;
+ try{idb=window.indexedDB||null;}catch(error){idbError=error.name+': '+error.message;}
+ try{local=window.localStorage;local.getItem(KEY);}catch(error){localError=error.name+': '+error.message;local=null;}
+ return {
+  pageUrl:location.href,
+  secureContext:window.isSecureContext,
+  indexedDBObject:!!idb,
+  indexedDBOpen:!!(idb&&typeof idb.open==='function'),
+  contractsLoaded:!!window.STXContracts,
+  repositoryLoaded:!!window.STXWorkspaceRepository,
+  localStorageAvailable:!!local,
+  indexedDBError:idbError,
+  localStorageError:localError,
+  userAgent:navigator.userAgent
+ };
+}
+function repository(){
+ var diagnostics=storageDiagnostics();
+ if(!diagnostics.indexedDBOpen)throw new Error('IndexedDB API is missing or blocked. See verification output for browser details.');
+ return window.STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
+}
+function savedId(){
+ try{return window.localStorage.getItem(KEY);}catch(error){return null;}
+}
 function refreshState(){
- var supported=!!(window.indexedDB&&window.STXContracts&&window.STXWorkspaceRepository);
+ var diagnostics=storageDiagnostics();
+ var supported=diagnostics.indexedDBOpen&&diagnostics.contractsLoaded&&diagnostics.repositoryLoaded&&diagnostics.localStorageAvailable;
  createButton.disabled=!supported;
- reopenButton.disabled=!supported||!localStorage.getItem(KEY);
- clearButton.disabled=!localStorage.getItem(KEY);
- if(supported)show('IndexedDB available · ready to test',true);
- else show('Required browser storage support is unavailable',false);
+ reopenButton.disabled=!supported||!savedId();
+ clearButton.disabled=!savedId();
+ if(supported)show('Browser storage APIs and STX modules loaded · ready to test',true);
+ else{
+  show('Storage test blocked · inspect verification output',false);
+  print({diagnostics:diagnostics,likelyCause:!diagnostics.indexedDBOpen?'IndexedDB unavailable or denied':!diagnostics.contractsLoaded?'STXContracts script did not load':!diagnostics.repositoryLoaded?'STX workspace repository script did not load': 'localStorage unavailable'});
+ }
 }
 createButton.addEventListener('click',function(){
  createButton.disabled=true;
@@ -66,7 +94,7 @@ createButton.addEventListener('click',function(){
  }).catch(function(error){show('FAIL · '+error.message,false);print({error:error.message,stack:error.stack});refreshState();});
 });
 reopenButton.addEventListener('click',function(){
- var id=localStorage.getItem(KEY);
+ var id=savedId();
  if(!id){show('No saved workspace pointer',false);return;}
  reopenButton.disabled=true;
  repository().openWorkspace(id).then(function(result){
@@ -76,7 +104,7 @@ reopenButton.addEventListener('click',function(){
   refreshState();
  }).catch(function(error){show('FAIL · '+error.message,false);print({workspaceId:id,error:error.message,stack:error.stack});refreshState();});
 });
-clearButton.addEventListener('click',function(){localStorage.removeItem(KEY);show('Saved test pointer cleared · IndexedDB records retained',true);detail.textContent='Only the local pointer was cleared. The synthetic test records remain in the isolated STX database.';print({pointer:'cleared',databaseRecords:'retained'});refreshState();});
+clearButton.addEventListener('click',function(){try{localStorage.removeItem(KEY);}catch(error){show('Cannot access localStorage · '+error.message,false);return;}show('Saved test pointer cleared · IndexedDB records retained',true);detail.textContent='Only the local pointer was cleared. The synthetic test records remain in the isolated STX database.';print({pointer:'cleared',databaseRecords:'retained'});refreshState();});
 refreshState();
 })();
 </script>
