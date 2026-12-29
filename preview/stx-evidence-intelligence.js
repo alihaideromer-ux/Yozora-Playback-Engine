@@ -26,10 +26,24 @@ function analyzePlaylist(resource){
   return {status:'parsed',kind:parsed.kind,lineCount:parsed.lineCount,variantCount:parsed.variants.length,renditionCount:parsed.renditions.length,subtitleRenditionCount:parsed.renditions.filter(function(x){return String(x.type).toUpperCase()==='SUBTITLES';}).length,segmentCount:parsed.segments.length,keyMethods:unique(parsed.keys.map(function(x){return String(x.method||'').toUpperCase();})),mapCount:parsed.maps.length,endList:!!parsed.metadata.endList,targetDuration:parsed.metadata.targetDuration,mediaSequence:parsed.metadata.mediaSequence};
  }catch(error){return {status:'invalid',reason:String(error.message||error).slice(0,240)};}
 }
+function reportFromRecords(opened,analysis){
+ var strategy=opened.records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
+ var findings=arr(analysis.data.diagnoses).map(function(item){return opened.records.filter(function(r){return r.id===item.findingId;})[0];}).filter(Boolean);
+ var obs=analysis.data.observations||{};
+ return {analysis:analysis,strategy:strategy,findings:findings,requestCount:Number(obs.requestCount)||0,responseCount:Number(obs.responseCount)||0,playlistCount:Number(obs.playlistResponseCount)||0,parsedPlaylistCount:Number(obs.playlistParsedCount)||0,summary:arr(analysis.data.summaryLines),recommendations:arr(analysis.data.recommendations),confidence:analysis.data.confidence||'unknown'};
+}
+function latest(repository,workspaceId,playlistId){
+ return repository.openWorkspace(workspaceId).then(function(opened){
+  var reports=opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&(!playlistId||r.data.playlistId===playlistId);}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
+  return reports.length?reportFromRecords(opened,reports[0]):null;
+ });
+}
 function process(repository,workspaceId,playlistId,imported){
  if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
  imported=imported||{};
  return repository.openWorkspace(workspaceId).then(function(opened){
+  var prior=imported.batchId&&opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&r.data.batchId===imported.batchId;})[0];
+  if(prior)return reportFromRecords(opened,prior);
   var requests=arr(imported.requestIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='request';})[0];}).filter(Boolean);
   var resources=arr(imported.resourceIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='resource';})[0];}).filter(Boolean);
   var existingFindings=arr(imported.findingIds).map(function(id){return opened.records.filter(function(r){return r.id===id&&r.kind==='finding';})[0];}).filter(Boolean);
@@ -65,7 +79,7 @@ function process(repository,workspaceId,playlistId,imported){
   if(statusCounts[500]||statusCounts[502]||statusCounts[503]||statusCounts[504])recommendations.push('Compare the failed upstream requests with a fresh capture before attributing the failure to the adapter.');
   if(!recommendations.length)recommendations.push('Capture a second episode load and compare the request sequence to identify repeatable provider behavior.');
   var timestamp=new Date().toISOString();
-  var analysis=Contracts.createRecord('analysis',{workspaceId:workspaceId,playlistId:playlistId,analysisType:'stx-auto-evidence-intelligence',status:'complete',synthetic:false,confidence:complete?'medium':'low',summary:summary.join(' '),observations:observations,diagnoses:diagnoses.map(function(f){return {findingId:f.id,category:f.data.category,severity:f.data.severity};}),recommendations:recommendations,evidenceRefs:unique(refs),createdBy:'stx-evidence-intelligence-v1'},{createdAt:timestamp});
+  var analysis=Contracts.createRecord('analysis',{workspaceId:workspaceId,playlistId:playlistId,analysisType:'stx-auto-evidence-intelligence',status:'complete',synthetic:false,confidence:complete?'medium':'low',summary:summary.join(' '),summaryLines:summary,batchId:imported.batchId||null,observations:observations,diagnoses:diagnoses.map(function(f){return {findingId:f.id,category:f.data.category,severity:f.data.severity};}),recommendations:recommendations,evidenceRefs:unique(refs),createdBy:'stx-evidence-intelligence-v1'},{createdAt:timestamp});
   var report=Contracts.createRecord('strategy',{workspaceId:workspaceId,playlistId:playlistId,title:'Automatic investigation plan',status:'active',synthetic:false,analysisId:analysis.id,steps:[
    {id:'organize',label:'Organize probe evidence',status:'complete'},
    {id:'parse',label:'Parse captured HLS playlists',status:playlistAnalyses.length?(complete?'complete':'partial'):'blocked'},
@@ -78,10 +92,10 @@ function process(repository,workspaceId,playlistId,imported){
   return repository.saveRecords(records).then(function(saved){
    var event=Contracts.createEvent('evidence.intelligence.completed',{analysisId:analysis.id,strategyId:report.id,requestCount:requests.length,responseCount:resources.length,playlistParsedCount:parsed.length,diagnosticCount:diagnoses.length,recommendations:recommendations},{workspaceId:workspaceId,playlistId:playlistId,producer:{runtime:'lab',module:'stx-evidence-intelligence',version:'1'}});
    return repository.appendEvent(event).then(function(){
-    return {analysis:saved[0],strategy:saved[1],findings:saved.slice(2),requestCount:requests.length,responseCount:resources.length,playlistCount:playlistResources.length,parsedPlaylistCount:parsed.length,summary:summary,recommendations:recommendations,confidence:analysis.data.confidence};
+    return reportFromRecords({records:opened.records.concat(saved)},saved[0]);
    });
   });
  });
 }
-return {process:process,classifyStatus:classifyStatus};
+return {process:process,latest:latest,classifyStatus:classifyStatus};
 });
