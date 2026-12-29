@@ -970,7 +970,7 @@ mountPlayer();
 window.stxRenderEvidenceIntelligence=function(report){
  var summary=$('stxIntelSummary'),details=$('stxIntelDetails'),recommendations=$('stxIntelRecommendations'),confidence=$('stxIntelConfidence');
  if(!summary||!report)return;
- summary.textContent=(report.profiles&&report.profiles.length?report.profiles.length+' provider host profile(s) updated. ':'')+(report.summary||[]).join(' ');
+ summary.textContent=(report.profiles&&report.profiles.length?report.profiles.length+' provider host profile(s) updated. ':'')+(report.automation?'Automatically generated '+report.automation.mechanisms.length+' mechanism profile(s), '+report.automation.strategies.length+' strategy/strategies and '+report.automation.regressionTests.length+' regression test draft(s). ':'')+(report.summary||[]).join(' ');
  if(confidence)confidence.textContent='PROFILE CONFIDENCE · '+String(report.confidence||'unknown').toUpperCase();
  if(details){
   details.hidden=false;details.textContent='';
