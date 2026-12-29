@@ -364,6 +364,24 @@ function stxRecordPlaybackSignal(name,detail){
   return repo.appendEvent(event).then(function(){return saved;});
  });
 }
+function stxRecordFinding(category,message,detail){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId||!message)return Promise.resolve(null);
+ detail=detail||{};
+ return stxRepository().listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
+  return stxRepository().openWorkspace(selected.workspace.id).then(function(opened){
+   var trace=deliveryDiagnostics&&deliveryDiagnostics.snapshot()[0]||null;
+   var existing=(opened.records||[]).filter(function(record){return record.kind==='finding'&&record.data&&record.data.playlistId===playlistId&&record.data.traceId===String(trace&&trace.id||'')&&record.data.category===String(category)&&record.data.summary===String(message);})[0];
+   if(existing)return existing;
+   var evidence=(opened.records||[]).filter(function(record){return record.kind==='request'&&record.data&&record.data.playlistId===playlistId&&record.data.evidenceType==='provider-source-resolution';}).map(function(record){return record.id;});
+   var finding=STXContracts.createRecord('finding',{workspaceId:selected.workspace.id,playlistId:playlistId,providerId:selected.playlist.data.providerId||null,title:String(category).replace(/[-_]/g,' ')+' · '+String(message).slice(0,100),category:String(category),severity:detail.severity||'warning',status:'observed',summary:String(message).slice(0,1000),observations:{traceId:trace&&trace.id||null,traceStatus:trace&&trace.status||null,stage:detail.stage||null,provider:detail.provider||trace&&trace.provider||null,episode:trace&&trace.episode||null,mode:trace&&trace.mode||null,source:detail.source?{server:String(detail.source.server||''),type:String(detail.source.type||''),quality:String(detail.source.quality||''),location:detail.source.url?STXContracts.redactLocation(detail.source.url):null}:null},traceId:trace&&trace.id||'',evidenceRefs:evidence,synthetic:!!selected.isTest,observedAt:new Date().toISOString()});
+   return stxRepository().saveRecord(finding).then(function(saved){
+    var event=STXContracts.createEvent('investigation.finding-recorded',{findingId:saved.id,category:saved.data.category,severity:saved.data.severity,traceId:saved.data.traceId},{workspaceId:selected.workspace.id,playlistId:playlistId,providerId:saved.data.providerId||undefined,producer:{runtime:'browser',module:'yozora-delivery-diagnostics',version:'1'}});
+    return stxRepository().appendEvent(event).then(function(){stxStatus('Diagnostic finding saved · '+saved.id,'good');log('STX finding recorded',{findingId:saved.id,category:category,traceId:saved.data.traceId});return saved;});
+   });
+  });
+ });
+}
 function stxRecordSourceResolution(sources,detail){
  var playlistId=stxCurrentPlaylistId();if(!playlistId||!Array.isArray(sources)||!sources.length)return Promise.resolve(null);
  return stxRepository().listPlaylists().then(function(catalog){
@@ -398,6 +416,7 @@ function mountPlayer(){
   onEvent:function(type,detail){
    if(type==='source-failed'){
     if(deliveryDiagnostics)deliveryDiagnostics.stage('source_delivery_failed',{ok:false,message:detail.reason||'Source failed',failure:'source_delivery_failed',url:detail.source&&detail.source.url});
+    stxRecordFinding('source-delivery-failed',detail.reason||'Playback source failed',{severity:'error',stage:'source_delivery_failed',source:detail.source}).catch(function(error){log('STX finding capture failed',error.message||String(error));});
     if(stream&&stream.reportSourceFailure)stream.reportSourceFailure(detail.source,new Error('Source failed · '+(detail.reason||'playback error')));
     log('playback event: source-failed',{provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality,type:detail.source&&detail.source.type,reason:detail.reason,sourceIndex:detail.sourceIndex,total:detail.total});
     renderProviderStatus();return;
@@ -412,6 +431,7 @@ function mountPlayer(){
    if(deliveryDiagnostics&&/^(manifest-parsed|media-attached|direct-media-first-frame|direct-media-ready|manifest-failed|media-request-failed|fatal|direct-media-error)$/.test(type)){var failed=/failed|error|fatal/.test(type);deliveryDiagnostics.stage(type==='direct-media-first-frame'?'first_frame':type.replace(/-/g,'_'),{ok:!failed,status:detail&&detail.status,message:failed?(detail.details||detail.message||type):(type==='direct-media-first-frame'?'First video frame presented': 'Playback engine event'),url:detail&&detail.url,failure:failed?type:''});}
    log('playback event: '+type,detail);
       if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    stxRecordFinding('provider-failover-exhausted','All available sources for the current provider failed',{severity:'error',stage:'failover_exhausted'}).catch(function(error){log('STX finding capture failed',error.message||String(error));});
     if(typeof detail.currentTime==='number'&&isFinite(detail.currentTime))stream.resumeAt=Math.max(0,detail.currentTime);
     log('Playback fallback checkpoint',{currentTime:stream.resumeAt,episode:stream.episode,mode:stream.mode});
     if(stream.reportPlaybackFailure){stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));renderProviderStatus();}
@@ -458,7 +478,7 @@ function makeOrchestrator(){
    playback.load(sources,{startTime:detail.resumeAt||0});
    status(detail.provider+' returned '+sources.length+' source(s). Loading playback.','good');
   },
-  onError:function(error){if(deliveryDiagnostics)deliveryDiagnostics.stage('resolution_failed',{ok:false,message:error.message||String(error),failure:'provider_resolution_failed'});status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
+  onError:function(error){if(deliveryDiagnostics)deliveryDiagnostics.stage('resolution_failed',{ok:false,message:error.message||String(error),failure:'provider_resolution_failed'});stxRecordFinding('provider-resolution-failed',error.message||String(error),{severity:'error',stage:'resolution_failed'}).catch(function(findingError){log('STX finding capture failed',findingError.message||String(findingError));});status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
  });
  renderProviderStatus();
  return true;
