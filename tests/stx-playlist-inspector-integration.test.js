@@ -6,7 +6,7 @@ var html=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
 var requiredScripts=[
  '../src/stx-contracts.js',
  '../src/stx-workspace-repository.js',
- '../src/stx-playlist-ingestion.js',
+ '../src/stx-playlist-ingest.js',
  './playlist-inspector.js'
 ];
 var previous=-1;
