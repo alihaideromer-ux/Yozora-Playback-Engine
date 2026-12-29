@@ -24,7 +24,7 @@
 function el(id){return document.getElementById(id)}
 function node(parent,title,detail){var d=document.createElement('div');d.className='item';var s=document.createElement('strong');s.textContent=title;d.appendChild(s);if(detail){var p=document.createElement('div');p.textContent=detail;d.appendChild(p)}parent.appendChild(d)}
 function empty(parent,message){var d=document.createElement('div');d.className='empty';d.textContent=message;parent.appendChild(d)}
-function canonicalHost(value){var raw=String(value||'').trim().toLowerCase();try{if(/^https?:\\/\\//.test(raw))raw=new URL(raw).hostname.toLowerCase();}catch(ignore){}return raw.replace(/^www\\./,'').replace(/\\.$/,'');}
+function canonicalHost(value){var raw=String(value||'').trim().toLowerCase();try{if(/^https?:\/\//.test(raw))raw=new URL(raw).hostname.toLowerCase();}catch(ignore){}return raw.replace(/^www\./,'').replace(/\.$/,'');}
 function tags(parent,values){(values||[]).forEach(function(v){var s=document.createElement('span');s.className='tag';s.textContent=String(v);parent.appendChild(s)})}
 function run(){
  var q=new URLSearchParams(location.search),workspaceId=q.get('workspaceId'),providerId=q.get('providerId');
