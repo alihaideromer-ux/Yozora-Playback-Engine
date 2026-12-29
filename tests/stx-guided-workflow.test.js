@@ -21,6 +21,11 @@ async function run(){
   var opened=await repo.openWorkspace(seeded.workspace.id);
   ['mechanism','strategy','regression-test'].forEach(function(kind){assert.strictEqual(opened.records.filter(function(r){return r.kind===kind;}).length,1);});
   assert.ok(opened.records.some(function(r){return r.kind==='strategy'&&r.data.steps.length===6;}));
+  var selectedWorkflow=await Workflow.runForPlaylist(repo,seeded.playlist.id);
+  assert.strictEqual(selectedWorkflow.stages.length,9);
+  assert.strictEqual(selectedWorkflow.synthetic,true);
+  assert.ok(selectedWorkflow.stages.some(function(stage){return stage.id==='understand'&&stage.status==='complete';}));
+
   var validation=await Workflow.runChecks(repo,seeded.playlist.id);
   assert.strictEqual(validation.run.kind,'analysis');
   assert.strictEqual(validation.run.data.analysisType,'stx-regression-run');
@@ -29,11 +34,17 @@ async function run(){
   assert.strictEqual(validation.summary.pending,5);
   assert.ok(validation.checks.some(function(check){return check.id==='live-resolution'&&check.status==='pending';}));
   assert.ok(validation.checks.some(function(check){return check.id==='playback-session'&&check.status==='pending';}));
+  var linked=await repo.linkInvestigationCapture({workspaceId:seeded.workspace.id,playlistId:seeded.playlist.id,investigationId:'inv-'+scenarios[i].id,capture:{id:'capture-'+scenarios[i].id,label:'Verified live capture',track:'SUB',expectedPartCount:1,state:'complete'},parts:[{id:'part-'+scenarios[i].id,captureId:'capture-'+scenarios[i].id,partNumber:1,totalParts:1,byteLength:32,digest:'a'.repeat(64),mimeType:'application/octet-stream'}]});
+  assert.strictEqual(linked.evidenceParts.length,1);
+  var resolution=require('../src/stx-contracts').createRecord('request',{workspaceId:seeded.workspace.id,playlistId:seeded.playlist.id,evidenceType:'provider-source-resolution',ok:true,synthetic:false,sourceCount:1});
+  await repo.saveRecord(resolution);
   var playbackSession= require('../src/stx-contracts').createRecord('playback-session',{workspaceId:seeded.workspace.id,playlistId:seeded.playlist.id,status:'playing',synthetic:false,events:[{name:'playback-started'},{name:'seeking'},{name:'seeked'},{name:'waiting'},{name:'canplay'}]});
   await repo.saveRecord(playbackSession);
   var playbackValidation=await Workflow.runChecks(repo,seeded.playlist.id);
-  assert.strictEqual(playbackValidation.checks.filter(function(check){return check.id.indexOf('playback-')===0&&check.status==='pass';}).length,3);
-  assert.strictEqual(playbackValidation.summary.pending,2);
+  assert.strictEqual(playbackValidation.summary.pending,0);
+  assert.strictEqual(playbackValidation.checks.filter(function(check){return check.status==='pass';}).length,8);
+  var completedWorkflow=await Workflow.runForPlaylist(repo,seeded.playlist.id);
+  assert.ok(completedWorkflow.stages.every(function(stage){return stage.status==='complete';}),'all workflow stages complete only after linked capture, live resolution, playback and zero-pending validation');
   var after=await repo.openWorkspace(seeded.workspace.id);
   assert.ok(after.records.some(function(r){return r.id===validation.run.id&&r.data.playlistId===seeded.playlist.id;}));
 
