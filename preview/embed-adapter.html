@@ -47,7 +47,7 @@ function inspect(){
  try{
   prepared=YozoraEmbedAdapter.prepare($('sourceUrl').value,{provider:$('providerName').value,referer:$('referer').value||undefined});
   $('result').textContent='Type: '+prepared.kind.toUpperCase()+'\nReason: '+prepared.reason+'\nURL: '+prepared.url+(prepared.kind==='embed'?'\nDisplay mode: external iframe player':'\nPlayback mode: existing Yozora playback SDK');
-  log('Classified source as '+prepared.kind+'.');if(stxContextBridge&&stxContextBridge.context.active)stxContextBridge.record('embed-adapter.source-inspected',{provider:$('providerName').value.trim().slice(0,100),kind:prepared.kind,reason:prepared.reason},'embed-adapter').catch(function(error){log('STX timeline link failed · '+error.message);});
+  log('Classified source as '+prepared.kind+'.');if(stxContextBridge&&stxContextBridge.context.active)stxContextBridge.record('embed-adapter.source-inspected',{provider:$('providerName').value.trim().slice(0,100),kind:prepared.kind},'embed-adapter').catch(function(error){log('STX timeline link failed · '+error.message);});
  }catch(error){prepared=null;$('result').textContent='Invalid source: '+error.message;log('Inspection failed · '+error.message);}
 }
 function destroyCurrent(){
