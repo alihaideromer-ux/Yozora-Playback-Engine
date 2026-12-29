@@ -1,8 +1,18 @@
 const ALLOWED_ORIGINS = new Set([
   "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev",
-  "https://yozora-engine-pr-preview.pages.dev",
-  "https://18dca3cb.yozora-engine-pr-preview.pages.dev"
+  "https://yozora-engine-pr-preview.pages.dev"
 ]);
+function isAllowedOrigin(origin) {
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" && (
+      ALLOWED_ORIGINS.has(origin) ||
+      /^[a-z0-9-]+\\.yozora-engine-pr-preview\\.pages\\.dev$/i.test(parsed.hostname)
+    );
+  } catch (_) {
+    return false;
+  }
+}
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }
 });
@@ -38,7 +48,7 @@ function cleanEvent(event) {
 export async function onRequest(context) {
   const request = context.request;
   const origin = request.headers.get("Origin") || "";
-  if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403);
+  if (origin && !isAllowedOrigin(origin)) return json({ error: "Origin not allowed" }, 403);
   const cors = origin ? {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET,POST,OPTIONS",
