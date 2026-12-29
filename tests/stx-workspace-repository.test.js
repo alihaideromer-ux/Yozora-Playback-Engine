@@ -36,6 +36,16 @@ async function run(){
  assert.strictEqual(created.playlist.data.workspaceId,created.workspace.id);
  assert.strictEqual(created.playlist.data.lifecycle,'empty');
 
+ var playlistCatalog=await repository.listPlaylists();
+ assert.strictEqual(playlistCatalog.length,1);
+ assert.strictEqual(playlistCatalog[0].playlist.id,created.playlist.id);
+ assert.strictEqual(playlistCatalog[0].workspace.id,created.workspace.id);
+ assert.strictEqual(playlistCatalog[0].workspaceTitle,'Synthetic HLS workspace');
+ assert.strictEqual(playlistCatalog[0].isTest,false);
+ var testWorkspace=await repository.createWorkspace({title:'[TEST] saved fixture',format:'hls',playlistTitle:'Token test playlist'});
+ playlistCatalog=await repository.listPlaylists();
+ assert.strictEqual(playlistCatalog.length,2);
+ assert.ok(playlistCatalog.some(function(item){return item.playlist.id===testWorkspace.playlist.id&&item.isTest;}),'test playlists are discoverable alongside saved playlists');
  var reopened=await repository.openWorkspace(created.workspace.id);
  assert.strictEqual(reopened.workspace.id,created.workspace.id);
  assert.strictEqual(reopened.playlists.length,1);
