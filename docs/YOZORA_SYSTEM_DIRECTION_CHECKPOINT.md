@@ -106,3 +106,79 @@ Each provider integration should declare or expose its supported capabilities an
 
 **Expected outcome:** adding a provider becomes simpler and more predictable because it plugs into an established sequence. A new provider automatically benefits from the shared features and modules, while its results and failures become visible to the rest of Yozora. Provider integration is complete only when the end-to-end path works—not merely when extraction returns a URL.
 
+## Provider Engineering Lab and reusable knowledge
+
+The provider experience should evolve into a **guided Provider Engineering Lab**. Yozora should not merely store provider integrations; it should accumulate reusable knowledge about how streaming systems work and use that knowledge to guide future integrations.
+
+### Provider blueprints
+
+Every integrated provider should have an inspectable blueprint that explains its complete mechanism, not just its adapter interface or resolved URL. Opening an existing provider should reveal:
+
+- **Discovery:** how titles, episodes, and available sources are found.
+- **Extraction and resolution:** how the provider obtains a source, playlist, or embedded stream.
+- **Authentication:** token, cookie, session, signature, and credential behavior.
+- **Playlist and resources:** master/media playlist structure, variants, renditions, segments, keys, maps, subtitles, and dependencies.
+- **Delivery:** required headers, referers, origins, proxy behavior, host restrictions, and resource access rules.
+- **Playback:** supported playback paths and known working configurations.
+- **Failure and recovery:** expiry, refresh, retries, fallback, and recovery behavior.
+- **Evidence and confidence:** original captures, request traces, playlist samples, test results, known limitations, and which conclusions are confirmed, suspected, or unknown.
+
+The blueprint should preserve how the mechanism was discovered and what evidence supports each conclusion. It must distinguish observed facts from assumptions and unresolved questions.
+
+### Provider classification
+
+Providers should be classified across independent dimensions. A provider can have multiple classifications at once; these are descriptive capabilities and behaviors, not mutually exclusive provider types.
+
+- **Authentication:** tokened, cookie-based, session-based, public, or other.
+- **Validity:** expirable, renewable, one-time, or persistent.
+- **Authorization:** signed URL, signature parameters, session-bound, or other access controls.
+- **Delivery:** direct, proxy-required, header-dependent, origin/referer-dependent, or other.
+- **Playlist behavior:** static, dynamic, multi-variant, or otherwise specialized.
+- **Resource behavior:** public or protected segments, key-dependent resources, and other dependencies.
+- **Playback:** native HLS, hls.js, DASH, embedded player, or other supported paths.
+- **Reliability and environment:** stable, intermittent, rate-limited, region-dependent, or other observed conditions.
+
+Classification must be evidence-backed and allow unknown or unverified values. It should be possible to compare providers by shared characteristics and find all providers affected by a particular mechanism.
+
+### Classification-to-strategy guidance
+
+Classification should drive useful next steps rather than act as passive labels. The Lab should connect each identified behavior to relevant investigation procedures, implementation strategies, and regression tests. For example:
+
+- **Tokened:** locate token origin, scope, propagation, and refresh behavior.
+- **Expirable:** measure validity and determine what fails at expiry.
+- **Renewable:** identify and test the renewal path.
+- **Cookie/session-based:** identify required session state and verify continuity across requests.
+- **Signed URLs:** investigate signature dependencies and validity boundaries.
+- **Header-dependent:** identify required headers and verify they survive delivery and proxying.
+- **Rate-limited:** characterize response behavior and test an appropriate retry/backoff policy.
+- **Dynamic playlists:** observe playlist updates and changing resource references.
+- **Encrypted:** identify the playlist's encryption requirements and validate supported, authorized playback paths.
+- **Region-dependent:** record environment-specific access behavior and test within supported environments.
+
+The Lab should explain why a strategy is recommended, show the evidence behind the classification, and record whether the strategy has been verified for that provider. It should not blindly apply a generic rule where provider-specific behavior differs.
+
+### Three connected knowledge layers
+
+Keep three related concepts distinct:
+
+1. **Provider Blueprint:** provider-specific mechanism, configuration, capabilities, evidence, limitations, and test history.
+2. **Mechanism Library:** reusable technical patterns such as token renewal, signed URLs, cookie sessions, header dependencies, playlist rewriting, and resource authorization.
+3. **Strategy Library:** reusable procedures for discovering, investigating, implementing, diagnosing, and validating those patterns.
+
+Provider blueprints reference the mechanisms they use and the strategies that have been tested against them. Mechanism and strategy knowledge can be reused across providers without duplicating provider-specific extraction logic.
+
+### Guided provider onboarding
+
+Adding a provider should become a guided sequence:
+
+`Discover → Investigate → Classify → Select Strategies → Implement Adapter → Run Integrated Tests → Register Blueprint`
+
+The Lab should reuse existing provider blueprints and the mechanism/strategy libraries to guide each stage. It should identify what is already understood, what can be reused, what evidence is missing, and what still needs testing.
+
+A provider is not complete merely because extraction returns a URL. Its normalized source must pass the shared lifecycle: discovery, resolution, playlist/resource inspection, delivery, playback, diagnostics, failure handling, and regression validation.
+
+### Continuous knowledge accumulation
+
+Every completed investigation should improve the reusable knowledge base. Confirmed findings can update a provider blueprint, mechanism description, strategy guidance, capability declarations, compatibility rules, and regression tests. Failed or uncertain findings should remain traceable without being promoted to verified knowledge.
+
+**Expected outcome:** the first provider teaches Yozora how to handle a mechanism; later providers that use the same mechanism can reuse that knowledge. Opening an existing provider teaches us how it works, while starting a new provider gives us a guided path through the entire engineering process.
