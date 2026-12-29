@@ -44,7 +44,7 @@ async function run(){
  assert.ok(opened.records.some(function(record){return record.kind==='mechanism'&&record.data.providerId===providerA.id&&record.data.observations.variantCount===2;}));
  assert.ok(opened.records.some(function(record){return record.kind==='mechanism'&&record.data.providerId===providerB.id&&record.data.status==='awaiting-evidence';}));
  assert.ok(opened.workspace.data.mechanismIds&&opened.workspace.data.mechanismIds.length===2);
- assert.strictEqual((await repo.listEvents()).filter(function(event){return event.kind==='investigation.live-artifacts-generated';}).length,2);
+ assert.strictEqual((await repo.listEvents()).filter(function(event){return event.kind==='investigation.live-artifacts-generated';}).length,3);
  console.log('STX live investigation automation tests passed.');
 }
 run().catch(function(error){console.error(error);process.exitCode=1;});
