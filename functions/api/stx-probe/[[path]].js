@@ -7,7 +7,7 @@ function isAllowedOrigin(origin) {
     const parsed = new URL(origin);
     return parsed.protocol === "https:" && (
       ALLOWED_ORIGINS.has(origin) ||
-      /^[a-z0-9-]+\\.yozora-engine-pr-preview\\.pages\\.dev$/i.test(parsed.hostname)
+      /^[a-z0-9-]+\.yozora-engine-pr-preview\.pages\.dev$/i.test(parsed.hostname)
     );
   } catch (_) {
     return false;
