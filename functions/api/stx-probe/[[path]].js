@@ -49,7 +49,7 @@ export async function onRequest(context) {
   const kv = context.env.STX_PROBE_KV;
   if (!kv) return json({ error: "STX probe storage is not configured" }, 503, cors);
   const url = new URL(request.url);
-  const action = url.pathname.split("/").filter(Boolean).slice(3).join("/") || "";
+  const action = url.pathname.split("/").filter(Boolean).slice(2).join("/") || "";
   if (action === "pair" && request.method === "POST") {
     let body;
     try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
