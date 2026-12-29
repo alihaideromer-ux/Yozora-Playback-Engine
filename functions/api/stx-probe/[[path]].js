@@ -1,6 +1,7 @@
 const ALLOWED_ORIGINS = new Set([
   "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev",
-  "https://yozora-engine-pr-preview.pages.dev"
+  "https://yozora-engine-pr-preview.pages.dev",
+  "https://18dca3cb.yozora-engine-pr-preview.pages.dev"
 ]);
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }
