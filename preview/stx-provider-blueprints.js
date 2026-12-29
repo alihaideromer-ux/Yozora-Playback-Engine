@@ -30,7 +30,7 @@ function derive(provider,records,events,playlist,verified){
  function observedMechanism(key,category,label,condition,refsList,detail){
   if(condition)mechanisms.push(mechanism(key,category,label,verified?'verified':'observed',verified?'high':'medium',refsList,detail));
  }
- var providerEvents=events.filter(function(event){return event.providerId===provider.id||event.payload&&String(event.payload.providerKey||'').toLowerCase()===String(provider.data.providerKey||'').toLowerCase();});
+ var providerEvents=events.filter(function(event){return ['provider.health-updated','provider.capabilities-observed'].indexOf(event.kind)!==-1&&(event.providerId===provider.id||event.payload&&String(event.payload.providerKey||'').toLowerCase()===String(provider.data.providerKey||'').toLowerCase());});
  var eventRefs=providerEvents.map(function(event){return event.eventId;});
  observedMechanism('http-authentication-rejection','authentication','HTTP authentication rejection observed',!!(Number(statuses[401])||authSignals.some(function(v){return /401/.test(v);})),evidence.concat(eventRefs),{http401:Number(statuses[401])||0,signals:authSignals});
  observedMechanism('http-authorization-denial','authorization','HTTP authorization denial observed',!!(Number(statuses[403])||authSignals.some(function(v){return /403/.test(v);})),evidence.concat(eventRefs),{http403:Number(statuses[403])||0,signals:authSignals});
