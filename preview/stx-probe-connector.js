@@ -13,7 +13,7 @@ async function api(path,method,body,secret){
 }
 function safeUrl(raw){try{var u=new URL(raw);return u.origin+u.pathname+(u.search?'?'+Array.from(u.searchParams.keys()).join('&'):'');}catch(e){return String(raw||'').slice(0,1000);}}
 async function importBatch(repo,workspaceId,batch){
- var opened=await repo.openWorkspace(workspaceId),selectedId=typeof stxCurrentPlaylistId==='function'?stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+ var opened=await repo.openWorkspace(workspaceId),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
  if(!playlist)throw new Error('Selected STX workspace has no playlist.');
  var records=[],events=[];
  batch.events.forEach(function(ev){
@@ -39,7 +39,7 @@ async function poll(){
  importing=true;
  try{
   var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,acked=[];
-  var repo=stxRepository();
+  var repo=window.stxRepository();
   for(var i=0;i<inbox.batches.length;i++){
    var batch=inbox.batches[i],result=await importBatch(repo,workspaceId,batch);
    count+=result.events;recordCount+=result.records;acked.push(batch.id);
