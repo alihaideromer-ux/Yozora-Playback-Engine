@@ -3,6 +3,7 @@ var assert=require('assert');
 var Workspace=require('../src/stx-workspace-repository');
 var Ingestion=require('../src/stx-playlist-ingestion');
 var Registry=require('../src/stx-provider-registry');
+var Contracts=require('../src/stx-contracts');
 var Inspector=require('../preview/playlist-inspector');
 function MemoryDriver(){this.records={};this.events={};}
 MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
@@ -47,6 +48,28 @@ async function run(){
  var reopened=await repository.openWorkspace(created.workspace.id);
  assert.strictEqual(reopened.records.filter(function(r){return r.kind==='provider';}).length,2);
  assert.strictEqual(reopened.records.filter(function(r){return r.kind==='source';})[0].data.providerId,unknown.provider.id);
+
+ var canonical=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Anixo',providerKey:'anixo.example'});
+ var alias=Contracts.createRecord('provider',{workspaceId:created.workspace.id,providerKey:'www.anixo.example',name:'www Anixo',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',sourceIds:[],evidenceRefs:[],identityStatus:'identified'});
+ await repository.saveRecord(alias);
+ var before=await repository.openWorkspace(created.workspace.id);
+ var sourceBefore=before.records.filter(function(r){return r.kind==='source';})[0];
+ var playlistBefore=before.playlists[0];
+ await repository.saveRecords([
+  Object.assign({},sourceBefore,{data:Object.assign({},sourceBefore.data,{providerId:alias.id})}),
+  Object.assign({},playlistBefore,{data:Object.assign({},playlistBefore.data,{providerId:alias.id})})
+ ]);
+ var merged=await Registry.mergeProviderProfiles(repository,{workspaceId:created.workspace.id,canonicalProviderId:canonical.provider.id,duplicateProviderId:alias.id});
+ assert.strictEqual(merged.duplicate.data.identityStatus,'merged');
+ assert.strictEqual(merged.duplicate.data.mergedInto,canonical.provider.id);
+ var after=await repository.openWorkspace(created.workspace.id);
+ assert.strictEqual(after.records.filter(function(r){return r.kind==='source';})[0].data.providerId,canonical.provider.id);
+ assert.strictEqual(after.playlists[0].data.providerId,canonical.provider.id);
+ assert.strictEqual(after.workspace.data.providerIds.indexOf(alias.id),-1);
+ assert.notStrictEqual(after.records.filter(function(r){return r.id===alias.id;})[0],undefined,'legacy alias record remains available');
+ var repeated=await Registry.mergeProviderProfiles(repository,{workspaceId:created.workspace.id,canonicalProviderId:canonical.provider.id,duplicateProviderId:alias.id});
+ assert.strictEqual(repeated.alreadyMerged,true,'repeating the same merge is idempotent');
+ await assert.rejects(Registry.mergeProviderProfiles(repository,{workspaceId:created.workspace.id,canonicalProviderId:unknown.provider.id,duplicateProviderId:alias.id}),/already merged into another provider/);
  var events=await repository.listEvents(linked.event.correlationId);
  assert.strictEqual(events.length,2);
  await assert.rejects(Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:'pl_wrong',sourceId:ingested.source.id,providerId:unknown.provider.id}),/does not belong/);
