@@ -50,7 +50,7 @@ async function run(){
  assert.strictEqual(reopened.records.filter(function(r){return r.kind==='source';})[0].data.providerId,unknown.provider.id);
 
  var canonical=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Anixo',providerKey:'anixo.example'});
- var alias=Contracts.createRecord('provider',{workspaceId:created.workspace.id,providerKey:'www.anixo.example',name:'www Anixo',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',sourceIds:[],evidenceRefs:[],identityStatus:'identified'});
+ var alias=Contracts.createRecord('provider',{workspaceId:created.workspace.id,providerKey:'www.anixo.example',name:'www Anixo',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'},confidence:'low',sourceIds:[],evidenceRefs:[{recordId:ingested.analysis.id,kind:'analysis'}],identityStatus:'identified'});
  await repository.saveRecord(alias);
  var before=await repository.openWorkspace(created.workspace.id);
  var sourceBefore=before.records.filter(function(r){return r.kind==='source';})[0];
@@ -62,6 +62,7 @@ async function run(){
  var merged=await Registry.mergeProviderProfiles(repository,{workspaceId:created.workspace.id,canonicalProviderId:canonical.provider.id,duplicateProviderId:alias.id});
  assert.strictEqual(merged.duplicate.data.identityStatus,'merged');
  assert.strictEqual(merged.duplicate.data.mergedInto,canonical.provider.id);
+ assert.deepStrictEqual(merged.canonical.data.evidenceRefs,[{recordId:ingested.analysis.id,kind:'analysis'}],'duplicate evidence references move to the canonical profile');
  var after=await repository.openWorkspace(created.workspace.id);
  assert.strictEqual(after.records.filter(function(r){return r.kind==='source';})[0].data.providerId,canonical.provider.id);
  assert.strictEqual(after.playlists[0].data.providerId,canonical.provider.id);
