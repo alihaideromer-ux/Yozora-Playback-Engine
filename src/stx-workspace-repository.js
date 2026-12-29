@@ -163,15 +163,19 @@ function createRepository(options){
   if(!isObject(externalCapture)||!Array.isArray(externalParts))return Promise.reject(new TypeError('An existing Investigation Lab capture and its parts array are required.'));
   if(!isNonEmptyString(workspaceId)||!isNonEmptyString(playlistId)||!isNonEmptyString(investigationId))return Promise.reject(new TypeError('Workspace, playlist, and investigation IDs are required.'));
   if(!isNonEmptyString(externalCapture.id))return Promise.reject(new TypeError('External capture ID is required.'));
+  var expected=Number(externalCapture.expectedPartCount||((externalParts[0]&&externalParts[0].totalParts)||0));
+  if(!Number.isInteger(expected)||expected<1||externalParts.length!==expected)return Promise.reject(new TypeError('Capture is incomplete: expected '+expected+' evidence parts but received '+externalParts.length+'.'));
   var seen={};
   for(var i=0;i<externalParts.length;i++){
    var part=externalParts[i];
    if(!isObject(part)||!isNonEmptyString(part.id)||part.captureId!==externalCapture.id)return Promise.reject(new TypeError('Every evidence part must belong to the selected external capture.'));
    if(!Number.isInteger(part.partNumber)||part.partNumber<1||!Number.isInteger(part.totalParts)||part.totalParts<1||part.partNumber>part.totalParts)return Promise.reject(new TypeError('Evidence part numbering is invalid.'));
    if(seen[part.partNumber])return Promise.reject(new TypeError('Duplicate evidence part number: '+part.partNumber));
+   if(part.totalParts!==expected)return Promise.reject(new TypeError('Evidence part totalParts does not match the capture expectedPartCount.'));
    seen[part.partNumber]=true;
    if(!Number.isInteger(part.byteLength)||part.byteLength<0||!/^([a-f0-9]{64})$/i.test(String(part.digest||'')))return Promise.reject(new TypeError('Evidence part byte length or SHA-256 digest is invalid.'));
   }
+  for(var number=1;number<=expected;number++)if(!seen[number])return Promise.reject(new TypeError('Capture is incomplete: evidence part '+number+' is missing.'));
   return Promise.all([driver.get(workspaceId),driver.get(playlistId),driver.getAll()]).then(function(values){
    var workspace=values[0],playlist=values[1],records=values[2]||[];
    if(!workspace||workspace.kind!=='workspace')throw makeError('Workspace not found: '+workspaceId);
