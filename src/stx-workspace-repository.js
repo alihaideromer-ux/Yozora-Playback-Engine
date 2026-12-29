@@ -88,7 +88,7 @@ function createRepository(options){
  function createWorkspace(input){
   input=input||{};
   var title=String(input.title||'').trim();
-  if(!title)throw new TypeError('Workspace title is required.');
+  if(!title)return Promise.reject(new TypeError('Workspace title is required.'));
   var timestamp=new Date().toISOString();
   var workspaceId=Contracts.createId('ws');
   var playlistId=Contracts.createId('pl');
