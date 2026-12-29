@@ -55,7 +55,8 @@ async function importBatch(repo,workspaceId,batch){
  var opened=await repo.openWorkspace(workspaceId),priorRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
  if(!playlist)throw new Error('Selected STX workspace has no playlist.');
  if(!window.STXEpisodeIdentity)throw new Error('STX episode identity module is not loaded. Refresh STX Lab and retry.');
- var initialEpisodeKey=String(opened.workspace.data.probeActiveEpisodeKey||''),activeEpisodeKey=initialEpisodeKey,activeEpisodePath=String(opened.workspace.data.probeActiveEpisodePath||'');
+ var sameEpisodePlaylist=String(opened.workspace.data.probeActiveEpisodePlaylistId||'')===playlist.id;
+ var initialEpisodeKey=sameEpisodePlaylist?String(opened.workspace.data.probeActiveEpisodeKey||''):'',activeEpisodeKey=initialEpisodeKey,activeEpisodePath=sameEpisodePlaylist?String(opened.workspace.data.probeActiveEpisodePath||''):'';
  if(priorRequests.length){var priorIds=priorRequests.map(function(r){return r.id;}),priorResources=opened.records.filter(function(r){return r.kind==='resource'&&priorIds.indexOf(r.data.requestId)!==-1;}),priorFindings=opened.records.filter(function(r){return r.kind==='finding'&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return priorIds.indexOf(id)!==-1;});});return {events:batch.events.length,records:priorRequests.length+priorResources.length+priorFindings.length,playlistId:playlist.id,requestIds:priorIds,resourceIds:priorResources.map(function(r){return r.id;}),findingIds:priorFindings.map(function(r){return r.id;}),duplicateEvents:0,newEvents:priorRequests.length};}
  var existing=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlist.id;}),resourceByRequest={};
  opened.records.filter(function(r){return r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
@@ -84,7 +85,7 @@ async function importBatch(repo,workspaceId,batch){
   events.push(STXContracts.createEvent('probe.capture-event',{probeEventType:ev.type||'UNKNOWN',requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,url:url,status:Number(details.status)||Number(details.code)||null,classification:String(details.classification||''),trafficClass:traffic.trafficClass,track:ev.track||'UNKNOWN',synthetic:false},{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,producer:{runtime:'browser',module:'yozora-response-probe',version:'1'}}));
  }
  if(activeEpisodeKey!==initialEpisodeKey||activeEpisodePath!==String(opened.workspace.data.probeActiveEpisodePath||'')){
-  var nextWorkspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data,{probeActiveEpisodeKey:activeEpisodeKey||null,probeActiveEpisodePath:activeEpisodePath||null})});
+  var nextWorkspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data,{probeActiveEpisodePlaylistId:playlist.id,probeActiveEpisodeKey:activeEpisodeKey||null,probeActiveEpisodePath:activeEpisodePath||null})});
   records.unshift(nextWorkspace);
  }
  if(records.length)await repo.saveRecords(records);
