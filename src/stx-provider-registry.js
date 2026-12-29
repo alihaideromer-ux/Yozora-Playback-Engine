@@ -162,7 +162,7 @@ function mergeProviderProfiles(repository,input){
   nextRecords.push(nextCanonical,nextDuplicate,workspace);
   return repository.saveRecords(nextRecords).then(function(saved){
    return emit(repository,'provider.identity-merged',{canonicalProviderId:canonical.id,duplicateProviderId:duplicate.id,changedRecordCount:nextRecords.length-3},input.workspaceId,canonical.id,null,input.correlationId).then(function(event){
-    return {canonical:saved[saved.length-2],duplicate:saved[saved.length-1],event:event,alreadyMerged:false,changedRecords:nextRecords.length-3};
+    return {canonical:saved[saved.length-3],duplicate:saved[saved.length-2],event:event,alreadyMerged:false,changedRecords:nextRecords.length-3};
    });
   });
  });
