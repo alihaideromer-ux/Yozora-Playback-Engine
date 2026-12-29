@@ -52,14 +52,19 @@ async function legacyFingerprint(request,resource){
  return sha256Text(JSON.stringify(normalized));
 }
 async function importBatch(repo,workspaceId,batch){
- var opened=await repo.openWorkspace(workspaceId),priorRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
- if(!playlist)throw new Error('Selected STX workspace has no playlist.');
+ if(!batch||!batch.id)throw new Error('Probe inbox returned a batch without an ID; it was left unacknowledged for retry.');
+ if(!Array.isArray(batch.events))throw new Error('Probe batch '+batch.id+' has no valid events array; it was left unacknowledged for retry.');
+ var opened=await repo.openWorkspace(workspaceId);
+ if(!opened||!opened.workspace||!opened.workspace.id)throw new Error('Probe workspace could not be reopened; the batch was left unacknowledged.');
+ var records=Array.isArray(opened.records)?opened.records:[],playlists=Array.isArray(opened.playlists)?opened.playlists:[];
+ var priorRequests=records.filter(function(r){return r&&r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,primaryPlaylistId=opened.workspace.data&&opened.workspace.data.primaryPlaylistId,playlist=playlists.filter(function(p){return p&&p.id===selectedId;})[0]||playlists.filter(function(p){return p&&p.id===primaryPlaylistId;})[0]||playlists.filter(function(p){return !!(p&&p.id);})[0];
+ if(!playlist||!playlist.id)throw new Error('Selected STX workspace has no valid playlist. Probe batch '+batch.id+' was left unacknowledged.');
  if(!window.STXEpisodeIdentity)throw new Error('STX episode identity module is not loaded. Refresh STX Lab and retry.');
  var sameEpisodePlaylist=String(opened.workspace.data.probeActiveEpisodePlaylistId||'')===playlist.id;
  var initialEpisodeKey=sameEpisodePlaylist?String(opened.workspace.data.probeActiveEpisodeKey||''):'',activeEpisodeKey=initialEpisodeKey,activeEpisodePath=sameEpisodePlaylist?String(opened.workspace.data.probeActiveEpisodePath||''):'';
  if(priorRequests.length){var priorIds=priorRequests.map(function(r){return r.id;}),priorResources=opened.records.filter(function(r){return r.kind==='resource'&&priorIds.indexOf(r.data.requestId)!==-1;}),priorFindings=opened.records.filter(function(r){return r.kind==='finding'&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return priorIds.indexOf(id)!==-1;});});return {events:batch.events.length,records:priorRequests.length+priorResources.length+priorFindings.length,playlistId:playlist.id,requestIds:priorIds,resourceIds:priorResources.map(function(r){return r.id;}),findingIds:priorFindings.map(function(r){return r.id;}),duplicateEvents:0,newEvents:priorRequests.length};}
- var existing=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlist.id;}),resourceByRequest={};
- opened.records.filter(function(r){return r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
+ var existing=records.filter(function(r){return r&&r.kind==='request'&&r.data&&r.data.playlistId===playlist.id;}),resourceByRequest={};
+ records.filter(function(r){return r&&r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
  var known={};
  for(var k=0;k<existing.length;k++){
   var old=existing[k];if(!old.data.episodeKey||old.data.episodeKey==='unknown')continue;
@@ -102,22 +107,28 @@ async function poll(){
  try{
   var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[];
   var repo=window.stxRepository();
-  for(var i=0;i<inbox.batches.length;i++){
-   var batch=inbox.batches[i],result=await importBatch(repo,workspaceId,batch);
-   count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
-   if(window.STXEvidenceIntelligence){
-    if(result.newEvents>0){
-     result.batchId=batch.id;
-     var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
-     if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
-     analyzedCount+=report.requestCount;
-     setStatus('Connected · '+result.newEvents+' new observation(s), '+result.duplicateEvents+' duplicate(s) skipped, '+result.records+' evidence record(s) saved; '+report.requestCount+' unique playback request(s) in this playlist.',true);
-    }else{
-     var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
-     if(existingReport&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);
+  var batches=Array.isArray(inbox.batches)?inbox.batches:[];
+  for(var i=0;i<batches.length;i++){
+   var batch=batches[i];
+   if(!batch||!batch.id||!Array.isArray(batch.events)){setStatus('Probe sync received an incomplete batch; waiting for a clean retry.',false);continue;}
+   try{
+    var result=await importBatch(repo,workspaceId,batch);
+    count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
+    if(window.STXEvidenceIntelligence){
+     if(result.newEvents>0){
+      result.batchId=batch.id;
+      var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
+      if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
+      analyzedCount+=Number(report&&report.requestCount)||0;
+     }else{
+      var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
+      if(existingReport&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);
+     }
     }
+    acked.push(batch.id);
+   }catch(batchError){
+    setStatus('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · '+(batchError.message||String(batchError))+' · retrying without discarding evidence.',false);
    }
-   acked.push(batch.id);
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
   if(count)setStatus('Connected · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' unique playback request(s) analyzed.',true);
