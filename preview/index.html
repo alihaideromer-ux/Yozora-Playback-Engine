@@ -453,8 +453,8 @@ function stxRecordPlaybackSignal(name,detail){
  var repo;try{repo=stxRepository();}catch(error){return Promise.reject(error);}
  return repo.saveRecord(next).then(function(saved){
   stxActivePlaybackSession=saved;
-  var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
-  return repo.appendEvent(event).then(function(){stxRefreshTimeline();return saved;});
+  var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,correlationId:data.correlationId,causationId:data.lastEventId||undefined,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+  return repo.appendEvent(event).then(function(){var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});return repo.saveRecord(linked).then(function(updated){stxActivePlaybackSession=updated;stxRefreshTimeline();return updated;});});
  });
 }
 function stxRecordFinding(category,message,detail){
