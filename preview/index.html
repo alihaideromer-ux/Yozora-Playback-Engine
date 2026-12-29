@@ -968,6 +968,7 @@ window.stxRenderEvidenceIntelligence=function(report){
   ];
   items.forEach(function(value){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent=value;details.appendChild(row);});
   (report.requestFlow||[]).forEach(function(flow){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent='Provider flow · '+flow.host+' · '+flow.requestCount+' request(s) · '+flow.endpoints.length+' unique endpoint(s) · methods '+flow.methods.join(', ');details.appendChild(row);});
+  (report.dependencyGraph||[]).forEach(function(edge){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent='Evidence relationship · '+edge.from+' → '+edge.to+' · '+edge.kind+' · '+edge.confidence+' confidence · '+edge.evidenceRefs.length+' evidence reference(s)';row.title=edge.note||'';details.appendChild(row);});
  }
  if(recommendations){
   recommendations.hidden=false;recommendations.textContent='';
