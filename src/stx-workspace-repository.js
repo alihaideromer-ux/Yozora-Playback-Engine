@@ -141,6 +141,71 @@ function createRepository(options){
    return driver.putMany([next]).then(function(){return next;});
   });
  }
+ function linkInvestigationCapture(input){
+  input=input||{};
+  var workspaceId=input.workspaceId,playlistId=input.playlistId,investigationId=input.investigationId;
+  var externalCapture=input.capture,externalParts=input.parts;
+  if(!isObject(externalCapture)||!Array.isArray(externalParts))return Promise.reject(new TypeError('An existing Investigation Lab capture and its parts array are required.'));
+  if(!isNonEmptyString(workspaceId)||!isNonEmptyString(playlistId)||!isNonEmptyString(investigationId))return Promise.reject(new TypeError('Workspace, playlist, and investigation IDs are required.'));
+  if(!isNonEmptyString(externalCapture.id))return Promise.reject(new TypeError('External capture ID is required.'));
+  var seen={};
+  for(var i=0;i<externalParts.length;i++){
+   var part=externalParts[i];
+   if(!isObject(part)||!isNonEmptyString(part.id)||part.captureId!==externalCapture.id)return Promise.reject(new TypeError('Every evidence part must belong to the selected external capture.'));
+   if(!Number.isInteger(part.partNumber)||part.partNumber<1||!Number.isInteger(part.totalParts)||part.totalParts<1||part.partNumber>part.totalParts)return Promise.reject(new TypeError('Evidence part numbering is invalid.'));
+   if(seen[part.partNumber])return Promise.reject(new TypeError('Duplicate evidence part number: '+part.partNumber));
+   seen[part.partNumber]=true;
+   if(!Number.isInteger(part.byteLength)||part.byteLength<0||!/^([a-f0-9]{64})$/i.test(String(part.digest||'')))return Promise.reject(new TypeError('Evidence part byte length or SHA-256 digest is invalid.'));
+  }
+  return Promise.all([driver.get(workspaceId),driver.get(playlistId),driver.getAll()]).then(function(values){
+   var workspace=values[0],playlist=values[1],records=values[2]||[];
+   if(!workspace||workspace.kind!=='workspace')throw makeError('Workspace not found: '+workspaceId);
+   if(!playlist||playlist.kind!=='playlist'||playlist.data.workspaceId!==workspaceId)throw makeError('Playlist does not belong to the selected workspace.');
+   var prior=records.filter(function(record){return record.kind==='capture'&&record.data&&record.data.workspaceId===workspaceId&&record.data.externalCaptureId===externalCapture.id&&record.data.externalInvestigationId===investigationId;})[0];
+   if(prior){
+    var linked=records.filter(function(record){return record.kind==='evidence-part'&&record.data&&record.data.captureId===prior.id;});
+    if(linked.length!==externalParts.length)throw makeError('Existing capture link has a different evidence-part count; refusing to overwrite it.');
+    externalParts.forEach(function(part){
+     var match=linked.filter(function(record){return record.data.externalPartId===part.id;})[0];
+     if(!match||match.data.digest!==part.digest||match.data.byteLength!==part.byteLength)throw makeError('Existing evidence link does not match source part '+part.id+'; refusing to overwrite it.');
+    });
+    return {capture:prior,evidenceParts:linked,alreadyLinked:true};
+   }
+   var timestamp=new Date().toISOString(),captureId=Contracts.createId('cap');
+   var capture=Contracts.createRecord('capture',{
+    workspaceId:workspaceId,playlistId:playlistId,externalSystem:'yozora_investigation_lab_v1',
+    externalInvestigationId:investigationId,externalCaptureId:externalCapture.id,
+    label:String(externalCapture.label||'Investigation capture'),
+    track:String(externalCapture.track||''),expectedPartCount:externalCapture.expectedPartCount||externalParts.length,
+    state:externalCapture.state||'unknown',evidencePartIds:[],
+    evidenceStorage:'external-reference-only'
+   },{id:captureId,createdAt:timestamp});
+   var evidenceParts=externalParts.map(function(part){
+    var id=Contracts.createId('evp');
+    capture.data.evidencePartIds.push(id);
+    return Contracts.createRecord('evidence-part',{
+     workspaceId:workspaceId,playlistId:playlistId,captureId:captureId,
+     externalSystem:'yozora_investigation_lab_v1',externalStore:'parts',
+     externalCaptureId:externalCapture.id,externalPartId:part.id,
+     partNumber:part.partNumber,totalParts:part.totalParts,
+     byteLength:part.byteLength,digest:String(part.digest).toLowerCase(),
+     mimeType:String(part.mimeType||'application/octet-stream'),
+     receivedAt:part.receivedAt||null,
+     storage:'external-reference-only'
+    },{id:id,createdAt:part.receivedAt||timestamp});
+   });
+   var nextWorkspace=Object.assign({},workspace,{revision:workspace.revision+1,updatedAt:timestamp,data:Object.assign({},workspace.data)});
+   var nextPlaylist=Object.assign({},playlist,{revision:playlist.revision+1,updatedAt:timestamp,data:Object.assign({},playlist.data)});
+   nextWorkspace.data.captureIds=(nextWorkspace.data.captureIds||[]).concat([captureId]);
+   nextPlaylist.data.captureIds=(nextPlaylist.data.captureIds||[]).concat([captureId]);
+   nextPlaylist.data.lifecycle='captured';
+   requireValid(nextWorkspace);requireValid(nextPlaylist);requireValid(capture);
+   evidenceParts.forEach(requireValid);
+   return driver.putMany([nextWorkspace,nextPlaylist,capture].concat(evidenceParts)).then(function(){
+    return {capture:capture,evidenceParts:evidenceParts,alreadyLinked:false};
+   });
+  });
+ }
  function appendEvent(event){
   var result=Contracts.validateEvent(event);
   if(!result.valid) return Promise.reject(makeError('Invalid event: '+result.errors.join('; ')));
@@ -158,6 +223,7 @@ function createRepository(options){
   createWorkspace:createWorkspace,
   openWorkspace:openWorkspace,
   saveRecord:saveRecord,
+  linkInvestigationCapture:linkInvestigationCapture,
   appendEvent:appendEvent,
   listEvents:listEvents,
   close:typeof driver.close==='function'?driver.close:function(){return Promise.resolve();}
