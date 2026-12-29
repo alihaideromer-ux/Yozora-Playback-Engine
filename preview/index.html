@@ -770,7 +770,7 @@ $('stxSaveInspection').onclick=async function(){
 $('stxRegisterProvider').onclick=async function(){
  var workspaceId=$('stxWorkspaceId').value.trim(),name=$('stxProviderName').value.trim();
  if(!workspaceId||!name){stxStatus('Open a workspace and enter a provider name first.','bad');return;}
- var button=$('stxRegisterProvider');button.disabled=true;
+ var button=$('stxRegisterProvider');button.disabled=true;var registered=null;
  try{
   var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId);
   var playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId();})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
@@ -779,11 +779,11 @@ $('stxRegisterProvider').onclick=async function(){
   var evidenceRecords=(opened.records||[]).filter(function(record){return record.data&&record.data.playlistId===playlist.id&&['analysis','capture','finding','evidence-part'].indexOf(record.kind)!==-1;});
   var evidenceRefs=evidenceRecords.map(function(record){return record.id;});
   var confidence=$('stxProviderConfidence').value;
-  var registered=await STXProviderRegistry.registerProvider(repo,{workspaceId:workspaceId,name:name,providerKey:name,classification:classification,confidence:confidence,evidenceRefs:evidenceRefs});
+  registered=await STXProviderRegistry.registerProvider(repo,{workspaceId:workspaceId,name:name,providerKey:name,classification:classification,confidence:confidence,evidenceRefs:evidenceRefs});
   var linked=await STXProviderRegistry.linkSourceProvider(repo,{workspaceId:workspaceId,playlistId:playlist.id,sourceId:playlist.data.sourceId,providerId:registered.provider.id,confidence:confidence});
   stxStatus('Provider '+registered.provider.data.providerKey+' '+(registered.created?'registered':'updated')+' and linked. '+evidenceRefs.length+' playlist evidence record(s) attached.','good');
   log('STX provider registered and linked',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:linked.source.id,providerId:registered.provider.id,created:registered.created,classification:classification,evidenceRefs:evidenceRefs});
- }catch(error){stxStatus(error.message||String(error),'bad');log('STX provider registration failed',error.message||String(error));}
+ }catch(error){var message=registered?'Provider profile '+registered.provider.data.providerKey+' was saved, but source linking did not finish. Retry Register & Link to complete the same provider link. · '+(error.message||String(error)):(error.message||String(error));stxStatus(message,'bad');log('STX provider registration/link failed',{providerId:registered&&registered.provider.id,error:error.message||String(error)});}
  finally{button.disabled=false;}
 };
 $('clearPlaylist').onclick=function(){playlistRequestSequence++;lastInspectedPlaylist=null;lastInspectedSourceUrl='';$('stxSaveInspection').disabled=true;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
