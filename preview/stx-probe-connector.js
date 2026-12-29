@@ -56,22 +56,22 @@ async function importBatch(repo,workspaceId,batch){
  if(!Array.isArray(batch.events))throw new Error('Probe batch '+batch.id+' has no valid events array; it was left unacknowledged for retry.');
  var opened=await repo.openWorkspace(workspaceId);
  if(!opened||!opened.workspace||!opened.workspace.id)throw new Error('Probe workspace could not be reopened; the batch was left unacknowledged.');
- var records=Array.isArray(opened.records)?opened.records:[],playlists=Array.isArray(opened.playlists)?opened.playlists:[];
- var priorRequests=records.filter(function(r){return r&&r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,primaryPlaylistId=opened.workspace.data&&opened.workspace.data.primaryPlaylistId,playlist=playlists.filter(function(p){return p&&p.id===selectedId;})[0]||playlists.filter(function(p){return p&&p.id===primaryPlaylistId;})[0]||playlists.filter(function(p){return !!(p&&p.id);})[0];
+ var workspaceRecords=Array.isArray(opened.records)?opened.records.filter(Boolean):[],playlists=Array.isArray(opened.playlists)?opened.playlists.filter(Boolean):[];
+ var priorRequests=workspaceRecords.filter(function(r){return r&&r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,primaryPlaylistId=opened.workspace.data&&opened.workspace.data.primaryPlaylistId,playlist=playlists.filter(function(p){return p&&p.id===selectedId;})[0]||playlists.filter(function(p){return p&&p.id===primaryPlaylistId;})[0]||playlists.filter(function(p){return !!(p&&p.id);})[0];
  if(!playlist||!playlist.id)throw new Error('Selected STX workspace has no valid playlist. Probe batch '+batch.id+' was left unacknowledged.');
  if(!window.STXEpisodeIdentity)throw new Error('STX episode identity module is not loaded. Refresh STX Lab and retry.');
  var sameEpisodePlaylist=String(opened.workspace.data.probeActiveEpisodePlaylistId||'')===playlist.id;
  var initialEpisodeKey=sameEpisodePlaylist?String(opened.workspace.data.probeActiveEpisodeKey||''):'',activeEpisodeKey=initialEpisodeKey,activeEpisodePath=sameEpisodePlaylist?String(opened.workspace.data.probeActiveEpisodePath||''):'';
  if(priorRequests.length){var priorIds=priorRequests.map(function(r){return r.id;}),priorResources=opened.records.filter(function(r){return r.kind==='resource'&&priorIds.indexOf(r.data.requestId)!==-1;}),priorFindings=opened.records.filter(function(r){return r.kind==='finding'&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return priorIds.indexOf(id)!==-1;});});return {events:batch.events.length,records:priorRequests.length+priorResources.length+priorFindings.length,playlistId:playlist.id,requestIds:priorIds,resourceIds:priorResources.map(function(r){return r.id;}),findingIds:priorFindings.map(function(r){return r.id;}),duplicateEvents:0,newEvents:priorRequests.length};}
- var existing=records.filter(function(r){return r&&r.kind==='request'&&r.data&&r.data.playlistId===playlist.id;}),resourceByRequest={};
- records.filter(function(r){return r&&r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
+ var existing=workspaceRecords.filter(function(r){return r&&r.kind==='request'&&r.data&&r.data.playlistId===playlist.id;}),resourceByRequest={};
+ workspaceRecords.filter(function(r){return r&&r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
  var known={};
  for(var k=0;k<existing.length;k++){
   var old=existing[k];if(!old.data.episodeKey||old.data.episodeKey==='unknown')continue;
   var fp=old.data.evidenceFingerprint&&old.data.evidenceFingerprintVersion===2?old.data.evidenceFingerprint:await legacyFingerprint(old,resourceByRequest[old.id]);
   known[window.STXEpisodeIdentity.dedupeKey(old.data.episodeKey,fp)]=true;
  }
- var records=[],events=[],requestIds=[],resourceIds=[],findingIds=[],duplicateEvents=0,batchCorrelationId='probe-'+String(batch.id),previousEventId=null;
+ var newRecords=[],events=[],requestIds=[],resourceIds=[],findingIds=[],duplicateEvents=0,batchCorrelationId='probe-'+String(batch.id),previousEventId=null;
  for(var index=0;index<batch.events.length;index++){
   var ev=batch.events[index],details=ev.details||{},context=window.STXEpisodeIdentity.fromEvent(ev);
   if(context&&context.clear){activeEpisodeKey='';activeEpisodePath='';}
@@ -81,23 +81,23 @@ async function importBatch(repo,workspaceId,batch){
   known[scopedFingerprint]=true;
   var at=new Date().toISOString(),isPlaylist=ev.type==='API_RESPONSE'&&/^HLS_(MASTER|MEDIA)$/.test(details.classification||''),traffic=window.STXEvidenceIntelligence&&window.STXEvidenceIntelligence.classifyTraffic?window.STXEvidenceIntelligence.classifyTraffic({url:ev.url||'',eventType:ev.type||'',contentType:details.contentType||'',classification:details.classification||''}):{trafficClass:'unknown',confidence:'low',reason:'classifier unavailable',classifierVersion:0};
   var request=STXContracts.createRecord('request',{workspaceId:workspaceId,playlistId:playlist.id,providerKey:(function(){try{return new URL(ev.url).hostname;}catch(e){return 'unknown';}})(),eventType:ev.type||'PROBE_EVENT',method:ev.method||'',url:url,status:Number(details.status)||Number(details.code)||null,contentType:String(details.contentType||''),trafficClass:traffic.trafficClass,trafficConfidence:traffic.confidence,trafficReason:traffic.reason,trafficClassifierVersion:traffic.classifierVersion,track:ev.track||'UNKNOWN',trackConfidence:ev.trackConfidence||'NONE',episodeKey:episodeKey==='unknown'?null:episodeKey,episodePath:activeEpisodePath||null,probeBatchId:batch.id,correlationId:batchCorrelationId,evidenceFingerprint:fingerprint,evidenceFingerprintVersion:2,observedAt:at,probeDetails:Object.assign({},details,{body:undefined}),synthetic:false});
-  records.push(request);requestIds.push(request.id);
+  newRecords.push(request);requestIds.push(request.id);
   if(ev.type==='API_RESPONSE'){
-   var resource=STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,episodePath:activeEpisodePath||null,correlationId:batchCorrelationId,evidenceFingerprint:fingerprint,resourceType:isPlaylist?'hls-playlist':'provider-api-response',classification:String(details.classification||'API_RESPONSE'),location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false});records.push(resource);resourceIds.push(resource.id);
+   var resource=STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,episodePath:activeEpisodePath||null,correlationId:batchCorrelationId,evidenceFingerprint:fingerprint,resourceType:isPlaylist?'hls-playlist':'provider-api-response',classification:String(details.classification||'API_RESPONSE'),location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false});newRecords.push(resource);resourceIds.push(resource.id);
   }
   if(ev.type==='HTTP_ERROR'||ev.type==='LOAD_ERROR'){
-   var finding=STXContracts.createRecord('finding',{workspaceId:workspaceId,playlistId:playlist.id,title:'Probe observed '+ev.type,category:'probe-http-error',severity:'warning',status:'observed',summary:'The probe browser observed a failed provider request.',observations:{url:url,status:Number(details.status)||Number(details.code)||null,reason:String(details.reason||details.description||'')},evidenceRefs:[request.id],synthetic:false,observedAt:at});records.push(finding);findingIds.push(finding.id);
+   var finding=STXContracts.createRecord('finding',{workspaceId:workspaceId,playlistId:playlist.id,title:'Probe observed '+ev.type,category:'probe-http-error',severity:'warning',status:'observed',summary:'The probe browser observed a failed provider request.',observations:{url:url,status:Number(details.status)||Number(details.code)||null,reason:String(details.reason||details.description||'')},evidenceRefs:[request.id],synthetic:false,observedAt:at});newRecords.push(finding);findingIds.push(finding.id);
   }
   events.push(STXContracts.createEvent('probe.capture-event',{probeEventType:ev.type||'UNKNOWN',requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,url:url,status:Number(details.status)||Number(details.code)||null,classification:String(details.classification||''),trafficClass:traffic.trafficClass,track:ev.track||'UNKNOWN',synthetic:false},{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,correlationId:batchCorrelationId,causationId:previousEventId||undefined,producer:{runtime:'browser',module:'yozora-response-probe',version:'1'}}));
   previousEventId=events[events.length-1].eventId;request.data.lastEventId=previousEventId;
  }
  if(activeEpisodeKey!==initialEpisodeKey||activeEpisodePath!==String(opened.workspace.data.probeActiveEpisodePath||'')){
   var nextWorkspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data,{probeActiveEpisodePlaylistId:playlist.id,probeActiveEpisodeKey:activeEpisodeKey||null,probeActiveEpisodePath:activeEpisodePath||null})});
-  records.unshift(nextWorkspace);
+  newRecords.unshift(nextWorkspace);
  }
- if(records.length)await repo.saveRecords(records);
+ if(newRecords.length)await repo.saveRecords(newRecords);
  for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
- return {events:batch.events.length,records:records.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
+ return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
 if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint};
 async function poll(){
@@ -109,25 +109,25 @@ async function poll(){
   var repo=window.stxRepository();
   var batches=Array.isArray(inbox.batches)?inbox.batches:[];
   for(var i=0;i<batches.length;i++){
-   var batch=batches[i];
+   var batch=batches[i],batchStage='import';
    if(!batch||!batch.id||!Array.isArray(batch.events)){setStatus('Probe sync received an incomplete batch; waiting for a clean retry.',false);continue;}
    try{
-    var result=await importBatch(repo,workspaceId,batch);
+    batchStage='import';var result=await importBatch(repo,workspaceId,batch);
     count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
     if(window.STXEvidenceIntelligence){
      if(result.newEvents>0){
       result.batchId=batch.id;
-      var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
+      batchStage='analysis';var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
       if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
       analyzedCount+=Number(report&&report.requestCount)||0;
      }else{
-      var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
+      batchStage='load-existing-analysis';var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
       if(existingReport&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);
      }
     }
     acked.push(batch.id);
    }catch(batchError){
-    setStatus('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · '+(batchError.message||String(batchError))+' · retrying without discarding evidence.',false);
+    var trace=String(batchError&&batchError.stack||'').split('\\n').slice(0,4).join(' ← ');setStatus('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · stage: '+batchStage+' · '+(batchError.message||String(batchError))+(trace?' · '+trace:'')+' · retrying without discarding evidence.',false);
    }
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
