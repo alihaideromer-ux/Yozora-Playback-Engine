@@ -25,7 +25,10 @@ function create(options){
     var correlationId=meta.correlationId||context.correlationId||contracts.createId('cor');
     var dedupeKey=String(meta.dedupeKey||'');
     if(dedupeKey&&seen[dedupeKey])return {duplicate:true,eventId:seen[dedupeKey]};
-    var causationId=meta.causationId||lastEventByCorrelation[correlationId]||undefined;
+    var previous=lastEventByCorrelation[correlationId];
+    var previousEvent=previous?Promise.resolve(previous):(typeof repository.listEvents==='function'?repository.listEvents().then(function(items){var matches=(items||[]).filter(function(item){return item.correlationId===correlationId;}).sort(function(a,b){return String(b.occurredAt||'').localeCompare(String(a.occurredAt||''));});return matches[0]&&matches[0].eventId||null;}):Promise.resolve(null));
+    return previousEvent.then(function(previousId){
+    var causationId=meta.causationId||previousId||undefined;
     var event=contracts.createEvent(kind,payload,{
      workspaceId:opened.workspace.id,playlistId:playlist.id,
      providerId:provider&&provider.id||undefined,
@@ -38,6 +41,7 @@ function create(options){
      if(dedupeKey)seen[dedupeKey]=event.eventId;
      if(typeof options.onEvent==='function')options.onEvent(event);
      return event;
+    });
     });
    });
   });
