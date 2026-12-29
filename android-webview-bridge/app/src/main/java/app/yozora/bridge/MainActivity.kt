@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -41,7 +42,9 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var syncEnabled = false
     @Volatile private var activeProbeKey = ""
+    @Volatile private var connectInProgress = false
     private var syncScheduled = false
+    private lateinit var probeConnectButton: Button
     private lateinit var probeKeyInput: EditText
     private lateinit var probeSyncStatus: TextView
     private val relayBase = "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe/"
@@ -125,7 +128,8 @@ class MainActivity : Activity() {
         }
         root.addView(probeKeyInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         val probeControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        probeControls.addView(makeButton("CONNECT STX") { connectStxProbe() }, weightParams())
+        probeConnectButton = makeButton("CONNECT STX") { connectStxProbe() }
+        probeControls.addView(probeConnectButton, weightParams())
         probeControls.addView(makeButton("SYNC NOW") { scheduleProbeSync(true) }, weightParams())
         root.addView(probeControls)
         probeSyncStatus = TextView(this).apply { text = "STX LINK: disconnected"; textSize = 10f; setTextColor(Color.LTGRAY); setPadding(5, 2, 5, 6) }
@@ -595,24 +599,46 @@ class MainActivity : Activity() {
         }
     }
     private fun connectStxProbe() {
+        // Ignore rapid/repeated taps and never revalidate an already active link.
+        if (connectInProgress || syncEnabled) return
         val key = probeKeyInput.text.toString().trim()
         if (!Regex("^[A-Za-z0-9_-]{32,96}$").matches(key)) {
-            Toast.makeText(this, "Paste the pairing key from STX Lab first", Toast.LENGTH_LONG).show(); return
+            Toast.makeText(this, "Paste the pairing key from STX Lab first", Toast.LENGTH_LONG).show()
+            probeKeyInput.requestFocus()
+            return
         }
-        activeProbeKey = key
+        connectInProgress = true
+        probeConnectButton.isEnabled = false
+        probeConnectButton.text = "CONNECTING…"
         probeSyncStatus.text = "STX LINK: checking pairing…"
+        // Dismiss the keyboard and remove the blinking caret as soon as the key is accepted.
+        probeKeyInput.clearFocus()
+        probeKeyInput.isEnabled = false
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(probeKeyInput.windowToken, 0)
+        activeProbeKey = key
         syncExecutor.execute {
             try {
                 val result = relayRequest("status", "GET", key, null)
                 syncEnabled = true
                 runOnUiThread {
+                    connectInProgress = false
+                    probeConnectButton.text = "CONNECTED"
+                    probeConnectButton.isEnabled = false
                     probeSyncStatus.text = "STX LINK: connected · workspace " + result.optString("workspaceId")
                     Toast.makeText(this, "STX connected · automatic evidence sync enabled", Toast.LENGTH_LONG).show()
                     scheduleProbeSync(true)
                 }
             } catch (error: Exception) {
                 syncEnabled = false
-                runOnUiThread { probeSyncStatus.text = "STX LINK: " + (error.message ?: "connection failed") }
+                activeProbeKey = ""
+                runOnUiThread {
+                    connectInProgress = false
+                    probeConnectButton.text = "CONNECT STX"
+                    probeConnectButton.isEnabled = true
+                    probeKeyInput.isEnabled = true
+                    probeSyncStatus.text = "STX LINK: " + (error.message ?: "connection failed")
+                }
             }
         }
     }
