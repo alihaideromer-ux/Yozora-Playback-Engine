@@ -87,22 +87,22 @@ async function poll(){
  if(!secret||!workspaceId)return;
  importing=true;
  try{
-  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,acked=[];
+  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[];
   var repo=window.stxRepository();
   for(var i=0;i<inbox.batches.length;i++){
    var batch=inbox.batches[i],result=await importBatch(repo,workspaceId,batch);
-   count+=result.events;recordCount+=result.records;
+   count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
    if(window.STXEvidenceIntelligence){
     result.batchId=batch.id;
     var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
     if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
     analyzedCount+=report.requestCount;
-    setStatus('Connected · imported '+result.events+' probe event(s), saved '+result.records+' evidence record(s), analyzed '+report.requestCount+' request(s).',true);
+    setStatus('Connected · '+result.newEvents+' new observation(s), '+result.duplicateEvents+' duplicate(s) skipped, '+result.records+' evidence record(s) saved; '+report.requestCount+' unique playback request(s) in this playlist.',true);
    }
    acked.push(batch.id);
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
-  if(count)setStatus('Connected · imported '+count+' probe event(s), stored '+recordCount+' evidence record(s), and analyzed '+analyzedCount+' request(s).',true);
+  if(count)setStatus('Connected · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' unique playback request(s) analyzed.',true);
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
  finally{importing=false;}
 }
