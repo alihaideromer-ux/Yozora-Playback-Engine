@@ -480,10 +480,14 @@ function stxRecordSourceResolution(sources,detail){
  return stxRepository().listPlaylists().then(function(catalog){
   var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
   var descriptors=sources.slice(0,20).map(function(source){return {provider:String(source.provider||detail.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:source.url?STXContracts.redactLocation(source.url):null};});
-  var record=STXContracts.createRecord('request',{workspaceId:selected.workspace.id,playlistId:playlistId,evidenceType:'provider-source-resolution',providerKey:String(detail.provider||''),episode:Number(detail.episode)||null,mode:String(detail.mode||''),sourceCount:sources.length,sources:descriptors,ok:true,synthetic:false,resolvedAt:new Date().toISOString()});
+  var correlationId=STXContracts.createId('cor');
+  var record=STXContracts.createRecord('request',{workspaceId:selected.workspace.id,playlistId:playlistId,evidenceType:'provider-source-resolution',providerKey:String(detail.provider||''),episode:Number(detail.episode)||null,mode:String(detail.mode||''),sourceCount:sources.length,sources:descriptors,ok:true,synthetic:false,correlationId:correlationId,resolvedAt:new Date().toISOString()});
   return stxRepository().saveRecord(record).then(function(saved){
-   var event=STXContracts.createEvent('provider.source-resolved',{requestId:saved.id,providerKey:saved.data.providerKey,sourceCount:saved.data.sourceCount,synthetic:false},{workspaceId:selected.workspace.id,playlistId:playlistId,requestId:saved.id,producer:{runtime:'browser',module:'yozora-stream',version:'1'}});
-   return stxRepository().appendEvent(event).then(function(){stxStatus('Live provider resolution evidence recorded · '+saved.id,'good');return saved;});
+   var event=STXContracts.createEvent('provider.source-resolved',{requestId:saved.id,providerKey:saved.data.providerKey,sourceCount:saved.data.sourceCount,synthetic:false},{workspaceId:selected.workspace.id,playlistId:playlistId,requestId:saved.id,correlationId:correlationId,producer:{runtime:'browser',module:'yozora-stream',version:'1'}});
+   return stxRepository().appendEvent(event).then(function(){
+    var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});
+    return stxRepository().saveRecord(linked).then(function(updated){stxStatus('Live provider resolution evidence recorded · '+saved.id,'good');stxRefreshTimeline();return updated;});
+   });
   });
  });
 }
@@ -492,11 +496,18 @@ function stxStartPlaybackSession(detail){
  return stxRepository().listPlaylists().then(function(catalog){
   var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
   var source=detail&&detail.source||{},location=source.url?STXContracts.redactLocation(source.url):null;
-  var record=STXContracts.createRecord('playback-session',{workspaceId:selected.workspace.id,playlistId:playlistId,status:'playing',startedAt:new Date().toISOString(),source:{provider:String(source.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:location},events:[{name:'playback-started',at:new Date().toISOString(),currentTime:typeof detail.currentTime==='number'?detail.currentTime:0}],lastObservedTime:typeof detail.currentTime==='number'?detail.currentTime:0,synthetic:selected.isTest});
-  return stxRepository().saveRecord(record).then(function(saved){
-   stxActivePlaybackSession=saved;
-   var event=STXContracts.createEvent('playback.session-started',{sessionId:saved.id,source:saved.data.source,synthetic:saved.data.synthetic},{workspaceId:selected.workspace.id,playlistId:playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
-   return stxRepository().appendEvent(event).then(function(){stxStatus('Actual playback session recorded · '+saved.id,'good');return saved;});
+  return stxRepository().openWorkspace(selected.workspace.id).then(function(opened){
+   var priorResolution=(opened.records||[]).filter(function(item){return item.kind==='request'&&item.data&&item.data.playlistId===playlistId&&item.data.evidenceType==='provider-source-resolution'&&item.data.ok;}).sort(function(a,b){return String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt));})[0]||null;
+   var correlationId=priorResolution&&priorResolution.data.correlationId||STXContracts.createId('cor'),causationId=priorResolution&&priorResolution.data.lastEventId||undefined;
+   var record=STXContracts.createRecord('playback-session',{workspaceId:selected.workspace.id,playlistId:playlistId,status:'playing',startedAt:new Date().toISOString(),correlationId:correlationId,lastEventId:causationId||null,source:{provider:String(source.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:location},events:[{name:'playback-started',at:new Date().toISOString(),currentTime:typeof detail.currentTime==='number'?detail.currentTime:0}],lastObservedTime:typeof detail.currentTime==='number'?detail.currentTime:0,synthetic:selected.isTest});
+   return stxRepository().saveRecord(record).then(function(saved){
+    stxActivePlaybackSession=saved;
+    var event=STXContracts.createEvent('playback.session-started',{sessionId:saved.id,source:saved.data.source,synthetic:saved.data.synthetic},{workspaceId:selected.workspace.id,playlistId:playlistId,playbackSessionId:saved.id,correlationId:correlationId,causationId:causationId,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+    return stxRepository().appendEvent(event).then(function(){
+     var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});
+     return stxRepository().saveRecord(linked).then(function(updated){stxActivePlaybackSession=updated;stxRefreshTimeline();stxStatus('Actual playback session recorded · '+saved.id,'good');return updated;});
+    });
+   });
   });
  });
 }
