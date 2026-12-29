@@ -350,7 +350,7 @@ renderAniListRecent();
 function stxRecordPlaybackSignal(name,detail){
  if(!stxActivePlaybackSession)return Promise.resolve(null);
  var record=stxActivePlaybackSession,now=new Date().toISOString(),data=Object.assign({},record.data);
- data.events=(data.events||[]).concat([{name:name,at:now,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null}]).slice(-100);
+ data.events=(data.events||[]).concat([{name:name,at:now,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null}]).slice(-100);
  if(detail&&typeof detail.currentTime==='number')data.lastObservedTime=detail.currentTime;
  if(name==='ended')data.status='ended';
  if(name==='error')data.status='failed';
@@ -360,7 +360,7 @@ function stxRecordPlaybackSignal(name,detail){
  var repo;try{repo=stxRepository();}catch(error){return Promise.reject(error);}
  return repo.saveRecord(next).then(function(saved){
   stxActivePlaybackSession=saved;
-  var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+  var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
   return repo.appendEvent(event).then(function(){return saved;});
  });
 }
@@ -414,6 +414,7 @@ function mountPlayer(){
   container:$('player'),proxyBase:workerBase()+'/proxy/stream',
   artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
   onEvent:function(type,detail){
+   if(type==='level-switched')stxRecordPlaybackSignal('quality-switched',detail||{}).catch(function(error){log('STX quality-switch capture failed',error.message||String(error));});
    if(type==='source-failed'){
     if(deliveryDiagnostics)deliveryDiagnostics.stage('source_delivery_failed',{ok:false,message:detail.reason||'Source failed',failure:'source_delivery_failed',url:detail.source&&detail.source.url});
     stxRecordFinding('source-delivery-failed',detail.reason||'Playback source failed',{severity:'error',stage:'source_delivery_failed',source:detail.source}).catch(function(error){log('STX finding capture failed',error.message||String(error));});
