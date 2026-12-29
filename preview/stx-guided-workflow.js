@@ -105,7 +105,7 @@ function runChecks(repository,playlistId){
   var records=opened.records||[],data=playlist.data||{};
   if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
   var resources=records.filter(function(r){return r.kind==='resource'&&r.data&&r.data.playlistId===playlistId;});
-  var analyses=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId;});
+  var analyses=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId&&r.data.analysisType!=='stx-regression-run';});
   var captures=records.filter(function(r){return r.kind==='capture'&&r.data&&r.data.playlistId===playlistId;});
   var provider=records.filter(function(r){return r.kind==='provider'&&r.id===data.providerId;})[0]||null;
   var sessions=records.filter(function(r){return r.kind==='playback-session'&&r.data&&r.data.playlistId===playlistId;});
