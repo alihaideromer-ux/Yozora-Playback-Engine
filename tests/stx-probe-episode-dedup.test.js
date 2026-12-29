@@ -47,6 +47,10 @@ async function run(){
  var repeated=await importBatch(repo,created.workspace.id,{id:'capture-one-repeat',events:episodeEvents(1)});
  assert.strictEqual(repeated.newEvents,0,'same episode replay is deduplicated');
  assert.strictEqual(repeated.duplicateEvents,2);
+ var dubEvents=episodeEvents(1);dubEvents[0].url=dubEvents[0].url.replace('/sub','/dub');dubEvents[1].track='DUB';dubEvents[1].details.pageUrl=dubEvents[1].details.pageUrl.replace('/sub','/dub');
+ var dubReplay=await importBatch(repo,created.workspace.id,{id:'capture-one-dub',events:dubEvents});
+ assert.strictEqual(dubReplay.newEvents,0,'identical evidence for the same episode is deduplicated across sub/dub labels');
+ assert.strictEqual(dubReplay.duplicateEvents,2);
  var secondEpisode=await importBatch(repo,created.workspace.id,{id:'capture-two',events:episodeEvents(2)});
  assert.strictEqual(secondEpisode.newEvents,2,'a different episode is not deduplicated against the first episode');
  var allEvents=await repo.listEvents();
