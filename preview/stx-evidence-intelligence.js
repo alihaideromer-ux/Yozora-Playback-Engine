@@ -61,7 +61,7 @@ function process(repository,workspaceId,playlistId,imported){
  return repository.openWorkspace(workspaceId).then(function(opened){
   var prior=imported.batchId&&opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&r.data.batchId===imported.batchId;})[0];
   if(prior)return reportFromRecords(opened,prior);
-  var allRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&!!r.data.probeBatchId&&(!imported.batchId||r.data.probeBatchId===imported.batchId);});
+  var allRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&!!r.data.probeBatchId;});
   var classified=allRequests.map(function(r){return {record:r,classification:classifyTraffic(Object.assign({},r.data,{classification:r.data.classification||r.data.probeDetails&&r.data.probeDetails.classification}))};});
   var trafficCounts={'playback':0,'advertising':0,'page-infrastructure':0,'unknown':0};
   classified.forEach(function(item){trafficCounts[item.classification.trafficClass]++;});
