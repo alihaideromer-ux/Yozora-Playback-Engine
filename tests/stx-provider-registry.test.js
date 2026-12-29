@@ -1,0 +1,49 @@
+'use strict';
+var assert=require('assert');
+var Workspace=require('../src/stx-workspace-repository');
+var Ingestion=require('../src/stx-playlist-ingestion');
+var Registry=require('../src/stx-provider-registry');
+var Inspector=require('../preview/playlist-inspector');
+function MemoryDriver(){this.records={};this.events={};}
+MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
+MemoryDriver.prototype.getAll=function(){var self=this;return Promise.resolve(Object.keys(this.records).map(function(id){return self.records[id];}));};
+MemoryDriver.prototype.getEvents=function(){var self=this;return Promise.resolve(Object.keys(this.events).map(function(id){return self.events[id];}));};
+MemoryDriver.prototype.putMany=function(records){var self=this;records.forEach(function(record){self.records[record.id]=JSON.parse(JSON.stringify(record));});return Promise.resolve();};
+MemoryDriver.prototype.appendEvents=function(events){var self=this;events.forEach(function(event){self.events[event.eventId]=JSON.parse(JSON.stringify(event));});return Promise.resolve();};
+async function run(){
+ var repository=Workspace.createRepository({driver:new MemoryDriver()});
+ var created=await repository.createWorkspace({title:'STX provider registry test',format:'hls'});
+ var raw='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1280x720\n720/index.m3u8\n';
+ var parsed=Inspector.parse(raw,'https://media.example.test/master.m3u8?token=never-store');
+ var ingested=await Ingestion.ingestParsedPlaylist(repository,{
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,
+  source:{url:'https://media.example.test/master.m3u8?token=never-store',provenance:'fixture'},
+  parsed:parsed
+ });
+ var unknown=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unverified Provider',providerKey:'Unverified Provider'});
+ assert.strictEqual(unknown.created,true);
+ assert.strictEqual(unknown.provider.data.providerKey,'unverified-provider');
+ assert.deepStrictEqual(unknown.provider.data.classification,{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'});
+ assert.strictEqual(unknown.provider.data.confidence,'unknown');
+ var same=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unverified Provider v2',providerKey:'unverified provider'});
+ assert.strictEqual(same.created,false);
+ assert.strictEqual(same.provider.id,unknown.provider.id);
+ assert.strictEqual(same.provider.revision,2);
+ await assert.rejects(Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Bad classification',classification:{authMode:'guess'}}),/Unsupported provider classification/);
+ await assert.rejects(Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Bad evidence',evidenceRefs:['cap_missing']}),/evidence reference is missing/);
+ var linked=await Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:created.playlist.id,sourceId:ingested.source.id,providerId:unknown.provider.id,confidence:'low'});
+ assert.strictEqual(linked.source.data.providerId,unknown.provider.id);
+ assert.strictEqual(linked.playlist.data.providerId,unknown.provider.id);
+ assert.deepStrictEqual(linked.provider.data.sourceIds,[ingested.source.id]);
+ assert.strictEqual(linked.event.kind,'source.provider-linked');
+ var reopened=await repository.openWorkspace(created.workspace.id);
+ assert.strictEqual(reopened.records.filter(function(r){return r.kind==='provider';}).length,1);
+ assert.strictEqual(reopened.records.filter(function(r){return r.kind==='source';})[0].data.providerId,unknown.provider.id);
+ var events=await repository.listEvents(linked.event.correlationId);
+ assert.strictEqual(events.length,1);
+ await assert.rejects(Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:'pl_wrong',sourceId:ingested.source.id,providerId:unknown.provider.id}),/does not belong/);
+ await assert.rejects(Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:created.playlist.id,sourceId:ingested.source.id,providerId:'prv_wrong'}),/does not belong to the selected workspace/);
+ assert.strictEqual(JSON.stringify(reopened.records).indexOf('never-store'),-1);
+ console.log('STX provider registry tests passed.');
+}
+run().catch(function(error){console.error(error);process.exitCode=1;});
