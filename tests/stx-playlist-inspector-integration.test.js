@@ -40,3 +40,21 @@ assert(scripts.length>0,'expected inline application script');
 var appScript=scripts[scripts.length-1].replace(/^<script>/,'').replace(/<\/script>$/,'');
 new vm.Script(appScript,{filename:'preview/index.html:inline-script'});
 console.log('STX Playlist Inspector integration checks passed.');
+
+(async function(){
+ var expected='01'+'00'.repeat(31),linkCalls=0;
+ var bridge=EvidenceBridge.create({
+  indexedDB:{open:function(){}},
+  crypto:{subtle:{digest:function(){var bytes=new Uint8Array(32);bytes[0]=1;return Promise.resolve(bytes.buffer);}}},
+  repository:{linkInvestigationCapture:function(input){linkCalls++;return Promise.resolve({capture:{id:'cap_linked'},evidenceParts:input.parts,alreadyLinked:false});}}
+ });
+ var capture={id:'capture-1',investigationId:'investigation-1',label:'Verified'};
+ var part={id:'part-1',captureId:'capture-1',partNumber:1,totalParts:1,byteLength:8,digest:expected,payload:new ArrayBuffer(8)};
+ var result=await bridge.link({workspaceId:'ws_1',playlistId:'pl_1',captureId:'capture-1',captures:[capture],investigations:[{id:'investigation-1'}],parts:[part]});
+ assert.strictEqual(result.capture.id,'cap_linked');
+ assert.strictEqual(linkCalls,1);
+ await assert.rejects(bridge.link({workspaceId:'ws_1',playlistId:'pl_1',captureId:'capture-1',captures:[capture],investigations:[{id:'investigation-1'}],parts:[Object.assign({},part,{digest:'ff'.repeat(32)})]}),/SHA-256 mismatch/);
+ assert.strictEqual(linkCalls,1,'digest mismatch must prevent creating a link');
+ console.log('STX evidence bridge integrity tests passed.');
+})().catch(function(error){console.error(error);process.exitCode=1;});
+
