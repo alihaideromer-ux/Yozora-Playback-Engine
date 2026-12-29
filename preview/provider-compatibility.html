@@ -43,7 +43,8 @@
 'use strict';
 var $=function(id){return document.getElementById(id);},providers=YozoraProviderCompatibility.list(),categories=YozoraProviderCompatibility.categories(),records={};
 try{records=JSON.parse(localStorage.getItem('yozora-provider-compatibility-v1')||'{}');if(!records||typeof records!=='object')records={};}catch(e){records={};}
-var playback=null,activeEmbed='',stxContextBridge=null;\nSTXWorkspaceContext.boot({contracts:STXContracts,repositoryFactory:function(){return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});},banner:$('stxContext')}).then(function(bridge){stxContextBridge=bridge;}).catch(function(error){STXWorkspaceContext.mountBanner($('stxContext'),null);say('recordStatus','STX context unavailable: '+error.message,true);});
+var playback=null,activeEmbed='',stxContextBridge=null;
+STXWorkspaceContext.boot({contracts:STXContracts,repositoryFactory:function(){return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});},banner:$('stxContext')}).then(function(bridge){stxContextBridge=bridge;}).catch(function(error){STXWorkspaceContext.mountBanner($('stxContext'),null);say('recordStatus','STX context unavailable: '+error.message,true);});
 function say(id,message,bad){$(id).textContent=message;$(id).style.borderColor=bad?'#74464b':'#303641';}
 function provider(id){return providers.filter(function(p){return p.id===id;})[0];}
 function options(select,items,first){select.innerHTML='';items.forEach(function(item){var option=document.createElement('option');option.value=item.id;option.textContent=item.name||item.label;select.appendChild(option);});if(first)select.value=first;}
