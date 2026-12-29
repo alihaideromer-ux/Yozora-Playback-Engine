@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -25,12 +27,23 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var address: EditText
     private lateinit var logView: TextView
     private val events = mutableListOf<JSONObject>()
+    private val pendingProbeEvents = mutableListOf<JSONObject>()
+    private val syncExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var syncEnabled = false
+    private var syncScheduled = false
+    private lateinit var probeKeyInput: EditText
+    private lateinit var probeSyncStatus: TextView
+    private val relayBase = "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe/"
     @Volatile private var capturePaused = false
     private var compactMode = true
     private var eventFilter = "ALL"
@@ -105,6 +118,17 @@ class MainActivity : Activity() {
             setPadding(5, 2, 5, 7)
         }
         root.addView(exportStatus)
+        probeKeyInput = EditText(this).apply {
+            setSingleLine(true); textSize = 11f; setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+            hint = "Paste STX pairing key"; inputType = android.text.InputType.TYPE_CLASS_TEXT
+        }
+        root.addView(probeKeyInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
+        val probeControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        probeControls.addView(makeButton("CONNECT STX") { connectStxProbe() }, weightParams())
+        probeControls.addView(makeButton("SYNC NOW") { scheduleProbeSync(true) }, weightParams())
+        root.addView(probeControls)
+        probeSyncStatus = TextView(this).apply { text = "STX LINK: disconnected"; textSize = 10f; setTextColor(Color.LTGRAY); setPadding(5, 2, 5, 6) }
+        root.addView(probeSyncStatus)
 
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -564,8 +588,61 @@ class MainActivity : Activity() {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
             }
+            synchronized(pendingProbeEvents) { pendingProbeEvents.add(JSONObject(event.toString())); if (pendingProbeEvents.size > 300) pendingProbeEvents.removeAt(0) }
             refreshLog()
+            scheduleProbeSync(false)
         }
+    }
+    private fun connectStxProbe() {
+        val key = probeKeyInput.text.toString().trim()
+        if (!Regex("^[A-Za-z0-9_-]{32,96}$").matches(key)) {
+            Toast.makeText(this, "Paste the pairing key from STX Lab first", Toast.LENGTH_LONG).show(); return
+        }
+        probeSyncStatus.text = "STX LINK: checking pairing…"
+        syncExecutor.execute {
+            try {
+                val result = relayRequest("status", "GET", key, null)
+                syncEnabled = true
+                runOnUiThread {
+                    probeSyncStatus.text = "STX LINK: connected · workspace " + result.optString("workspaceId")
+                    Toast.makeText(this, "STX connected · automatic evidence sync enabled", Toast.LENGTH_LONG).show()
+                    scheduleProbeSync(true)
+                }
+            } catch (error: Exception) {
+                syncEnabled = false
+                runOnUiThread { probeSyncStatus.text = "STX LINK: " + (error.message ?: "connection failed") }
+            }
+        }
+    }
+    private fun relayRequest(path: String, method: String, key: String, payload: JSONObject?): JSONObject {
+        val connection = URL(relayBase + path).openConnection() as HttpURLConnection
+        connection.requestMethod = method; connection.connectTimeout = 10000; connection.readTimeout = 15000
+        connection.setRequestProperty("X-STX-Probe-Key", key); connection.setRequestProperty("Accept", "application/json")
+        if (payload != null) { connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json; charset=utf-8"); connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) } }
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty(); connection.disconnect()
+        val parsed = if (response.isNotBlank()) JSONObject(response) else JSONObject()
+        if (status !in 200..299) throw IllegalStateException(parsed.optString("error", "HTTP " + status))
+        return parsed
+    }
+    private fun scheduleProbeSync(force: Boolean) {
+        if (!syncEnabled || (syncScheduled && !force)) return
+        syncScheduled = true
+        mainHandler.removeCallbacksAndMessages("stx-probe-sync")
+        mainHandler.postAtTime({ syncScheduled = false; syncExecutor.execute { flushProbeEvents() } }, "stx-probe-sync", android.os.SystemClock.uptimeMillis() + if (force) 50L else 1200L)
+    }
+    private fun flushProbeEvents() {
+        if (!syncEnabled) return
+        val key = probeKeyInput.text.toString().trim()
+        val batch = synchronized(pendingProbeEvents) { pendingProbeEvents.take(30).map { JSONObject(it.toString()) } }
+        if (batch.isEmpty()) return
+        try {
+            val result = relayRequest("events", "POST", key, JSONObject().put("events", JSONArray(batch)))
+            synchronized(pendingProbeEvents) { repeat(minOf(batch.size, pendingProbeEvents.size)) { pendingProbeEvents.removeAt(0) } }
+            runOnUiThread { probeSyncStatus.text = "STX LINK: sent " + result.optInt("accepted") + " event(s) · queued " + synchronized(pendingProbeEvents) { pendingProbeEvents.size } }
+            if (synchronized(pendingProbeEvents) { pendingProbeEvents.isNotEmpty() }) scheduleProbeSync(false)
+        } catch (error: Exception) { runOnUiThread { probeSyncStatus.text = "STX LINK: sync retry · " + (error.message ?: "network error") } }
     }
     private fun visibleEvents(): List<JSONObject> {
         val snapshot = synchronized(events) { events.toList() }
