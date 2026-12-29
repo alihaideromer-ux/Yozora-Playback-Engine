@@ -93,11 +93,16 @@ async function poll(){
    var batch=inbox.batches[i],result=await importBatch(repo,workspaceId,batch);
    count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
    if(window.STXEvidenceIntelligence){
-    result.batchId=batch.id;
-    var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
-    if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
-    analyzedCount+=report.requestCount;
-    setStatus('Connected · '+result.newEvents+' new observation(s), '+result.duplicateEvents+' duplicate(s) skipped, '+result.records+' evidence record(s) saved; '+report.requestCount+' unique playback request(s) in this playlist.',true);
+    if(result.newEvents>0){
+     result.batchId=batch.id;
+     var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
+     if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
+     analyzedCount+=report.requestCount;
+     setStatus('Connected · '+result.newEvents+' new observation(s), '+result.duplicateEvents+' duplicate(s) skipped, '+result.records+' evidence record(s) saved; '+report.requestCount+' unique playback request(s) in this playlist.',true);
+    }else{
+     var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
+     if(existingReport&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);
+    }
    }
    acked.push(batch.id);
   }
