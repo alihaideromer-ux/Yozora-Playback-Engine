@@ -20,7 +20,7 @@ async function run(){
   source:{url:'https://media.example.test/master.m3u8?token=never-store',provenance:'fixture'},
   parsed:parsed
  });
- var unknown=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unverified Provider',providerKey:'Unverified Provider'});
+ var unknown=await Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Unverified Provider',providerKey:'Unverified Provider',correlationId:'corr-provider-link'});
  assert.strictEqual(unknown.created,true);
  assert.strictEqual(unknown.provider.data.providerKey,'unverified-provider');
  assert.deepStrictEqual(unknown.provider.data.classification,{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:'unknown'});
@@ -34,16 +34,18 @@ async function run(){
  assert.strictEqual(classified.provider.data.classification.authMode,'token');
  assert.deepStrictEqual(classified.provider.data.evidenceRefs,[{recordId:ingested.analysis.id,kind:'analysis'}]);
  await assert.rejects(Registry.registerProvider(repository,{workspaceId:created.workspace.id,name:'Bad evidence',evidenceRefs:['cap_missing']}),/evidence reference is missing/);
- var linked=await Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:created.playlist.id,sourceId:ingested.source.id,providerId:unknown.provider.id,confidence:'low'});
+ var linked=await Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:created.playlist.id,sourceId:ingested.source.id,providerId:unknown.provider.id,confidence:'low',correlationId:unknown.event.correlationId,causationId:unknown.event.eventId});
  assert.strictEqual(linked.source.data.providerId,unknown.provider.id);
  assert.strictEqual(linked.playlist.data.providerId,unknown.provider.id);
  assert.deepStrictEqual(linked.provider.data.sourceIds,[ingested.source.id]);
  assert.strictEqual(linked.event.kind,'source.provider-linked');
+ assert.strictEqual(linked.event.correlationId,unknown.event.correlationId,'provider registration and source linking share one correlation');
+ assert.strictEqual(linked.event.causationId,unknown.event.eventId,'source linking explicitly follows provider registration');
  var reopened=await repository.openWorkspace(created.workspace.id);
  assert.strictEqual(reopened.records.filter(function(r){return r.kind==='provider';}).length,2);
  assert.strictEqual(reopened.records.filter(function(r){return r.kind==='source';})[0].data.providerId,unknown.provider.id);
  var events=await repository.listEvents(linked.event.correlationId);
- assert.strictEqual(events.length,1);
+ assert.strictEqual(events.length,2);
  await assert.rejects(Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:'pl_wrong',sourceId:ingested.source.id,providerId:unknown.provider.id}),/does not belong/);
  await assert.rejects(Registry.linkSourceProvider(repository,{workspaceId:created.workspace.id,playlistId:created.playlist.id,sourceId:ingested.source.id,providerId:'prv_wrong'}),/does not belong to the selected workspace/);
  assert.strictEqual(JSON.stringify(reopened.records).indexOf('never-store'),-1);
