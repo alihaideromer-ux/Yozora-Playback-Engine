@@ -20,6 +20,7 @@ button{background:#e8e8eb;color:#111;border:1px solid #e8e8eb;border-radius:8px;
 </head>
 <body>
 <header><span class="tag">Standalone Engine · isolated test harness</span><h1>Embed Source Adapter Lab</h1><p>Classifies supplied source URLs as direct HLS, direct video, or external player pages. External players are displayed as provider-hosted embeds; their own ads and access controls remain provider-managed.</p></header>
+<div id="stxContext"></div>
 <section class="panel">
 <label for="sourceUrl">Embed or media URL</label><input id="sourceUrl" type="url" placeholder="https://provider.example/embed/episode">
 <label for="providerName">Provider label</label><input id="providerName" value="Manual embed source">
@@ -34,15 +35,19 @@ button{background:#e8e8eb;color:#111;border:1px solid #e8e8eb;border-radius:8px;
 <script src="../src/core/hls-engine.js"></script>
 <script src="../src/yozora-playback.js"></script>
 <script src="../src/core/embed-adapter.js"></script>
+<script src="../src/stx-contracts.js"></script>
+<script src="../src/stx-workspace-repository.js"></script>
+<script src="./stx-workspace-context.js"></script>
 <script>
 (function(){
-var $=function(id){return document.getElementById(id)},prepared=null,playback=null;
+var $=function(id){return document.getElementById(id)},prepared=null,playback=null,stxContextBridge=null;
+STXWorkspaceContext.boot({contracts:STXContracts,repositoryFactory:function(){return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});},banner:$('stxContext')}).then(function(bridge){stxContextBridge=bridge;}).catch(function(error){STXWorkspaceContext.mountBanner($('stxContext'),null);log('STX context unavailable · '+error.message);});
 function log(message){$('log').textContent=new Date().toLocaleTimeString()+'  '+message;}
 function inspect(){
  try{
   prepared=YozoraEmbedAdapter.prepare($('sourceUrl').value,{provider:$('providerName').value,referer:$('referer').value||undefined});
   $('result').textContent='Type: '+prepared.kind.toUpperCase()+'\nReason: '+prepared.reason+'\nURL: '+prepared.url+(prepared.kind==='embed'?'\nDisplay mode: external iframe player':'\nPlayback mode: existing Yozora playback SDK');
-  log('Classified source as '+prepared.kind+'.');
+  log('Classified source as '+prepared.kind+'.');if(stxContextBridge&&stxContextBridge.context.active)stxContextBridge.record('embed-adapter.source-inspected',{provider:$('providerName').value.trim().slice(0,100),kind:prepared.kind,reason:prepared.reason},'embed-adapter').catch(function(error){log('STX timeline link failed · '+error.message);});
  }catch(error){prepared=null;$('result').textContent='Invalid source: '+error.message;log('Inspection failed · '+error.message);}
 }
 function destroyCurrent(){
@@ -55,14 +60,14 @@ $('load').onclick=function(){
  if(!prepared)return;
  destroyCurrent();
  if(prepared.kind==='embed'){
-  try{YozoraEmbedAdapter.mountFrame($('player'),prepared);log('External player mounted in iframe. Provider controls playback and advertising.');}
+  try{YozoraEmbedAdapter.mountFrame($('player'),prepared);log('External player mounted in iframe. Provider controls playback and advertising.');if(stxContextBridge&&stxContextBridge.context.active)stxContextBridge.record('embed-adapter.source-loaded',{kind:prepared.kind,provider:$('providerName').value.trim().slice(0,100)},'embed-adapter').catch(function(error){log('STX timeline link failed · '+error.message);});}
   catch(error){log('Embed mount failed · '+error.message);}
  }else{
   try{
    playback=new YozoraPlayback({container:$('player'),proxyBase:'',onEvent:function(type,detail){log('Playback event · '+type+' · '+JSON.stringify(detail||{}));},onState:function(message,kind){log('Playback state · '+kind+' · '+message);}});
    playback.mount();
    playback.load(prepared.source,{startTime:0});
-   log('Direct '+prepared.kind+' source sent to Yozora Playback SDK.');
+   log('Direct '+prepared.kind+' source sent to Yozora Playback SDK.');if(stxContextBridge&&stxContextBridge.context.active)stxContextBridge.record('embed-adapter.source-loaded',{kind:prepared.kind,provider:$('providerName').value.trim().slice(0,100)},'embed-adapter').catch(function(error){log('STX timeline link failed · '+error.message);});
   }catch(error){log('Direct playback setup failed · '+error.message);}
  }
 };
