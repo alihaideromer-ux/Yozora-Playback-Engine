@@ -44,7 +44,7 @@ async function run(){
   assert.strictEqual(playbackValidation.summary.pending,0);
   assert.strictEqual(playbackValidation.checks.filter(function(check){return check.status==='pass';}).length,8);
   var completedWorkflow=await Workflow.runForPlaylist(repo,seeded.playlist.id);
-  assert.ok(completedWorkflow.stages.every(function(stage){return stage.status==='complete';}),'all workflow stages complete only after linked capture, live resolution, playback and zero-pending validation');
+  assert.ok(completedWorkflow.stages.every(function(stage){return stage.status==='complete';}),'all workflow stages complete only after linked capture, live resolution, playback and zero-pending validation: '+JSON.stringify(completedWorkflow.stages));
   var after=await repo.openWorkspace(seeded.workspace.id);
   assert.ok(after.records.some(function(r){return r.id===validation.run.id&&r.data.playlistId===seeded.playlist.id;}));
 
