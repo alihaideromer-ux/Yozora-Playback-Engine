@@ -7,7 +7,7 @@ else root.STXEvidenceIntelligence=factory(root,root.STXContracts);
 if(!Contracts)throw new Error('STXContracts must load before evidence intelligence.');
 function arr(v){return Array.isArray(v)?v:[];}
 function unique(values){var seen={};return values.filter(function(v){if(!v||seen[v])return false;seen[v]=true;return true;});}
-function hostOf(value){try{return new URL(value).hostname.toLowerCase().replace(/\\.$/,'').replace(/^www\\./,'');}catch(e){var host=String(value||'unknown').trim().toLowerCase().replace(/\\.$/,'').replace(/^www\\./,'');return host||'unknown';}}
+function hostOf(value){try{return new URL(value).hostname.toLowerCase().replace(/\.$/,'').replace(/^www\./,'');}catch(e){var host=String(value||'unknown').trim().toLowerCase().replace(/\.$/,'').replace(/^www\./,'');return host||'unknown';}}
 function classifyStatus(status){
  if(status===401)return {category:'authentication',label:'Authentication required or credentials rejected',severity:'warning'};
  if(status===403)return {category:'authorization',label:'Request forbidden by provider',severity:'warning'};
@@ -127,7 +127,7 @@ function process(repository,workspaceId,playlistId,imported){
   profileFlow.forEach(function(flow){
    var providerKey=String(flow.host||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)||'unknown';
    var priorProvider=existingProviders.filter(function(r){return hostOf(r.data.providerKey)===flow.host||arr(r.data.hostAliases).some(function(alias){return hostOf(alias)===flow.host;});})[0],endpointMap={};
-   profileRequests.filter(function(r){return String(r.data.providerKey||'unknown')===flow.host;}).forEach(function(r){
+   profileRequests.filter(function(r){return hostOf(r.data.providerKey)===flow.host;}).forEach(function(r){
     var raw=String(r.data.url||''),path=raw.split('?')[0],entry=endpointMap[path]||(endpointMap[path]={path:path,methods:[],count:0,statuses:{},queryKeys:[]});
     entry.count++;var method=String(r.data.method||'UNKNOWN').toUpperCase();if(entry.methods.indexOf(method)===-1)entry.methods.push(method);
     var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;
