@@ -70,6 +70,8 @@ async function run(){
   {id:'capture-original-1:1',captureId:externalCapture.id,partNumber:1,totalParts:2,byteLength:128,digest:'a'.repeat(64),mimeType:'application/vnd.apple.mpegurl',receivedAt:'2026-12-29T10:00:00.000Z',payload:new ArrayBuffer(128)},
   {id:'capture-original-1:2',captureId:externalCapture.id,partNumber:2,totalParts:2,byteLength:64,digest:'b'.repeat(64),mimeType:'application/octet-stream',receivedAt:'2026-12-29T10:01:00.000Z',payload:new ArrayBuffer(64)}
  ];
+ await assert.rejects(repository.linkInvestigationCapture({workspaceId:created.workspace.id,playlistId:created.playlist.id,investigationId:'investigation-incomplete',capture:externalCapture,parts:[externalParts[0]]}),/Capture is incomplete/);
+ await assert.rejects(repository.linkInvestigationCapture({workspaceId:created.workspace.id,playlistId:created.playlist.id,investigationId:'investigation-number-gap',capture:externalCapture,parts:[externalParts[0],Object.assign({},externalParts[1],{partNumber:3,totalParts:3})]}),/Capture is incomplete|totalParts/);
  var linked=await repository.linkInvestigationCapture({
   workspaceId:created.workspace.id,playlistId:created.playlist.id,
   investigationId:'investigation-original-1',capture:externalCapture,parts:externalParts
