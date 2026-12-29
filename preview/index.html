@@ -1126,6 +1126,7 @@ window.stxRenderEvidenceIntelligence=function(report){
   var heading=document.createElement('strong');heading.textContent='What the lab needs next';recommendations.appendChild(heading);
   var list=document.createElement('ol');(report.recommendations||[]).forEach(function(value){var item=document.createElement('li');item.textContent=value;list.appendChild(item);});recommendations.appendChild(list);
  }
+ if(stxCurrentPlaylistId())stxBuildProviderBlueprint(true).catch(function(error){log('Automatic provider blueprint build failed',error.message||String(error));});
 };
 window.stxRepository=stxRepository;
 window.stxCurrentPlaylistId=stxCurrentPlaylistId;
