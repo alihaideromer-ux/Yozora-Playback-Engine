@@ -50,7 +50,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 @media(max-width:760px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-overview-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:430px){.tool-grid{grid-template-columns:1fr}.tool-card{padding:12px}}
 
-.stx-guided-workflow{margin-top:13px;padding:12px;border:1px solid #343a45;border-radius:10px;background:#101319}.stx-guided-workflow[hidden]{display:none}.stx-workflow-stages{display:grid;gap:6px}.stx-workflow-stage{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px;border:1px solid #292e38;border-radius:8px;background:#0c0f14}.stx-workflow-number{display:grid;place-items:center;width:23px;height:23px;border:1px solid #414753;border-radius:7px;font:10px ui-monospace,monospace;color:#c4cad4}.stx-workflow-stage strong{font-size:10px;color:#e4e7ec}.stx-workflow-stage .small{margin-top:3px}.stx-workflow-state{font:9px ui-monospace,monospace;color:#929aa7;text-transform:uppercase}.stx-workflow-stage.complete .stx-workflow-state{color:#a8e6b4}.stx-workflow-stage.next{border-color:#646b78}.stx-workflow-stage.next .stx-workflow-state{color:#e6d29c}.stx-workflow-stage.queued{opacity:.72}.stx-workflow-stage.queued .stx-workflow-state{color:#818895}.stx-guided-workflow #stxWorkflowArtifacts{margin-top:10px;overflow-wrap:anywhere}
+.stx-guided-workflow{margin-top:13px;padding:12px;border:1px solid #343a45;border-radius:10px;background:#101319}.stx-guided-workflow[hidden]{display:none}.stx-workflow-stages{display:grid;gap:6px}.stx-workflow-stage{width:100%;font:inherit;text-align:left;color:inherit;cursor:pointer;transition:border-color .15s,background .15s}.stx-workflow-stage:hover,.stx-workflow-stage:focus-visible{border-color:#8b96a8;background:#151a22;outline:2px solid #69778d;outline-offset:2px}.stx-workflow-copy{display:grid;min-width:0;text-align:left}
+ .stx-workflow-stage{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px;border:1px solid #292e38;border-radius:8px;background:#0c0f14}.stx-workflow-number{display:grid;place-items:center;width:23px;height:23px;border:1px solid #414753;border-radius:7px;font:10px ui-monospace,monospace;color:#c4cad4}.stx-workflow-stage strong{font-size:10px;color:#e4e7ec}.stx-workflow-stage .small{margin-top:3px}.stx-workflow-state{font:9px ui-monospace,monospace;color:#929aa7;text-transform:uppercase}.stx-workflow-stage.complete .stx-workflow-state{color:#a8e6b4}.stx-workflow-stage.next{border-color:#646b78}.stx-workflow-stage.next .stx-workflow-state{color:#e6d29c}.stx-workflow-stage.queued{opacity:.72}.stx-workflow-stage.queued .stx-workflow-state{color:#818895}.stx-guided-workflow #stxWorkflowArtifacts{margin-top:10px;overflow-wrap:anywhere}
  .stx-ingestion{margin-top:14px;padding:13px;border:1px solid #343a45;border-radius:10px;background:#0e1116}.stx-workspace-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}.stx-workspace-controls .field{margin:8px 0}.stx-workspace-meta,.stx-workspace-status{margin-top:10px;padding:9px 10px;border:1px solid #292e38;border-radius:8px;background:#090c10;color:#9ea6b3;font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}.stx-workspace-status[data-state="good"]{color:#a8e6b4}.stx-workspace-status[data-state="bad"]{color:#ff9c9c}.stx-workspace-controls .actions{margin:0 0 8px}@media(max-width:600px){.stx-workspace-controls{grid-template-columns:1fr}.stx-workspace-controls .actions button{width:100%}}
 .inspector-panel{margin-top:16px}.inspector-inputs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}.inspector-status{margin:12px 0;padding:10px 12px;border:1px solid #292e37;border-radius:9px;background:#0d1015;color:#c5cbd4;font-size:11px;line-height:1.5}.inspector-status[data-state="bad"]{color:#ff9c9c}.inspector-status[data-state="good"]{color:#a8e6b4}.inspector-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.inspector-summary[hidden]{display:none}.inspector-stat{padding:10px;border:1px solid #292e38;border-radius:9px;background:#0d1015;min-width:0}.inspector-stat span{display:block;color:#858c99;font-size:9px;text-transform:uppercase;letter-spacing:.08em}.inspector-stat strong{display:block;margin-top:5px;font:600 15px ui-monospace,monospace;color:#e6e9ee;overflow-wrap:anywhere}.inspector-results{display:grid;gap:12px;margin-top:12px}.inspector-subhead{font-size:11px;font-weight:650;color:#d7dbe2;margin:2px 0 7px}.inspector-table-wrap{overflow:auto;border:1px solid #292e38;border-radius:9px}.inspector-table{width:100%;border-collapse:collapse;min-width:580px;font-size:10px}.inspector-table th,.inspector-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #252a33;vertical-align:top}.inspector-table th{background:#0d1015;color:#9ba2af;font-weight:600;white-space:nowrap}.inspector-table td{color:#cbd0d9;overflow-wrap:anywhere;max-width:360px}.inspector-table tr:last-child td{border-bottom:0}.inspector-table a{color:#d8dce4;overflow-wrap:anywhere}.inspector-raw{margin-top:12px;border:1px solid #292e38;border-radius:9px;background:#0d1015}.inspector-raw summary{padding:10px 12px;color:#aeb5c0;font-size:10px;cursor:pointer}.inspector-raw pre{max-height:280px;overflow:auto;margin:0;padding:12px;border-top:1px solid #292e38;color:#c1c8d3;font:10px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tool-card[href="#playlist-inspector-panel"]{border-color:#59616e}.tool-card[href="#playlist-inspector-panel"]:hover{border-color:#aab0ba}
 @media(max-width:760px){.inspector-inputs{grid-template-columns:1fr}.inspector-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -567,15 +568,35 @@ function renderPlaylistInspection(result){
 var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="",selectedStxPlaylistId=null;
 var stxEvidenceBridge=null,stxExternalCaptures=[],stxExternalInvestigations=[],stxExternalParts=[],stxActivePlaybackSession=null;
 function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
+var stxWorkflowDestinations={
+ discover:{target:'stxPlaylistSelect',focus:'stxPlaylistSelect'},
+ understand:{target:'playlist-inspector-panel',focus:'playlistUrl'},
+ analyze:{target:'playlistResults',focus:'playlistUrl'},
+ normalize:{target:'provider-panel',focus:'stxProviderName'},
+ diagnose:{target:'diagnostics-panel',focus:'copyLog'},
+ test:{target:'stxEvidenceBridge',focus:'stxLoadCaptures'},
+ play:{target:'player-panel',focus:'mediaUrl'},
+ validate:{target:'stxRunChecks',focus:'stxRunChecks'},
+ reuse:{target:'stxWorkflowArtifacts',focus:'stxWorkflowArtifacts'}
+};
+function stxNavigateWorkflowStage(stageId){
+ var destination=stxWorkflowDestinations[stageId];if(!destination)return;
+ var target=$(destination.target),focus=$(destination.focus);
+ if(!target)return;
+ target.scrollIntoView({behavior:'smooth',block:'center'});
+ window.setTimeout(function(){if(focus&&typeof focus.focus==='function')focus.focus({preventScroll:true});},220);
+}
 function stxRenderGuidedWorkflow(workflow){
  var panel=$('stxGuidedWorkflow'),host=$('stxWorkflowStages');
  host.textContent='';
  workflow.stages.forEach(function(stage,index){
-  var item=document.createElement('div');item.className='stx-workflow-stage '+stage.status;
+  var item=document.createElement('button');item.type='button';item.className='stx-workflow-stage '+stage.status;item.setAttribute('aria-label',stage.label+'. '+stage.status+'. Go to this step.');
   var number=document.createElement('span');number.className='stx-workflow-number';number.textContent=String(index+1);
-  var body=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('div'),state=document.createElement('span');
-  title.textContent=stage.label;detail.className='small';detail.textContent=stage.detail;state.className='stx-workflow-state';state.textContent=stage.status==='complete'?'Complete':stage.status==='next'?'Next':'Queued';
-  body.appendChild(title);body.appendChild(detail);item.appendChild(number);item.appendChild(body);item.appendChild(state);host.appendChild(item);
+  var body=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('span'),state=document.createElement('span');
+  body.className='stx-workflow-copy';title.textContent=stage.label;detail.className='small';detail.textContent=stage.detail;state.className='stx-workflow-state';state.textContent=stage.status==='complete'?'Complete':stage.status==='next'?'Next':'Queued';
+  body.appendChild(title);body.appendChild(detail);item.appendChild(number);item.appendChild(body);item.appendChild(state);
+  item.addEventListener('click',function(){stxNavigateWorkflowStage(stage.id);});
+  host.appendChild(item);
  });
  $('stxWorkflowArtifacts').textContent='Generated records · mechanism '+workflow.mechanism.id+' · strategy '+workflow.strategy.id+' · regression test '+workflow.regressionTest.id+'. '+(workflow.synthetic?'Synthetic fixture':'Saved workspace')+' · statuses reflect linked evidence and actual playback.';
  panel.hidden=false;
