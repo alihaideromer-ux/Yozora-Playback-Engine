@@ -119,69 +119,82 @@ $('workspaceFile').onchange=async function(){try{var file=this.files&&this.files
 Promise.all([render()]).then(sync).catch(error);
 })();
 </script>
+<style>
+/* Persistent workspace navigation */
+.guide,.wizard-nav{display:none!important}
+.workspace-bar{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px;padding:8px;border:1px solid #303743;border-radius:12px;background:#11151b}
+.workspace-tab{flex:1 1 90px;min-height:40px;border:1px solid #343b47;border-radius:8px;background:#0c1016;color:#aeb7c4;font-size:11px;font-weight:600}
+.workspace-tab[aria-selected="true"]{background:#e7e9ed;color:#101216;border-color:#e7e9ed}
+.workspace-context{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:11px 13px;border:1px solid #343b47;border-radius:10px;background:#171c24}
+.workspace-context strong{font-size:12px}.workspace-context small{display:block;color:#9ca5b2;font-size:10px;margin-top:3px}
+.workspace-layout{display:block!important;max-width:100%!important}
+.workspace-layout>.stack{display:contents!important}
+.workspace-layout .panel{display:none}
+.workspace-layout[data-view="setup"] #projectPanel,.workspace-layout[data-view="setup"] #investigationPanel{display:block}
+.workspace-layout[data-view="capture"] #capturePanel{display:block}
+.workspace-layout[data-view="analysis"] #analysisPanel{display:block}
+.workspace-layout[data-view="tools"] #workspacePanel,.workspace-layout[data-view="tools"] #syncPanel,.workspace-layout[data-view="tools"] #activityPanel{display:block}
+.workspace-layout[data-view="setup"]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.workspace-layout[data-view="setup"]>.stack{display:contents!important}
+#newCapture{background:#e7e9ed;color:#101216;border-color:#e7e9ed}
+@media(max-width:700px){.workspace-layout[data-view="setup"]{grid-template-columns:1fr}.workspace-tab{flex:1 1 calc(50% - 7px)}}
+</style>
 <script>
 (function(){
- 'use strict';
- var dbName='yozora_investigation_lab_v1';
- var steps=[
-  {id:'projectPanel',title:'Create project',short:'Project'},
-  {id:'investigationPanel',title:'Define question',short:'Question'},
-  {id:'capturePanel',title:'Capture evidence',short:'Capture'},
-  {id:'analysisPanel',title:'Analyze evidence',short:'Analyze'},
-  {id:'workspacePanel',title:'Backup workspace',short:'Backup'},
-  {id:'syncPanel',title:'Sync across devices',short:'Sync'}
- ];
- var current=0;
- function panel(id){return document.getElementById(id)}
- function show(index,scroll){
-  current=Math.max(0,Math.min(steps.length-1,index));
-  document.querySelectorAll('.wizard-layout .panel').forEach(function(el){el.classList.remove('wizard-active')});
-  var active=panel(steps[current].id);if(active)active.classList.add('wizard-active');
-  document.getElementById('wizardTitle').textContent=steps[current].title;
-  document.getElementById('wizardCount').textContent='Step '+(current+1)+' of '+steps.length;
-  document.getElementById('wizardBack').disabled=current===0;
-  document.getElementById('wizardContinue').textContent=current===steps.length-1?'Finish':'Continue →';
-  document.querySelectorAll('[data-guide-target]').forEach(function(b){
-   var target=b.getAttribute('data-guide-target'),idx=steps.findIndex(function(x){return x.id===target});
-   b.classList.toggle('primary',idx===current);
-  });
-  if(scroll)document.getElementById('wizardNav').scrollIntoView({behavior:'smooth',block:'start'});
- }
- function go(id){var i=steps.findIndex(function(x){return x.id===id});if(i>=0)show(i,true)}
- document.getElementById('wizardBack').addEventListener('click',function(){show(current-1,true)});
- document.getElementById('wizardContinue').addEventListener('click',function(){
-  if(current<steps.length-1)show(current+1,true);
-  else document.getElementById('wizardNav').scrollIntoView({behavior:'smooth',block:'start'});
- });
- document.querySelectorAll('[data-guide-target]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-guide-target'))})});
- async function readAll(db,store){return new Promise(function(resolve,reject){var tx=db.transaction(store,'readonly'),r=tx.objectStore(store).getAll();r.onsuccess=function(){resolve(r.result||[])};r.onerror=function(){reject(r.error)}})}
- async function refreshGuide(){
-  var db;
-  try{
-   db=await new Promise(function(resolve,reject){var r=indexedDB.open(dbName,2);r.onsuccess=function(){resolve(r.result)};r.onerror=function(){reject(r.error)}});
-   var names=['projects','investigations','captures','parts','analyses'],data={};
-   for(var i=0;i<names.length;i++)data[names[i]]=await readAll(db,names[i]);
-   db.close();
-   var p=data.projects.length>0,inv=data.investigations.length>0,cap=data.captures.length>0,raw=data.parts.length>0,analyzed=data.analyses.length>0;
-   var next={title:'Create your project',text:'Give this investigation a home and a clear purpose. Then create the question you want to answer.',button:'Go to project setup',target:'projectPanel',hint:'Start with one project and one focused investigation.'};
-   if(p&&!inv)next={title:'Define your investigation',text:'Write one clear question. For a comparison, name both sides, such as Episode 1 SUB vs DUB.',button:'Go to question setup',target:'investigationPanel',hint:'A good question tells you what evidence to collect.'};
-   else if(p&&inv&&!cap)next={title:'Create your first capture',text:'A capture is one collection session. Label the episode, track and source.',button:'Go to capture setup',target:'capturePanel',hint:'For a SUB/DUB comparison, create one capture for each track.'};
-   else if(cap&&!raw)next={title:'Add original evidence',text:'Choose the evidence file from your phone. The Lab stores its bytes and calculates a SHA-256 fingerprint.',button:'Add evidence',target:'capturePanel',hint:'Use one file for a simple test. Set the expected count for multipart evidence.'};
-   else if(raw&&!analyzed)next={title:'Verify, then analyze',text:'Check that all expected parts are present. If the file is an HLS playlist, open Analyze and choose the raw part.',button:'Review evidence',target:'capturePanel',hint:'Analysis is optional for non-playlist evidence.'};
-   else if(analyzed)next={title:'Sync your workspace',text:'Your evidence and analysis are stored locally. Push the workspace to make it available on your other devices.',button:'Go to GitHub sync',target:'syncPanel',hint:'Pull on another device before editing or pushing there.'};
-   document.getElementById('guideNextTitle').textContent=next.title;
-   document.getElementById('guideNextText').textContent=next.text;
-   document.getElementById('guideNextButton').textContent=next.button;
-   document.getElementById('guideNextButton').onclick=function(){go(next.target)};
-   document.getElementById('guideHint').textContent='Tip: '+next.hint;
-   var milestones=[p&&inv,cap,raw,analyzed,false],done=milestones.filter(Boolean).length;
-   document.getElementById('guideProgress').textContent=done+' / 4 milestones';
-   milestones.forEach(function(v,i){var el=document.getElementById('guideStep'+(i+1));el.classList.toggle('done',!!v);el.classList.toggle('current',i===Math.min(done,4))});
-   document.getElementById('guideTitle').textContent=p&&inv?'Your investigation is taking shape':'Let’s build your investigation';
-   document.getElementById('guideLead').textContent='One section at a time. Use Continue when you are ready; completed work stays saved.';
-  }catch(e){document.getElementById('guideLead').textContent='Create a project to begin. The guide will update as you add evidence.'}
- }
- document.addEventListener('click',function(e){if(e.target&&e.target.matches('button'))setTimeout(refreshGuide,700)});
- show(0,false);refreshGuide();
+'use strict';
+var layout=document.querySelector('.layout');
+if(!layout)return;
+layout.classList.remove('wizard-layout');
+layout.classList.add('workspace-layout');
+var intro=document.querySelector('.intro h2');
+if(intro)intro.textContent='Your investigation workspace';
+var lead=document.querySelector('.intro p');
+if(lead)lead.textContent='Set up a project and question once. Then reuse the same workspace to collect as many capture sessions as needed.';
+var bar=document.createElement('nav');bar.className='workspace-bar';bar.setAttribute('aria-label','Workspace sections');
+var views=[['setup','Setup'],['capture','Captures'],['analysis','Analysis'],['tools','Tools & sync']];
+var context=document.createElement('div');context.className='workspace-context';
+context.innerHTML='<div><strong id="activeProjectLabel">Choose a project</strong><small id="activeInvestigationLabel">Choose or create an investigation</small></div><span class="tag" id="captureCountLabel">0 captures</span>';
+layout.parentNode.insertBefore(context,layout);
+layout.parentNode.insertBefore(bar,layout);
+function switchView(view){
+ layout.setAttribute('data-view',view);
+ Array.prototype.forEach.call(bar.children,function(b){b.setAttribute('aria-selected',String(b.dataset.view===view))});
+}
+views.forEach(function(v){var b=document.createElement('button');b.type='button';b.className='workspace-tab';b.textContent=v[1];b.dataset.view=v[0];b.setAttribute('aria-selected','false');b.addEventListener('click',function(){switchView(v[0]);refreshContext()});bar.appendChild(b)});
+function selectedText(id){var e=document.querySelector('#'+id+' .item.selected strong');return e?e.textContent:''}
+async function refreshContext(){
+ var p=selectedText('projects'),i=selectedText('investigations');
+ document.getElementById('activeProjectLabel').textContent=p||'No project selected';
+ document.getElementById('activeInvestigationLabel').textContent=i||'No investigation selected';
+ try{var req=indexedDB.open('yozora_investigation_lab_v1',2);req.onsuccess=function(){var db=req.result,tx=db.transaction('captures','readonly'),r=tx.objectStore('captures').getAll();r.onsuccess=function(){var n=(r.result||[]).filter(function(c){return c.investigationId&&i&&document.querySelector('#investigations .item.selected')}).length;document.getElementById('captureCountLabel').textContent=n+' captures';db.close()};r.onerror=function(){db.close()}}}catch(e){}
+}
+var capture=document.getElementById('capturePanel');
+var newBtn=document.createElement('button');newBtn.type='button';newBtn.id='newCapture';newBtn.textContent='+ New capture';
+var captureActions=capture.querySelector('#createCapture').parentNode;
+captureActions.insertBefore(newBtn,captureActions.firstChild);
+newBtn.addEventListener('click',function(){
+ document.getElementById('captureLabel').value='';
+ document.getElementById('captureTrack').value='';
+ document.getElementById('expectedParts').value='1';
+ document.getElementById('partNumber').value='1';
+ document.getElementById('evidenceFiles').value='';
+ document.getElementById('addParts').disabled=true;
+ document.getElementById('captureStatus').textContent='New session ready. Enter a label and select Create capture session before adding files.';
+ document.getElementById('captureLabel').focus();
+});
+var create=document.getElementById('createCapture');
+create.textContent='Create capture session';
+var createProject=document.getElementById('createProject');
+var createInvestigation=document.getElementById('createInvestigation');
+[createProject,createInvestigation].forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){refreshContext();switchView('capture')},350)})});
+document.getElementById('createCapture').addEventListener('click',function(){setTimeout(function(){refreshContext();switchView('capture')},350)});
+document.getElementById('projects').addEventListener('click',function(){setTimeout(refreshContext,100)});
+document.getElementById('investigations').addEventListener('click',function(){setTimeout(refreshContext,100)});
+document.getElementById('capturesList').addEventListener('click',function(){setTimeout(refreshContext,100)});
+var observer=new MutationObserver(refreshContext);
+observer.observe(document.getElementById('projects'),{childList:true,subtree:true});
+observer.observe(document.getElementById('investigations'),{childList:true,subtree:true});
+switchView('setup');
+setTimeout(function(){refreshContext();},500);
 })();
 </script></body></html>
