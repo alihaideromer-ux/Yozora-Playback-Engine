@@ -22,6 +22,7 @@
 
 <script src="./playlist-inspector.js"></script>
 <script src="./stx-test-data.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+ <script src="./stx-guided-workflow.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./embed-explorer.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
@@ -169,6 +170,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <div class="stx-workspace-controls"><div class="field"><label for="stxProviderName">Provider identity</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div><div class="actions"><button id="stxRegisterProvider" disabled>Register &amp; link provider</button></div></div>
   <p class="small">Provider classification starts as unknown until evidence supports a more specific value. Registration links the provider to the saved playlist source.</p>
   <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
+  <section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Generated from the selected scenario</span></div><div id="stxWorkflowStages" class="stx-workflow-stages"></div><div class="small" id="stxWorkflowArtifacts"></div></section>
  </section>
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
@@ -510,6 +512,19 @@ function renderPlaylistInspection(result){
 }
 var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="";
 function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
+function stxRenderGuidedWorkflow(workflow){
+ var panel=$('stxGuidedWorkflow'),host=$('stxWorkflowStages');
+ host.textContent='';
+ workflow.stages.forEach(function(stage,index){
+  var item=document.createElement('div');item.className='stx-workflow-stage '+stage.status;
+  var number=document.createElement('span');number.className='stx-workflow-number';number.textContent=String(index+1);
+  var body=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('div'),state=document.createElement('span');
+  title.textContent=stage.label;detail.className='small';detail.textContent=stage.detail;state.className='stx-workflow-state';state.textContent=stage.status==='complete'?'Complete':stage.status==='next'?'Next':'Queued';
+  body.appendChild(title);body.appendChild(detail);item.appendChild(number);item.appendChild(body);item.appendChild(state);host.appendChild(item);
+ });
+ $('stxWorkflowArtifacts').textContent='Generated records · mechanism '+workflow.mechanism.id+' · strategy '+workflow.strategy.id+' · regression test '+workflow.regressionTest.id+'. Synthetic fixture only; live-provider validation remains pending.';
+ panel.hidden=false;
+}
 function stxRepository(){
  var required=['STXContracts','STXWorkspaceRepository','STXPlaylistIngestion','STXProviderRegistry'];
  var missing=required.filter(function(name){return !window[name];});
@@ -555,7 +570,8 @@ $('stxLoadTestScenario').onclick=async function(){
  var button=$('stxLoadTestScenario'),scenarioId=$('stxTestScenario').value;
  button.disabled=true;stxStatus('Loading synthetic test scenario…','');
  try{
-  var repo=stxRepository(),result=await STXTestData.seed(repo,scenarioId);
+  var repo=stxRepository(),result=await STXTestData.seed(repo,scenarioId),workflow=await STXGuidedWorkflow.run(repo,result);
+  stxRenderGuidedWorkflow(workflow);
   stxShowWorkspace(result.workspace,result.playlist);
   $('stxProviderName').value=result.provider.data.name;
   $('stxRegisterProvider').disabled=true;
