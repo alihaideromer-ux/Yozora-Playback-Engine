@@ -126,7 +126,7 @@ Promise.all([render()]).then(sync).catch(error);
    document.getElementById('guideHint').textContent='Tip: '+next.hint;
    document.getElementById('guideProgress').textContent=done+' / 4 milestones';
    var labels=[p&&inv,cap,raw,analyzed,false];
-   labels.forEach(function(v,i){var el=document.getElementById('guideStep'+(i+1));el.classList.toggle('done',!!v);el.classList.toggle('current',i===Math.min(done,3));});
+   labels.forEach(function(v,i){var el=document.getElementById('guideStep'+(i+1));el.classList.toggle('done',!!v);el.classList.toggle('current',i===Math.min(done,4));});
    document.getElementById('guideTitle').textContent=p&&inv?'Your investigation is taking shape':'Let's build your investigation';
    document.getElementById('guideLead').textContent='Follow the steps in order. Completed stages are marked; the next recommended action is highlighted.';
   }catch(e){document.getElementById('guideLead').textContent='Create a project to begin. The guide will update as you add evidence.'; }
