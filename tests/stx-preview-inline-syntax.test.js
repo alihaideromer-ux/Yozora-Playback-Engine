@@ -3,7 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var html=fs.readFileSync(require('path').join(__dirname,'../preview/index.html'),'utf8');
-var matches=[],pattern=/<script>([\\s\\S]*?)<\\/script>/gi,match;
+var matches=[],pattern=/<script>([\s\S]*?)<\/script>/gi,match;
 while((match=pattern.exec(html)))matches.push(match[1]);
 assert.ok(matches.length,'preview index contains an inline application script');
 matches.forEach(function(source,index){new vm.Script(source,{filename:'preview/index.html:inline-script-'+index});});
