@@ -52,6 +52,14 @@ async function run(){
   assert.ok(after.records.some(function(r){return r.id===validation.run.id&&r.data.playlistId===seeded.playlist.id;}));
 
  }
+ var regressionOnlyDriver=new MemoryDriver(),regressionOnlyRepo=Workspace.createRepository({driver:regressionOnlyDriver});
+ var regressionOnlySeed=await TestData.seed(regressionOnlyRepo,scenarios[0].id);
+ Object.keys(regressionOnlyDriver.records).forEach(function(id){var record=regressionOnlyDriver.records[id];if(record.kind==='analysis'&&record.data&&record.data.analysisType!=='stx-regression-run')delete regressionOnlyDriver.records[id];});
+ var regressionOnlyFirst=await Workflow.runChecks(regressionOnlyRepo,regressionOnlySeed.playlist.id);
+ assert.strictEqual(regressionOnlyFirst.checks.filter(function(check){return check.id==='playlist-analysis';})[0].status,'fail','a regression run must not count as structural playlist analysis');
+ var regressionOnlySecond=await Workflow.runChecks(regressionOnlyRepo,regressionOnlySeed.playlist.id);
+ assert.strictEqual(regressionOnlySecond.checks.filter(function(check){return check.id==='playlist-analysis';})[0].status,'fail','repeated validation runs must not satisfy missing structural analysis');
+
  var partialSeed=await TestData.seed(repo,scenarios[0].id);
  var Contracts=require('../src/stx-contracts');
  var partialCapture=Contracts.createRecord('capture',{workspaceId:partialSeed.workspace.id,playlistId:partialSeed.playlist.id,expectedPartCount:2,evidencePartIds:['evp_partial'],state:'complete'});
