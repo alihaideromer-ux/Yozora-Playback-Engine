@@ -25,6 +25,8 @@ async function run(){
  assert.strictEqual(first.mechanisms.length,2);
  assert.strictEqual(first.strategies.length,2);
  assert.strictEqual(first.regressionTests.length,2);
+ assert.strictEqual(first.findings.length,1,'an unparsed playlist creates an evidence-linked finding');
+ assert.ok(first.findings[0].data.evidenceRefs.indexOf(resourceB.id)!==-1);
  assert.strictEqual(first.regressionTests[0].data.status,'draft');
  assert.ok(first.regressionTests.every(function(test){return test.data.checks.filter(function(check){return check.status==='pass';}).length===1;}),'only provider identity is automatically marked passed');
  var second=await Automation.process(repo,w,p,report);
