@@ -941,6 +941,9 @@ try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX s
 try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
 syncProviderChips();
 mountPlayer();
+// Expose only the narrow STX repository bridge required by the separately loaded probe connector.
+window.stxRepository=stxRepository;
+window.stxCurrentPlaylistId=stxCurrentPlaylistId;
 })();
 </script>
 </body>
