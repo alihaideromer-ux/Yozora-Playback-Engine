@@ -173,7 +173,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <div class="stx-workspace-controls"><div class="field"><label for="stxProviderName">Provider identity</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div><div class="actions"><button id="stxRegisterProvider" disabled>Register &amp; link provider</button></div></div>
   <p class="small">Provider classification starts as unknown until evidence supports a more specific value. Registration links the provider to the saved playlist source.</p>
   <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
-  <section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Generated from the selected scenario</span></div><div id="stxWorkflowStages" class="stx-workflow-stages"></div><div class="small" id="stxWorkflowArtifacts"></div></section>
+  <section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Generated from the selected scenario</span></div><div id="stxWorkflowStages" class="stx-workflow-stages"></div><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
  </section>
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
@@ -602,6 +602,19 @@ $('stxLoadTestScenario').onclick=async function(){
 };
 $('stxPlaylistSelect').onchange=async function(){var id=this.value;if(!id)return;try{await stxSelectPlaylist(stxRepository(),id);stxStatus('Selected playlist. Workspace context and playlist-linked actions updated.','good');}catch(error){stxStatus(error.message||String(error),'bad');}};
 $('stxRefreshPlaylists').onclick=async function(){var button=this;button.disabled=true;try{var catalog=await stxRefreshPlaylists(stxRepository(),stxCurrentPlaylistId());stxStatus('Playlist list refreshed · '+catalog.length+' saved and test playlist(s).','good');}catch(error){stxStatus(error.message||String(error),'bad');}finally{button.disabled=false;}};
+$('stxRunChecks').onclick=async function(){
+ var button=this,playlistId=stxCurrentPlaylistId();button.disabled=true;
+ try{
+  if(!playlistId)throw new Error('Select a saved or test playlist first.');
+  var result=await STXGuidedWorkflow.runChecks(stxRepository(),playlistId);
+  var lines=result.checks.map(function(check){return (check.status==='pass'?'PASS':check.status==='fail'?'FAIL':'PENDING')+' · '+check.label+' — '+check.detail;});
+  $('stxCheckResults').textContent='Validation run '+result.run.id+' · '+result.summary.passed+' passed · '+result.summary.failed+' failed · '+result.summary.pending+' pending.\\n'+lines.join('\\n');
+  $('stxCheckResults').dataset.state=result.summary.failed?'bad':'good';
+  stxStatus('Playlist checks saved. Live resolution and playback remain pending until real provider evidence and a playback session are captured.','good');
+  log('STX playlist checks completed',{playlistId:playlistId,runId:result.run.id,summary:result.summary});
+ }catch(error){$('stxCheckResults').textContent=error.message||String(error);$('stxCheckResults').dataset.state='bad';stxStatus(error.message||String(error),'bad');}
+ finally{button.disabled=false;}
+};
 $('stxCreateWorkspace').onclick=async function(){
  var title=$('stxWorkspaceTitle').value.trim();if(!title){stxStatus('Enter a workspace title first.','bad');return;}
  var button=$('stxCreateWorkspace');button.disabled=true;
