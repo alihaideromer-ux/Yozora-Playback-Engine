@@ -616,3 +616,22 @@ The workspace repository now exposes `linkInvestigationCapture()` for the first 
 - Partial captures remain linkable as partial evidence; the bridge does not claim that all expected parts have arrived.
 
 The repository test now exercises the reference-only bridge, idempotent relinking, playlist relationship, digest mismatch rejection, and absence of copied raw payload bytes. This is a repository-level test using the deterministic memory driver; the next validation step is a real-browser bridge test against an existing Investigation Lab capture, followed by wiring the bridge into the Investigation Lab UI. No existing evidence data or UI behavior has been changed by this checkpoint.
+
+
+## 19. Browser evidence bridge smoke test
+
+Added `preview/stx-evidence-bridge-smoke.html`, an isolated browser test that:
+
+1. Reads the existing Investigation Lab IndexedDB stores without changing them.
+2. Lets the user create or reopen a separate STX workspace.
+3. Selects an existing Investigation Lab capture and its raw parts.
+4. Recomputes each source part's SHA-256 in the browser before linking.
+5. Calls the reference-only repository bridge and verifies the STX records after reopening.
+6. Reports that raw bytes remain in the original database and are absent from STX reference records.
+
+The page is a test surface only; the main Investigation Lab UI has not yet been changed. The browser test must be completed against a real existing capture before the bridge is wired into the main workflow.
+
+Automated validation after the input-validation fix:
+- Focused STX contract, fixture, and workspace repository tests passed on Node 13.14 and Node 22 in GitHub Actions run 52511572840.
+- Worker tests passed in the same run.
+- The full engine test step still fails on the pre-existing `provider-delivery-diagnostics.test.js` history-limit assertion documented above. The focused STX step completed successfully before that separate baseline failure.
