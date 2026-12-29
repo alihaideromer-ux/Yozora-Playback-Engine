@@ -964,7 +964,7 @@ window.stxRenderEvidenceIntelligence=function(report){
    'Response resources: '+report.responseCount,
    'HLS playlists detected: '+report.playlistCount,
    'HLS playlists parsed: '+report.parsedPlaylistCount,
-   'New diagnostic findings: '+((report.findings||[]).length)
+   'Diagnostic findings: '+(Number(report.diagnosticCount)||((report.findings||[]).length))
   ];
   items.forEach(function(value){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent=value;details.appendChild(row);});
  }
