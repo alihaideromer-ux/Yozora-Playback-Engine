@@ -691,6 +691,7 @@ $('clearEmbed').onclick=function(){activeEmbedUrl='';$('embedFrameHost').classNa
 $('openEmbed').onclick=function(){if(activeEmbedUrl)window.open(activeEmbedUrl,'_blank','noopener,noreferrer');};
 
 try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
+try{stxRefreshPlaylists(stxRepository()).then(function(catalog){stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
 syncProviderChips();
 mountPlayer();
 })();
