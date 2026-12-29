@@ -44,6 +44,7 @@ async function poll(){
    var batch=inbox.batches[i],result=await importBatch(repo,workspaceId,batch);
    count+=result.events;recordCount+=result.records;
    if(window.STXEvidenceIntelligence){
+    result.batchId=batch.id;
     var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
     if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
     setStatus('Connected · imported '+result.events+' probe event(s), saved '+result.records+' evidence record(s), analyzed '+report.requestCount+' request(s).',true);
@@ -74,7 +75,7 @@ function init(){
  };
  copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied. Paste it into the APK.',true);});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied.',true);}};
  disconnect.onclick=function(){if(pollTimer)clearInterval(pollTimer);sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;setStatus('Probe disconnected from this STX session.',false);};
- if(key()){keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;setStatus('Paired · waiting for probe events.',true);startPolling();}
+ if(key()){keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;setStatus('Paired · waiting for probe events.',true);startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
