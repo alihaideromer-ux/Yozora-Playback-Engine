@@ -23,9 +23,11 @@ repository.createWorkspace({title:'Blueprint test'}).then(function(created){
    assert.strictEqual(first.blueprint.data.status,'draft');
    assert.ok(first.mechanisms.length>=7);
    assert.strictEqual(first.provider.data.blueprintId,first.blueprint.id);
-   var ids=first.mechanisms.map(function(item){return item.id;});
+   var ids=first.mechanisms.map(function(item){return item.id;}),eventCountAfterFirst=events.length;
    return Blueprints.build(repository,created.workspace.id,created.playlist.id).then(function(second){
     assert.strictEqual(second.blueprint.id,first.blueprint.id);
+    assert.strictEqual(second.status,'unchanged');
+    assert.strictEqual(events.length,eventCountAfterFirst,'refreshing unchanged evidence must not append duplicate blueprint events');
     assert.deepStrictEqual(second.mechanisms.map(function(item){return item.id;}),ids);
     var run=Contracts.createRecord('analysis',{workspaceId:created.workspace.id,playlistId:created.playlist.id,analysisType:'stx-regression-run',status:'complete',synthetic:false,result:{summary:{passed:9,failed:0,pending:0,total:9}}});
     return repository.saveRecord(run).then(function(){
