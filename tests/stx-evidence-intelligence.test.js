@@ -31,6 +31,12 @@ async function run(){
  assert.ok(report.analysis.data.observations.playlistAnalyses[0].result.subtitleRenditionCount===1);
  assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='response-contains-playlist'&&edge.confidence==='high'&&edge.evidenceRefs.indexOf(resource.id)!==-1;}));
  assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='observed-next'&&edge.confidence==='low';}));
+ assert.strictEqual(report.profiles.length,2,'one reusable provider profile is created per observed host');
+ var savedProfiles=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider';});
+ assert.strictEqual(savedProfiles.length,2);
+ var cdnProfile=savedProfiles.filter(function(r){return r.data.providerKey==='cdn-example-test';})[0];
+ assert.ok(cdnProfile.data.observed.endpoints.some(function(endpoint){return endpoint.path.indexOf('/master.m3u8')!==-1;}));
+ assert.ok(cdnProfile.data.evidenceRefs.some(function(ref){return ref.recordId===report.analysis.id;}));
  var again=await Intelligence.process(repo,w,p,{batchId:'batch-a'});
  assert.strictEqual(again.analysis.id,report.analysis.id,'processing the same batch is idempotent');
  var latest=await Intelligence.latest(repo,w,p);
