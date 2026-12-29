@@ -16,7 +16,7 @@ async function sha256Text(value){
  var bytes=new TextEncoder().encode(String(value||'')),hash=await crypto.subtle.digest('SHA-256',bytes);
  return Array.prototype.map.call(new Uint8Array(hash),function(byte){return byte.toString(16).padStart(2,'0');}).join('');
 }
-async function eventFingerprint(ev){
+async function eventFingerprint(ev,episodeKey){
  var details=ev.details||{},body=ev.type==='API_RESPONSE'?String(details.body||''):'';
  var bodyDigest=body?await sha256Text(body):'';
  var normalized={
@@ -27,6 +27,7 @@ async function eventFingerprint(ev){
   contentType:String(details.contentType||'').toLowerCase(),
   classification:String(details.classification||'').toUpperCase(),
   track:String(ev.track||'UNKNOWN').toUpperCase(),
+  episodeKey:String(episodeKey||'unknown'),
   bodyDigest:bodyDigest,
   playlistFingerprint:String(details.playlistFingerprint||''),
   segmentCount:Number(details.segmentCount)||0,
@@ -44,6 +45,7 @@ async function legacyFingerprint(request,resource){
   contentType:String(d.contentType||'').toLowerCase(),
   classification:String(details.classification||resource&&resource.data&&resource.data.classification||'').toUpperCase(),
   track:String(d.track||'UNKNOWN').toUpperCase(),
+  episodeKey:String(d.episodeKey||'unknown'),
   bodyDigest:body?await sha256Text(body):'',
   playlistFingerprint:String(resource&&resource.data&&resource.data.playlistFingerprint||''),
   segmentCount:Number(resource&&resource.data&&resource.data.segmentCount)||0,
@@ -54,29 +56,38 @@ async function legacyFingerprint(request,resource){
 async function importBatch(repo,workspaceId,batch){
  var opened=await repo.openWorkspace(workspaceId),priorRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.probeBatchId===batch.id;}),selectedId=typeof window.stxCurrentPlaylistId==='function'?window.stxCurrentPlaylistId():null,playlist=opened.playlists.filter(function(p){return p.id===selectedId;})[0]||opened.playlists.filter(function(p){return p.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
  if(!playlist)throw new Error('Selected STX workspace has no playlist.');
+ if(!window.STXEpisodeIdentity)throw new Error('STX episode identity module is not loaded. Refresh STX Lab and retry.');
+ var initialEpisodeKey=String(opened.workspace.data.probeActiveEpisodeKey||''),activeEpisodeKey=initialEpisodeKey,activeEpisodePath=String(opened.workspace.data.probeActiveEpisodePath||'');
  if(priorRequests.length){var priorIds=priorRequests.map(function(r){return r.id;}),priorResources=opened.records.filter(function(r){return r.kind==='resource'&&priorIds.indexOf(r.data.requestId)!==-1;}),priorFindings=opened.records.filter(function(r){return r.kind==='finding'&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return priorIds.indexOf(id)!==-1;});});return {events:batch.events.length,records:priorRequests.length+priorResources.length+priorFindings.length,playlistId:playlist.id,requestIds:priorIds,resourceIds:priorResources.map(function(r){return r.id;}),findingIds:priorFindings.map(function(r){return r.id;}),duplicateEvents:0,newEvents:priorRequests.length};}
  var existing=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlist.id;}),resourceByRequest={};
  opened.records.filter(function(r){return r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
  var known={};
  for(var k=0;k<existing.length;k++){
   var old=existing[k],fp=old.data.evidenceFingerprint||await legacyFingerprint(old,resourceByRequest[old.id]);
-  known[fp]=true;
+  known[window.STXEpisodeIdentity.dedupeKey(old.data.episodeKey,fp)]=true;
  }
  var records=[],events=[],requestIds=[],resourceIds=[],findingIds=[],duplicateEvents=0;
  for(var index=0;index<batch.events.length;index++){
-  var ev=batch.events[index],details=ev.details||{},url=safeUrl(ev.url||''),fingerprint=await eventFingerprint(ev);
-  if(known[fingerprint]){duplicateEvents++;continue;}
-  known[fingerprint]=true;
+  var ev=batch.events[index],details=ev.details||{},context=window.STXEpisodeIdentity.fromEvent(ev);
+  if(context&&context.clear){activeEpisodeKey='';activeEpisodePath='';}
+  else if(context){activeEpisodeKey=context.key;activeEpisodePath=context.path;}
+  var episodeKey=activeEpisodeKey||'unknown',url=safeUrl(ev.url||''),fingerprint=await eventFingerprint(ev,episodeKey),scopedFingerprint=window.STXEpisodeIdentity.dedupeKey(episodeKey,fingerprint);
+  if(known[scopedFingerprint]){duplicateEvents++;continue;}
+  known[scopedFingerprint]=true;
   var at=new Date().toISOString(),isPlaylist=ev.type==='API_RESPONSE'&&/^HLS_(MASTER|MEDIA)$/.test(details.classification||''),traffic=window.STXEvidenceIntelligence&&window.STXEvidenceIntelligence.classifyTraffic?window.STXEvidenceIntelligence.classifyTraffic({url:ev.url||'',eventType:ev.type||'',contentType:details.contentType||'',classification:details.classification||''}):{trafficClass:'unknown',confidence:'low',reason:'classifier unavailable',classifierVersion:0};
-  var request=STXContracts.createRecord('request',{workspaceId:workspaceId,playlistId:playlist.id,providerKey:(function(){try{return new URL(ev.url).hostname;}catch(e){return 'unknown';}})(),eventType:ev.type||'PROBE_EVENT',method:ev.method||'',url:url,status:Number(details.status)||Number(details.code)||null,contentType:String(details.contentType||''),trafficClass:traffic.trafficClass,trafficConfidence:traffic.confidence,trafficReason:traffic.reason,trafficClassifierVersion:traffic.classifierVersion,track:ev.track||'UNKNOWN',trackConfidence:ev.trackConfidence||'NONE',probeBatchId:batch.id,evidenceFingerprint:fingerprint,observedAt:at,probeDetails:Object.assign({},details,{body:undefined}),synthetic:false});
+  var request=STXContracts.createRecord('request',{workspaceId:workspaceId,playlistId:playlist.id,providerKey:(function(){try{return new URL(ev.url).hostname;}catch(e){return 'unknown';}})(),eventType:ev.type||'PROBE_EVENT',method:ev.method||'',url:url,status:Number(details.status)||Number(details.code)||null,contentType:String(details.contentType||''),trafficClass:traffic.trafficClass,trafficConfidence:traffic.confidence,trafficReason:traffic.reason,trafficClassifierVersion:traffic.classifierVersion,track:ev.track||'UNKNOWN',trackConfidence:ev.trackConfidence||'NONE',episodeKey:episodeKey==='unknown'?null:episodeKey,episodePath:activeEpisodePath||null,probeBatchId:batch.id,evidenceFingerprint:fingerprint,observedAt:at,probeDetails:Object.assign({},details,{body:undefined}),synthetic:false});
   records.push(request);requestIds.push(request.id);
   if(ev.type==='API_RESPONSE'){
-   var resource=STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,evidenceFingerprint:fingerprint,resourceType:isPlaylist?'hls-playlist':'provider-api-response',classification:String(details.classification||'API_RESPONSE'),location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false});records.push(resource);resourceIds.push(resource.id);
+   var resource=STXContracts.createRecord('resource',{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,episodePath:activeEpisodePath||null,evidenceFingerprint:fingerprint,resourceType:isPlaylist?'hls-playlist':'provider-api-response',classification:String(details.classification||'API_RESPONSE'),location:url,contentType:String(details.contentType||''),httpStatus:Number(details.status)||null,body:String(details.body||''),bodyLength:Number(details.bodyLength)||0,playlistFingerprint:String(details.playlistFingerprint||''),segmentCount:Number(details.segmentCount)||0,totalDurationSeconds:Number(details.totalDurationSeconds)||0,track:ev.track||'UNKNOWN',capturedAt:at,synthetic:false});records.push(resource);resourceIds.push(resource.id);
   }
   if(ev.type==='HTTP_ERROR'||ev.type==='LOAD_ERROR'){
    var finding=STXContracts.createRecord('finding',{workspaceId:workspaceId,playlistId:playlist.id,title:'Probe observed '+ev.type,category:'probe-http-error',severity:'warning',status:'observed',summary:'The probe browser observed a failed provider request.',observations:{url:url,status:Number(details.status)||Number(details.code)||null,reason:String(details.reason||details.description||'')},evidenceRefs:[request.id],synthetic:false,observedAt:at});records.push(finding);findingIds.push(finding.id);
   }
-  events.push(STXContracts.createEvent('probe.capture-event',{probeEventType:ev.type||'UNKNOWN',requestId:request.id,url:url,status:Number(details.status)||Number(details.code)||null,classification:String(details.classification||''),trafficClass:traffic.trafficClass,track:ev.track||'UNKNOWN',synthetic:false},{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,producer:{runtime:'browser',module:'yozora-response-probe',version:'1'}}));
+  events.push(STXContracts.createEvent('probe.capture-event',{probeEventType:ev.type||'UNKNOWN',requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,url:url,status:Number(details.status)||Number(details.code)||null,classification:String(details.classification||''),trafficClass:traffic.trafficClass,track:ev.track||'UNKNOWN',synthetic:false},{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,producer:{runtime:'browser',module:'yozora-response-probe',version:'1'}}));
+ }
+ if(activeEpisodeKey!==initialEpisodeKey||activeEpisodePath!==String(opened.workspace.data.probeActiveEpisodePath||'')){
+  var nextWorkspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data,{probeActiveEpisodeKey:activeEpisodeKey||null,probeActiveEpisodePath:activeEpisodePath||null})});
+  records.unshift(nextWorkspace);
  }
  if(records.length)await repo.saveRecords(records);
  for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
