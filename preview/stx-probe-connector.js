@@ -62,7 +62,8 @@ async function importBatch(repo,workspaceId,batch){
  opened.records.filter(function(r){return r.kind==='resource'&&r.data;}).forEach(function(r){resourceByRequest[r.data.requestId]=r;});
  var known={};
  for(var k=0;k<existing.length;k++){
-  var old=existing[k],fp=old.data.evidenceFingerprint||await legacyFingerprint(old,resourceByRequest[old.id]);
+  var old=existing[k];if(!old.data.episodeKey||old.data.episodeKey==='unknown')continue;
+  var fp=old.data.evidenceFingerprint||await legacyFingerprint(old,resourceByRequest[old.id]);
   known[window.STXEpisodeIdentity.dedupeKey(old.data.episodeKey,fp)]=true;
  }
  var records=[],events=[],requestIds=[],resourceIds=[],findingIds=[],duplicateEvents=0,batchCorrelationId='probe-'+String(batch.id),previousEventId=null;
@@ -70,7 +71,7 @@ async function importBatch(repo,workspaceId,batch){
   var ev=batch.events[index],details=ev.details||{},context=window.STXEpisodeIdentity.fromEvent(ev);
   if(context&&context.clear){activeEpisodeKey='';activeEpisodePath='';}
   else if(context){activeEpisodeKey=context.key;activeEpisodePath=context.path;}
-  var episodeKey=activeEpisodeKey||'unknown',url=safeUrl(ev.url||''),fingerprint=await eventFingerprint(ev,episodeKey),scopedFingerprint=window.STXEpisodeIdentity.dedupeKey(episodeKey,fingerprint);
+  var episodeKey=activeEpisodeKey||'unknown',dedupeEpisodeKey=episodeKey==='unknown'?'unknown-batch:'+String(batch.id):episodeKey,url=safeUrl(ev.url||''),fingerprint=await eventFingerprint(ev,episodeKey),scopedFingerprint=window.STXEpisodeIdentity.dedupeKey(dedupeEpisodeKey,fingerprint);
   if(known[scopedFingerprint]){duplicateEvents++;continue;}
   known[scopedFingerprint]=true;
   var at=new Date().toISOString(),isPlaylist=ev.type==='API_RESPONSE'&&/^HLS_(MASTER|MEDIA)$/.test(details.classification||''),traffic=window.STXEvidenceIntelligence&&window.STXEvidenceIntelligence.classifyTraffic?window.STXEvidenceIntelligence.classifyTraffic({url:ev.url||'',eventType:ev.type||'',contentType:details.contentType||'',classification:details.classification||''}):{trafficClass:'unknown',confidence:'low',reason:'classifier unavailable',classifierVersion:0};
