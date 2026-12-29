@@ -302,13 +302,13 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <script>
 (function(){
 'use strict';
-var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,activeSources=[],stxRuntimeBridgeInstance=null,stxCurrentCorrelationId=null,stxTelemetryStageIndex=0;
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,activeSources=[],stxRuntimeBridgeInstance=null,stxCurrentCorrelationId=null,stxTelemetryStageIndex=0,stxCorrelationByTrace=Object.create(null);
 var $=function(id){return document.getElementById(id)};
 var lastProviderResponse=null;
 var deliveryDiagnostics=typeof YozoraDeliveryDiagnostics==='function'?new YozoraDeliveryDiagnostics({limit:20}):null;
 function renderDeliveryTraces(items){var host=$('deliveryTraces');if(!host)return;host.innerHTML='';if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='Run a provider resolution to trace its delivery stages.';host.appendChild(empty);return;}items.slice(0,8).forEach(function(trace){var card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),state=document.createElement('span'),meta=document.createElement('div'),stages=document.createElement('div');card.className='delivery-trace';head.className='delivery-trace-head';name.textContent=trace.provider+' · '+trace.title+' · Ep '+trace.episode;state.className='delivery-state '+trace.status;state.textContent=trace.status;head.appendChild(name);head.appendChild(state);meta.className='delivery-trace-meta';meta.textContent=new Date(trace.startedAt).toLocaleTimeString()+' · '+trace.mode.toUpperCase()+' · '+trace.id;stages.className='delivery-stages';trace.stages.forEach(function(stage){var row=document.createElement('div'),label=document.createElement('div'),detail=document.createElement('div'),time=document.createElement('div');row.className='delivery-stage';label.className='delivery-stage-name';label.textContent=stage.name.replace(/_/g,' ');detail.className='delivery-stage-detail';detail.textContent=[stage.message,stage.status?'HTTP '+stage.status:'',stage.bytes!=null?stage.bytes+' bytes':'',stage.url,stage.failure].filter(Boolean).join(' · ')||'Recorded';time.className='delivery-stage-time';time.textContent=stage.elapsedMs+'ms';row.appendChild(label);row.appendChild(detail);row.appendChild(time);stages.appendChild(row);});card.appendChild(head);card.appendChild(meta);card.appendChild(stages);host.appendChild(card);});}
 if(deliveryDiagnostics)deliveryDiagnostics.subscribe(renderDeliveryTraces);
- function beginDeliveryTrace(provider){stxCurrentCorrelationId=STXContracts.createId('cor');stxTelemetryStageIndex=0;if(!deliveryDiagnostics)return;deliveryDiagnostics.begin({provider:provider||$('providerSelect').value,title:stream&&stream.selected&&stream.selected.title||selectedResult&&selectedResult.title||$('animeQuery').value,episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value});}
+ function beginDeliveryTrace(provider){stxCurrentCorrelationId=STXContracts.createId('cor');stxTelemetryStageIndex=0;if(!deliveryDiagnostics)return;var traceId=deliveryDiagnostics.begin({provider:provider||$('providerSelect').value,title:stream&&stream.selected&&stream.selected.title||selectedResult&&selectedResult.title||$('animeQuery').value,episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value});stxCorrelationByTrace[traceId]=stxCurrentCorrelationId;return traceId;}
  function stxRuntimeBridge(){
   if(stxRuntimeBridgeInstance)return stxRuntimeBridgeInstance;
   if(!window.STXRuntimeBridge)return null;
@@ -327,9 +327,16 @@ if(deliveryDiagnostics)deliveryDiagnostics.subscribe(renderDeliveryTraces);
  if(deliveryDiagnostics){
   var originalDeliveryStage=deliveryDiagnostics.stage;
   deliveryDiagnostics.stage=function(name,detail){
-   var row=originalDeliveryStage.call(this,name,detail),trace=this.current||this.history[0]||{},index=stxTelemetryStageIndex++;
-   stxRecordRuntimeEvent('delivery.stage-recorded',{traceId:trace.id||null,providerKey:trace.provider||'',episode:trace.episode||null,mode:trace.mode||null,stage:String(name),status:row&&row.status,ok:row&&row.ok,elapsedMs:row&&row.elapsedMs,bytes:row&&row.bytes,contentType:row&&row.contentType},{providerKey:trace.provider||'',module:'delivery-diagnostics',dedupeKey:trace.id?trace.id+':stage:'+index:''});
+   var row=originalDeliveryStage.call(this,name,detail),trace=this.current||this.history[0]||{},index=stxTelemetryStageIndex++,correlationId=stxCorrelationByTrace[trace.id]||stxCurrentCorrelationId;
+   stxRecordRuntimeEvent('delivery.stage-recorded',{traceId:trace.id||null,providerKey:trace.provider||'',episode:trace.episode||null,mode:trace.mode||null,stage:String(name),status:row&&row.status,ok:row&&row.ok,elapsedMs:row&&row.elapsedMs,bytes:row&&row.bytes,contentType:row&&row.contentType},{providerKey:trace.provider||'',module:'delivery-diagnostics',correlationId:correlationId||undefined,dedupeKey:trace.id?trace.id+':stage:'+index:''});
    return row;
+  };
+  var originalDeliveryFinish=deliveryDiagnostics.finish;
+  deliveryDiagnostics.finish=function(status,message){
+   var trace=this.current||this.history[0]||{},correlationId=stxCorrelationByTrace[trace.id]||stxCurrentCorrelationId;
+   var result=originalDeliveryFinish.call(this,status,message);
+   stxRecordRuntimeEvent('delivery.trace-finished',{traceId:trace.id||null,providerKey:trace.provider||'',episode:trace.episode||null,mode:trace.mode||null,status:String(status||trace.status||'unknown'),stageCount:(trace.stages||[]).length},{providerKey:trace.provider||'',module:'delivery-diagnostics',correlationId:correlationId||undefined,dedupeKey:trace.id?trace.id+':finished':''});
+   return result;
   };
  }
  function stxAttachStreamTelemetry(instance){
