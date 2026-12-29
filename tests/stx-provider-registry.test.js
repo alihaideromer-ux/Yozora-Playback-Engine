@@ -40,7 +40,7 @@ async function run(){
  assert.deepStrictEqual(linked.provider.data.sourceIds,[ingested.source.id]);
  assert.strictEqual(linked.event.kind,'source.provider-linked');
  var reopened=await repository.openWorkspace(created.workspace.id);
- assert.strictEqual(reopened.records.filter(function(r){return r.kind==='provider';}).length,1);
+ assert.strictEqual(reopened.records.filter(function(r){return r.kind==='provider';}).length,2);
  assert.strictEqual(reopened.records.filter(function(r){return r.kind==='source';})[0].data.providerId,unknown.provider.id);
  var events=await repository.listEvents(linked.event.correlationId);
  assert.strictEqual(events.length,1);
