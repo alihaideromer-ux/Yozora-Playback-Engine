@@ -16,6 +16,22 @@ function classifyStatus(status){
  if(status>=400)return {category:'http',label:'HTTP request failed',severity:'warning'};
  return null;
 }
+function classifyTraffic(data){
+ data=data||{};var url=String(data.url||data.location||'').toLowerCase(),mime=String(data.contentType||'').toLowerCase(),kind=String(data.classification||data.resourceType||'').toUpperCase(),host='',path='';
+ try{var parsed=new URL(url);host=parsed.hostname.toLowerCase();path=parsed.pathname.toLowerCase();}catch(ignore){path=url.split('?')[0];}
+ var parts=path.split('/'),leaf=parts[parts.length-1]||'',ext=leaf.indexOf('.')>=0?leaf.split('.').pop():'';
+ var adTokens=['/ads','/ad/','/advert','/vast','/vpaid','/preroll','/midroll','/postroll','/impression','/clicktrack','/tracking','/tracker','/pixel','/beacon','doubleclick','googlesyndication','adnxs','popunder'];
+ var adHosts=['doubleclick','googlesyndication','adservice','adserver','adnxs','taboola','outbrain','criteo','exoclick','popads','propellerads','trafficjunky','hilltopads'];
+ var playlist=kind.indexOf('HLS_MASTER')>=0||kind.indexOf('HLS_MEDIA')>=0||kind.indexOf('PLAYLIST')>=0;
+ var media=['m3u8','mpd','m4s','ts','m4v','mp4','aac','m4a','vtt','srt','ass','key'].indexOf(ext)>=0;
+ var api=url.indexOf('/api/stream/resolve')>=0||url.indexOf('/api/stream/m3u8')>=0;
+ if(playlist||media||api||mime.indexOf('video/')===0||mime.indexOf('audio/')===0||mime.indexOf('text/vtt')===0)return {trafficClass:'playback',confidence:'high',reason:playlist?'captured HLS playlist response':media?'media or subtitle resource path':api?'known playback resolver endpoint':'media response content type',classifierVersion:1};
+ if(adHosts.some(function(token){return host.indexOf(token)>=0;})||adTokens.some(function(token){return path.indexOf(token)>=0;}))return {trafficClass:'advertising',confidence:'medium',reason:'advertising or tracking endpoint pattern',classifierVersion:1};
+ if(['css','js','mjs','png','jpg','jpeg','gif','webp','svg','ico','woff','woff2','ttf','otf'].indexOf(ext)>=0||mime.indexOf('text/css')===0||mime.indexOf('image/')===0||mime.indexOf('font/')===0||mime.indexOf('javascript')>=0)return {trafficClass:'page-infrastructure',confidence:'high',reason:'page asset extension or content type',classifierVersion:1};
+ var event=String(data.eventType||'').toUpperCase();
+ if(event.indexOf('DOCUMENT')===0||['PAGE_START','PAGE_FINISH','PROBE_READY','PROBE_LIMITED'].indexOf(event)>=0)return {trafficClass:'page-infrastructure',confidence:'high',reason:'document or page lifecycle event',classifierVersion:1};
+ return {trafficClass:'unknown',confidence:'low',reason:'insufficient evidence to classify this request',classifierVersion:1};
+}
 function analyzePlaylist(resource){
  var body=String(resource.data.body||''),declared=Number(resource.data.bodyLength)||0;
  if(body.indexOf('#EXTM3U')!==0)return null;
@@ -45,13 +61,18 @@ function process(repository,workspaceId,playlistId,imported){
  return repository.openWorkspace(workspaceId).then(function(opened){
   var prior=imported.batchId&&opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&r.data.batchId===imported.batchId;})[0];
   if(prior)return reportFromRecords(opened,prior);
-  var requests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&!!r.data.probeBatchId&&(!imported.batchId||r.data.probeBatchId===imported.batchId);});
-  var requestIds=requests.map(function(r){return r.id;});
-  var resources=opened.records.filter(function(r){return r.kind==='resource'&&r.data&&r.data.playlistId===playlistId&&requestIds.indexOf(r.data.requestId)!==-1;});
-  var existingFindings=opened.records.filter(function(r){return r.kind==='finding'&&r.data&&r.data.playlistId===playlistId&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return requestIds.indexOf(id)!==-1;});});
+  var allRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&!!r.data.probeBatchId&&(!imported.batchId||r.data.probeBatchId===imported.batchId);});
+  var classified=allRequests.map(function(r){return {record:r,classification:classifyTraffic(Object.assign({},r.data,{classification:r.data.classification||r.data.probeDetails&&r.data.probeDetails.classification}))};});
+  var trafficCounts={'playback':0,'advertising':0,'page-infrastructure':0,'unknown':0};
+  classified.forEach(function(item){trafficCounts[item.classification.trafficClass]++;});
+  var requests=classified.filter(function(item){return item.classification.trafficClass==='playback';}).map(function(item){return item.record;});
+  var requestIds=allRequests.map(function(r){return r.id;}),playbackRequestIds=requests.map(function(r){return r.id;});
+  var resources=opened.records.filter(function(r){return r.kind==='resource'&&r.data&&r.data.playlistId===playlistId&&playbackRequestIds.indexOf(r.data.requestId)!==-1;});
+  var existingFindings=opened.records.filter(function(r){return r.kind==='finding'&&r.data&&r.data.playlistId===playlistId&&Array.isArray(r.data.evidenceRefs)&&r.data.evidenceRefs.some(function(id){return playbackRequestIds.indexOf(id)!==-1;});});
   var playlist=opened.playlists.filter(function(p){return p.id===playlistId;})[0];
   if(!playlist)throw new Error('Evidence intelligence could not find the selected playlist.');
   var hosts=unique(requests.map(function(r){return String(r.data.providerKey||'unknown');}));
+  var advertisingHosts=unique(classified.filter(function(x){return x.classification.trafficClass==='advertising';}).map(function(x){return String(x.record.data.providerKey||'unknown');}));
   var statusCounts={},diagnoses=[],refs=requests.map(function(r){return r.id;}).concat(resources.map(function(r){return r.id;}),existingFindings.map(function(r){return r.id;}));
   requests.forEach(function(r){
    var status=Number(r.data.status)||0;
@@ -69,14 +90,15 @@ function process(repository,workspaceId,playlistId,imported){
   var ordered=requests.slice().sort(function(a,b){return String(a.data.observedAt||a.createdAt).localeCompare(String(b.data.observedAt||b.createdAt));});
   var flowByHost={};ordered.forEach(function(r){var host=String(r.data.providerKey||'unknown'),entry=flowByHost[host]||(flowByHost[host]={host:host,requestCount:0,methods:[],statuses:{},endpoints:[],firstSeen:r.data.observedAt||r.createdAt,lastSeen:r.data.observedAt||r.createdAt});entry.requestCount++;entry.methods.push(String(r.data.method||'UNKNOWN').toUpperCase());var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;var endpoint=String(r.data.url||'').split('?')[0];if(endpoint&&entry.endpoints.indexOf(endpoint)===-1)entry.endpoints.push(endpoint);entry.lastSeen=r.data.observedAt||r.createdAt;});
   var requestFlow=Object.keys(flowByHost).map(function(host){var e=flowByHost[host];e.methods=unique(e.methods);return e;});
-  var requestSequence=ordered.map(function(r){return {requestId:r.id,batchId:r.data.probeBatchId||null,host:String(r.data.providerKey||'unknown'),method:String(r.data.method||'UNKNOWN').toUpperCase(),eventType:String(r.data.eventType||''),status:Number(r.data.status)||null,endpoint:String(r.data.url||'').split('?')[0],observedAt:r.data.observedAt||r.createdAt};});
+  var requestSequence=ordered.map(function(r){var c=classifyTraffic(Object.assign({},r.data,{classification:r.data.classification||r.data.probeDetails&&r.data.probeDetails.classification}));return {requestId:r.id,batchId:r.data.probeBatchId||null,host:String(r.data.providerKey||'unknown'),method:String(r.data.method||'UNKNOWN').toUpperCase(),eventType:String(r.data.eventType||''),status:Number(r.data.status)||null,endpoint:String(r.data.url||'').split('?')[0],trafficClass:c.trafficClass,classificationConfidence:c.confidence,classificationReason:c.reason,observedAt:r.data.observedAt||r.createdAt};});
   var dependencies=[],sequenceGroups={};
   requestSequence.forEach(function(item){var key=item.batchId||'unbatched';(sequenceGroups[key]||(sequenceGroups[key]=[])).push(item);});
   Object.keys(sequenceGroups).forEach(function(batchId){var sequence=sequenceGroups[batchId];for(var i=1;i<sequence.length;i++){var previous=sequence[i-1],current=sequence[i];dependencies.push({from:previous.endpoint,to:current.endpoint,kind:'observed-next',confidence:'low',batchId:batchId,evidenceRefs:[previous.requestId,current.requestId],note:'Chronological adjacency only; causation and dependency are not confirmed.'});}});
   playlistAnalyses.forEach(function(item){var resource=resources.filter(function(r){return r.id===item.resourceId;})[0],request=resource&&requests.filter(function(r){return r.id===resource.data.requestId;})[0];if(request&&item.result&&item.result.status==='parsed')dependencies.push({from:String(request.data.url||'').split('?')[0],to:'HLS '+item.result.kind+' playlist',kind:'response-contains-playlist',confidence:'high',evidenceRefs:[request.id,resource.id],note:'The captured response body was parsed as an HLS playlist.'});});
-  var observations={requestCount:requests.length,responseCount:resources.length,providerHosts:hosts,statusCounts:statusCounts,requestFlow:requestFlow,requestSequence:requestSequence,dependencyGraph:dependencies,playlistResponseCount:playlistResources.length,playlistParsedCount:parsed.length,findingCount:existingFindings.length+diagnoses.length,playlistAnalyses:playlistAnalyses.map(function(x){return {resourceId:x.resourceId,result:x.result};}),encryptionMethods:methods,observedAt:new Date().toISOString()};
+  var observations={requestCount:requests.length,totalObservedRequestCount:allRequests.length,trafficCounts:trafficCounts,advertisingHosts:advertisingHosts,unknownTrafficCount:trafficCounts.unknown,responseCount:resources.length,providerHosts:hosts,statusCounts:statusCounts,requestFlow:requestFlow,requestSequence:requestSequence,dependencyGraph:dependencies,playlistResponseCount:playlistResources.length,playlistParsedCount:parsed.length,findingCount:existingFindings.length+diagnoses.length,playlistAnalyses:playlistAnalyses.map(function(x){return {resourceId:x.resourceId,result:x.result};}),encryptionMethods:methods,observedAt:new Date().toISOString()};
   var summary=[];
-  summary.push(requests.length+' request(s) organized across '+hosts.length+' provider host(s).');
+  summary.push(requests.length+' playback request(s) organized across '+hosts.length+' provider host(s).');
+  summary.push(trafficCounts.advertising+' advertising, '+trafficCounts['page-infrastructure']+' page-infrastructure, and '+trafficCounts.unknown+' unknown request(s) retained outside provider analysis.');
   summary.push(resources.length+' response resource(s) stored.');
   if(playlistResources.length)summary.push(parsed.length+' of '+playlistResources.length+' HLS playlist response(s) parsed.');
   if(diagnoses.length||existingFindings.length)summary.push((diagnoses.length+existingFindings.length)+' diagnostic finding(s) linked.');
@@ -137,5 +159,5 @@ function process(repository,workspaceId,playlistId,imported){
   });
  });
 }
-return {process:process,latest:latest,classifyStatus:classifyStatus};
+return {process:process,latest:latest,classifyStatus:classifyStatus,classifyTraffic:classifyTraffic};
 });
