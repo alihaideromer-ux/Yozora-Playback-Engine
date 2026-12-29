@@ -30,7 +30,7 @@ function reportFromRecords(opened,analysis){
  var strategy=opened.records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
  var findings=arr(analysis.data.diagnoses).map(function(item){return opened.records.filter(function(r){return r.id===item.findingId;})[0];}).filter(Boolean);
  var obs=analysis.data.observations||{};
- return {analysis:analysis,strategy:strategy,findings:findings,requestCount:Number(obs.requestCount)||0,responseCount:Number(obs.responseCount)||0,playlistCount:Number(obs.playlistResponseCount)||0,parsedPlaylistCount:Number(obs.playlistParsedCount)||0,summary:arr(analysis.data.summaryLines),recommendations:arr(analysis.data.recommendations),confidence:analysis.data.confidence||'unknown'};
+ return {analysis:analysis,strategy:strategy,findings:findings,requestCount:Number(obs.requestCount)||0,responseCount:Number(obs.responseCount)||0,playlistCount:Number(obs.playlistResponseCount)||0,parsedPlaylistCount:Number(obs.playlistParsedCount)||0,diagnosticCount:Number(obs.findingCount)||0,summary:arr(analysis.data.summaryLines),recommendations:arr(analysis.data.recommendations),confidence:analysis.data.confidence||'unknown'};
 }
 function latest(repository,workspaceId,playlistId){
  return repository.openWorkspace(workspaceId).then(function(opened){
@@ -65,7 +65,7 @@ function process(repository,workspaceId,playlistId,imported){
   var parsed=playlistAnalyses.filter(function(x){return x.result.status==='parsed';});
   var complete=playlistAnalyses.length>0&&parsed.length===playlistAnalyses.length;
   var methods=unique(parsed.reduce(function(all,x){return all.concat(x.result.keyMethods||[]);},[]));
-  var observations={requestCount:requests.length,responseCount:resources.length,providerHosts:hosts,statusCounts:statusCounts,playlistResponseCount:playlistResources.length,playlistParsedCount:parsed.length,playlistAnalyses:playlistAnalyses.map(function(x){return {resourceId:x.resourceId,result:x.result};}),encryptionMethods:methods,observedAt:new Date().toISOString()};
+  var observations={requestCount:requests.length,responseCount:resources.length,providerHosts:hosts,statusCounts:statusCounts,playlistResponseCount:playlistResources.length,playlistParsedCount:parsed.length,findingCount:existingFindings.length+diagnoses.length,playlistAnalyses:playlistAnalyses.map(function(x){return {resourceId:x.resourceId,result:x.result};}),encryptionMethods:methods,observedAt:new Date().toISOString()};
   var summary=[];
   summary.push(requests.length+' request(s) organized across '+hosts.length+' provider host(s).');
   summary.push(resources.length+' response resource(s) stored.');
