@@ -118,6 +118,20 @@ function createRepository(options){
   },{id:playlistId,createdAt:timestamp});
   return driver.putMany([workspace,playlist]).then(function(){return {workspace:workspace,playlist:playlist};});
  }
+ function listPlaylists(){
+  return driver.getAll().then(function(records){
+   records=records||[];
+   var workspaces={};
+   records.forEach(function(record){if(record.kind==='workspace')workspaces[record.id]=record;});
+   return records.filter(function(record){return record.kind==='playlist'&&record.data&&workspaces[record.data.workspaceId];}).map(function(playlist){
+    var workspace=workspaces[playlist.data.workspaceId];
+    return {playlist:playlist,workspace:workspace,workspaceTitle:String(workspace.data.title||'Untitled workspace'),isTest:/^\[TEST\]/i.test(String(workspace.data.title||''))};
+   }).sort(function(a,b){
+    var aTime=String(a.playlist.updatedAt||a.playlist.createdAt||''),bTime=String(b.playlist.updatedAt||b.playlist.createdAt||'');
+    return bTime.localeCompare(aTime);
+   });
+  });
+ }
  function openWorkspace(workspaceId){
   if(!workspaceId) return Promise.reject(new TypeError('Workspace ID is required.'));
   return Promise.all([driver.get(workspaceId),driver.getAll()]).then(function(values){
@@ -142,30 +156,6 @@ function createRepository(options){
    return driver.putMany([next]).then(function(){return next;});
   });
  }
- function saveRecords(records){
-  if(!Array.isArray(records)||!records.length)return Promise.reject(new TypeError('A non-empty records array is required.'));
-  var seen={};
-  for(var i=0;i<records.length;i++){
-   requireValid(records[i]);
-   if(seen[records[i].id])return Promise.reject(makeError('Duplicate record ID in saveRecords batch: '+records[i].id));
-   seen[records[i].id]=true;
-  }
-  return Promise.all(records.map(function(record){return driver.get(record.id);})).then(function(existingRecords){
-   var nextRecords=records.map(function(record,index){
-    var existing=existingRecords[index];
-    if(existing&&existing.kind!==record.kind)throw makeError('Record ID is already used by another record kind.');
-    if(existing&&existing.kind==='evidence-part')throw makeError('Evidence Part records are immutable.');
-    var next=Object.assign({},record,{
-     revision:existing?existing.revision+1:record.revision,
-     createdAt:existing?existing.createdAt:record.createdAt,
-     updatedAt:new Date().toISOString()
-    });
-    requireValid(next);
-    return next;
-   });
-   return driver.putMany(nextRecords).then(function(){return nextRecords;});
-  });
- }
  function linkInvestigationCapture(input){
   input=input||{};
   var workspaceId=input.workspaceId,playlistId=input.playlistId,investigationId=input.investigationId;
@@ -173,15 +163,19 @@ function createRepository(options){
   if(!isObject(externalCapture)||!Array.isArray(externalParts))return Promise.reject(new TypeError('An existing Investigation Lab capture and its parts array are required.'));
   if(!isNonEmptyString(workspaceId)||!isNonEmptyString(playlistId)||!isNonEmptyString(investigationId))return Promise.reject(new TypeError('Workspace, playlist, and investigation IDs are required.'));
   if(!isNonEmptyString(externalCapture.id))return Promise.reject(new TypeError('External capture ID is required.'));
+  var expected=Number(externalCapture.expectedPartCount||((externalParts[0]&&externalParts[0].totalParts)||0));
+  if(!Number.isInteger(expected)||expected<1||externalParts.length!==expected)return Promise.reject(new TypeError('Capture is incomplete: expected '+expected+' evidence parts but received '+externalParts.length+'.'));
   var seen={};
   for(var i=0;i<externalParts.length;i++){
    var part=externalParts[i];
    if(!isObject(part)||!isNonEmptyString(part.id)||part.captureId!==externalCapture.id)return Promise.reject(new TypeError('Every evidence part must belong to the selected external capture.'));
    if(!Number.isInteger(part.partNumber)||part.partNumber<1||!Number.isInteger(part.totalParts)||part.totalParts<1||part.partNumber>part.totalParts)return Promise.reject(new TypeError('Evidence part numbering is invalid.'));
    if(seen[part.partNumber])return Promise.reject(new TypeError('Duplicate evidence part number: '+part.partNumber));
+   if(part.totalParts!==expected)return Promise.reject(new TypeError('Evidence part totalParts does not match the capture expectedPartCount.'));
    seen[part.partNumber]=true;
    if(!Number.isInteger(part.byteLength)||part.byteLength<0||!/^([a-f0-9]{64})$/i.test(String(part.digest||'')))return Promise.reject(new TypeError('Evidence part byte length or SHA-256 digest is invalid.'));
   }
+  for(var number=1;number<=expected;number++)if(!seen[number])return Promise.reject(new TypeError('Capture is incomplete: evidence part '+number+' is missing.'));
   return Promise.all([driver.get(workspaceId),driver.get(playlistId),driver.getAll()]).then(function(values){
    var workspace=values[0],playlist=values[1],records=values[2]||[];
    if(!workspace||workspace.kind!=='workspace')throw makeError('Workspace not found: '+workspaceId);
@@ -231,6 +225,30 @@ function createRepository(options){
    });
   });
  }
+ function saveRecords(records){
+  if(!Array.isArray(records)||!records.length)return Promise.reject(new TypeError('A non-empty records array is required.'));
+  var seen={};
+  for(var i=0;i<records.length;i++){
+   requireValid(records[i]);
+   if(seen[records[i].id])return Promise.reject(makeError('Duplicate record ID in saveRecords batch: '+records[i].id));
+   seen[records[i].id]=true;
+  }
+  return Promise.all(records.map(function(record){return driver.get(record.id);})).then(function(existingRecords){
+   var nextRecords=records.map(function(record,index){
+    var existing=existingRecords[index];
+    if(existing&&existing.kind!==record.kind)throw makeError('Record ID is already used by another record kind.');
+    if(existing&&existing.kind==='evidence-part')throw makeError('Evidence Part records are immutable.');
+    var next=Object.assign({},record,{
+     revision:existing?existing.revision+1:record.revision,
+     createdAt:existing?existing.createdAt:record.createdAt,
+     updatedAt:new Date().toISOString()
+    });
+    requireValid(next);
+    return next;
+   });
+   return driver.putMany(nextRecords).then(function(){return nextRecords;});
+  });
+ }
  function appendEvent(event){
   var result=Contracts.validateEvent(event);
   if(!result.valid) return Promise.reject(makeError('Invalid event: '+result.errors.join('; ')));
@@ -247,6 +265,7 @@ function createRepository(options){
   databaseVersion:DB_VERSION,
   createWorkspace:createWorkspace,
   openWorkspace:openWorkspace,
+  listPlaylists:listPlaylists,
   saveRecord:saveRecord,
   saveRecords:saveRecords,
   linkInvestigationCapture:linkInvestigationCapture,
