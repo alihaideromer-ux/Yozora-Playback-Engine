@@ -21,6 +21,17 @@ async function run(){
   var opened=await repo.openWorkspace(seeded.workspace.id);
   ['mechanism','strategy','regression-test'].forEach(function(kind){assert.strictEqual(opened.records.filter(function(r){return r.kind===kind;}).length,1);});
   assert.ok(opened.records.some(function(r){return r.kind==='strategy'&&r.data.steps.length===6;}));
+  var validation=await Workflow.runChecks(repo,seeded.playlist.id);
+  assert.strictEqual(validation.run.kind,'analysis');
+  assert.strictEqual(validation.run.data.analysisType,'stx-regression-run');
+  assert.strictEqual(validation.summary.total,6);
+  assert.strictEqual(validation.summary.failed,0);
+  assert.strictEqual(validation.summary.pending,2);
+  assert.ok(validation.checks.some(function(check){return check.id==='live-resolution'&&check.status==='pending';}));
+  assert.ok(validation.checks.some(function(check){return check.id==='playback-repeatability'&&check.status==='pending';}));
+  var after=await repo.openWorkspace(seeded.workspace.id);
+  assert.ok(after.records.some(function(r){return r.id===validation.run.id&&r.data.playlistId===seeded.playlist.id;}));
+
  }
  console.log('STX guided investigation workflow tests passed.');
 }
