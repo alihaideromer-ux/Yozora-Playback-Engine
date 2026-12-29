@@ -46,7 +46,28 @@ function reportFromRecords(opened,analysis){
  var strategy=opened.records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
  var findings=arr(analysis.data.diagnoses).map(function(item){return opened.records.filter(function(r){return r.id===item.findingId;})[0];}).filter(Boolean);
  var obs=analysis.data.observations||{};
- var profiles=arr(analysis.data.providerProfiles).map(function(profile){var record=opened.records.filter(function(r){return r.kind==='provider'&&r.id===profile.providerId;})[0];return Object.assign({},profile,{record:record||null});});
+ var profilesById={};
+ arr(analysis.data.providerProfiles).forEach(function(profile){
+  var record=opened.records.filter(function(r){return r.kind==='provider'&&r.id===profile.providerId;})[0];
+  if(record)profilesById[record.id]=Object.assign({},profile,{record:record});
+ });
+ // Provider cards represent the durable workspace inventory, not just the most recent capture batch.
+ // A later episode may observe only one host; it must not make earlier saved provider profiles disappear.
+ opened.records.filter(function(record){
+  return record.kind==='provider'&&record.data&&record.data.workspaceId===opened.workspace.id;
+ }).forEach(function(record){
+  if(profilesById[record.id])return;
+  var data=record.data||{},observed=data.observed||{},endpoints=arr(observed.endpoints);
+  profilesById[record.id]={
+   providerId:record.id,
+   host:String(data.name||data.providerKey||'Unknown provider'),
+   endpointCount:endpoints.length,
+   requestCount:Number(observed.requestCount)||0,
+   confidence:String(data.confidence||'unknown'),
+   record:record
+  };
+ });
+ var profiles=Object.keys(profilesById).map(function(id){return profilesById[id];}).sort(function(a,b){return String(a.host||'').localeCompare(String(b.host||''));});
  return {analysis:analysis,strategy:strategy,findings:findings,profiles:profiles,trafficCounts:obs.trafficCounts||{},episodeCount:Number(obs.episodeCount)||0,episodeKeys:arr(obs.episodeKeys),totalObservedRequestCount:Number(obs.totalObservedRequestCount)||Number(obs.requestCount)||0,requestCount:Number(obs.requestCount)||0,responseCount:Number(obs.responseCount)||0,playlistCount:Number(obs.playlistResponseCount)||0,parsedPlaylistCount:Number(obs.playlistParsedCount)||0,diagnosticCount:Number(obs.findingCount)||0,requestFlow:arr(obs.requestFlow),requestSequence:arr(obs.requestSequence),dependencyGraph:arr(obs.dependencyGraph),summary:arr(analysis.data.summaryLines),recommendations:arr(analysis.data.recommendations),confidence:analysis.data.confidence||'unknown'};
 }
 function latest(repository,workspaceId,playlistId){
