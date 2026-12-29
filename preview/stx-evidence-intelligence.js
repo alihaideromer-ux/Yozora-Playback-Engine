@@ -30,7 +30,8 @@ function reportFromRecords(opened,analysis){
  var strategy=opened.records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
  var findings=arr(analysis.data.diagnoses).map(function(item){return opened.records.filter(function(r){return r.id===item.findingId;})[0];}).filter(Boolean);
  var obs=analysis.data.observations||{};
- return {analysis:analysis,strategy:strategy,findings:findings,requestCount:Number(obs.requestCount)||0,responseCount:Number(obs.responseCount)||0,playlistCount:Number(obs.playlistResponseCount)||0,parsedPlaylistCount:Number(obs.playlistParsedCount)||0,diagnosticCount:Number(obs.findingCount)||0,requestFlow:arr(obs.requestFlow),requestSequence:arr(obs.requestSequence),dependencyGraph:arr(obs.dependencyGraph),summary:arr(analysis.data.summaryLines),recommendations:arr(analysis.data.recommendations),confidence:analysis.data.confidence||'unknown'};
+ var profiles=arr(analysis.data.providerProfiles).map(function(profile){var record=opened.records.filter(function(r){return r.kind==='provider'&&r.id===profile.providerId;})[0];return Object.assign({},profile,{record:record||null});});
+ return {analysis:analysis,strategy:strategy,findings:findings,profiles:profiles,requestCount:Number(obs.requestCount)||0,responseCount:Number(obs.responseCount)||0,playlistCount:Number(obs.playlistResponseCount)||0,parsedPlaylistCount:Number(obs.playlistParsedCount)||0,diagnosticCount:Number(obs.findingCount)||0,requestFlow:arr(obs.requestFlow),requestSequence:arr(obs.requestSequence),dependencyGraph:arr(obs.dependencyGraph),summary:arr(analysis.data.summaryLines),recommendations:arr(analysis.data.recommendations),confidence:analysis.data.confidence||'unknown'};
 }
 function latest(repository,workspaceId,playlistId){
  return repository.openWorkspace(workspaceId).then(function(opened){
@@ -97,7 +98,29 @@ function process(repository,workspaceId,playlistId,imported){
    {id:'playback',label:'Verify playback, seeking and quality switching',status:'needs-live-test'},
    {id:'adapter',label:'Prepare reusable provider adapter',status:'needs-validation'}
   ],recommendations:recommendations,evidenceRefs:unique(refs).concat([analysis.id])},{createdAt:timestamp});
-  var records=[analysis,report].concat(diagnoses);
+  var existingProviders=opened.records.filter(function(r){return r.kind==='provider'&&r.data&&r.data.workspaceId===workspaceId;}),providerProfiles=[],providerRecords=[];
+  requestFlow.forEach(function(flow){
+   var providerKey=String(flow.host||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)||'unknown';
+   var priorProvider=existingProviders.filter(function(r){return r.data.providerKey===providerKey;})[0},endpointMap={};
+   ordered.filter(function(r){return String(r.data.providerKey||'unknown')===flow.host;}).forEach(function(r){
+    var raw=String(r.data.url||''),path=raw.split('?')[0],entry=endpointMap[path]||(endpointMap[path]={path:path,methods:[],count:0,statuses:{},queryKeys:[]});
+    entry.count++;var method=String(r.data.method||'UNKNOWN').toUpperCase();if(entry.methods.indexOf(method)===-1)entry.methods.push(method);
+    var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;
+    try{new URL(raw).searchParams.forEach(function(v,k){if(entry.queryKeys.indexOf(k)===-1)entry.queryKeys.push(k);});}catch(ignore){}
+   });
+   var endpoints=Object.keys(endpointMap).map(function(path){return endpointMap[path];});
+   var authSignals=[];if(flow.statuses[401])authSignals.push('HTTP 401 observed');if(flow.statuses[403])authSignals.push('HTTP 403 observed');if(!authSignals.length)authSignals.push('No authentication failure observed in this capture');
+   var hostPlaylist=playlistAnalyses.filter(function(item){var resource=resources.filter(function(r){return r.id===item.resourceId;})[0];return resource&&hostOf(resource.data.location)===flow.host;});
+   var variantCount=hostPlaylist.reduce(function(n,item){return n+(item.result&&item.result.variantCount||0);},0),hasEncryption=hostPlaylist.some(function(item){return item.result&&item.result.keyMethods&&item.result.keyMethods.length;});
+   var playlistMode=hasEncryption?'encrypted':variantCount?'multi-variant':'unknown';
+   var profileData={workspaceId:workspaceId,providerKey:providerKey,name:flow.host,identityStatus:'observed-host',classification:{authMode:'unknown',validity:'unknown',authorization:'unknown',delivery:'unknown',playlist:playlistMode},confidence:hostPlaylist.length?'medium':'low',evidenceRefs:[{recordId:analysis.id,kind:'analysis'}],sourceIds:priorProvider&&Array.isArray(priorProvider.data.sourceIds)?priorProvider.data.sourceIds.slice():[],observed:{requestCount:flow.requestCount,methods:flow.methods,statuses:flow.statuses,endpoints:endpoints,authSignals:authSignals,playlistResponses:hostPlaylist.length,variantCount:variantCount,encryptionMethods:methods,lastSeen:flow.lastSeen},profileVersion:1};
+   var provider=Contracts.createRecord('provider',profileData,{id:priorProvider?priorProvider.id:undefined,createdAt:priorProvider?priorProvider.createdAt:timestamp});
+   providerRecords.push(provider);providerProfiles.push({providerId:provider.id,host:flow.host,endpointCount:endpoints.length,requestCount:flow.requestCount,confidence:profileData.confidence});
+  });
+  var nextWorkspace=Object.assign({},opened.workspace,{revision:opened.workspace.revision+1,updatedAt:timestamp,data:Object.assign({},opened.workspace.data)});
+  var providerIds=(nextWorkspace.data.providerIds||[]).slice();providerRecords.forEach(function(p){if(providerIds.indexOf(p.id)===-1)providerIds.push(p.id);});nextWorkspace.data.providerIds=providerIds;
+  analysis.data.providerProfiles=providerProfiles;
+  var records=[nextWorkspace,analysis,report].concat(diagnoses,providerRecords);
   return repository.saveRecords(records).then(function(saved){
    var event=Contracts.createEvent('evidence.intelligence.completed',{analysisId:analysis.id,strategyId:report.id,requestCount:requests.length,responseCount:resources.length,playlistParsedCount:parsed.length,diagnosticCount:diagnoses.length,recommendations:recommendations},{workspaceId:workspaceId,playlistId:playlistId,producer:{runtime:'lab',module:'stx-evidence-intelligence',version:'1'}});
    return repository.appendEvent(event).then(function(){
