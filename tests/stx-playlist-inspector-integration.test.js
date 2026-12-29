@@ -16,9 +16,9 @@ var requiredScripts=[
 assert(fs.existsSync(__dirname+'/../preview/stx-playlist-ingest.js'),'preview-local STX ingestion asset must exist');
 assert(fs.existsSync(__dirname+'/../preview/stx-provider-registry.js'),'preview-local STX provider registry asset must exist');
 assert(fs.existsSync(__dirname+'/../preview/stx-evidence-bridge.js'),'preview-local STX evidence bridge asset must exist');
-['discover','understand','analyze','normalize','diagnose','test','play','validate','reuse'].forEach(function(step){assert(s.indexOf("id:'"+step+"',target:")!==-1,'guided step '+step+' must have a navigation destination');});
-assert(s.includes("document.createElement('button')"),'guided steps must be accessible clickable buttons');
-assert(s.includes('stxNavigateWorkflowStage(stage.id)'),'guided step click must navigate to its destination');
+['discover','understand','analyze','normalize','diagnose','test','play','validate','reuse'].forEach(function(step){assert(html.indexOf(step+":{target:")!==-1,'guided step '+step+' must have a navigation destination');});
+assert(html.includes("document.createElement('button')"),'guided steps must be accessible clickable buttons');
+assert(html.includes('stxNavigateWorkflowStage(stage.id)'),'guided step click must navigate to its destination');
 var EvidenceBridge=require('../preview/stx-evidence-bridge');
 assert.strictEqual(EvidenceBridge.databaseName,'yozora_investigation_lab_v1');
 assert.strictEqual(typeof EvidenceBridge.create,'function');
