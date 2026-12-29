@@ -56,6 +56,8 @@ console.log('STX Playlist Inspector integration checks passed.');
  var result=await bridge.link({workspaceId:'ws_1',playlistId:'pl_1',captureId:'capture-1',captures:[capture],investigations:[{id:'investigation-1'}],parts:[part]});
  assert.strictEqual(result.capture.id,'cap_linked');
  assert.strictEqual(linkCalls,1);
+ await assert.rejects(bridge.link({workspaceId:'ws_1',playlistId:'pl_1',captureId:'capture-1',captures:[Object.assign({},capture,{expectedPartCount:2})],investigations:[{id:'investigation-1'}],parts:[part]}),/Capture is incomplete/);
+ await assert.rejects(bridge.link({workspaceId:'ws_1',playlistId:'pl_1',captureId:'capture-1',captures:[capture],investigations:[{id:'investigation-1'}],parts:[Object.assign({},part,{partNumber:2})]}),/numbering is inconsistent/);
  await assert.rejects(bridge.link({workspaceId:'ws_1',playlistId:'pl_1',captureId:'capture-1',captures:[capture],investigations:[{id:'investigation-1'}],parts:[Object.assign({},part,{digest:'ff'.repeat(32)})]}),/SHA-256 mismatch/);
  assert.strictEqual(linkCalls,1,'digest mismatch must prevent creating a link');
  console.log('STX evidence bridge integrity tests passed.');
