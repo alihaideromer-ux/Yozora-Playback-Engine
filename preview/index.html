@@ -772,7 +772,7 @@ async function stxSelectPlaylist(repo,playlistId){
  log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
 }
 function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
-function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;}
+function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;stxRefreshTimeline();}
 async function stxRefreshTimeline(){
  var list=$('stxTimelineList'),summary=$('stxTimelineSummary'),playlistId=stxCurrentPlaylistId();
  if(!playlistId){summary.textContent='Select a playlist to load its event history.';list.innerHTML='<div class="stx-timeline-empty">No playlist selected.</div>';return;}
