@@ -166,6 +166,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="field"><label for="stxWorkspaceId">Workspace ID</label><input id="stxWorkspaceId" placeholder="ws_…" autocomplete="off"></div>
    <div class="actions"><button id="stxOpenWorkspace">Open workspace</button></div>
   </div>
+  <div class="stx-workspace-controls"><div class="field"><label for="stxPlaylistSelect">Saved and test playlists</label><select id="stxPlaylistSelect"><option value="">Open STX storage to load playlists…</option></select></div><div class="actions"><button id="stxRefreshPlaylists" type="button">Refresh list</button></div></div>
+  <p class="small">Choose any saved playlist or [TEST] fixture. The workspace and all playlist-linked actions follow this selection.</p>
   <div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
   <div class="actions"><button id="stxSaveInspection" class="primary" disabled>Save inspected playlist to STX</button></div>
   <div class="stx-workspace-controls"><div class="field"><label for="stxProviderName">Provider identity</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div><div class="actions"><button id="stxRegisterProvider" disabled>Register &amp; link provider</button></div></div>
@@ -511,7 +513,7 @@ function renderPlaylistInspection(result){
  if(result.keys.length)host.appendChild(inspectorTable('Encryption declarations',['Method','Key format','IV','Key URI'],result.keys.map(function(item){return [item.method,item.keyFormat||'—',item.iv||'—',item.uri?{href:item.uri,label:item.uri}:'—'];})));
  if(result.maps.length)host.appendChild(inspectorTable('Initialization maps',['URI','Byte range'],result.maps.map(function(item){return [{href:item.uri,label:item.uri},item.byterange||'—'];})));
 }
-var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="";
+var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="";,selectedStxPlaylistId=null;
 function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
 function stxRenderGuidedWorkflow(workflow){
  var panel=$('stxGuidedWorkflow'),host=$('stxWorkflowStages');
@@ -537,7 +539,24 @@ function stxRepository(){
  if(!window.indexedDB)throw new Error('STX modules loaded, but IndexedDB is unavailable in this browser context.');
  return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
 }
-function stxShowWorkspace(workspace,playlist){$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Primary playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');}
+async function stxRefreshPlaylists(repo,preferredId){
+ var select=$('stxPlaylistSelect'),catalog=await repo.listPlaylists(),chosen=preferredId||selectedStxPlaylistId||select.value;
+ select.textContent='';
+ if(!catalog.length){var empty=document.createElement('option');empty.value='';empty.textContent='No saved playlists yet';select.appendChild(empty);selectedStxPlaylistId=null;return catalog;}
+ var saved=document.createElement('optgroup');saved.label='Saved playlists';var tests=document.createElement('optgroup');tests.label='Test playlists';
+ catalog.forEach(function(item){var option=document.createElement('option');option.value=item.playlist.id;option.textContent=item.workspaceTitle+' · '+(item.playlist.data.title||'Untitled playlist')+' · '+(item.playlist.data.lifecycle||'empty');(item.isTest?tests:saved).appendChild(option);});
+ if(saved.children.length)select.appendChild(saved);if(tests.children.length)select.appendChild(tests);
+ if(!catalog.some(function(item){return item.playlist.id===chosen;}))chosen=catalog[0].playlist.id;
+ select.value=chosen;selectedStxPlaylistId=chosen;return catalog;
+}
+async function stxSelectPlaylist(repo,playlistId){
+ var catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!match)throw new Error('Selected playlist is no longer available.');
+ var opened=await repo.openWorkspace(match.workspace.id),playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
+ selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
+ log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
+}
+function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
+function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;}
 
 $('inspectPlaylist').onclick=async function(){
  var rawUrl=$('playlistUrl').value.trim(),referer=$('playlistReferer').value.trim(),base=workerBase();
@@ -571,9 +590,9 @@ $('stxLoadTestScenario').onclick=async function(){
  var button=$('stxLoadTestScenario'),scenarioId=$('stxTestScenario').value;
  button.disabled=true;stxStatus('Loading synthetic test scenario…','');
  try{
-  var repo=stxRepository(),result=await STXTestData.seed(repo,scenarioId),workflow=await STXGuidedWorkflow.run(repo,result);
+  var repo=stxRepository(),result=await STXTestData.seed(repo,scenarioId),workflow=await STXGuidedWorkflow.run(repo,result);await stxRefreshPlaylists(repo,result.playlist.id);
   stxRenderGuidedWorkflow(workflow);
-  stxShowWorkspace(result.workspace,result.playlist);
+  await stxRefreshPlaylists(repo,result.playlist.id);stxShowWorkspace(result.workspace,result.playlist);
   $('stxProviderName').value=result.provider.data.name;
   $('stxRegisterProvider').disabled=true;
   stxStatus('Test scenario loaded · '+result.resources.length+' resources · provider '+result.provider.data.providerKey+' · analysis '+result.analysis.id+' · finding '+result.finding.id+'. This is isolated synthetic data.','good');
@@ -581,17 +600,19 @@ $('stxLoadTestScenario').onclick=async function(){
  }catch(error){stxStatus(error.message||String(error),'bad');log('STX test scenario failed',error.message||String(error));}
  finally{button.disabled=false;}
 };
+$('stxPlaylistSelect').onchange=async function(){var id=this.value;if(!id)return;try{await stxSelectPlaylist(stxRepository(),id);stxStatus('Selected playlist. Workspace context and playlist-linked actions updated.','good');}catch(error){stxStatus(error.message||String(error),'bad');}};
+$('stxRefreshPlaylists').onclick=async function(){var button=this;button.disabled=true;try{var catalog=await stxRefreshPlaylists(stxRepository(),stxCurrentPlaylistId());stxStatus('Playlist list refreshed · '+catalog.length+' saved and test playlist(s).','good');}catch(error){stxStatus(error.message||String(error),'bad');}finally{button.disabled=false;}};
 $('stxCreateWorkspace').onclick=async function(){
  var title=$('stxWorkspaceTitle').value.trim();if(!title){stxStatus('Enter a workspace title first.','bad');return;}
  var button=$('stxCreateWorkspace');button.disabled=true;
- try{var repo=stxRepository(),created=await repo.createWorkspace({title:title,format:'hls'});stxShowWorkspace(created.workspace,created.playlist);stxStatus('Workspace created and persisted in IndexedDB. You can now save the inspected playlist.','good');log('STX workspace created',{workspaceId:created.workspace.id,playlistId:created.playlist.id});}
+ try{var repo=stxRepository(),created=await repo.createWorkspace({title:title,format:'hls'});await stxRefreshPlaylists(repo,created.playlist.id);stxShowWorkspace(created.workspace,created.playlist);stxStatus('Workspace created and persisted in IndexedDB. You can now save the inspected playlist to the selected playlist.','good');log('STX workspace created',{workspaceId:created.workspace.id,playlistId:created.playlist.id});}
  catch(error){stxStatus(error.message||String(error),'bad');log('STX workspace creation failed',error.message||String(error));}
  finally{button.disabled=false;}
 };
 $('stxOpenWorkspace').onclick=async function(){
  var id=$('stxWorkspaceId').value.trim();if(!id){stxStatus('Enter a workspace ID first.','bad');return;}
  var button=$('stxOpenWorkspace');button.disabled=true;
- try{var repo=stxRepository(),opened=await repo.openWorkspace(id),playlist=opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];if(!playlist)throw new Error('Workspace has no playlist to open.');stxShowWorkspace(opened.workspace,playlist);stxStatus('Workspace reopened from IndexedDB · '+opened.records.length+' records available.','good');log('STX workspace reopened',{workspaceId:id,recordCount:opened.records.length});}
+ try{var repo=stxRepository(),opened=await repo.openWorkspace(id),playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId()&&item.data.workspaceId===id;})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];if(!playlist)throw new Error('Workspace has no playlist to open.');await stxRefreshPlaylists(repo,playlist.id);stxShowWorkspace(opened.workspace,playlist);stxStatus('Workspace reopened from IndexedDB · '+opened.records.length+' records available.','good');log('STX workspace reopened',{workspaceId:id,recordCount:opened.records.length});}
  catch(error){stxStatus(error.message||String(error),'bad');log('STX workspace open failed',error.message||String(error));}
  finally{button.disabled=false;}
 };
@@ -601,7 +622,7 @@ $('stxSaveInspection').onclick=async function(){
  if(!workspaceId){stxStatus('Create or open an STX workspace first.','bad');return;}
  var button=$('stxSaveInspection');button.disabled=true;
  try{
-  var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId),playlist=opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId),playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId();})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
   if(!playlist)throw new Error('Workspace has no playlist to receive this inspection.');
   var raw=$('playlistRaw').textContent,bytes=new TextEncoder().encode(raw),digest=null;
   if(window.crypto&&window.crypto.subtle){var hash=await window.crypto.subtle.digest('SHA-256',bytes);digest=Array.from(new Uint8Array(hash)).map(function(value){return value.toString(16).padStart(2,'0');}).join('');}
@@ -623,7 +644,7 @@ $('stxRegisterProvider').onclick=async function(){
  var button=$('stxRegisterProvider');button.disabled=true;
  try{
   var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId);
-  var playlist=opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  var playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId();})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
   if(!playlist||!playlist.data.sourceId)throw new Error('Save an inspected playlist before registering its provider.');
   var registered=await STXProviderRegistry.registerProvider(repo,{workspaceId:workspaceId,name:name,providerKey:name,confidence:'unknown'});
   var linked=await STXProviderRegistry.linkSourceProvider(repo,{workspaceId:workspaceId,playlistId:playlist.id,sourceId:playlist.data.sourceId,providerId:registered.provider.id,confidence:'unknown'});
