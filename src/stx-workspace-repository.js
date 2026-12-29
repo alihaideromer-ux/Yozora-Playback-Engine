@@ -207,6 +207,30 @@ function createRepository(options){
    });
   });
  }
+ function saveRecords(records){
+  if(!Array.isArray(records)||!records.length)return Promise.reject(new TypeError('A non-empty records array is required.'));
+  var seen={};
+  for(var i=0;i<records.length;i++){
+   requireValid(records[i]);
+   if(seen[records[i].id])return Promise.reject(makeError('Duplicate record ID in saveRecords batch: '+records[i].id));
+   seen[records[i].id]=true;
+  }
+  return Promise.all(records.map(function(record){return driver.get(record.id);})).then(function(existingRecords){
+   var nextRecords=records.map(function(record,index){
+    var existing=existingRecords[index];
+    if(existing&&existing.kind!==record.kind)throw makeError('Record ID is already used by another record kind.');
+    if(existing&&existing.kind==='evidence-part')throw makeError('Evidence Part records are immutable.');
+    var next=Object.assign({},record,{
+     revision:existing?existing.revision+1:record.revision,
+     createdAt:existing?existing.createdAt:record.createdAt,
+     updatedAt:new Date().toISOString()
+    });
+    requireValid(next);
+    return next;
+   });
+   return driver.putMany(nextRecords).then(function(){return nextRecords;});
+  });
+ }
  function appendEvent(event){
   var result=Contracts.validateEvent(event);
   if(!result.valid) return Promise.reject(makeError('Invalid event: '+result.errors.join('; ')));
@@ -224,6 +248,7 @@ function createRepository(options){
   createWorkspace:createWorkspace,
   openWorkspace:openWorkspace,
   saveRecord:saveRecord,
+  saveRecords:saveRecords,
   linkInvestigationCapture:linkInvestigationCapture,
   appendEvent:appendEvent,
   listEvents:listEvents,
