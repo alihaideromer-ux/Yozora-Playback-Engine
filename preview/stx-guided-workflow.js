@@ -81,12 +81,12 @@ function runForPlaylist(repository,playlistId){
     {id:'discover',label:'Discover',status:'complete',detail:'Selected playlist and workspace loaded'},
     {id:'understand',label:'Understand',status:analyses.length?'complete':'next',detail:analyses.length+' structural analysis record(s)'},
     {id:'analyze',label:'Analyze',status:analyses.length?'complete':'queued',detail:findings.length+' finding(s) linked'},
-    {id:'normalize',label:'Normalize',status:provider?'complete':'next',detail:provider?'Provider identity linked':'Provider identity not registered'},
+    {id:'normalize',label:'Normalize & blueprint',status:provider&&provider.data.blueprintId?'complete':provider?'next':'next',detail:provider?(provider.data.blueprintId?'Provider identity and reusable blueprint linked':'Provider linked · blueprint not built yet'):'Provider identity not registered'},
     {id:'diagnose',label:'Diagnose',status:findings.length?'complete':'queued',detail:findings.length+' evidence-linked finding(s)'},
     {id:'test',label:'Test',status:captures.length&&resolutions.length?'complete':'next',detail:captures.length+' Investigation Lab capture(s) · '+resolutions.length+' live resolution record(s)'},
     {id:'play',label:'Play',status:started?'complete':'next',detail:sessions.length+' playback session(s) captured'},
     {id:'validate',label:'Validate',status:steps[5].status==='complete'?'complete':'next',detail:latestRun?latestRun.data.result.summary.passed+' passed · '+latestRun.data.result.summary.failed+' failed · '+latestRun.data.result.summary.pending+' pending':'No validation run yet'},
-    {id:'reuse',label:'Reuse',status:steps[5].status==='complete'&&mechanismData.status==='documented'?'complete':'queued',detail:'Reusable mechanism requires complete evidence-backed validation'}
+    {id:'reuse',label:'Reuse',status:steps[5].status==='complete'&&mechanismData.status==='documented'&&provider&&provider.data.blueprintStatus==='verified'?'complete':'queued',detail:provider&&provider.data.blueprintStatus==='verified'?'Provider blueprint and regression evidence are verified':'Reusable knowledge requires a verified provider blueprint and complete regression run'}
    ];
    var event=Contracts.createEvent('investigation.workflow-refreshed',{mechanismId:saved[0].id,strategyId:saved[1].id,regressionTestId:saved[2].id,synthetic:synthetic},{workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||undefined,producer:{runtime:'lab',module:'stx-guided-workflow',version:'1'}});
    return repository.appendEvent(event).then(function(){return {mechanism:saved[0],strategy:saved[1],regressionTest:saved[2],stages:stages,synthetic:synthetic};});
@@ -131,6 +131,7 @@ function runChecks(repository,playlistId){
    {id:'playlist-analysis',label:'Playlist has a completed structural analysis',status:analyses.some(function(r){return r.data.status==='complete'})?'pass':'fail',detail:analyses.length?'Analysis record found':'No analysis is linked to this playlist'},
    {id:'resource-integrity',label:'Declared resources exist in the workspace',status:declared.length&&allResourcesPresent?'pass':declared.length?'fail':'pending',detail:resources.length+' resource record(s) · '+declared.length+' declared'},
    {id:'provider-link',label:'Provider identity is linked to this playlist',status:provider?'pass':'pending',detail:provider?provider.data.providerKey:'No provider linked'},
+   {id:'provider-blueprint',label:'Evidence-backed provider blueprint is available',status:provider&&provider.data.blueprintId?'pass':'pending',detail:provider&&provider.data.blueprintId?'Blueprint '+provider.data.blueprintStatus+' · verification is tracked separately':'Build the provider blueprint after linking a provider'},
    {id:'evidence-link',label:'Investigation capture evidence is linked and complete',status:!captures.length?'pending':incompleteCaptureCount?'fail':'pass',detail:completeCaptureCount+' complete capture(s) · '+incompleteCaptureCount+' incomplete capture(s) · '+evidenceParts.length+' immutable evidence reference(s)'},
    {id:'live-resolution',label:'Fresh live source resolution',status:liveResolutions.length?'pass':'pending',detail:liveResolutions.length+' real provider source-resolution record(s) · synthetic fixtures excluded'},
    {id:'playback-session',label:'Actual playback session was recorded',status:started.length?'pass':'pending',detail:started.length+' session(s) reached the browser playing state'},
