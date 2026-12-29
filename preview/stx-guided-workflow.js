@@ -42,6 +42,57 @@ function run(repository,seeded){
  });
 }
 
+function runForPlaylist(repository,playlistId){
+ if(!repository||typeof repository.listPlaylists!=='function'||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
+ return repository.listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)throw new Error('Selected playlist is no longer available.');
+  return repository.openWorkspace(selected.workspace.id).then(function(opened){return {selected:selected,opened:opened};});
+ }).then(function(context){
+  var selected=context.selected,opened=context.opened,playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];
+  if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
+  var records=opened.records||[],data=playlist.data||{};
+  var analyses=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId&&r.data.analysisType!=='stx-regression-run';});
+  var findings=records.filter(function(r){return r.kind==='finding'&&r.data&&r.data.playlistId===playlistId;});
+  var captures=records.filter(function(r){return r.kind==='capture'&&r.data&&r.data.playlistId===playlistId;});
+  var provider=records.filter(function(r){return r.kind==='provider'&&r.id===data.providerId;})[0]||null;
+  var resolutions=records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&r.data.evidenceType==='provider-source-resolution'&&r.data.ok===true;});
+  var sessions=records.filter(function(r){return r.kind==='playback-session'&&r.data&&r.data.playlistId===playlistId;});
+  var validationRuns=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId&&r.data.analysisType==='stx-regression-run';}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
+  var latestRun=validationRuns[0]||null,started=sessions.some(function(r){return (r.data.events||[]).some(function(e){return e.name==='playback-started';});});
+  var existing=function(kind){return records.filter(function(r){return r.kind===kind&&r.data&&r.data.playlistId===playlistId;}).sort(function(a,b){return String(b.updatedAt).localeCompare(String(a.updatedAt));})[0]||null;};
+  var mechanism=existing('mechanism'),strategy=existing('strategy'),regression=existing('regression-test'),synthetic=!!selected.isTest;
+  var evidenceRefs=analyses.map(function(r){return r.id;}).concat(findings.map(function(r){return r.id;}));
+  var mechanismData={workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||null,title:'Mechanism profile · '+(provider?provider.data.providerKey:(data.title||playlistId)),status:analyses.length?'documented':'awaiting-evidence',synthetic:synthetic,summary:analyses.length?'Derived from saved playlist analysis and linked findings.':'No structural analysis is linked yet; mechanism remains unclassified.',observations:{analysisCount:analyses.length,findingCount:findings.length,captureCount:captures.length,liveResolutionCount:resolutions.length,playbackSessionCount:sessions.length},evidenceRefs:evidenceRefs};
+  mechanism=Object.assign({},mechanism||Contracts.createRecord('mechanism',mechanismData),{data:mechanismData});
+  var steps=[
+   {id:'inspect',label:'Inspect playlist structure and resource graph',status:analyses.length?'complete':'next'},
+   {id:'classify',label:'Review authentication, validity, authorization and delivery',status:provider&&((provider.data.evidenceRefs||[]).length)?'complete':'queued'},
+   {id:'capture',label:'Capture a fresh provider response and compare resource behavior',status:captures.length?'complete':analyses.length?'next':'queued'},
+   {id:'probe',label:'Test token/session renewal and request dependencies',status:resolutions.length?'complete':'queued'},
+   {id:'playback',label:'Verify playback, seeking and quality switching',status:started?'complete':'queued'},
+   {id:'regression',label:'Run repeatability checks and validate the provider profile',status:latestRun&&latestRun.data.result&&latestRun.data.result.summary&&latestRun.data.result.summary.pending===0&&latestRun.data.result.summary.failed===0?'complete':'queued'}
+  ];
+  var strategyData={workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||null,mechanismId:mechanism.id,title:'Investigation strategy · '+(provider?provider.data.providerKey:(data.title||playlistId)),status:'active',synthetic:synthetic,steps:steps,evidenceRefs:evidenceRefs.concat(captures.map(function(r){return r.id;}),resolutions.map(function(r){return r.id;}),sessions.map(function(r){return r.id;}))};
+  strategy=Object.assign({},strategy||Contracts.createRecord('strategy',strategyData),{data:strategyData});
+  var regressionData={workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||null,strategyId:strategy.id,mechanismId:mechanism.id,title:'Provider regression · '+(provider?provider.data.providerKey:(data.title||playlistId)),status:steps[5].status==='complete'?'validated':'draft',synthetic:synthetic,checks:latestRun&&latestRun.data.result?latestRun.data.result.checks:[],evidenceRefs:evidenceRefs.concat(captures.map(function(r){return r.id;}),resolutions.map(function(r){return r.id;}),sessions.map(function(r){return r.id;})),lastRunId:latestRun&&latestRun.id||null};
+  regression=Object.assign({},regression||Contracts.createRecord('regression-test',regressionData),{data:regressionData});
+  return repository.saveRecords([mechanism,strategy,regression]).then(function(saved){
+   var stages=[
+    {id:'discover',label:'Discover',status:'complete',detail:'Selected playlist and workspace loaded'},
+    {id:'understand',label:'Understand',status:analyses.length?'complete':'next',detail:analyses.length+' structural analysis record(s)'},
+    {id:'analyze',label:'Analyze',status:analyses.length?'complete':'queued',detail:findings.length+' finding(s) linked'},
+    {id:'normalize',label:'Normalize',status:provider?'complete':'next',detail:provider?'Provider identity linked':'Provider identity not registered'},
+    {id:'diagnose',label:'Diagnose',status:findings.length?'complete':'queued',detail:findings.length+' evidence-linked finding(s)'},
+    {id:'test',label:'Test',status:captures.length&&resolutions.length?'complete':'next',detail:captures.length+' Investigation Lab capture(s) · '+resolutions.length+' live resolution record(s)'},
+    {id:'play',label:'Play',status:started?'complete':'next',detail:sessions.length+' playback session(s) captured'},
+    {id:'validate',label:'Validate',status:steps[5].status==='complete'?'complete':'next',detail:latestRun?latestRun.data.result.summary.passed+' passed · '+latestRun.data.result.summary.failed+' failed · '+latestRun.data.result.summary.pending+' pending':'No validation run yet'},
+    {id:'reuse',label:'Reuse',status:steps[5].status==='complete'&&mechanismData.status==='documented'?'complete':'queued',detail:'Reusable mechanism requires complete evidence-backed validation'}
+   ];
+   var event=Contracts.createEvent('investigation.workflow-refreshed',{mechanismId:saved[0].id,strategyId:saved[1].id,regressionTestId:saved[2].id,synthetic:synthetic},{workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||undefined,producer:{runtime:'lab',module:'stx-guided-workflow',version:'1'}});
+   return repository.appendEvent(event).then(function(){return {mechanism:saved[0],strategy:saved[1],regressionTest:saved[2],stages:stages,synthetic:synthetic};});
+  });
+ });
+}
 function runChecks(repository,playlistId){
  if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
  if(typeof playlistId!=='string'||!playlistId.trim())return Promise.reject(new TypeError('Select a playlist before running checks.'));
@@ -85,5 +136,5 @@ function runChecks(repository,playlistId){
   });
  });
 }
-return {run:run,runChecks:runChecks};
+return {run:run,runForPlaylist:runForPlaylist,runChecks:runChecks};
 });
