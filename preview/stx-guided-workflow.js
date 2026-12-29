@@ -110,6 +110,16 @@ function runChecks(repository,playlistId){
   var provider=records.filter(function(r){return r.kind==='provider'&&r.id===data.providerId;})[0]||null;
   var sessions=records.filter(function(r){return r.kind==='playback-session'&&r.data&&r.data.playlistId===playlistId;});
   var evidenceParts=records.filter(function(r){return r.kind==='evidence-part'&&r.data&&r.data.playlistId===playlistId;});
+  var captureIntegrity=captures.map(function(capture){
+   var parts=evidenceParts.filter(function(part){return part.data.captureId===capture.id;});
+   var expected=Number(capture.data.expectedPartCount||((parts[0]&&parts[0].data.totalParts)||0));
+   var seen={};
+   var valid=Number.isInteger(expected)&&expected>0&&parts.length===expected&&parts.every(function(part){var number=part.data.partNumber;if(!Number.isInteger(number)||number<1||number>expected||part.data.totalParts!==expected||seen[number])return false;seen[number]=true;return true;});
+   if(valid)for(var partNumber=1;partNumber<=expected;partNumber++)if(!seen[partNumber])valid=false;
+   return {captureId:capture.id,valid:valid,expected:expected,actual:parts.length};
+  });
+  var completeCaptureCount=captureIntegrity.filter(function(item){return item.valid;}).length;
+  var incompleteCaptureCount=captureIntegrity.length-completeCaptureCount;
   var liveResolutions=records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&r.data.evidenceType==='provider-source-resolution'&&r.data.ok===true&&r.data.synthetic!==true;});
   var started=sessions.filter(function(r){return (r.data.events||[]).some(function(e){return e.name==='playback-started';});});
   var sought=started.filter(function(r){var names=(r.data.events||[]).map(function(e){return e.name;});return names.indexOf('seeking')!==-1&&names.indexOf('seeked')!==-1;});
@@ -120,7 +130,7 @@ function runChecks(repository,playlistId){
    {id:'playlist-analysis',label:'Playlist has a completed structural analysis',status:analyses.some(function(r){return r.data.status==='complete'})?'pass':'fail',detail:analyses.length?'Analysis record found':'No analysis is linked to this playlist'},
    {id:'resource-integrity',label:'Declared resources exist in the workspace',status:declared.length&&allResourcesPresent?'pass':declared.length?'fail':'pending',detail:resources.length+' resource record(s) · '+declared.length+' declared'},
    {id:'provider-link',label:'Provider identity is linked to this playlist',status:provider?'pass':'pending',detail:provider?provider.data.providerKey:'No provider linked'},
-   {id:'evidence-link',label:'Investigation capture evidence is linked',status:captures.length&&evidenceParts.length?'pass':'pending',detail:captures.length+' capture(s) · '+evidenceParts.length+' immutable evidence reference(s)'},
+   {id:'evidence-link',label:'Investigation capture evidence is linked and complete',status:!captures.length?'pending':incompleteCaptureCount?'fail':'pass',detail:completeCaptureCount+' complete capture(s) · '+incompleteCaptureCount+' incomplete capture(s) · '+evidenceParts.length+' immutable evidence reference(s)'},
    {id:'live-resolution',label:'Fresh live source resolution',status:liveResolutions.length?'pass':'pending',detail:liveResolutions.length+' real provider source-resolution record(s) · synthetic fixtures excluded'},
    {id:'playback-session',label:'Actual playback session was recorded',status:started.length?'pass':'pending',detail:started.length+' session(s) reached the browser playing state'},
    {id:'playback-seeking',label:'Seeking completed during playback',status:sought.length?'pass':'pending',detail:sought.length+' session(s) recorded seeking and seeked events'},
@@ -128,7 +138,7 @@ function runChecks(repository,playlistId){
   ];
   var passed=checks.filter(function(c){return c.status==='pass';}).length,failed=checks.filter(function(c){return c.status==='fail';}).length,pending=checks.filter(function(c){return c.status==='pending';}).length;
   var runNumber=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.playlistId===playlistId&&r.data.analysisType==='stx-regression-run';}).length+1;
-  var run=Contracts.createRecord('analysis',{workspaceId:opened.workspace.id,playlistId:playlistId,analysisType:'stx-regression-run',runNumber:runNumber,status:failed?'issues':pending?'partial':'complete',synthetic:/^\[TEST\]/i.test(String(opened.workspace.data.title||'')),result:{checks:checks,summary:{passed:passed,failed:failed,pending:pending,total:checks.length},resourceCount:resources.length,analysisCount:analyses.length,captureCount:captures.length,evidencePartCount:evidenceParts.length,liveResolutionCount:liveResolutions.length,playbackSessionCount:sessions.length,providerId:provider&&provider.id||null}});
+  var run=Contracts.createRecord('analysis',{workspaceId:opened.workspace.id,playlistId:playlistId,analysisType:'stx-regression-run',runNumber:runNumber,status:failed?'issues':pending?'partial':'complete',synthetic:/^\[TEST\]/i.test(String(opened.workspace.data.title||'')),result:{checks:checks,summary:{passed:passed,failed:failed,pending:pending,total:checks.length},resourceCount:resources.length,analysisCount:analyses.length,captureCount:captures.length,completeCaptureCount:completeCaptureCount,incompleteCaptureCount:incompleteCaptureCount,evidencePartCount:evidenceParts.length,liveResolutionCount:liveResolutions.length,playbackSessionCount:sessions.length,providerId:provider&&provider.id||null}});
   var existing=records.filter(function(r){return r.kind==='regression-test'&&r.data&&r.data.playlistId===playlistId;})[0];
   var regression=existing?Object.assign({},existing,{revision:existing.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},existing.data,{lastRunId:run.id,lastRunAt:run.createdAt,lastRunSummary:run.data.result.summary})}):Contracts.createRecord('regression-test',{workspaceId:opened.workspace.id,playlistId:playlistId,providerId:provider&&provider.id||null,title:'Playlist validation · '+(data.title||playlistId),status:'draft',synthetic:run.data.synthetic,checks:checks,evidenceRefs:analyses.map(function(r){return r.id;})});
   return repository.saveRecords([run,regression]).then(function(){
