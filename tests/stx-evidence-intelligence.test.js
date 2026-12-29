@@ -29,6 +29,8 @@ async function run(){
  assert.ok(report.findings.some(function(x){return x.data.category==='probe-authorization';}));
  assert.ok(report.analysis.data.observations.playlistAnalyses[0].result.variantCount===1);
  assert.ok(report.analysis.data.observations.playlistAnalyses[0].result.subtitleRenditionCount===1);
+ assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='response-contains-playlist'&&edge.confidence==='high'&&edge.evidenceRefs.indexOf(resource.id)!==-1;}));
+ assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='observed-next'&&edge.confidence==='low';}));
  var again=await Intelligence.process(repo,w,p,{batchId:'batch-a'});
  assert.strictEqual(again.analysis.id,report.analysis.id,'processing the same batch is idempotent');
  var latest=await Intelligence.latest(repo,w,p);
