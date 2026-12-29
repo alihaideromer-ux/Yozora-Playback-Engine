@@ -122,5 +122,50 @@ function linkSourceProvider(repository,input){
   });
  });
 }
-return {normalizeKey:keyOf,normalizeClassification:classificationOf,registerProvider:registerProvider,linkSourceProvider:linkSourceProvider,classificationFields:Object.keys(FIELDS)};
+
+function mergeProviderProfiles(repository,input){
+ input=input||{};
+ try{requireRepository(repository);}catch(error){return Promise.reject(error);}
+ if(!text(input.workspaceId)||!text(input.canonicalProviderId)||!text(input.duplicateProviderId))return Promise.reject(new TypeError('Workspace, canonical provider, and duplicate provider IDs are required.'));
+ if(input.canonicalProviderId===input.duplicateProviderId)return Promise.reject(new Error('A provider profile cannot be merged into itself.'));
+ return repository.openWorkspace(input.workspaceId).then(function(opened){
+  var records=opened.records||[];
+  var canonical=records.filter(function(r){return r.kind==='provider'&&r.id===input.canonicalProviderId;})[0];
+  var duplicate=records.filter(function(r){return r.kind==='provider'&&r.id===input.duplicateProviderId;})[0];
+  if(!canonical||!duplicate||canonical.data.workspaceId!==input.workspaceId||duplicate.data.workspaceId!==input.workspaceId)throw new Error('Both provider profiles must belong to the selected workspace.');
+  if(duplicate.data.identityStatus==='merged'){
+   if(duplicate.data.mergedInto===canonical.id)return {canonical:canonical,duplicate:duplicate,alreadyMerged:true,changedRecords:0};
+   throw new Error('The duplicate profile is already merged into another provider.');
+  }
+  if(canonical.data.identityStatus==='merged')throw new Error('A merged alias cannot be used as the canonical provider.');
+  var canonicalKeys=[canonical.data.providerKey].concat(canonical.data.hostAliases||[]).map(function(v){try{return keyOf(v);}catch(ignore){return '';}}).filter(Boolean);
+  var duplicateKeys=[duplicate.data.providerKey].concat(duplicate.data.hostAliases||[]).map(function(v){try{return keyOf(v);}catch(ignore){return '';}}).filter(Boolean);
+  if(!duplicateKeys.some(function(k){return canonicalKeys.indexOf(k)!==-1;}))throw new Error('Profiles do not share an exact normalized host identity; merge refused.');
+  var timestamp=new Date().toISOString(),nextRecords=[],sourceIds=(canonical.data.sourceIds||[]).slice();
+  records.forEach(function(record){
+   if(record.kind==='provider')return;
+   var data=record.data||{},changed=false,nextData=Object.assign({},data);
+   if(data.providerId===duplicate.id){nextData.providerId=canonical.id;changed=true;}
+   if(Array.isArray(data.providerIds)&&data.providerIds.indexOf(duplicate.id)!==-1){
+    nextData.providerIds=data.providerIds.filter(function(id){return id!==duplicate.id;});
+    if(nextData.providerIds.indexOf(canonical.id)===-1)nextData.providerIds.push(canonical.id);
+    changed=true;
+   }
+   if(changed){nextRecords.push(Object.assign({},record,{data:nextData}));if(record.kind==='source'&&sourceIds.indexOf(record.id)===-1)sourceIds.push(record.id);}
+  });
+  (duplicate.data.sourceIds||[]).forEach(function(id){if(sourceIds.indexOf(id)===-1)sourceIds.push(id);});
+  var nextCanonical=Object.assign({},canonical,{data:Object.assign({},canonical.data,{sourceIds:sourceIds,hostAliases:Array.from(new Set((canonical.data.hostAliases||[]).concat(duplicate.data.hostAliases||[],[duplicate.data.providerKey]).filter(Boolean)))})});
+  var nextDuplicate=Object.assign({},duplicate,{data:Object.assign({},duplicate.data,{identityStatus:'merged',mergedInto:canonical.id,aliasOf:canonical.id,mergedAt:timestamp})});
+  var workspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data)});
+  workspace.data.providerIds=(workspace.data.providerIds||[]).filter(function(id){return id!==duplicate.id;});
+  if(workspace.data.providerIds.indexOf(canonical.id)===-1)workspace.data.providerIds.push(canonical.id);
+  nextRecords.push(nextCanonical,nextDuplicate,workspace);
+  return repository.saveRecords(nextRecords).then(function(saved){
+   return emit(repository,'provider.identity-merged',{canonicalProviderId:canonical.id,duplicateProviderId:duplicate.id,changedRecordCount:nextRecords.length-3},input.workspaceId,canonical.id,null,input.correlationId).then(function(event){
+    return {canonical:saved[saved.length-2],duplicate:saved[saved.length-1],event:event,alreadyMerged:false,changedRecords:nextRecords.length-3};
+   });
+  });
+ });
+}
+return {normalizeKey:keyOf,normalizeClassification:classificationOf,registerProvider:registerProvider,linkSourceProvider:linkSourceProvider,mergeProviderProfiles:mergeProviderProfiles,classificationFields:Object.keys(FIELDS)};
 });
