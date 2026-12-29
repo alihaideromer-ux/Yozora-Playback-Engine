@@ -42,6 +42,8 @@ async function run(){
  assert.strictEqual(first.newEvents,2,'first episode capture is stored');
  var firstEvents=await repo.listEvents();
  assert.strictEqual(firstEvents.length,2);
+ var legacyOpened=await repo.openWorkspace(created.workspace.id),legacyRequests=legacyOpened.records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId==='capture-one';});
+ for(var legacyIndex=0;legacyIndex<legacyRequests.length;legacyIndex++){legacyRequests[legacyIndex].data.evidenceFingerprintVersion=1;await repo.saveRecord(legacyRequests[legacyIndex]);}
  assert.strictEqual(firstEvents[0].correlationId,firstEvents[1].correlationId,'events from one capture batch share a correlation ID');
  assert.strictEqual(firstEvents[1].causationId,firstEvents[0].eventId,'events preserve their within-batch causal order');
  var repeated=await importBatch(repo,created.workspace.id,{id:'capture-one-repeat',events:episodeEvents(1)});
