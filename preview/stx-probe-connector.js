@@ -65,7 +65,7 @@ async function importBatch(repo,workspaceId,batch){
   var old=existing[k],fp=old.data.evidenceFingerprint||await legacyFingerprint(old,resourceByRequest[old.id]);
   known[window.STXEpisodeIdentity.dedupeKey(old.data.episodeKey,fp)]=true;
  }
- var records=[],events=[],requestIds=[],resourceIds=[],findingIds=[],duplicateEvents=0;
+ var records=[],events=[],requestIds=[],resourceIds=[],findingIds=[],duplicateEvents=0,batchCorrelationId='probe-'+String(batch.id),previousEventId=null;
  for(var index=0;index<batch.events.length;index++){
   var ev=batch.events[index],details=ev.details||{},context=window.STXEpisodeIdentity.fromEvent(ev);
   if(context&&context.clear){activeEpisodeKey='';activeEpisodePath='';}
@@ -82,7 +82,8 @@ async function importBatch(repo,workspaceId,batch){
   if(ev.type==='HTTP_ERROR'||ev.type==='LOAD_ERROR'){
    var finding=STXContracts.createRecord('finding',{workspaceId:workspaceId,playlistId:playlist.id,title:'Probe observed '+ev.type,category:'probe-http-error',severity:'warning',status:'observed',summary:'The probe browser observed a failed provider request.',observations:{url:url,status:Number(details.status)||Number(details.code)||null,reason:String(details.reason||details.description||'')},evidenceRefs:[request.id],synthetic:false,observedAt:at});records.push(finding);findingIds.push(finding.id);
   }
-  events.push(STXContracts.createEvent('probe.capture-event',{probeEventType:ev.type||'UNKNOWN',requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,url:url,status:Number(details.status)||Number(details.code)||null,classification:String(details.classification||''),trafficClass:traffic.trafficClass,track:ev.track||'UNKNOWN',synthetic:false},{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,producer:{runtime:'browser',module:'yozora-response-probe',version:'1'}}));
+  events.push(STXContracts.createEvent('probe.capture-event',{probeEventType:ev.type||'UNKNOWN',requestId:request.id,episodeKey:episodeKey==='unknown'?null:episodeKey,url:url,status:Number(details.status)||Number(details.code)||null,classification:String(details.classification||''),trafficClass:traffic.trafficClass,track:ev.track||'UNKNOWN',synthetic:false},{workspaceId:workspaceId,playlistId:playlist.id,requestId:request.id,correlationId:batchCorrelationId,causationId:previousEventId||undefined,producer:{runtime:'browser',module:'yozora-response-probe',version:'1'}}));
+  previousEventId=events[events.length-1].eventId;
  }
  if(activeEpisodeKey!==initialEpisodeKey||activeEpisodePath!==String(opened.workspace.data.probeActiveEpisodePath||'')){
   var nextWorkspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data,{probeActiveEpisodePlaylistId:playlist.id,probeActiveEpisodeKey:activeEpisodeKey||null,probeActiveEpisodePath:activeEpisodePath||null})});
