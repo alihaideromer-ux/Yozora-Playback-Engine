@@ -200,3 +200,11 @@ The cancellation history is therefore treated as an execution-process defect as 
 - For recovery, restore `cancel-in-progress: true` so the next diagnosed fix commit can supersede this stale run. This is a one-time recovery action, not routine push behavior; coherent batching remains mandatory.
 - Added hard job timeouts: 20 minutes for the full Node test matrix and 10 minutes for the proxy-worker suite. A future stuck test run will now terminate with a visible timeout instead of remaining indefinitely active.
 - The next single consolidated run is the decisive validation. Inspect its terminal job outcomes and failure logs; do not manually cancel it unless it is demonstrably stuck.
+
+
+### Legacy concurrency-group recovery (2026-12-31)
+
+- The old run `52852640428` remained in progress beyond the useful validation window. With `cancel-in-progress: false`, the next commit was pending behind it. Re-enabling cancellation did not release the old run; the replacement attempt was also pending.
+- Moved validation to a new concurrency group (`playback-validation-v2-...`) to isolate the stale legacy group without generating repeated cancellation attempts. New validation can proceed independently; the old run is retained as an unresolved historical run and is not counted as a successful result.
+- The new group protects active runs (`cancel-in-progress: false`) and retains one pending run. The full test job has a 20-minute timeout; worker tests have a 10-minute timeout.
+- The next run on the new group is the decisive validation checkpoint. Do not push further changes while it runs unless a specific failure requires a fix.

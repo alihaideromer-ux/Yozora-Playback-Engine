@@ -14,9 +14,9 @@ on:
 
 # Keep only the newest validation run for a branch/PR.
 concurrency:
-  group: playback-validation-${{ github.workflow }}-${{ github.ref }}
-  # A newer diagnosed fix may supersede a stale run; batch changes to avoid routine cancellations.
-  cancel-in-progress: true
+  group: playback-validation-v2-${{ github.workflow }}-${{ github.ref }}
+  # Protect active validation; only the newest pending run is retained.
+  cancel-in-progress: false
 
 jobs:
   test:
