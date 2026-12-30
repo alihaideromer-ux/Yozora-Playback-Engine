@@ -26,9 +26,10 @@ function derive(records,provider,learning){
  latest.forEach(function(session){
   arr(session.data.steps).forEach(function(step){
    if(step.status==='not-applicable'){notApplicable++;return;}
+   applicable++;
    if(step.status==='passed'||step.status==='failed'){
     if(!arr(step.evidenceRefs).length)return;
-    applicable++;verified++;attempted++;
+    verified++;attempted++;
     if(step.status==='passed')passed++;else failed++;
     refs=refs.concat(arr(step.evidenceRefs));
    }else if(step.status==='attempted-needs-evidence')attempted++;
