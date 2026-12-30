@@ -106,6 +106,16 @@ export async function onRequest(context) {
       const receipt = JSON.parse(receiptRaw);
       if (receipt.fingerprint !== fingerprint)
         return json({ error: "Batch ID was already used for different event content" }, 409, cors);
+      if (!receipt.acknowledged && Array.isArray(receipt.events) && !(await kv.get(storageKey))) {
+        // If the inbox item expired just before its pending receipt, restore it from the receipt.
+        await kv.put(storageKey, JSON.stringify({
+          id,
+          workspaceId: pair.workspaceId,
+          receivedAt: receipt.receivedAt || new Date().toISOString(),
+          fingerprint,
+          events: receipt.events
+        }), { expirationTtl: 2592000 });
+      }
       return json({ ok: true, batchId: id, accepted: receipt.accepted, duplicate: true }, 202, cors);
     }
     const existing = await kv.get(storageKey);
@@ -116,21 +126,25 @@ export async function onRequest(context) {
         return json({ error: "Batch ID was already used for different event content" }, 409, cors);
       await kv.put(receiptKey, JSON.stringify({
         id, fingerprint, accepted: saved.events.length, workspaceId: pair.workspaceId,
+        receivedAt: saved.receivedAt || new Date().toISOString(),
+        events: saved.events,
         acknowledged: false
       }), { expirationTtl: 2592000 });
       return json({ ok: true, batchId: id, accepted: saved.events.length, duplicate: true }, 202, cors);
     }
+    const receivedAt = new Date().toISOString();
     await kv.put(storageKey, JSON.stringify({
       id,
       workspaceId: pair.workspaceId,
-      receivedAt: new Date().toISOString(),
+      receivedAt,
       fingerprint,
       events
     }), { expirationTtl: 2592000 });
-    // Pending receipts expire with the inbox; Lab ACK promotes the receipt to a permanent dedupe marker.
+    // Pending receipts retain the batch so an expiring inbox item can be restored on retry.
+    // Lab ACK removes the payload and promotes the small receipt to a permanent dedupe marker.
     await kv.put(receiptKey, JSON.stringify({
       id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId,
-      acknowledged: false
+      receivedAt, events, acknowledged: false
     }), { expirationTtl: 2592000 });
     return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
   }
@@ -155,7 +169,8 @@ export async function onRequest(context) {
         const receipt = JSON.parse(receiptRaw);
         receipt.acknowledged = true;
         receipt.acknowledgedAt = new Date().toISOString();
-        // Rewriting without an expiry keeps the dedupe marker after Lab import.
+        delete receipt.events;
+        // Rewriting without an expiry keeps the compact dedupe marker after Lab import.
         await kv.put(receiptKey, JSON.stringify(receipt));
       }
       await kv.delete("inbox:" + pair.workspaceId + ":" + id);
