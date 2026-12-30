@@ -65,7 +65,7 @@ function run(){
  return repo.openWorkspace(workspaceId).then(function(opened){
   var records=opened.records,provider=records.filter(function(r){return r.id===providerId&&r.kind==='provider'})[0];
   if(!provider)throw new Error('Provider profile was not found in this workspace.');
-  renderProviderReliability(repo,workspaceId,provider.id);
+  renderProviderReliability(repo,workspaceId,provider.id);renderProviderDiagnostics(repo,workspaceId,provider.id);
   var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
   if(data.name&&hosts.indexOf(data.name)<0)hosts.unshift(data.name);
   el('name').textContent=data.name||data.providerKey||'Unnamed provider';el('identity').textContent='Provider ID · '+provider.id+' · Workspace · '+workspaceId;
