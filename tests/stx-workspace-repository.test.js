@@ -6,6 +6,7 @@ var Workspace=require('../src/stx-workspace-repository');
 function MemoryDriver(){
  this.records={};
  this.events={};
+ this.leases={};
 }
 MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
 MemoryDriver.prototype.getAll=function(){return Promise.resolve(Object.keys(this.records).map(function(id){return this.records[id];},this));};
@@ -21,11 +22,21 @@ MemoryDriver.prototype.appendEvents=function(events){
  return Promise.resolve();
 };
 
+MemoryDriver.prototype.acquireLease=function(key,ownerId,now,expiresAt){
+ var current=this.leases[key];
+ if(!current||current.expiresAt<=now||current.ownerId===ownerId){this.leases[key]={leaseKey:key,ownerId:ownerId,expiresAt:expiresAt};return Promise.resolve(true);}
+ return Promise.resolve(false);
+};
+MemoryDriver.prototype.releaseLease=function(key,ownerId){
+ if(this.leases[key]&&this.leases[key].ownerId===ownerId)delete this.leases[key];
+ return Promise.resolve();
+};
+
 async function run(){
  var driver=new MemoryDriver();
  var repository=Workspace.createRepository({driver:driver});
  assert.strictEqual(repository.databaseName,'stx_lab_workspace_v1');
- assert.strictEqual(repository.databaseVersion,1);
+ assert.strictEqual(repository.databaseVersion,2,'lease store is added through a versioned IndexedDB upgrade');
  await assert.rejects(repository.createWorkspace({title:'   '}),/title is required/);
 
  var created=await repository.createWorkspace({title:'Synthetic HLS workspace',description:'Repository acceptance test',format:'hls'});
@@ -52,6 +63,16 @@ async function run(){
  assert.strictEqual(reopened.playlists[0].id,created.playlist.id);
  assert.strictEqual(reopened.records.length,2);
 
+ var leaseOwnerA='tab-a',leaseOwnerB='tab-b';
+ var leaseA=await repository.acquireKnowledgeRefreshLease(created.workspace.id,'provider-x',leaseOwnerA,90000);
+ var otherRepository=Workspace.createRepository({driver:driver});
+ var leaseB=await otherRepository.acquireKnowledgeRefreshLease(created.workspace.id,'provider-x',leaseOwnerB,90000);
+ assert.strictEqual(leaseA.acquired,true,'first tab acquires the persistent provider lease');
+ assert.strictEqual(leaseB.acquired,false,'another repository instance cannot acquire the active provider lease');
+ await repository.releaseKnowledgeRefreshLease(leaseA);
+ leaseB=await otherRepository.acquireKnowledgeRefreshLease(created.workspace.id,'provider-x',leaseOwnerB,90000);
+ assert.strictEqual(leaseB.acquired,true,'second tab can acquire the lease after owner releases it');
+ await otherRepository.releaseKnowledgeRefreshLease(leaseB);
  var reopenedByFreshRepository=await Workspace.createRepository({driver:driver}).openWorkspace(created.workspace.id);
  assert.strictEqual(reopenedByFreshRepository.workspace.id,created.workspace.id,'reopening through a new repository instance preserves identity');
 
