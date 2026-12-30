@@ -109,7 +109,7 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 
 ## 7. Current execution checkpoint
 
-- Android branch: `feat/android-webview-response-probe`; latest inspected PR #36 head: `48eee9b58fa614c02dba5de7454ab7000dbab726`.
+- Android branch: `feat/android-webview-response-probe`; latest inspected PR #36 head: `ea72d5bf0eb670e8f766ea30195d2f62b573ec1e`.
 - PR #36 remains draft and unmerged, targeting `feat/android-webview-bridge-poc`. GitHub reports it as not mergeable because its branch lineage is divergent; do not merge or silently retarget it.
 - Baseline Android build and playback tests passed on the unchanged POC source at `f7445ed`.
 - Android source now contains a SQLite-backed local outbox, stable event/session/batch IDs, accepted-count validation, and a receiver capability check.
@@ -118,7 +118,7 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - Added an Android instrumentation test that creates synthetic events, closes and reopens the SQLite store, verifies the same batch ID and event IDs recover, and verifies only an acknowledged batch is deleted.
 - Added an emulator-backed `connectedDebugAndroidTest` step to the Android WebView Bridge workflow.
 - STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain unacknowledged inbox evidence for 30 days.
-- Latest Android workflow: WebView bridge build and outbox instrumentation run `52749153318`; playback tests `52749153278`. Both were queued at the last inspection. Earlier APK-only run `52748496878` and STX run `52748511817` were also queued; no result is claimed.
+- Latest Android runs for head `ea72d5b`: WebView bridge build + emulator outbox test `52749346358`, APK build `52749346554`, and playback tests `52749346414`. All were queued at the last inspection. STX run `52748511817` was also queued; no result is claimed.
 - Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
 
 ### M1 implementation checkpoint
