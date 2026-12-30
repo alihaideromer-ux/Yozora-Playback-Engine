@@ -15,12 +15,13 @@ on:
 # Keep only the newest validation run for a branch/PR.
 concurrency:
   group: playback-validation-${{ github.workflow }}-${{ github.ref }}
-  # Never interrupt an active validation run; a newer push waits as the pending run.
-  cancel-in-progress: false
+  # A newer diagnosed fix may supersede a stale run; batch changes to avoid routine cancellations.
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +58,7 @@ jobs:
 
   worker-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

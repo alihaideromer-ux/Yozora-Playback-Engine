@@ -190,12 +190,13 @@ Purpose: finish the already-implemented STX update in a controlled sequence, res
 6. **Retry narrowly:** if code is unchanged and a job failed transiently, rerun failed jobs only; if code changes, make one diagnosed fix batch and start one new authoritative run.
 7. **Track outcomes, not cancellation count alone:** the goal is one completed, evidence-backed validation result for each meaningful code batch, with no duplicate suite execution and no avoidable superseded runs.
 
-The cancellation history is therefore treated as an execution-process defect as well as a CI configuration issue. The workflow consolidation addresses duplicate execution; `cancel-in-progress: false` protects active validation; batching and push discipline address avoidable replacement of pending runs. This remains part of milestone 5 and must be reviewed before closure.
+The cancellation history is therefore treated as an execution-process defect as well as a CI configuration issue. Workflow consolidation removes duplicate execution; job timeouts bound stuck validation; concurrency cancellation is retained only as a recovery mechanism for a diagnosed stale run; batching and push discipline address avoidable superseding. This remains part of milestone 5 and must be reviewed before closure.
 
 ### Active-run protection change (2026-12-31)
 
 - The authoritative run `52852640428` remains reported as `in_progress` on commit `3131605d6642cbe93f9a8c122943a3462c7ff0ea`. The proxy-worker job passed, and the Node 22 STX Probe syntax and deployed-relay smoke steps passed. Both Node matrix jobs remain inside `npm test`.
 - The run metadata had not updated since its start, and the job-log download endpoint returned `BlobNotFound` while the jobs were still active. This does not identify a failing test or prove a hang; the precise test position is currently unavailable.
-- Changed the concurrency policy from `cancel-in-progress: true` to `false`. New pushes will no longer cancel an active validation. GitHub retains at most one pending run for the same concurrency group, so batching remains necessary to avoid replacement of pending runs.
-- Do not manually cancel run `52852640428` as a shortcut. Let it finish; after it completes, validate the updated concurrency policy with the next single consolidated run.
-- This is the first implementation step for the cancellation-prevention fix. It does not yet establish that the long-running `npm test` stage is healthy; test-stage duration remains an open investigation item.
+- The `cancel-in-progress: false` experiment did not release the stale run or provide a new validation result. Run `52852640428` remained unchanged and reported `in_progress` long after its start, with the job-log endpoint unavailable (`BlobNotFound`).
+- For recovery, restore `cancel-in-progress: true` so the next diagnosed fix commit can supersede this stale run. This is a one-time recovery action, not routine push behavior; coherent batching remains mandatory.
+- Added hard job timeouts: 20 minutes for the full Node test matrix and 10 minutes for the proxy-worker suite. A future stuck test run will now terminate with a visible timeout instead of remaining indefinitely active.
+- The next single consolidated run is the decisive validation. Inspect its terminal job outcomes and failure logs; do not manually cancel it unless it is demonstrably stuck.
