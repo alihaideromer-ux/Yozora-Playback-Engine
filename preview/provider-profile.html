@@ -22,7 +22,8 @@
 <section class="panel wide"><h2>Provider reliability intelligence</h2><div class="muted">Evidence-weighted reliability from the latest validation session per playlist, captured HTTP outcomes, and historical regression signals. Incomplete checks reduce coverage; attempted checks never count as passes.</div><div id="providerReliability"></div></section>
  <section class="panel wide"><h2>Provider diagnostics · evidence-linked causes</h2><div class="muted">Separates confirmed validation failures from likely signals. Status codes are clues, not automatic root-cause proof. Every diagnosis links to evidence and a specific next test.</div><div id="providerDiagnostics"></div></section>
  <section class="panel wide"><h2>Provider recovery intelligence · learned outcomes</h2><div class="muted">Record the action taken against a confirmed failure, then evaluate it against a later evidence-backed session for the same playlist. Only verified failed-to-passed transitions enter the recovery playbook.</div><div id="providerRecovery"></div></section>
-<section class="panel wide"><h2>Provider knowledge base · consolidated intelligence</h2><div class="muted">Connects learned traffic patterns, validation reliability, diagnoses, verified recovery outcomes and candidate unknowns. Next-test recommendations are evidence-ranked suggestions only.</div><div id="providerKnowledge"></div></section>\n<section class="panel wide"><h2>Cross-provider comparison · selection intelligence</h2><div class="muted">Compares providers in this workspace using verified core capabilities first, then evidence-weighted reliability. A ranking is not a guarantee of availability; missing evidence remains unranked.</div><div id="providerComparison"></div></section>
+<section class="panel wide"><h2>Provider knowledge base · consolidated intelligence</h2><div class="muted">Connects learned traffic patterns, validation reliability, diagnoses, verified recovery outcomes and candidate unknowns. Next-test recommendations are evidence-ranked suggestions only.</div><div id="providerKnowledge"></div></section>
+<section class="panel wide"><h2>Cross-provider comparison · selection intelligence</h2><div class="muted">Compares providers in this workspace using verified core capabilities first, then evidence-weighted reliability. A ranking is not a guarantee of availability; missing evidence remains unranked.</div><div id="providerComparison"></div></section>
 <section class="panel wide"><h2>Regression session · guided validation</h2><div class="muted">Start a playlist-scoped run, then sync it against captured evidence. Attempted steps remain unverified until their evidence requirements are met.</div><div id="providerRegressionSession"></div></section>
 <section class="panel wide"><h2>Provider architecture map</h2><div class="muted">Only relationships supported by captured playlist bodies and matching request records are shown. Unmatched playlist URIs remain declared dependencies, not confirmed network requests.</div><div id="architecture"></div></section>
 <section class="panel"><h2>Evidence & findings</h2><div id="evidence"></div></section>
@@ -143,7 +144,8 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   (d.unresolved||[]).slice(0,12).forEach(function(item){node(panel,String(item.confidence||'unknown').toUpperCase()+' · '+item.title,(item.playlistId?'Playlist '+item.playlistId+' · ':'')+'evidence '+(item.evidenceRefs||[]).join(', ')+' · '+(item.nextTest||''));});
   node(panel,'Recommended next tests',(d.recommendations||[]).length+' ranked suggestion(s) · recommendations do not execute automatically.');
   (d.recommendations||[]).slice(0,5).forEach(function(item,index){node(panel,(index+1)+'. '+String(item.priority||'medium').toUpperCase()+' · '+item.title,(item.playlistId?'Playlist '+item.playlistId+' · ':'')+item.reason+' Next: '+item.nextTest+' · refs '+(item.evidenceRefs||[]).join(', '));});
-  node(panel,'Safety boundary','Derived knowledge only · raw captures unchanged · no network requests · no adapter activation.');\n  renderProviderComparison(repo,workspaceId,providerId);
+  node(panel,'Safety boundary','Derived knowledge only · raw captures unchanged · no network requests · no adapter activation.');
+  renderProviderComparison(repo,workspaceId,providerId);
  }).catch(function(error){panel.innerHTML='';empty(panel,'Automatic provider refresh failed; dirty evidence remains pending: '+(error.message||String(error)));});
  function refreshResultLabel(){
   var state=window.__stxProviderRefreshState||{};
@@ -165,7 +167,8 @@ function run(){
   if(!provider)throw new Error('Provider profile was not found in this workspace.');
   if(providerRefreshTimer)clearInterval(providerRefreshTimer);
   providerRefreshTimer=setInterval(function(){if(document.visibilityState==='visible')renderProviderKnowledge(repo,workspaceId,provider.id);},15000);
-  renderProviderComparison(repo,workspaceId,provider.id);\n  var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
+  renderProviderComparison(repo,workspaceId,provider.id);
+  var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
   if(data.name&&hosts.indexOf(data.name)<0)hosts.unshift(data.name);
   el('name').textContent=data.name||data.providerKey||'Unnamed provider';el('identity').textContent='Provider ID · '+provider.id+' · Workspace · '+workspaceId;
   el('confidence').textContent=String(data.confidence||'unknown').toUpperCase()+' CONFIDENCE';
