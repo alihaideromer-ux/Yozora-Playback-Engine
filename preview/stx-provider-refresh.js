@@ -21,7 +21,7 @@ function pipeline(repository,workspaceId,providerId,modules){
  var chain=Promise.resolve(),results={};
  names.forEach(function(name){chain=chain.then(function(){
   var module=modules[name];if(!module||typeof module.build!=='function')throw new Error('Provider refresh stage unavailable: '+name);
-  return module.build(repository,workspaceId,providerId).then(function(result){results[name]=result;return result;},function(error){if(error&&!error.refreshStage)error.refreshStage=name;throw error;});
+  return module.build(repository,workspaceId,providerId).then(function(result){results[name]=result;return result;},function(error){var failure=error&&typeof error==='object'?error:new Error(String(error||'Unknown provider refresh stage failure.'));if(!failure.refreshStage)failure.refreshStage=name;throw failure;});
  });});
  return chain.then(function(){return results;});
 }
@@ -74,7 +74,7 @@ function runLeased(repository,workspaceId,providerId,modules){
       }
       return pipeline(repository,workspaceId,providerId,modules).then(function(results){
        return repository.renewKnowledgeRefreshLease(lease,ttl).then(function(stillOwner){
-        if(!stillOwner||lost)throw new Error('Provider refresh lease was lost before completion; dirty evidence remains pending.');
+        if(!stillOwner||lost){var leaseError=new Error('Provider refresh lease was lost before completion; dirty evidence remains pending.');leaseError.refreshStage='lease-verification';throw leaseError;}
         var latest=results.knowledge&&((results.knowledge.report&&results.knowledge.report.data)||results.knowledge.data)||null;
         var event=Contracts.createEvent('provider.knowledge-refresh-completed',{
          attemptId:attemptId,attemptNumber:attemptNumber,sourceEventIds:sourceEventIds,
