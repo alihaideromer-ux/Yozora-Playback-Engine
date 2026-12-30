@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest branch head before this documentation update: `f7445ed48e29fa6aeb114b3432baa501a108502c`
+- Latest branch head: `6e4ec33b039a14a2eab27e562c28b9f7d4d24313`
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
@@ -42,12 +42,12 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 
 - Events and pending STX uploads are held in memory; the pending queue is capped at 300.
 - The visible event history is capped at 400.
-- The sender uploads batches of six and removes a batch after any 2xx response without checking whether the receiver accepted the full batch.
-- App process death can lose pending evidence.
-- The current STX preview endpoint creates a server-side batch ID but the mobile sender does not provide a stable idempotency key for retries after a lost response.
-- The Lab-side inbox acknowledgement is a separate operation from the mobile sender's upload response.
-
-These are explicit M1 targets in the foundation plan.
+- The in-memory queue has been replaced in source with a SQLite-backed durable outbox.
+- Events now carry stable event IDs, capture timestamps, and browsing-session IDs.
+- The client assigns persistent batch IDs and retains a batch until the receiver confirms the full accepted count.
+- The client requires receiver idempotency version 1 before enabling STX synchronization.
+- The STX preview branch now accepts stable client batch IDs and returns the original receipt for retries; its smoke test checks duplicate upload behavior and redaction.
+- These changes are committed but the new Android build, STX regression run, and real-device restart/reconnect test are still pending.
 
 ## Branch and CI status
 
@@ -61,12 +61,25 @@ These are explicit M1 targets in the foundation plan.
 
 **M1 — Clean browser foundation and capture integrity**
 
-The plan is committed. Implementation has not started.
+Planning is committed. The first durable-outbox implementation slice is now in source.
 
-First validation steps:
-1. Preserve the passing baseline build result as the M1 starting point.
-2. Test durable queue persistence/recovery with a small synthetic event set before wiring the full capture stream.
-3. Proceed to the clean browser shell and reliable STX delivery only after the persistence approach is verified.
+Current commits:
+- Android outbox and sender: `22aefd54f379a149d08ff239971832a945bdbb55`
+- Android documentation: `6e4ec33b039a14a2eab27e562c28b9f7d4d24313`
+- STX receiver idempotency: `a7ac7e5a0a3d6b3a175ae9d3cdeafe93d34f4260`
+- STX duplicate-upload smoke test: `e2ddc23876361a4d07bd159b7f840e7c38671288`
+
+Validation status:
+- Baseline Android APK build and playback tests passed at `f7445ed`.
+- New Android APK build runs 52745698275 and 52745698332 are queued.
+- New playback test run 52745698309 is queued.
+- STX regression run 52745935003 is queued.
+- No real-device process-restart/reconnect test has been performed for the new outbox.
+
+Next actions:
+1. Verify the queued CI runs.
+2. Test a small synthetic event set across app force-stop/relaunch and STX reconnection.
+3. Once capture integrity is verified, implement the clean browser start surface and move investigation controls into a dedicated workspace.
 
 ## Working constraints
 
