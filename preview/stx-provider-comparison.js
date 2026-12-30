@@ -43,7 +43,7 @@ function compare(records,options){
  rows.sort(function(a,b){
   var ae=a.eligibility==='core-capabilities-verified'?0:a.eligibility==='insufficient-evidence'?1:2;
   var be=b.eligibility==='core-capabilities-verified'?0:b.eligibility==='insufficient-evidence'?1:2;
-  return ae-be||(b.score===null?-1:a.score===null?1:b.score-a.score)||a.name.localeCompare(b.name);
+  return ae-be||(a.score===null&&b.score===null?0:b.score===null?-1:a.score===null?1:b.score-a.score)||a.name.localeCompare(b.name);
  });
  rows.forEach(function(row,index){row.position=index+1;});
  return {version:1,requiredCapabilities:required,providers:rows,summary:{providers:rows.length,verifiedCore:rows.filter(function(x){return x.eligibility==='core-capabilities-verified';}).length,blocked:rows.filter(function(x){return x.eligibility==='blocked';}).length,insufficientEvidence:rows.filter(function(x){return x.eligibility==='insufficient-evidence';}).length},method:'Core capability gate first; within each eligibility group, weighted evidence score uses 60% required-capability results, 30% validation reliability, and 10% captured HTTP 2xx rate. Missing inputs are excluded, not scored as zero. HTTP rate is not playback success.'};
