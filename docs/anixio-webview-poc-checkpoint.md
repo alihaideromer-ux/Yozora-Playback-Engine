@@ -1,6 +1,6 @@
 # Anixio Android WebView Probe — Consolidation Checkpoint
 
-Date: 2026-12-28  
+Date: 2026-12-28; direction update: 2026-12-30  
 Repository: `alihaideromer-ux/Yozora-Playback-Engine`  
 Working branch: `feat/android-webview-response-probe`  
 Relevant export fix: `f4709a0a75aae98a6827b61571dc885f3add76e9` — `Keep compact filtered exports free of response bodies`
@@ -93,6 +93,27 @@ Result: PASS for retaining full HLS bodies, chunk numbering/continuity in the in
 5. For a long media body, verify body-part indices run sequentially from 1 through the reported total.
 6. Reassemble the body in order and confirm it ends with `#EXT-X-ENDLIST` when the playlist is a completed VOD playlist.
 
-## Working rule for the next phase
+## Direction update — 2026-12-30
 
-Do not add more probe features until the current capture workflow is documented and a clean Episode 2 request chain has been captured. Prefer one small test of the riskiest unknown at a time. Update this checkpoint when a new behavior is actually verified.
+The product direction has expanded from a narrow response-inspection POC into a purpose-built Android browser for Yozora streaming investigation.
+
+- Keep the main browsing screen minimal and content-first.
+- Put detailed diagnostics, filters, export, pairing, and evidence tools in a dedicated contextual investigation workspace rather than permanently around the WebView.
+- App launch must show a browser start surface, not autoplay a hard-coded episode.
+- Capture must run locally and automatically during active browsing; STX connection must not control capture.
+- Replace the in-memory pending queue with durable, acknowledgement-aware, idempotent delivery.
+- Preserve the verified capture adapter, redaction, and export behavior.
+
+The full bounded roadmap and acceptance criteria are in [Android Probe Browser Foundation Plan](android-probe-browser-foundation-plan.md).
+
+## Updated working rule
+
+The earlier "no new probe features before a clean Episode 2 capture" rule remains in force for expanding provider/endpoint capture scope. It does not block the browser-foundation work now approved.
+
+Before M1 implementation:
+1. Resolve the current branch/base divergence without merging or retargeting PR #36 blindly.
+2. Run the existing Android build workflow on the unchanged baseline and record its actual result.
+3. Validate the proposed durable local queue with a small synthetic event set and a process-restart test.
+4. Preserve the existing compact and full-HLS export regression checks.
+
+Do not broaden provider adapters or claim new request-chain behavior until a clean Episode 2 capture verifies it.
