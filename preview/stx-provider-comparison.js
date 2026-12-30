@@ -68,6 +68,14 @@ function compareForRequirement(records,profileId){
  rows.forEach(function(row,index){row.position=index+1;});
  return {version:1,profileId:typeof profileId==='string'&&profileId in PROFILES?profileId:'request',profileLabel:profile.label,requiredCapabilities:required,providers:rows,summary:{providers:rows.length,verified:rows.filter(function(r){return r.eligibility==='requirements-verified';}).length,blocked:rows.filter(function(r){return r.eligibility==='blocked';}).length,insufficientEvidence:rows.filter(function(r){return r.eligibility==='insufficient-evidence';}).length},method:'Each provider is evaluated against its own exact playlist IDs. Capability evidence from different playlists is never combined. A provider-wide pass cannot substitute for playlist-scoped proof.'};
 }
+function observedOutcomes(records,providerId,playlistId){
+ var scoped=arr(records).filter(function(r){var d=r&&r.data||{};return r&&r.kind==='request'&&d.synthetic!==true&&d.providerId===providerId&&d.playlistId===playlistId;});
+ var resolutions=scoped.filter(function(r){return r.data.evidenceType==='provider-source-resolution';});
+ var sessions=arr(records).filter(function(r){var d=r&&r.data||{};return r&&r.kind==='playback-session'&&d.synthetic!==true&&d.providerId===providerId&&d.playlistId===playlistId;});
+ var events=sessions.reduce(function(all,s){return all.concat(arr(s.data.events).map(function(e){return {event:e,sessionId:s.id};}));},[]);
+ function count(names){return events.filter(function(x){return names.indexOf(String(x.event.name||''))!==-1;}).length;}
+ return {resolution:{attempts:resolutions.length,resolved:resolutions.filter(function(r){return r.data.ok===true;}).length,failed:resolutions.filter(function(r){return r.data.ok===false;}).length,unknown:resolutions.filter(function(r){return r.data.ok!==true&&r.data.ok!==false;}).length,evidenceRefs:resolutions.map(function(r){return r.id;})},playback:{sessions:sessions.length,started:count(['playback-started']),mediaReady:count(['canplay']),recovered:count(['playback-recovered']),seeked:count(['seeked']),qualitySwitched:count(['quality-switched']),errors:count(['playback-error','error']),sessionRefs:sessions.map(function(s){return s.id;})},scope:{providerId:providerId,playlistId:playlistId},interpretation:'Observed records only. Resolution success is not playback success; playback events are counted independently. Missing events are not treated as failures.'};
+}
 function recommendForRequest(records,request){
  request=request||{};
  var format=['hls','dash','any'].indexOf(String(request.format||'hls').toLowerCase())!==-1?String(request.format||'hls').toLowerCase():'hls';
@@ -84,10 +92,10 @@ function recommendForRequest(records,request){
  result.request={format:format,subtitles:request.subtitles===true,adaptive:request.adaptive===true,authentication:request.authentication===true,encryption:request.encryption===true,recovery:request.recovery===true};
  result.providers.forEach(function(row){
   row.recommendation=row.eligibility==='requirements-verified'?'recommended':row.eligibility==='blocked'?'exclude-for-this-request':'needs-validation';
-  row.matchReasons=row.requiredCapabilities.map(function(cap){return {capability:cap.id,status:cap.status,reason:cap.status==='verified'?'Verified for this playlist':cap.status==='failed'?'Explicit failure for this playlist':'Evidence is missing or incomplete'};});
+  row.observedOutcomes=observedOutcomes(records,row.providerId,row.playlistId);\n  row.matchReasons=row.requiredCapabilities.map(function(cap){return {capability:cap.id,status:cap.status,reason:cap.status==='verified'?'Verified for this playlist':cap.status==='failed'?'Explicit failure for this playlist':'Evidence is missing or incomplete'};});
  });
  result.method='A provider is recommended only when every requested capability is verified on the same exact playlist. Explicit failures are excluded; unknown or untested requirements need validation. This is evidence-based suitability, not a live availability check.';
  return result;
 }
-return {compare:compare,recommendForRequest:recommendForRequest,compareForRequirement:compareForRequirement,latestKnowledge:latestKnowledge,defaultRequiredCapabilities:DEFAULT_REQUIRED.slice(),requirementProfiles:PROFILES};
+return {compare:compare,observedOutcomes:observedOutcomes,recommendForRequest:recommendForRequest,compareForRequirement:compareForRequirement,latestKnowledge:latestKnowledge,defaultRequiredCapabilities:DEFAULT_REQUIRED.slice(),requirementProfiles:PROFILES};
 });
