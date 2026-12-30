@@ -15,6 +15,28 @@ var inputs={
  candidate:{status:'candidate-ready',promotionStatus:'blocked-unverified',confidence:'medium',unknowns:['Authentication behavior is unverified.'],evidenceRefs:['req1']}
 };
 var result=Knowledge.derive(records,provider,inputs);
+var capabilitySession=Contracts.createRecord('analysis',{analysisType:'stx-provider-regression-session-v1',providerId:provider.id,playlistId:'pl-cap',startedAt:'2026-12-03T00:00:00.000Z',steps:[
+ {checkId:'fresh-resolution',status:'passed',evidenceRefs:['resolve-proof']},
+ {checkId:'auth-context',status:'failed',evidenceRefs:['auth-fail']},
+ {checkId:'playlist-retrieval',status:'passed',evidenceRefs:['hls-proof']},
+ {checkId:'media-delivery',status:'passed',evidenceRefs:['segment-proof']},
+ {checkId:'subtitle-delivery',status:'not-started',evidenceRefs:[]},
+ {checkId:'playback-resilience',status:'not-started',evidenceRefs:[]}
+]},{id:'s-cap',createdAt:'2026-12-03T00:00:00.000Z'});
+var capPlayback=Contracts.createRecord('playback-session',{providerId:provider.id,playlistId:'pl-cap',events:[{name:'seeked'}]},{id:'playback-cap'});
+var caps=Knowledge.deriveCapabilities([provider,capabilitySession,capPlayback],provider.id,[capabilitySession]);
+function capability(id){return caps.capabilities.filter(function(x){return x.id===id;})[0];}
+assert.strictEqual(capability('source-resolution').status,'verified','successful resolution evidence verifies source resolution');
+assert.strictEqual(capability('authentication-context').status,'failed','explicit failed validation is preserved');
+assert.strictEqual(capability('hls').status,'verified','playlist parser validation verifies HLS for its playlist');
+assert.strictEqual(capability('dash').status,'unknown','absence of DASH evidence never claims DASH is unsupported');
+assert.strictEqual(capability('media-delivery').status,'verified','media delivery follows explicit playlist-scoped regression evidence');
+assert.strictEqual(capability('subtitles').status,'untested','planned but untested subtitle capability stays untested');
+assert.strictEqual(capability('seeking').status,'verified','explicit seeked event verifies seeking');
+assert.strictEqual(capability('quality-switching').status,'untested','missing quality-switch event is not a failure');
+assert.strictEqual(capability('recovery').status,'untested','missing recovery event is not a failure');
+assert.ok(capability('hls').evidenceRefs.indexOf('hls-proof')!==-1,'capability evidence references are retained');
+assert.strictEqual(capability('hls').playlistScopes[0].playlistId,'pl-cap','capability proof retains exact playlist scope');
 assert.strictEqual(result.providerId,provider.id);
 assert.strictEqual(result.learning.endpointPatternCount,2);
 assert.strictEqual(result.behaviour.httpOutcomes.observedRequests,13,'HTTP response outcomes are aggregated from observed endpoint statuses');
