@@ -23,9 +23,10 @@ MemoryDriver.prototype.appendEvents=function(events){
 };
 
 MemoryDriver.prototype.acquireLease=function(key,ownerId,now,expiresAt){
- var current=this.leases[key];
- if(!current||current.expiresAt<=now||current.ownerId===ownerId){this.leases[key]={leaseKey:key,ownerId:ownerId,expiresAt:expiresAt};return Promise.resolve(true);}
- return Promise.resolve(false);
+ var current=this.leases[key],result={acquired:false,expired:false,previousOwnerId:null,previousExpiresAt:null};
+ if(current){result.previousOwnerId=current.ownerId;result.previousExpiresAt=current.expiresAt;result.expired=current.expiresAt<=now;}
+ if(!current||result.expired||current.ownerId===ownerId){this.leases[key]={leaseKey:key,ownerId:ownerId,expiresAt:expiresAt};result.acquired=true;}
+ return Promise.resolve(result);
 };
 MemoryDriver.prototype.releaseLease=function(key,ownerId){
  if(this.leases[key]&&this.leases[key].ownerId===ownerId)delete this.leases[key];
@@ -73,6 +74,12 @@ async function run(){
  leaseB=await otherRepository.acquireKnowledgeRefreshLease(created.workspace.id,'provider-x',leaseOwnerB,90000);
  assert.strictEqual(leaseB.acquired,true,'second tab can acquire the lease after owner releases it');
  await otherRepository.releaseKnowledgeRefreshLease(leaseB);
+ driver.leases['provider-knowledge|'+created.workspace.id+'|provider-expired']={leaseKey:'provider-knowledge|'+created.workspace.id+'|provider-expired',ownerId:'crashed-tab',expiresAt:Date.now()-1000};
+ var recoveredLease=await repository.acquireKnowledgeRefreshLease(created.workspace.id,'provider-expired','new-tab',90000);
+ assert.strictEqual(recoveredLease.acquired,true,'expired lease can be reclaimed');
+ assert.strictEqual(recoveredLease.expired,true,'repository reports that the reclaimed lease was expired');
+ assert.strictEqual(recoveredLease.previousOwnerId,'crashed-tab','recovery retains previous owner metadata');
+ await repository.releaseKnowledgeRefreshLease(recoveredLease);
  var reopenedByFreshRepository=await Workspace.createRepository({driver:driver}).openWorkspace(created.workspace.id);
  assert.strictEqual(reopenedByFreshRepository.workspace.id,created.workspace.id,'reopening through a new repository instance preserves identity');
 
