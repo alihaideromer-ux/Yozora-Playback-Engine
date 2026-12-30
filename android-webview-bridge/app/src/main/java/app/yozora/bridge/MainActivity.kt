@@ -790,7 +790,9 @@ class MainActivity : Activity() {
                 .put("trackConfidence", confidence)
             var persisted = true
             try {
-                if (eventStore.enqueue(event)) pendingQueueCount += 1
+                synchronized(this@MainActivity) {
+                    if (eventStore.enqueue(event)) pendingQueueCount += 1
+                }
             } catch (error: Exception) {
                 persisted = false
                 probeSyncStatus.text = "LOCAL CAPTURE ERROR: " + (error.message ?: "storage unavailable")
@@ -883,9 +885,11 @@ class MainActivity : Activity() {
             if (accepted != batch.events.size) {
                 throw IllegalStateException("Partial acknowledgement: $accepted/${batch.events.size}")
             }
-            eventStore.acknowledgeBatch(batch.id)
-            pendingQueueCount = eventStore.pendingCount()
-            val queued = pendingQueueCount
+            val queued = synchronized(this@MainActivity) {
+                eventStore.acknowledgeBatch(batch.id)
+                pendingQueueCount = eventStore.pendingCount()
+                pendingQueueCount
+            }
             runOnUiThread {
                 probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued"
                 refreshCaptureStatus()
