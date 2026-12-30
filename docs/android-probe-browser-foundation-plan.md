@@ -114,8 +114,9 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - Baseline Android build and playback tests passed on the unchanged POC source at `f7445ed`.
 - Android source now contains a SQLite-backed local outbox, stable event/session/batch IDs, accepted-count validation, and a receiver capability check.
 - The Android app now launches to a clean start surface, supports general HTTP/HTTPS navigation and search, and groups investigation controls in a separate Inspect workspace. The hard-coded episode launch and always-visible probe controls have been removed.
-- STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, and reject reuse of a batch ID with changed content.
-- Latest Android CI runs: APK build `52748110956`, WebView bridge build `52748110995`, playback tests `52748111174`. Latest STX workflow run: `52748097944`. All were still queued at the last inspection; no result is claimed.
+- Browser navigation is limited to HTTP/HTTPS, file/content access is disabled, and the response bridge checks that the reported page and API host are both Anixio.
+- STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain unacknowledged inbox evidence for 30 days.
+- Latest Android CI runs: WebView bridge build `52748496842`, APK build `52748496878`, playback tests `52748496893`. Latest STX workflow run: `52748511817`. All were still queued at the last inspection; no result is claimed.
 - Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
 
 ### M1 implementation checkpoint
