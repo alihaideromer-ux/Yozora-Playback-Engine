@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Provider Profile · Yozora STX Lab</title>
+<script src="../src/stx-contracts.js"></script><script src="../src/stx-workspace-repository.js"></script><!-- Provider registry is included in the Pages preview asset build. -->
+<script src="../src/stx-provider-registry.js"></script><script src="./playlist-inspector.js"></script><script src="./stx-architecture-map.js"></script><script src="./stx-provider-learning.js"></script><script src="./stx-provider-promotion.js"></script><script src="./stx-provider-test-plan.js"></script><script src="./stx-provider-evidence-collector.js"></script><script src="./stx-provider-regression-session.js"></script><script src="./stx-provider-regression-report.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#090a0c;color:#eceef2;--panel:#12151b;--line:#2b303a;--muted:#929aa7}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#222630,transparent 48%),#090a0c}.shell{width:min(1120px,100% - 28px);margin:0 auto;padding:24px 0 48px}.back{color:#cbd1da;text-decoration:none;font-size:12px}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:25px 0 18px;border-bottom:1px solid var(--line)}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:5px 0 7px}.eyebrow{font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}.muted{color:var(--muted);font-size:12px;line-height:1.6}.pill{border:1px solid #444b58;border-radius:99px;padding:7px 10px;font-size:10px;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.panel{min-width:0;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.panel.wide{grid-column:1/-1}h2{font-size:13px;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.stat{padding:10px;border:1px solid #2b303a;border-radius:9px;background:#0d1015}.stat span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase}.stat strong{display:block;font:600 17px ui-monospace,monospace;margin-top:5px;overflow-wrap:anywhere}.item{padding:10px 0;border-top:1px solid #282d36;font-size:11px;line-height:1.55;overflow-wrap:anywhere}.item:first-of-type{border-top:0}.item strong{display:block;color:#e4e8ef;margin-bottom:3px}.tag{display:inline-block;margin:3px 4px 0 0;padding:3px 6px;border:1px solid #343b47;border-radius:6px;color:#c0c7d2;font:9px ui-monospace,monospace}.empty{color:var(--muted);font-size:11px;padding:8px 0}.error{color:#ffaaaa}.mono{font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}@media(max-width:650px){.grid{grid-template-columns:1fr}.panel.wide{grid-column:auto}.head{display:block}.pill{display:inline-block;margin-top:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style><script src="./stx-build-identity.js" defer></script>
+<meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
+</head>
+<body><main class="shell"><a class="back" id="backToLab" href="./index.html">← Back to STX Lab</a><header class="head"><div><div class="eyebrow">STX · Provider intelligence</div><h1 id="name">Loading provider…</h1><div class="muted" id="identity"></div></div><span class="pill" id="confidence">LOADING</span></header><section class="grid">
+<section class="panel wide"><h2>Provider overview</h2><div class="stats" id="stats"></div><div class="item" id="classification"></div></section>
+<section class="panel"><h2>Identity & observed hosts</h2><div id="hosts"></div></section>
+<section class="panel wide"><h2>Identity reconciliation</h2><div id="identityCandidates"></div></section>
+<section class="panel"><h2>Linked sources & playlists</h2><div id="sources"></div></section>
+<section class="panel wide"><h2>Endpoint inventory</h2><div id="endpoints"></div></section>
+<section class="panel wide"><h2>Provider learning · cross-capture memory</h2><div class="muted">Patterns are grouped across captured episodes. Repeated endpoints strengthen observations; new endpoint patterns are recorded separately. Signed query values are never included.</div><div id="providerLearning"></div></section>
+<section class="panel wide"><h2>Adapter candidate · evidence-gated knowledge</h2><div class="muted">Builds a portable, non-executable adapter specification from repeated resolver and playlist observations. It never activates or replaces a playback adapter.</div><div id="providerPromotion"></div></section>
+<section class="panel wide"><h2>Candidate regression plan · evidence requirements</h2><div class="muted">A six-part validation plan generated from the candidate. Every check starts as planned, not passed. No provider requests are issued and no adapter is activated.</div><div id="providerTestPlan"></div></section>
+<section class="panel wide"><h2>Regression session · guided validation</h2><div class="muted">Start a playlist-scoped run, then sync it against captured evidence. Attempted steps remain unverified until their evidence requirements are met.</div><div id="providerRegressionSession"></div></section>
+<section class="panel wide"><h2>Provider architecture map</h2><div class="muted">Only relationships supported by captured playlist bodies and matching request records are shown. Unmatched playlist URIs remain declared dependencies, not confirmed network requests.</div><div id="architecture"></div></section>
+<section class="panel"><h2>Evidence & findings</h2><div id="evidence"></div></section>
+<section class="panel"><h2>Mechanisms & strategies</h2><div id="strategies"></div></section>
+<section class="panel"><h2>Regression checks</h2><div id="regression"></div></section>
+<section class="panel"><h2>Provider timeline</h2><div id="timeline"></div></section>
+</section></main>
+<script>
+(function(){
+'use strict';
+function el(id){return document.getElementById(id)}
+var profileQuery=new URLSearchParams(location.search),returnTo=profileQuery.get('returnTo'),safeReturnTo='./index.html';
+if(returnTo){try{var returnUrl=new URL(returnTo,location.href);if(returnUrl.origin===location.origin&&/\/index\.html$/.test(returnUrl.pathname))safeReturnTo=returnUrl.href;}catch(ignore){}}
+el('backToLab').href=safeReturnTo;
+function node(parent,title,detail){var d=document.createElement('div');d.className='item';var s=document.createElement('strong');s.textContent=title;d.appendChild(s);if(detail){var p=document.createElement('div');p.textContent=detail;d.appendChild(p)}parent.appendChild(d)}
+function empty(parent,message){var d=document.createElement('div');d.className='empty';d.textContent=message;parent.appendChild(d)}
+function canonicalHost(value){var raw=String(value||'').trim().toLowerCase();try{if(/^https?:\/\//.test(raw))raw=new URL(raw).hostname.toLowerCase();}catch(ignore){}return raw.replace(/^www\./,'').replace(/\.$/,'');}
+function tags(parent,values){(values||[]).forEach(function(v){var s=document.createElement('span');s.className='tag';s.textContent=String(v);parent.appendChild(s)})}
+function renderRegressionReportButton(panel,sessionId,repo,workspaceId){
+ var button=document.createElement('button');button.type='button';button.textContent='Generate comparison report';button.style.cssText='margin:6px 0 10px;padding:7px 10px;border:1px solid #596779;border-radius:7px;background:#202833;color:#e6edf5;font:10px inherit;cursor:pointer';
+ button.addEventListener('click',function(){button.disabled=true;button.textContent='Comparing…';window.STXProviderRegressionReport.build(repo,workspaceId,sessionId).then(function(result){var d=result.data||result.report&&result.report.data||{};node(panel,'Comparison report · '+String(d.status||result.status).toUpperCase(),d.message||((d.summary?d.summary.regressed+' regressed · '+d.summary.recovered+' recovered · '+d.summary.newEvidence+' new evidence':'No earlier comparable session')+' · '+(d.previousSessionId||'no previous session')));(d.findings||[]).forEach(function(f){node(panel,f.title+' · '+f.change.toUpperCase(),f.previousStatus+' → '+f.currentStatus+' · new refs '+f.newEvidenceRefs.join(', '));});if(d.newEvidenceRefs&&d.newEvidenceRefs.length)node(panel,'New evidence references',d.newEvidenceRefs.join(', '));button.textContent=result.status==='unchanged'?'Report unchanged':'Comparison generated';}).catch(function(error){button.disabled=false;button.textContent='Report failed · retry';node(panel,'Comparison error',error.message||String(error));});});
+ panel.appendChild(button);
+}
+function run(){
+ var q=new URLSearchParams(location.search),workspaceId=q.get('workspaceId'),providerId=q.get('providerId');
+ if(!workspaceId||!providerId)throw new Error('Provider profile link is missing its workspace or provider ID.');
+ var repo=STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
+ return repo.openWorkspace(workspaceId).then(function(opened){
+  var records=opened.records,provider=records.filter(function(r){return r.id===providerId&&r.kind==='provider'})[0];
+  if(!provider)throw new Error('Provider profile was not found in this workspace.');
+  var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
+  if(data.name&&hosts.indexOf(data.name)<0)hosts.unshift(data.name);
+  el('name').textContent=data.name||data.providerKey||'Unnamed provider';el('identity').textContent='Provider ID · '+provider.id+' · Workspace · '+workspaceId;
+  el('confidence').textContent=String(data.confidence||'unknown').toUpperCase()+' CONFIDENCE';
+  [['Requests',observed.requestCount||0],['Endpoints',(observed.endpoints||[]).length],['Playlist responses',observed.playlistResponses||0],['Variants',observed.variantCount||0]].forEach(function(pair){var box=document.createElement('div');box.className='stat';var l=document.createElement('span');l.textContent=pair[0];var v=document.createElement('strong');v.textContent=String(pair[1]);box.appendChild(l);box.appendChild(v);el('stats').appendChild(box)});
+  node(el('classification'),'Classification','Auth: '+((data.classification||{}).authMode||'unknown')+' · Authorization: '+((data.classification||{}).authorization||'unknown')+' · Delivery: '+((data.classification||{}).delivery||'unknown')+' · Playlist: '+((data.classification||{}).playlist||'unknown'));
+  node(el('classification'),'Observed methods',(observed.methods||[]).join(', ')||'None recorded');node(el('classification'),'HTTP status counts',Object.keys(observed.statuses||{}).map(function(k){return k+' × '+observed.statuses[k]}).join(' · ')||'None recorded');node(el('classification'),'Authentication signals',(observed.authSignals||[]).join('; ')||'None recorded');
+  var related=records.filter(function(r){var d=r.data||{};return d.providerId===provider.id||d.providerKey===data.providerKey||(d.providerIds||[]).indexOf(provider.id)>=0});
+  var requestIds=related.filter(function(r){return r.kind==='request'}).map(function(r){return r.id});
+
+  var learningPanel=el('providerLearning');
+  if(window.STXProviderLearning){
+   node(learningPanel,'Learning engine','Analyzing '+related.filter(function(r){return r.kind==='request'}).length+' linked request record(s) across saved captures…');
+   window.STXProviderLearning.build(repo,workspaceId,provider.id).then(function(result){
+    learningPanel.innerHTML='';
+    var learning=result.data||result.learning&&result.learning.data||{},patterns=learning.patterns||[],playlistPatterns=learning.playlistPatterns||[],change=learning.changeSummary||{};
+    node(learningPanel,'Learning status',String(result.status||'ready').toUpperCase()+' · '+Number(learning.requestCount||0)+' requests · '+Number(learning.captureCount||0)+' capture groups · '+Number(learning.episodeCount||0)+' episodes');
+    node(learningPanel,'Change signals',String((change.newPatterns||[]).length)+' new endpoint pattern(s) · '+String((change.statusChanges||[]).length)+' new HTTP status signal(s) · '+String((change.newPlaylistPatterns||[]).length)+' new playlist pattern(s) · '+String((change.removedPatterns||[]).length)+' no longer observed');
+    patterns.slice(0,40).forEach(function(pattern){var statuses=Object.keys(pattern.statuses||{}).map(function(k){return 'HTTP '+k+' × '+pattern.statuses[k]}).join(', ');node(learningPanel,pattern.category.toUpperCase()+' · '+pattern.method+' '+pattern.pathPattern,pattern.host+' · '+pattern.occurrences+' observations · '+pattern.captureCount+' captures · '+pattern.episodeCount+' episodes · '+(pattern.repeatability||'single-observation')+(statuses?' · '+statuses:'')+' · classifier '+pattern.confidence);});
+    if(!patterns.length)empty(learningPanel,'No provider request patterns found yet. Capture an episode with the probe.');
+    playlistPatterns.forEach(function(pattern){node(learningPanel,'Playlist pattern · '+pattern.playlistKind,pattern.variantMode+' · '+pattern.variantCount+' variant(s) · encryption '+(pattern.encryptionMethods.join(', ')||'none observed')+' · '+pattern.observations+' observation(s) across '+pattern.captureCount+' captures');});
+    var promotionPanel=el('providerPromotion');
+    if(window.STXProviderPromotion){
+     node(promotionPanel,'Candidate generator','Converting repeated endpoint patterns into a portable adapter specification…');
+     window.STXProviderPromotion.build(repo,workspaceId,provider.id).then(function(candidateResult){
+      promotionPanel.innerHTML='';
+      if(candidateResult.status==='needs-learning'){empty(promotionPanel,candidateResult.message);return;}
+      var candidate=candidateResult.data||candidateResult.candidate&&candidateResult.candidate.data||{};
+      node(promotionPanel,'Readiness',String(candidate.status||'unknown').toUpperCase()+' · '+Number((candidate.readiness||{}).passed||0)+'/'+Number((candidate.readiness||{}).total||0)+' evidence gates passed');
+      node(promotionPanel,'Promotion state',String(candidate.promotionStatus||'blocked-unverified').toUpperCase()+' · candidate remains separate from active provider adapters');
+      (candidate.readiness&&candidate.readiness.gates||[]).forEach(function(gate){node(promotionPanel,(gate.passed?'PASS · ':'NEEDS EVIDENCE · ')+gate.label,(gate.evidenceRefs||[]).length+' linked evidence record(s)');});
+      var spec=candidate.spec||{};
+      if(spec.resolver)node(promotionPanel,'Resolver candidate',spec.resolver.method+' '+spec.resolver.host+spec.resolver.pathPattern+' · evidence '+spec.resolver.evidenceRefs.join(', '));
+      if(spec.playlist)node(promotionPanel,'Playlist candidate',spec.playlist.method+' '+spec.playlist.host+spec.playlist.pathPattern+' · observed structures '+(spec.playlist.observedPatterns||[]).length);
+      (candidate.unknowns||[]).forEach(function(item){node(promotionPanel,'Still unknown',item);});
+      node(promotionPanel,'Candidate record',candidateResult.status.toUpperCase()+' · '+(candidateResult.candidate&&candidateResult.candidate.id||'not persisted')+' · '+(candidate.evidenceRefs||[]).length+' evidence references');
+      var planPanel=el('providerTestPlan');
+      if(window.STXProviderTestPlan){
+       window.STXProviderTestPlan.build(repo,workspaceId,provider.id).then(function(planResult){
+        planPanel.innerHTML='';
+        if(planResult.status==='needs-candidate'){empty(planPanel,planResult.message);return;}
+        var plan=planResult.data||planResult.plan&&planResult.plan.data||{};
+        if(window.STXProviderEvidenceCollector){
+         window.STXProviderEvidenceCollector.build(repo,workspaceId,provider.id).then(function(collected){
+          var current=collected.data||plan;
+          planPanel.innerHTML='';
+          var summary=current.summary||{};
+          node(planPanel,'Evidence status',String(current.status||'evidence-incomplete').toUpperCase()+' · '+Number(summary.passed||0)+' passed · '+Number(summary.failed||0)+' failed · '+Number(summary.pending||0)+' need evidence · '+Number(summary.notApplicable||0)+' not applicable');
+          (current.checks||[]).forEach(function(check){node(planPanel,check.title,String(check.status||'planned').toUpperCase()+' · '+check.goal+' Evidence refs: '+(check.evidenceRefs||[]).join(', '));});
+          node(planPanel,'Collection scope','Provider '+provider.id+' · playlist '+String(current.collection&&current.collection.scope&&current.collection.scope.playlistId||'unresolved'));
+          node(planPanel,'Safety boundary','Read-only evidence matching · no provider requests issued · no adapter activated · raw evidence unchanged');
+          node(planPanel,'Plan record',collected.status.toUpperCase()+' · '+(collected.plan&&collected.plan.id||'not persisted'));
+          var sessionPanel=el('providerRegressionSession');
+          if(window.STXProviderRegressionSession){
+           var startButton=document.createElement('button');startButton.type='button';startButton.textContent='Start new validation session';startButton.style.cssText='margin:8px 0;padding:9px 12px;border:1px solid #66758a;border-radius:8px;background:#202833;color:#f1f4f8;font:11px inherit;cursor:pointer';
+           startButton.addEventListener('click',function(){startButton.disabled=true;startButton.textContent='Starting…';window.STXProviderRegressionSession.start(repo,workspaceId,provider.id).then(function(started){if(started.session)return window.STXProviderRegressionSession.sync(repo,workspaceId,started.session.id);return started;}).then(function(result){sessionPanel.innerHTML='';if(result.session){var sd=result.session.data;node(sessionPanel,'Session '+result.session.id,String(sd.status).toUpperCase()+' · '+sd.summary.passed+' passed · '+sd.summary.failed+' failed · '+sd.summary.needsEvidence+' need evidence');sd.steps.forEach(function(step){node(sessionPanel,step.title,String(step.status).toUpperCase()+' · '+step.result+' · refs '+step.evidenceRefs.join(', '));if(step.status==='not-started'||step.status==='attempted-needs-evidence'){var attempt=document.createElement('button');attempt.type='button';attempt.textContent=step.status==='not-started'?'Mark step attempted':'Attempt recorded · still needs evidence';attempt.disabled=step.status!=='not-started';attempt.style.cssText='margin:2px 0 8px;padding:6px 9px;border:1px solid #424b59;border-radius:7px;background:#171d26;color:#dce3ed;font:10px inherit;cursor:pointer';attempt.addEventListener('click',function(){attempt.disabled=true;window.STXProviderRegressionSession.attempt(repo,workspaceId,result.session.id,step.checkId).then(function(){location.reload();}).catch(function(error){attempt.disabled=false;attempt.textContent=error.message||'Attempt failed';});});sessionPanel.appendChild(attempt);}});renderRegressionReportButton(sessionPanel,result.session.id,repo,workspaceId);}else empty(sessionPanel,result.message||'Could not start session.');startButton.disabled=false;startButton.textContent='Start another validation session';}).catch(function(error){startButton.disabled=false;startButton.textContent='Start new validation session';empty(sessionPanel,error.message||String(error));});});
+           sessionPanel.appendChild(startButton);
+           var activeSessions=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-regression-session-v1'&&r.data.providerId===provider.id;}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
+           activeSessions.forEach(function(session){window.STXProviderRegressionSession.sync(repo,workspaceId,session.id).then(function(synced){var sd=(synced.session||session).data;node(sessionPanel,'Session '+(synced.session||session).id,String(sd.status).toUpperCase()+' · '+sd.summary.passed+' passed · '+sd.summary.failed+' failed · '+sd.summary.needsEvidence+' need evidence');sd.steps.forEach(function(step){node(sessionPanel,step.title,String(step.status).toUpperCase()+' · '+step.result+' · refs '+step.evidenceRefs.join(', '));if(step.status==='not-started'){var attempt=document.createElement('button');attempt.type='button';attempt.textContent='Mark step attempted';attempt.style.cssText='margin:2px 0 8px;padding:6px 9px;border:1px solid #424b59;border-radius:7px;background:#171d26;color:#dce3ed;font:10px inherit;cursor:pointer';attempt.addEventListener('click',function(){attempt.disabled=true;window.STXProviderRegressionSession.attempt(repo,workspaceId,(synced.session||session).id,step.checkId).then(function(){location.reload();}).catch(function(error){attempt.disabled=false;attempt.textContent=error.message||'Attempt failed';});});sessionPanel.appendChild(attempt);}});renderRegressionReportButton(sessionPanel,(synced.session||session).id,repo,workspaceId);}).catch(function(error){node(sessionPanel,'Session sync error',error.message||String(error));});});
+           if(!activeSessions.length)empty(sessionPanel,'No validation sessions yet. Start one to create a tracked run.');
+          }else empty(sessionPanel,'Regression session module is unavailable.');
+         }).catch(function(error){empty(planPanel,'Evidence collection failed: '+(error.message||String(error)));});
+        }else empty(planPanel,'Evidence collector module is unavailable.');
+       }).catch(function(error){planPanel.innerHTML='';empty(planPanel,'Plan generation failed: '+(error.message||String(error)));});
+      }else empty(planPanel,'Provider test-plan module is unavailable.');
+     }).catch(function(error){promotionPanel.innerHTML='';empty(promotionPanel,'Candidate generation failed: '+(error.message||String(error)));});
+    }else empty(promotionPanel,'Provider promotion module is unavailable.');
+   }).catch(function(error){learningPanel.innerHTML='';empty(learningPanel,'Provider learning could not be built: '+(error.message||String(error)));});
+  }else empty(learningPanel,'Provider learning module is unavailable.');
+  var architecture=window.STXArchitectureMap?window.STXArchitectureMap.build(records,provider):null,architecturePanel=el('architecture');
+  if(architecture){
+   var stats=architecture.summary||{};
+   node(architecturePanel,'Observed flow',stats.requests+' provider request(s) · '+stats.playlists+' parsed playlist(s) · '+stats.declaredResources+' playlist-declared resource(s) · '+stats.matchedRequests+' matched captured request(s)');
+   if(stats.authenticationFailures)node(architecturePanel,'Authentication signals',stats.authenticationFailures+' request(s) returned HTTP 401/403. These are observed failures; dependency is not inferred.');
+   var labels={'response-contains-playlist':'Request returned playlist','playlist-declares-variant':'Playlist declares variant','playlist-declares-subtitle':'Playlist declares subtitle','playlist-declares-key':'Playlist declares encryption key','playlist-declares-init-map':'Playlist declares initialization map','playlist-declares-segment':'Playlist declares media segment','captured-request-matches':'Captured request matches declared URI'};
+   architecture.edges.forEach(function(edge){
+    var from=architecture.nodes.filter(function(n){return n.id===edge.from;})[0],to=architecture.nodes.filter(function(n){return n.id===edge.to;})[0];
+    node(architecturePanel,(labels[edge.kind]||edge.kind)+' · '+edge.confidence+' confidence',(from?from.label:edge.from)+' → '+(to?to.label:edge.to)+' · evidence '+edge.evidenceRefs.join(', '));
+   });
+   if(!architecture.edges.length)empty(architecturePanel,'No playlist dependency chain can be established from the currently stored provider evidence. Capture a request and its playlist response to populate this map.');
+  }else empty(architecturePanel,'Architecture map module is unavailable.');
+
+  var resources=related.filter(function(r){return r.kind==='resource'||r.kind==='source'||r.kind==='playlist'});
+  var findings=related.filter(function(r){return r.kind==='finding'});
+  var blueprint=related.filter(function(r){return ['mechanism','strategy','regression-test','analysis'].indexOf(r.kind)>=0});
+  (hosts.length?hosts:[data.providerKey||'No host alias recorded']).forEach(function(h){node(el('hosts'),h,'Observed provider identity / alias')});
+  if(!hosts.length)empty(el('hosts'),'No host aliases have been attached yet.');
+  var identityPanel=el('identityCandidates');var canonicalHosts=(Array.isArray(data.hostAliases)?data.hostAliases:[]).concat([data.providerKey||'']).map(canonicalHost).filter(Boolean);
+  var candidates=records.filter(function(r){if(r.kind!=='provider'||r.id===provider.id||r.data&&r.data.identityStatus==='merged')return false;var other=r.data||{},otherHosts=(other.hostAliases||[]).concat([other.providerKey||'']).map(canonicalHost).filter(Boolean);return otherHosts.some(function(h){return canonicalHosts.indexOf(h)!==-1;});});
+  if(candidates.length){var note=document.createElement('div');note.className='muted';note.textContent='Exact normalized host matches found. These records may represent the same provider identity; their evidence has not been merged.';identityPanel.appendChild(note);candidates.forEach(function(candidate){var cd=candidate.data||{},candidateHosts=(cd.hostAliases||[]).concat([cd.providerKey||'']).map(canonicalHost).filter(Boolean);var match=candidateHosts.filter(function(h){return canonicalHosts.indexOf(h)!==-1;});var link=document.createElement('a');link.className='item';var candidateUrl=new URL('./provider-profile.html',location.href);candidateUrl.searchParams.set('workspaceId',workspaceId);candidateUrl.searchParams.set('providerId',candidate.id);if(safeReturnTo!=='./index.html')candidateUrl.searchParams.set('returnTo',safeReturnTo);link.href=candidateUrl.href;link.style.display='block';link.style.color='inherit';var strong=document.createElement('strong');strong.textContent=(cd.name||cd.providerKey||candidate.id)+' · '+candidate.id;var detail=document.createElement('div');detail.textContent='Exact host match: '+match.join(', ')+' · '+Number((cd.observed||{}).requestCount||0)+' recorded request(s)';link.appendChild(strong);link.appendChild(detail);identityPanel.appendChild(link);var merge=document.createElement('button');merge.type='button';merge.textContent='Merge this profile into current profile';merge.style.cssText='margin:6px 0 10px;padding:9px 12px;border:1px solid #66758a;border-radius:8px;background:#202833;color:#f1f4f8;font:11px inherit;cursor:pointer';merge.addEventListener('click',function(){if(!window.confirm('Keep '+(data.name||data.providerKey)+' as the canonical profile and merge '+(cd.name||cd.providerKey)+' into it? Sources and playlists will be relinked. The old profile and evidence history will be retained as an alias.'))return;merge.disabled=true;merge.textContent='Merging…';STXProviderRegistry.mergeProviderProfiles(repo,{workspaceId:workspaceId,canonicalProviderId:provider.id,duplicateProviderId:candidate.id}).then(function(){location.reload();}).catch(function(error){merge.disabled=false;merge.textContent='Merge failed · retry';alert(error.message||String(error));});});identityPanel.appendChild(merge);});}else{empty(identityPanel,'No exact-host duplicate candidates found in this workspace. Distinct subdomains and similar names are not merged automatically.');}
+  resources.forEach(function(r){node(el('sources'),r.kind+' · '+r.id,(r.data.title||r.data.name||r.data.location||r.data.url||'Linked record')+' · '+(r.data.status||r.data.lifecycle||'stored'))});
+  if(!resources.length)empty(el('sources'),'No linked source or playlist records were found.');
+  (observed.endpoints||[]).forEach(function(e){node(el('endpoints'),(e.methods||[]).join('/')+' '+e.path,'Observed '+(e.count||0)+' request(s) · statuses '+Object.keys(e.statuses||{}).join(', ')+' · query keys '+(e.queryKeys||[]).join(', '))});
+  if(!(observed.endpoints||[]).length)empty(el('endpoints'),'No endpoint inventory is available.');
+  findings.forEach(function(r){node(el('evidence'),r.data.title||r.data.category||r.id,r.data.summary||r.data.severity||'Finding')});
+  var evidenceRefs=data.evidenceRefs||[];evidenceRefs.forEach(function(ref){var r=records.filter(function(x){return x.id===ref.recordId})[0];if(r)node(el('evidence'),'Evidence · '+r.kind+' · '+r.id,r.data.title||r.data.summary||'Referenced by provider profile')});
+  if(!findings.length&&!evidenceRefs.length)empty(el('evidence'),'No findings or linked evidence references.');
+  blueprint.filter(function(r){return r.kind==='mechanism'||r.kind==='strategy'}).forEach(function(r){node(el('strategies'),r.kind+' · '+(r.data.title||r.id),r.data.status||'draft');tags(el('strategies'),r.data.mechanismIds||[])});
+  if(!blueprint.some(function(r){return r.kind==='mechanism'||r.kind==='strategy'}))empty(el('strategies'),'No generated mechanisms or strategies yet.');
+  blueprint.filter(function(r){return r.kind==='regression-test'}).forEach(function(r){node(el('regression'),r.data.title||r.id,r.data.status||'draft');(r.data.checks||[]).forEach(function(c){node(el('regression'),c.label||c.id,c.status||'pending')})});
+  if(!blueprint.some(function(r){return r.kind==='regression-test'}))empty(el('regression'),'No regression suite is linked yet.');
+  return repo.listEvents().then(function(events){var matches=events.filter(function(e){return e.workspaceId===workspaceId&&e.providerId===provider.id}).sort(function(a,b){return String(b.occurredAt).localeCompare(String(a.occurredAt))}).slice(0,50);matches.forEach(function(e){node(el('timeline'),e.type||e.eventType||'Provider event',String(e.occurredAt||'')+' · '+e.eventId)});if(!matches.length)empty(el('timeline'),'No provider-scoped events found.');});
+ });
+}
+run().catch(function(error){el('name').textContent='Unable to open provider';el('identity').textContent=error.message||String(error);el('identity').className='muted error';el('confidence').textContent='ERROR'});
+})();
+</script></body></html>
