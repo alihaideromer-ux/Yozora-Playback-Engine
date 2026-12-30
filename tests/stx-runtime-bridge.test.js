@@ -17,16 +17,19 @@ repository.createWorkspace({title:'Runtime bridge test'}).then(function(created)
  active={workspaceId:created.workspace.id,playlistId:created.playlist.id,correlationId:'cor_test'};
  var provider=Contracts.createRecord('provider',{workspaceId:created.workspace.id,providerKey:'Xanime',name:'Xanime',classification:{},confidence:'low',evidenceRefs:[]});
  return repository.saveRecord(provider).then(function(){
-  return bridge.record('provider.health-updated',{providerKey:'Xanime',status:'healthy'},{providerKey:'Xanime',module:'test',dedupeKey:'health-1'});
+  var linked=Object.assign({},created.playlist,{revision:created.playlist.revision+1,data:Object.assign({},created.playlist.data,{providerId:provider.id})});
+  return repository.saveRecord(linked);
+ }).then(function(){
+  return bridge.record('provider.health-updated',{providerKey:'renamed-provider-label',status:'healthy'},{providerKey:'renamed-provider-label',module:'test',dedupeKey:'health-1'});
  }).then(function(first){
   assert.strictEqual(first.workspaceId,created.workspace.id);
   assert.strictEqual(first.playlistId,created.playlist.id);
   assert.strictEqual(first.providerId,provider.id);
   assert.strictEqual(first.sourceId,undefined);
-  return bridge.record('provider.health-updated',{providerKey:'Xanime',status:'healthy'},{providerKey:'Xanime',module:'test',dedupeKey:'health-1'});
+  return bridge.record('provider.health-updated',{providerKey:'renamed-provider-label',status:'healthy'},{providerKey:'renamed-provider-label',module:'test',dedupeKey:'health-1'});
  }).then(function(duplicate){
   assert.strictEqual(duplicate.duplicate,true);
-  return bridge.record('source.health-updated',{providerKey:'Xanime',status:'degraded'},{providerKey:'Xanime',module:'test'});
+  return bridge.record('source.health-updated',{providerKey:'another-label',status:'degraded'},{providerKey:'another-label',module:'test'});
  }).then(function(second){
   assert.strictEqual(second.correlationId,'cor_test');
   assert.strictEqual(second.causationId,events[0].eventId);
