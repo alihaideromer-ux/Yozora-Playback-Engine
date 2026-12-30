@@ -53,9 +53,9 @@ These are explicit M1 targets in the foundation plan.
 
 - PR #36 remains draft and must not be merged or silently retargeted.
 - Its head branch is 36 commits ahead and 2 commits behind `feat/android-webview-bridge-poc`; GitHub currently reports the PR as not mergeable.
-- The inspected head commit had no returned pull-request workflow runs. The combined status showed a Vercel build-rate-limit failure, which is not an Android build result.
+- Baseline CI verified on the unchanged Android source at f7445ed: Android Probe APK run 52598909937 passed; Android WebView Bridge POC run 52598910010 passed; Playback Engine Tests run 52598909993 passed. The combined status also showed a Vercel build-rate-limit failure, which is separate from the passing Android workflows.
 - An Android Gradle build workflow exists at `.github/workflows/android-webview-bridge.yml`; a separate APK artifact workflow also exists.
-- Resolve branch lineage and establish a clean Android build baseline before M1 implementation.
+- Continue M1 on the existing active branch while keeping PR #36 draft and unmerged. Resolve its base divergence before review or merge; do not silently retarget it.
 
 ## Current milestone
 
@@ -64,10 +64,9 @@ These are explicit M1 targets in the foundation plan.
 The plan is committed. Implementation has not started.
 
 First validation steps:
-1. Resolve the active branch/base divergence without merging or retargeting the existing draft PR blindly.
-2. Run the existing Android build workflow on the unchanged baseline and record the actual result.
-3. Test durable queue persistence/recovery with a small synthetic event set before wiring the full capture stream.
-4. Proceed to the clean browser shell and reliable STX delivery only after the baseline and persistence approach are verified.
+1. Preserve the passing baseline build result as the M1 starting point.
+2. Test durable queue persistence/recovery with a small synthetic event set before wiring the full capture stream.
+3. Proceed to the clean browser shell and reliable STX delivery only after the persistence approach is verified.
 
 ## Working constraints
 
