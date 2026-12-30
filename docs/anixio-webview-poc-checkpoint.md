@@ -106,14 +106,31 @@ The product direction has expanded from a narrow response-inspection POC into a 
 
 The full bounded roadmap and acceptance criteria are in [Android Probe Browser Foundation Plan](android-probe-browser-foundation-plan.md).
 
+## M1 implementation update — 2026-12-30
+
+The first capture-integrity slice is now implemented in source:
+
+- Added a SQLite-backed local outbox in `ProbeEventStore.kt`.
+- Each captured event carries a stable event ID, capture timestamp, and session ID.
+- Pending upload batches are assigned persistent batch IDs and remain queued until the receiver confirms the full accepted count.
+- The Android sender now requires STX receiver idempotency version 1 before enabling synchronization.
+- The STX preview receiver branch now stores batches under the supplied stable batch ID, returns the original receipt on retry, and preserves event/session metadata.
+- The STX smoke test now sends the same batch twice and checks that only one inbox batch is stored, metadata survives, redaction remains active, and Lab acknowledgement removes the batch.
+
+Validation:
+- The unchanged Android baseline passed before implementation.
+- New Android APK/build and playback-engine CI runs are queued.
+- The STX receiver regression workflow is queued.
+- Real-device process-restart/reconnect behavior has not yet been tested.
+
 ## Updated working rule
 
 The earlier "no new probe features before a clean Episode 2 capture" rule remains in force for expanding provider/endpoint capture scope. It does not block the browser-foundation work now approved.
 
-Before M1 implementation:
-1. Resolve the current branch/base divergence without merging or retargeting PR #36 blindly.
-2. Run the existing Android build workflow on the unchanged baseline and record its actual result.
-3. Validate the proposed durable local queue with a small synthetic event set and a process-restart test.
-4. Preserve the existing compact and full-HLS export regression checks.
+Next:
+1. Verify the new Android and STX CI runs.
+2. On the Android device, capture a small synthetic event set while disconnected, force-stop/relaunch the app, reconnect to an idempotency-capable STX preview, and verify all event IDs arrive once.
+3. Preserve the existing compact and full-HLS export regression checks.
+4. After capture integrity is verified, replace the crowded screen with the minimal browser surface and contextual investigation workspace.
 
 Do not broaden provider adapters or claim new request-chain behavior until a clean Episode 2 capture verifies it.
