@@ -84,9 +84,9 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   var d=result.data||result.report&&result.report.data||{},l=d.learning||{},r=d.reliability||{},m=r.metrics||{},diag=d.diagnostics||{},rec=d.recovery||{},candidate=d.candidate||{};
   panel.innerHTML='';
   node(panel,'Knowledge status',String(result.status||'ready').toUpperCase()+' · '+String(d.providerName||providerId)+' · '+(d.evidenceRefs||[]).length+' linked evidence references');
-  var refreshLabel=refreshResultLabel(panel);
-  node(panel,'Event-driven refresh',refreshLabel);
-  node(panel,'Refresh scope','Workspace '+workspaceId+' · Provider '+providerId+' · '+(refreshResultLabel.count||0)+' dirty event(s) consumed in the last successful build');
+  var refreshLabel=refreshResultLabel();
+  node(panel,'Event-driven refresh',refreshLabel.label);
+  node(panel,'Refresh scope','Workspace '+workspaceId+' · Provider '+providerId+' · '+refreshLabel.count+' dirty event(s) consumed in the last successful build');
   var freshness=d.freshness||{};node(panel,'Source freshness',String(freshness.status||'unknown').toUpperCase()+' · '+(freshness.changedSources||[]).length+' changed source layer(s) · '+(freshness.sourceCount||0)+' tracked layers'+((freshness.changedSources||[]).length?' · '+freshness.changedSources.join(', '):''));
   node(panel,'Learned provider shape',l.requestCount+' requests · '+l.captureCount+' captures · '+l.episodeCount+' episodes · '+l.endpointPatternCount+' endpoint patterns · '+l.repeatablePatternCount+' repeatable · hosts '+(l.hosts||[]).join(', '));
   node(panel,'Reliability snapshot',String(r.label||r.rating).toUpperCase()+' · '+(r.score===null?'not scored':r.score+'/100')+' · '+String(r.confidence||'low')+' confidence · '+(m.passed||0)+' passed / '+(m.failed||0)+' failed · '+(m.validationCoverage===null?'coverage unavailable':m.validationCoverage+'% coverage'));
@@ -101,11 +101,10 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   (d.recommendations||[]).slice(0,5).forEach(function(item,index){node(panel,(index+1)+'. '+String(item.priority||'medium').toUpperCase()+' · '+item.title,(item.playlistId?'Playlist '+item.playlistId+' · ':'')+item.reason+' Next: '+item.nextTest+' · refs '+(item.evidenceRefs||[]).join(', '));});
   node(panel,'Safety boundary','Derived knowledge only · raw captures unchanged · no network requests · no adapter activation.');
  }).catch(function(error){panel.innerHTML='';empty(panel,'Automatic provider refresh failed; dirty evidence remains pending: '+(error.message||String(error)));});
- function refreshResultLabel(target){
+ function refreshResultLabel(){
   var state=window.__stxProviderRefreshState||{};
   var label=state.status==='refreshed'?'UP TO DATE · refresh completed':state.status==='initialized'?'INITIAL BUILD COMPLETE':state.status==='current'?'UP TO DATE · no pending evidence':'REFRESH STATE UNKNOWN';
-  node(target,'Refresh execution',label+(state.sourceEventIds&&state.sourceEventIds.length?' · '+state.sourceEventIds.length+' source event(s) acknowledged':''));
-  return {count:state.sourceEventIds&&state.sourceEventIds.length||0};
+  return {label:label+(state.sourceEventIds&&state.sourceEventIds.length?' · '+state.sourceEventIds.length+' source event(s) acknowledged':''),count:state.sourceEventIds&&state.sourceEventIds.length||0};
  }
 }
  function renderRegressionReportButton(panel,sessionId){
