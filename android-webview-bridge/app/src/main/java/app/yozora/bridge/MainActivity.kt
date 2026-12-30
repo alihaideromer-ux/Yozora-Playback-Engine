@@ -171,12 +171,18 @@ class MainActivity : Activity() {
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             settings.mediaPlaybackRequiresUserGesture = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             addJavascriptInterface(ProbeBridge(), "YozoraProbe")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val scheme = request?.url?.scheme?.lowercase(Locale.ROOT)
+                    return scheme != "http" && scheme != "https"
+                }
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
                     request?.let {
                         val safeHeaders = JSONObject()
@@ -342,8 +348,9 @@ class MainActivity : Activity() {
         fun onResponse(url: String, pageUrl: String, status: Int, contentType: String, body: String) {
             val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { null }
             val host = uri?.host.orEmpty().lowercase(Locale.ROOT)
+            val pageHost = try { android.net.Uri.parse(pageUrl).host.orEmpty().lowercase(Locale.ROOT) } catch (_: Exception) { "" }
             val path = uri?.path.orEmpty()
-            if (host != "anixo.buzz") return
+            if (host != "anixo.buzz" || pageHost != "anixo.buzz") return
             if (path != "/api/stream/resolve" && path != "/api/stream/m3u8") return
             val safeBody = redactBody(body).take(48000)
             val kind = when {
