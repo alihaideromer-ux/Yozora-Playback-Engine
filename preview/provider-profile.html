@@ -75,16 +75,22 @@ var providerAuxiliaryRendered=false,providerRefreshTimer=null;
 function renderProviderComparison(repo,workspaceId,currentProviderId){
  var panel=el('providerComparison');if(!panel||!window.STXProviderComparison)return;
  repo.openWorkspace(workspaceId).then(function(opened){
-  var result=window.STXProviderComparison.compare(opened.records||[]),summary=result.summary||{};
+  var records=opened.records||[],profileId=panel.getAttribute('data-requirement-profile')||'hls';
+  var result=window.STXProviderComparison.compareForRequirement(records,profileId),summary=result.summary||{};
   panel.innerHTML='';
-  node(panel,'Workspace comparison',summary.providers+' provider profile(s) · '+summary.verifiedCore+' core-ready · '+summary.blocked+' blocked by failed core checks · '+summary.insufficientEvidence+' need more evidence');
+  node(panel,'Requirement profile','Choose the stream format the provider must support. Each provider is assessed against its own playlist evidence.');
+  var selector=document.createElement('select');selector.setAttribute('aria-label','Stream requirement profile');selector.style.cssText='display:block;width:100%;max-width:320px;margin:7px 0 12px;padding:10px;border:1px solid #596779;border-radius:8px;background:#0d1015;color:#eceef2;font:12px inherit';
+  [{value:'hls',label:'HLS · source + playlist + media'},{value:'dash',label:'DASH · source + manifest + media'},{value:'any',label:'Any stream · source + media'}].forEach(function(option){var item=document.createElement('option');item.value=option.value;item.textContent=option.label;selector.appendChild(item);});
+  selector.value=profileId;selector.addEventListener('change',function(){panel.setAttribute('data-requirement-profile',selector.value);renderProviderComparison(repo,workspaceId,currentProviderId);});panel.appendChild(selector);
+  node(panel,'Playlist-specific comparison',summary.providers+' provider profile(s) · '+summary.verified+' requirement-ready · '+summary.blocked+' blocked by explicit failure · '+summary.insufficientEvidence+' need evidence');
   node(panel,'Selection rule',result.method);
-  node(panel,'Required core capabilities',result.requiredCapabilities.join(' · '));
+  node(panel,'Required capabilities',result.requiredCapabilities.join(' · '));
   result.providers.forEach(function(row){
    var current=row.providerId===currentProviderId;
-   node(panel,(current?'CURRENT · ':'#'+row.position+' · ')+row.name+' · '+String(row.eligibility).toUpperCase(),(row.score===null?'No comparable score':row.score+'/100')+' · '+row.confidence+' confidence · '+row.capabilityCounts.verified+' verified / '+row.capabilityCounts.failed+' failed / '+row.capabilityCounts.untested+' untested / '+row.capabilityCounts.unknown+' unknown · reliability '+(row.reliabilityScore===null?'n/a':row.reliabilityScore)+'/100 · captured HTTP 2xx '+(row.httpResponseRate===null?'n/a':row.httpResponseRate+'%'));
+   node(panel,(current?'CURRENT · ':'#'+row.position+' · ')+row.name+' · '+String(row.eligibility).toUpperCase(),(row.capabilityScore===null?'No scoped score':row.capabilityScore+'/100')+' · '+row.confidence+' confidence · playlist '+(row.playlistId||'no scoped playlist')+' · '+row.availablePlaylistScopes+' available playlist scope(s)');
    row.requiredCapabilities.forEach(function(cap){node(panel,'  '+cap.id,String(cap.status).toUpperCase()+' · refs '+cap.evidenceRefs.join(', '));});
    row.reasons.forEach(function(reason){node(panel,'  Interpretation',reason);});
+   if(row.otherScopes&&row.otherScopes.length)row.otherScopes.forEach(function(scope){node(panel,'  Other playlist scope · '+scope.playlistId,String(scope.eligibility).toUpperCase()+' · '+(scope.capabilityScore===null?'unscored':scope.capabilityScore+'/100'));});
    if(row.evidenceRefs.length)node(panel,'  Evidence index',row.evidenceRefs.join(', '));
   });
   if(!result.providers.length)empty(panel,'No provider profiles are available in this workspace yet.');
