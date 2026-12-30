@@ -7,7 +7,7 @@ else root.STXProviderEvidenceCollector=factory(root.STXContracts,root.STXProvide
 'use strict';
 function arr(v){return Array.isArray(v)?v:[];}
 function unique(v){var seen={};return v.filter(function(x){if(!x||seen[x])return false;seen[x]=true;return true;});}
-function successStatus(v){var n=Number(v);return n>=200&&n<300;}
+function successStatus(v){var n=Number(v);return n>=200&&n<300;}\nfunction endpoint(value){try{var u=new URL(String(value||''));return u.origin.toLowerCase()+u.pathname;}catch(ignore){return String(value||'').split('?')[0].replace(/#.*$/,'');}}
 function safeRecord(r){return !!r&&r.data&&r.data.synthetic!==true;}
 function host(value){try{return new URL(String(value||'').indexOf('://')<0?'https://'+value:value).hostname.toLowerCase().replace(/^www\\./,'');}catch(ignore){return String(value||'').toLowerCase().replace(/^www\\./,'').split('/')[0];}}
 function providerMatch(r,provider){
