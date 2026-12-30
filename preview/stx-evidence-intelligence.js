@@ -7,7 +7,7 @@ else root.STXEvidenceIntelligence=factory(root,root.STXContracts);
 if(!Contracts)throw new Error('STXContracts must load before evidence intelligence.');
 function arr(v){return Array.isArray(v)?v:[];}
 function unique(values){var seen={};return values.filter(function(v){if(!v||seen[v])return false;seen[v]=true;return true;});}
-function hostOf(value){try{return new URL(value).hostname.toLowerCase().replace(/\.$/,'').replace(/^www\./,'');}catch(e){var host=String(value||'unknown').trim().toLowerCase().replace(/\.$/,'').replace(/^www\./,'');return host||'unknown';}}
+function hostOf(value){try{return new URL(value).hostname.toLowerCase().replace(/\.$/,'').replace(/^www\./,'');}catch(e){var host=String(value||'unknown').trim().toLowerCase().replace(/\.$/,'').replace(/^www\./,'');return host||'unknown';}}\nfunction endpointClassification(url,context){var engine=root.STXProviderDiscovery;if(engine&&typeof engine.classifyEndpoint==='function')return engine.classifyEndpoint(url,context||{});return {category:'unknown',confidence:'low',reason:'Provider discovery module unavailable'};}
 function classifyStatus(status){
  if(status===401)return {category:'authentication',label:'Authentication required or credentials rejected',severity:'warning'};
  if(status===403)return {category:'authorization',label:'Request forbidden by provider',severity:'warning'};
@@ -154,13 +154,13 @@ function process(repository,workspaceId,playlistId,imported){
    var providerKey=String(flow.host||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)||'unknown';
    var priorProvider=existingProviders.filter(function(r){return hostOf(r.data.providerKey)===flow.host||arr(r.data.hostAliases).some(function(alias){return hostOf(alias)===flow.host;});})[0],endpointMap={};
    profileRequests.filter(function(r){return hostOf(r.data.providerKey)===flow.host;}).forEach(function(r){
-    var raw=String(r.data.url||''),path=raw.split('?')[0],entry=endpointMap[path]||(endpointMap[path]={path:path,methods:[],count:0,statuses:{},queryKeys:[]});
+    var raw=String(r.data.url||''),path=raw.split('?')[0],entry=endpointMap[path]||(endpointMap[path]=(function(){var classification=endpointClassification(raw,{contentType:r.data.contentType||r.data.responseContentType||''});return {path:path,category:classification.category,classificationConfidence:classification.confidence,classificationReason:classification.reason,methods:[],count:0,statuses:{},queryKeys:[]};})());
     entry.count++;var method=String(r.data.method||'UNKNOWN').toUpperCase();if(entry.methods.indexOf(method)===-1)entry.methods.push(method);
     var status=Number(r.data.status)||0;if(status)entry.statuses[status]=(entry.statuses[status]||0)+1;
     try{new URL(raw).searchParams.forEach(function(v,k){if(entry.queryKeys.indexOf(k)===-1)entry.queryKeys.push(k);});}catch(ignore){}
    });
    var priorObserved=priorProvider&&priorProvider.data.observed||{},priorEndpoints=arr(priorObserved.endpoints);
-   priorEndpoints.forEach(function(old){var entry=endpointMap[old.path]||(endpointMap[old.path]={path:old.path,methods:[],count:0,statuses:{},queryKeys:[]});entry.count+=Number(old.count)||0;(old.methods||[]).forEach(function(v){if(entry.methods.indexOf(v)===-1)entry.methods.push(v);});Object.keys(old.statuses||{}).forEach(function(k){entry.statuses[k]=(entry.statuses[k]||0)+old.statuses[k];});(old.queryKeys||[]).forEach(function(k){if(entry.queryKeys.indexOf(k)===-1)entry.queryKeys.push(k);});});
+   priorEndpoints.forEach(function(old){var entry=endpointMap[old.path]||(endpointMap[old.path]=(function(){var classification=endpointClassification(old.path,{});return {path:old.path,category:old.category||classification.category,classificationConfidence:old.classificationConfidence||classification.confidence,classificationReason:old.classificationReason||classification.reason,methods:[],count:0,statuses:{},queryKeys:[]};})());entry.category=entry.category||old.category||'unknown';entry.count+=Number(old.count)||0;(old.methods||[]).forEach(function(v){if(entry.methods.indexOf(v)===-1)entry.methods.push(v);});Object.keys(old.statuses||{}).forEach(function(k){entry.statuses[k]=(entry.statuses[k]||0)+old.statuses[k];});(old.queryKeys||[]).forEach(function(k){if(entry.queryKeys.indexOf(k)===-1)entry.queryKeys.push(k);});});
    var endpoints=Object.keys(endpointMap).map(function(path){return endpointMap[path];});
    var authSignals=[];if(flow.statuses[401])authSignals.push('HTTP 401 observed');if(flow.statuses[403])authSignals.push('HTTP 403 observed');
    if(!authSignals.length)authSignals=arr(priorObserved.authSignals).filter(function(v){return v!=='No authentication failure observed in this capture';});
