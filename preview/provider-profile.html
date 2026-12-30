@@ -143,7 +143,7 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   (d.unresolved||[]).slice(0,12).forEach(function(item){node(panel,String(item.confidence||'unknown').toUpperCase()+' · '+item.title,(item.playlistId?'Playlist '+item.playlistId+' · ':'')+'evidence '+(item.evidenceRefs||[]).join(', ')+' · '+(item.nextTest||''));});
   node(panel,'Recommended next tests',(d.recommendations||[]).length+' ranked suggestion(s) · recommendations do not execute automatically.');
   (d.recommendations||[]).slice(0,5).forEach(function(item,index){node(panel,(index+1)+'. '+String(item.priority||'medium').toUpperCase()+' · '+item.title,(item.playlistId?'Playlist '+item.playlistId+' · ':'')+item.reason+' Next: '+item.nextTest+' · refs '+(item.evidenceRefs||[]).join(', '));});
-  node(panel,'Safety boundary','Derived knowledge only · raw captures unchanged · no network requests · no adapter activation.');
+  node(panel,'Safety boundary','Derived knowledge only · raw captures unchanged · no network requests · no adapter activation.');\n  renderProviderComparison(repo,workspaceId,providerId);
  }).catch(function(error){panel.innerHTML='';empty(panel,'Automatic provider refresh failed; dirty evidence remains pending: '+(error.message||String(error)));});
  function refreshResultLabel(){
   var state=window.__stxProviderRefreshState||{};
