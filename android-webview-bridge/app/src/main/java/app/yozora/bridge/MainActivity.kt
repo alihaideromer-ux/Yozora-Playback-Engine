@@ -965,6 +965,7 @@ class MainActivity : Activity() {
                 if (events.size > 400) events.removeAt(0)
             }
             refreshLog()
+            if (::providerSummaryView.isInitialized) refreshInvestigationSummaries()
             if (persisted) refreshCaptureStatus()
             scheduleProbeSync(false)
         }
@@ -1070,17 +1071,25 @@ class MainActivity : Activity() {
         } else snapshot.takeLast(45).joinToString("\n") { event ->
             val detail = event.optJSONObject("details")
             val type = event.optString("type")
-            val suffix = if (type == "API_RESPONSE" && detail != null) {
-                val classification = detail.optString("classification")
-                if (compactMode) {
-                    val segments = detail.optInt("segmentCount")
-                    val duration = detail.optDouble("totalDurationSeconds")
-                    val fingerprint = detail.optString("playlistFingerprint")
-                    " [$classification · ${detail.optInt("status")}" +
-                        (if (classification == "HLS_MEDIA") " · $segments seg · ${"%.1f".format(Locale.US, duration)}s · ${fingerprint.take(10)}]" else "]")
-                } else " [$classification · ${detail.optInt("status")}]"
-            } else ""
-            "${event.optString("time")}  $type$suffix\n${event.optString("method")} ${event.optString("url")}"
+            val suffix = when {
+                type == "API_RESPONSE" && detail != null -> {
+                    val classification = detail.optString("classification", "API")
+                    val status = detail.optInt("status", -1)
+                    val bodyLength = detail.optInt("bodyLength")
+                    if (compactMode) {
+                        val segments = detail.optInt("segmentCount")
+                        val duration = detail.optDouble("totalDurationSeconds")
+                        val fingerprint = detail.optString("playlistFingerprint")
+                        " [$classification · HTTP $status · $bodyLength B" +
+                            (if (classification == "HLS_MEDIA") " · $segments seg · ${"%.1f".format(Locale.US, duration)}s · ${fingerprint.take(10)}]" else "]")
+                    } else " [$classification · HTTP $status · $bodyLength B]"
+                }
+                type == "HTTP_ERROR" && detail != null -> " [HTTP ${detail.optInt("status", -1)} · ${detail.optString("reason")}]"
+                type == "LOAD_ERROR" && detail != null -> " [LOAD ${detail.optInt("code", -1)} · ${detail.optString("description")}]"
+                else -> ""
+            }
+            val host = try { android.net.Uri.parse(event.optString("url")).host.orEmpty() } catch (_: Exception) { "" }
+            "${event.optString("time")}  $type$suffix\n${event.optString("method")} ${if (host.isBlank()) "" else "$host · "}${event.optString("url")}"
         } + "\n\nShowing ${minOf(snapshot.size, 45)} / ${snapshot.size} · Captured: ${synchronized(events) { events.size }} · $eventFilter"
     }
     private fun redactUrl(raw: String): String = try {
