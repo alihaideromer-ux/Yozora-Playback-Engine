@@ -80,9 +80,10 @@ Validation status:
 - Real-device process-restart/reconnect test remains outstanding.
 
 Next actions:
-1. Proceed with M2 contextual investigation implementation.
-2. Keep the existing M1 validation backlog intact for the post-M2 regression pass: emulator durable-outbox instrumentation, real-device restart/reconnect reconciliation, compact/full-HLS export, and browser/navigation/Inspect/no-autoplay checks.
-3. After those checks, update the PR validation record with the combined evidence. PR #36 remains draft and unmerged pending branch-lineage review.
+1. Complete and build the five-view M2 Inspect workspace; first APK build is running on commit `29d056c`.
+2. Verify each view uses existing captured evidence and preserves capture, export, and STX behavior.
+3. Keep the M1 validation backlog intact for the agreed post-M2 regression pass: emulator durable-outbox instrumentation, real-device restart/reconnect reconciliation, compact/full-HLS export, and browser/navigation/Inspect/no-autoplay checks.
+4. Update the PR validation record after implementation and combined regression evidence. PR #36 remains draft and unmerged pending branch-lineage review.
 
 ## Working constraints
 
