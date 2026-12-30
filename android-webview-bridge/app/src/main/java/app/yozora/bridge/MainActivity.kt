@@ -192,7 +192,12 @@ class MainActivity : Activity() {
                     return super.shouldInterceptRequest(view, request)
                 }
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    record("PAGE_START", redactUrl(url.orEmpty()))
+                    val pageUrl = url.orEmpty()
+                    if (pageUrl.startsWith("http://") || pageUrl.startsWith("https://")) {
+                        address.setText(pageUrl)
+                    }
+                    startPage.visibility = View.GONE
+                    record("PAGE_START", redactUrl(pageUrl))
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     record("PAGE_FINISH", redactUrl(url.orEmpty()))
@@ -550,29 +555,76 @@ class MainActivity : Activity() {
         setMargins(2, 3, 2, 5)
     }
     private fun loadAddress() {
-        val value = address.text.toString().trim()
-        val uri = try { android.net.Uri.parse(value) } catch (_: Exception) { null }
-        val validPath = Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(uri?.path.orEmpty())
-        val validUrl = uri != null &&
-            uri.scheme.equals("https", true) &&
-            uri.host.equals("anixo.buzz", true) &&
-            (uri.port == -1 || uri.port == 443) &&
-            uri.userInfo == null &&
-            validPath
-        if (!validUrl) {
-            Toast.makeText(this, "Use an Anixio episode URL: https://anixo.buzz/e/{id}/{episode}/sub or /dub", Toast.LENGTH_LONG).show()
+        val entered = address.text.toString().trim()
+        if (entered.isBlank()) {
+            Toast.makeText(this, "Enter a website or search term", Toast.LENGTH_SHORT).show()
             return
         }
+        val candidate = when {
+            entered.startsWith("https://", true) || entered.startsWith("http://", true) -> entered
+            entered.any { it.isWhitespace() } || !Regex("^[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/.*)?$").matches(entered) ->
+                "https://www.google.com/search?q=" + android.net.Uri.encode(entered)
+            else -> "https://$entered"
+        }
+        val uri = try { android.net.Uri.parse(candidate) } catch (_: Exception) { null }
+        val validUrl = uri != null &&
+            (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+            !uri.host.isNullOrBlank() && uri.userInfo == null
+        if (!validUrl) {
+            Toast.makeText(this, "Only ordinary HTTP and HTTPS addresses are supported", Toast.LENGTH_LONG).show()
+            return
+        }
+        val episodePath = if (uri!!.host.equals("anixo.buzz", true) &&
+            Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(uri.path.orEmpty())) uri.path else ""
+        address.setText(candidate)
+        startPage.visibility = View.GONE
+        web.visibility = View.VISIBLE
         web.stopLoading()
-        record("EPISODE_LOAD", redactUrl(value), details = JSONObject()
-            .put("episodePath", uri!!.path)
-            .put("note", "Loading selected Anixio episode; previous capture logs retained"))
-        web.loadUrl(value)
+        if (episodePath.isNotEmpty()) {
+            record("EPISODE_LOAD", redactUrl(candidate), details = JSONObject()
+                .put("episodePath", episodePath)
+                .put("note", "Loading selected Anixio episode; previous capture logs retained"))
+        } else {
+            record("BROWSER_NAVIGATION", redactUrl(candidate), "GET",
+                JSONObject().put("navigationType", "address-bar"))
+        }
+        web.loadUrl(candidate)
+    }
+
+    private fun showInvestigation() {
+        refreshLog()
+        probeSyncStatus.text = "STX LINK: " + (if (syncEnabled) "connected" else "disconnected") +
+            " · queued " + eventStore.pendingCount()
+        investigationPanel.visibility = View.VISIBLE
+    }
+
+    private fun hideInvestigation() {
+        investigationPanel.visibility = View.GONE
+    }
+
+    @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity baseline")
+    override fun onBackPressed() {
+        if (::investigationPanel.isInitialized && investigationPanel.visibility == View.VISIBLE) {
+            hideInvestigation()
+            return
+        }
+        if (::web.isInitialized && web.visibility == View.VISIBLE && web.canGoBack()) {
+            web.goBack()
+            return
+        }
+        if (::web.isInitialized && web.visibility == View.VISIBLE) {
+            web.visibility = View.GONE
+            startPage.visibility = View.VISIBLE
+            address.setText("")
+            return
+        }
+        super.onBackPressed()
     }
     private fun togglePause() {
         capturePaused = !capturePaused
-        pauseButton.text = if (capturePaused) "RESUME LOG" else "PAUSE LOG"
-        Toast.makeText(this, if (capturePaused) "Log capture paused; playback continues" else "Log capture resumed", Toast.LENGTH_SHORT).show()
+        pauseButton.text = if (capturePaused) "RESUME CAPTURE" else "PAUSE CAPTURE"
+        captureStatus.text = if (capturePaused) "Ⅱ CAPTURE PAUSED" else "● CAPTURE ACTIVE  ·  " + if (syncEnabled) "STX CONNECTED" else "STX DISCONNECTED"
+        Toast.makeText(this, if (capturePaused) "Capture paused; browsing continues" else "Capture resumed", Toast.LENGTH_SHORT).show()
     }
     private fun cycleFilter() {
         eventFilter = when (eventFilter) {
@@ -761,6 +813,7 @@ class MainActivity : Activity() {
                     probeConnectButton.text = "CONNECTED"
                     probeConnectButton.isEnabled = false
                     probeSyncStatus.text = "STX LINK: connected · queued " + eventStore.pendingCount() + " · workspace " + result.optString("workspaceId")
+                    captureStatus.text = "● CAPTURE ACTIVE  ·  STX CONNECTED"
                     Toast.makeText(this, "STX connected · automatic evidence sync enabled", Toast.LENGTH_LONG).show()
                     scheduleProbeSync(true)
                 }
@@ -773,6 +826,7 @@ class MainActivity : Activity() {
                     probeConnectButton.isEnabled = true
                     probeKeyInput.isEnabled = true
                     probeSyncStatus.text = "STX LINK: " + (error.message ?: "connection failed")
+                    captureStatus.text = "● CAPTURE ACTIVE  ·  STX DISCONNECTED"
                 }
             }
         }
@@ -808,7 +862,10 @@ class MainActivity : Activity() {
             }
             eventStore.acknowledgeBatch(batch.id)
             val queued = eventStore.pendingCount()
-            runOnUiThread { probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued" }
+            runOnUiThread {
+                probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued"
+                captureStatus.text = "● CAPTURE ACTIVE  ·  STX CONNECTED · $queued QUEUED"
+            }
             if (queued > 0) scheduleProbeSync(false)
         } catch (error: Exception) { runOnUiThread { probeSyncStatus.text = "STX LINK: sync retry · " + (error.message ?: "network error") }; mainHandler.postDelayed({ scheduleProbeSync(true) }, 5000) }
     }
@@ -983,6 +1040,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         web.stopLoading()
         web.destroy()
+        mainHandler.removeCallbacksAndMessages(null)
+        syncExecutor.shutdownNow()
         if (::eventStore.isInitialized) eventStore.close()
         super.onDestroy()
     }
