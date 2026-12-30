@@ -80,7 +80,7 @@ Validation status:
 - Real-device process-restart/reconnect test remains outstanding.
 
 Next actions:
-1. Complete and build the five-view M2 Inspect workspace. Latest UI source commit is `223a594`; Playback Engine Tests run `52846855717` passed, while Android Probe APK run `52846855867` and Android WebView Bridge workflow `52846855714` are running.
+1. Build and refine the five-view M2 Inspect workspace. HLS playlist selection was added at `1222db0`; APK run `52846855867` passed for the previous UI slice (`223a594`), and Android WebView Bridge run `52846855714` built successfully while durable-outbox instrumentation continues.
 2. Verify each view uses existing captured evidence and preserves capture, export, and STX behavior.
 3. Keep the M1 validation backlog intact for the agreed post-M2 regression pass: emulator durable-outbox instrumentation, real-device restart/reconnect reconciliation, compact/full-HLS export, and browser/navigation/Inspect/no-autoplay checks.
 4. Update the PR validation record after implementation and combined regression evidence. PR #36 remains draft and unmerged pending branch-lineage review.
