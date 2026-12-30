@@ -59,7 +59,7 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 
 **M1 — Clean browser foundation and capture integrity**
 
-Planning is committed. The durable outbox and first clean browser/Inspect UI slice are now in source. Device and CI validation are still open.
+**Implementation complete; validation intentionally deferred until after M2.** The durable outbox, clean browser foundation, and contextual Inspect workspace are implemented. Remaining device, emulator, and export regression checks are tracked as a post-M2 validation backlog.
 
 Current commits:
 - Android outbox and sender: `22aefd54f379a149d08ff239971832a945bdbb55`
@@ -80,11 +80,9 @@ Validation status:
 - Real-device process-restart/reconnect test remains outstanding.
 
 Next actions:
-1. Obtain the final result of Android WebView Bridge POC run `52843723342` and record the emulator instrumentation outcome.
-2. On the Android device, verify clean launch, ordinary browsing/navigation, Inspect overlay, and no autoplay.
-3. Run disconnected capture → force-stop/relaunch → reconnect and reconcile event IDs/counts in STX.
-4. Repeat compact filtered and full-HLS export regression checks.
-5. Update the PR validation record and close M1 only when all acceptance criteria have evidence.
+1. Proceed with M2 contextual investigation implementation.
+2. Keep the existing M1 validation backlog intact for the post-M2 regression pass: emulator durable-outbox instrumentation, real-device restart/reconnect reconciliation, compact/full-HLS export, and browser/navigation/Inspect/no-autoplay checks.
+3. After those checks, update the PR validation record with the combined evidence. PR #36 remains draft and unmerged pending branch-lineage review.
 
 ## Working constraints
 
