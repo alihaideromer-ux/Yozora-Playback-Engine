@@ -1,0 +1,97 @@
+# STX Update Roadmap
+
+Updated: 2026-12-30
+Branch: `feat/provider-knowledge-promotion-v1`
+Roadmap owner: this file is the source of truth for this update.
+
+## Purpose and finish line
+
+Complete the current STX / Yozora HLS Lab integration update without scope drift. Work is limited to the five milestones below. Each milestone must be implemented, tested, and recorded here before moving on. New ideas go to a separate future-update backlog; they do not extend this update.
+
+**Definition of done:** all five milestones are marked complete with commit and validation evidence, the relevant browser workflows are verified, the applicable test suites pass (or any explicitly accepted external blocker is documented), and the final deployment is verified against the recorded commit. At that point this update is closed.
+
+## Existing foundation
+
+The repository already contains provider discovery and architecture mapping, provider learning, candidate specifications, regression plans and sessions, evidence collection, reliability, diagnostics, recovery, knowledge aggregation and refresh coordination, provider comparison and request recommendations, observed source-resolution/playback outcomes, and historical performance timelines with provider/playlist filters.
+
+Latest confirmed feature-branch baseline: `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
+Latest confirmed preview: https://6d9ce381.yozora-engine-pr-preview.pages.dev/provider-profile.html
+
+These existing features are the starting point, not a reason to reopen completed work unless validation finds a concrete defect.
+
+## Milestones
+
+### 1. Performance change intelligence
+**Status:** pending
+
+- Compare consecutive evidence-backed observation windows for the same exact provider and playlist.
+- Detect improvement, deterioration, stability, new observations, or insufficient evidence.
+- Show denominators, sample sizes, thresholds, timestamps, and evidence references.
+- Exclude synthetic records and never infer causality from temporal correlation.
+- Test exact-scope isolation, missing denominators, small samples, thresholds, and synthetic exclusion.
+
+**Complete when:** comparison results are deterministic, tested, and visible in the provider profile with their evidence and limitations.
+
+### 2. Persistent workspace and provider identity
+**Status:** pending
+
+- Verify create, save, reload, reopen, and export/import workflows in a real browser.
+- Establish canonical relationships among project, investigation, capture, provider, playlist, and source records.
+- Keep exact provider and playlist identities; do not merge based on similar hosts or titles.
+- Record any migration or compatibility requirement before changing persisted schemas.
+
+**Complete when:** the browser workflow survives reload and the records reopen with their original identities and links intact.
+
+### 3. Evidence bridge and candidate-adapter lifecycle
+**Status:** pending
+
+- Connect HLS Lab and STX through stable evidence references while preserving raw evidence and provenance.
+- Avoid unnecessary duplication of raw capture bytes.
+- Complete candidate review, explicit approval, activation, post-activation regression monitoring, and a documented rollback/retirement path.
+- Candidate knowledge must never activate an adapter automatically.
+
+**Complete when:** a real investigation can trace source evidence through validation to an explicitly approved adapter lifecycle, with tests for the safety boundaries.
+
+### 4. Unified investigation experience
+**Status:** pending
+
+- Make provider identity, playlist context, captures, evidence, diagnostics, performance, comparisons, regression sessions, and candidate status navigable as one coherent workflow.
+- Provide a concise evidence-backed investigation summary/report.
+- Preserve existing HLS Lab navigation and keep STX integrated inside HLS Lab rather than creating a separate top-level application.
+
+**Complete when:** a user can open a provider/playlist investigation and navigate its evidence, findings, validation, and history without manually stitching together separate pages.
+
+### 5. Stabilization and release closure
+**Status:** pending
+
+- Run the relevant unit/regression suites and resolve known failures, including the previously observed provider-delivery-diagnostics assertion mismatch (`3 !== 2`) if it remains reproducible.
+- Verify browser workflows and cross-tab refresh coordination where applicable.
+- Check for syntax errors, stale preview assets, and persistence regressions.
+- Verify the final Cloudflare deployment URL and its source commit; report CI/test results accurately.
+- Update this file with final commits, test evidence, deployment URL, unresolved external blockers, and closure date.
+
+**Complete when:** the final deployed commit is verified, required tests and browser checks have documented outcomes, and all other milestones are complete. Mark this update **CLOSED**.
+
+## Working rules
+
+1. Work on this branch unless a deliberate branch change is documented.
+2. At the start of each milestone, inspect the current branch head and the relevant code; validate the riskiest assumption early.
+3. Implement only the current milestone. Do not add unrelated features.
+4. Test before expanding scope. Never claim a test, browser check, or deployment succeeded without its actual result.
+5. After each milestone, update its status, commit SHA, test results, and preview/deployment evidence in this file.
+6. Stop at each milestone boundary and report what is complete, what remains, and any blocker. Continue only when the user asks.
+7. New feature ideas are recorded separately for a future update. They do not change this roadmap or its five-step finish line.
+
+## Progress log
+
+| Milestone | Status | Commit / validation evidence |
+|---|---|---|
+| 1. Performance change intelligence | Pending | Not started |
+| 2. Persistent workspace and provider identity | Pending | Not started |
+| 3. Evidence bridge and candidate-adapter lifecycle | Pending | Not started |
+| 4. Unified investigation experience | Pending | Not started |
+| 5. Stabilization and release closure | Pending | Not started |
+
+## Change log
+
+- 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
