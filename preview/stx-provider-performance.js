@@ -36,7 +36,7 @@ function historicalPerformance(records){
    if(d.ok===true){row.resolutionResolved++;row._resolutionKnown++;if(key){row._days[key].resolutionResolved++;trend[key].resolutionResolved++;}}
    else if(d.ok===false){row.resolutionFailed++;row._resolutionKnown++;if(key){row._days[key].resolutionFailed++;trend[key].resolutionFailed++;}}
    if(key){row._days[key].resolutionAttempts++;trend[key].resolutionAttempts++;}
-   else row.resolutionUnknown++;
+   if(d.ok!==true&&d.ok!==false)row.resolutionUnknown++;
   }
   if(r.kind==='playback-session'){
    row=group(d.providerId,d.playlistId);if(!row)return;
