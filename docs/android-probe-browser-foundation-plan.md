@@ -118,8 +118,10 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - Added an Android instrumentation test that creates synthetic events, closes and reopens the SQLite store, verifies the same batch ID and event IDs recover, and verifies only an acknowledged batch is deleted.
 - Added an emulator-backed `connectedDebugAndroidTest` step to the Android WebView Bridge workflow.
 - STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37 head `9c4509258eab19d4f29413151e470867614e5878`, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain pending inbox batches/receipts for 30 days. Pending receipts retain event payload to restore an inbox item if expiry races a delayed retry; Lab acknowledgement removes that payload and promotes the small receipt to a permanent deduplication marker.
-- Latest Android runs for head `4de6f71`: WebView bridge build + emulator outbox test `52749611780`, APK build `52749611781`, and playback tests `52749611723`. All were queued at the last inspection. STX run `52750376253` for receiver smoke-test commit `9c45092` was also queued; no result is claimed.
-- Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
+- Android head `b4d41287e3c0841d6985bfdb1bd12f02485dc454`: Playback Engine Tests run `52843723312` passed; Android Probe APK run `52843723285` passed and uploaded `yozora-response-probe-debug-apk`; Android WebView Bridge POC run `52843723342` built the APK successfully and was still running the emulator durable-outbox instrumentation at the last inspection.
+- STX head `84dbc3a8d5b58a60db3c2d0af13c11d1c5004602`: Playback Engine Tests run `52843796600` passed, including Node 22 deployed-relay smoke coverage and Node 13 regression tests. The smoke test now creates unique workspace and batch identifiers for each run.
+- The old Actions backlog was cancelled; only targeted validation workflows were restarted.
+- Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and event-ID/count reconciliation remains outstanding.
 
 ### M1 implementation checkpoint
 
@@ -131,9 +133,14 @@ Implemented in source:
 5. Workspace-scoped STX idempotency receipts retained after inbox acknowledgement and pairing-key renewal.
 
 Still required before M1 completion:
-1. Passing Android build and emulator instrumentation, plus STX regression CI.
-2. Real-device disconnected → force-stop/relaunch → reconnect test and evidence reconciliation.
-3. Regression verification of compact and full-HLS export.
+1. Final passing result for Android emulator durable-outbox instrumentation (APK compilation already passed on `b4d4128`).
+2. Real-device disconnected → force-stop/relaunch → reconnect test and event-ID/count reconciliation.
+3. Regression verification of compact and full-HLS export on the current browser build.
 4. Device verification of general browsing, navigation, Inspect overlay, and no autoplay on launch.
+
+Already passed on current targeted commits:
+- Android Probe APK build and artifact upload (`52843723285`, head `b4d4128`).
+- Android Playback Engine Tests (`52843723312`, head `b4d4128`).
+- STX deployed-relay smoke test and regression suite on Node 22/13 (`52843796600`, head `84dbc3a`).
 
 Keep M1 bounded. Do not start M2 provider/HLS investigation expansion until these acceptance checks pass.
