@@ -16,14 +16,14 @@ class ProbeEventStoreTest {
     @Test
     fun pendingBatchSurvivesStoreRecreationAndOnlyAcknowledgedBatchIsRemoved() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val databaseName = "probe-outbox-test-\u0024{UUID.randomUUID()}.db"
+        val databaseName = "probe-outbox-test-" + UUID.randomUUID().toString() + ".db"
         var store = ProbeEventStore(context, databaseName)
 
         try {
             repeat(8) { index ->
                 store.enqueue(
                     JSONObject()
-                        .put("eventId", "synthetic-event-\u0024{index + 1}")
+                        .put("eventId", "synthetic-event-" + (index + 1))
                         .put("capturedAt", index + 1L)
                         .put("sessionId", "synthetic-session")
                         .put("type", "SYNTHETIC_TEST")
