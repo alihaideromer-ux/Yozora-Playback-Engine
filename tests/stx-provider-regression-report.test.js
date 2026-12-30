@@ -1,0 +1,23 @@
+'use strict';
+var assert=require('assert');
+var Report=require('../preview/stx-provider-regression-report');
+function session(id,playlist,steps){return {kind:'analysis',id:id,data:{analysisType:'stx-provider-regression-session-v1',providerId:'p1',playlistId:playlist,startedAt:id,steps:steps}};}
+var prior=session('s1','pl1',[{checkId:'resolve',title:'Resolve',status:'passed',evidenceRefs:['r1']},{checkId:'media',status:'failed',evidenceRefs:['r2']}]);
+var current=session('s2','pl1',[{checkId:'resolve',title:'Resolve',status:'failed',evidenceRefs:['r1','r3']},{checkId:'media',status:'passed',evidenceRefs:['r2','r4']}]);
+var compared=Report.compare(current,prior);
+assert.strictEqual(compared.status,'compared');
+assert.strictEqual(compared.summary.regressed,1);
+assert.strictEqual(compared.summary.recovered,1);
+assert.deepStrictEqual(compared.newEvidenceRefs,['r3','r4']);
+assert.strictEqual(compared.findings.filter(function(f){return f.change==='regressed';})[0].checkId,'resolve');
+assert.strictEqual(compared.findings.filter(function(f){return f.change==='recovered';})[0].checkId,'media');
+var first=Report.compare(current,null);
+assert.strictEqual(first.status,'first-session');
+assert.strictEqual(first.comparable,false);
+var mismatch=Report.compare(current,session('s0','different-playlist',[]));
+assert.strictEqual(mismatch.status,'not-comparable');
+assert.strictEqual(mismatch.reason,'playlist-mismatch');
+var stable=Report.compare(current,session('s0','pl1',[{checkId:'resolve',status:'failed',evidenceRefs:['r1']},{checkId:'media',status:'passed',evidenceRefs:['r2']}]));
+assert.strictEqual(stable.summary.regressed,0);
+assert.strictEqual(stable.summary.recovered,0);
+console.log('STX provider regression report tests passed.');
