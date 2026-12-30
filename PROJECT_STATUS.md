@@ -139,3 +139,10 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Workflow commit `966b6bb6a0ecebfd7f6292c58b90cc3dfbd6d947` now passes that documented environment variable to the emulator-runner action so the hosted runner can use the TCG fallback.
 - A new Actions run is required to verify emulator boot and instrumentation. No instrumentation pass is claimed yet.
 - M2 remains active. Complete the bounded workspace review, then run the combined M1/M2 regression suite. Do not start M3.
+
+
+## TCG fallback emulator validation — 2026-12-31
+
+- Workflow run `52853109863` was triggered by the `ANDROID_I_WANT_MY_TCG=yes` workflow correction in commit `966b6bb`.
+- JDK, Android SDK, Gradle setup, and APK compilation passed.
+- Durable-outbox instrumentation is currently running; APK artifact upload is pending. No instrumentation pass is claimed yet.
