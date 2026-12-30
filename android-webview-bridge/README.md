@@ -19,7 +19,7 @@ The investigation workspace is intentionally separate from the everyday browsing
 - Captured events are written to a local SQLite outbox before they are considered queued for delivery.
 - Upload batches receive stable IDs and remain in the outbox until the receiver confirms the complete accepted count.
 - The client requires STX receiver idempotency version 1 before enabling synchronization.
-- The STX preview receiver stores workspace-scoped idempotency receipts separately from the Lab inbox. Receipts survive inbox acknowledgement and pairing-key renewal; reusing a batch ID with different event content is rejected.
+- The STX preview receiver stores workspace-scoped idempotency receipts separately from the Lab inbox. Receipts survive inbox acknowledgement and pairing-key renewal; reusing a batch ID with different event content is rejected. Unacknowledged inbox evidence is retained for 30 days.
 - STX remains optional. Evidence captured while disconnected stays on the device.
 - Sensitive query values and credential-like body fields continue to be redacted before transmission.
 - Compact filtered export and full HLS export remain available in the Investigation workspace.
@@ -35,7 +35,7 @@ The Android client and STX preview receiver must both support idempotent batch d
 5. Capture continues locally whether or not the connection is available. Once connected to a receiver advertising idempotency version 1, pending batches upload automatically.
 6. Return to STX Lab to import and inspect the evidence.
 
-Pairing keys expire after one hour. A new key can be issued for the same workspace; stable batch receipts are scoped to the workspace so retries remain deduplicated across re-pairing. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
+Pairing keys expire after one hour. A new key can be issued for the same workspace; stable batch receipts are scoped to the workspace so retries remain deduplicated across re-pairing. Unacknowledged batches remain available in the Lab inbox for 30 days. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
 
 ## Build
 
