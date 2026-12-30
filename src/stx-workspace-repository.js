@@ -339,7 +339,7 @@ function createRepository(options){
  function renewKnowledgeRefreshLease(lease,ttlMs){
   if(!lease||typeof driver.acquireLease!=='function')return Promise.resolve(false);
   var now=Date.now(),expiresAt=now+Math.max(10000,Number(ttlMs)||90000);
-  return driver.acquireLease(lease.leaseKey,lease.ownerId,now,expiresAt).then(function(acquired){if(acquired)lease.expiresAt=expiresAt;return acquired;});
+  return driver.acquireLease(lease.leaseKey,lease.ownerId,now,expiresAt).then(function(result){var acquired=typeof result==='boolean'?result:!!(result&&result.acquired);if(acquired)lease.expiresAt=expiresAt;return acquired;});
  }
  function releaseKnowledgeRefreshLease(lease){
   if(!lease||typeof driver.releaseLease!=='function')return Promise.resolve();
