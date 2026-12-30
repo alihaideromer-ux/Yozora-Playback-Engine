@@ -157,7 +157,8 @@ function run(){
           (current.checks||[]).forEach(function(check){node(planPanel,check.title,String(check.status||'planned').toUpperCase()+' · '+check.goal+' Evidence refs: '+(check.evidenceRefs||[]).join(', '));});
           node(planPanel,'Collection scope','Provider '+provider.id+' · playlist '+String(current.collection&&current.collection.scope&&current.collection.scope.playlistId||'unresolved'));
           node(planPanel,'Safety boundary','Read-only evidence matching · no provider requests issued · no adapter activated · raw evidence unchanged');
-          node(planPanel,'Plan record',collected.status.toUpperCase()+' · '+(collected.plan&&collected.plan.id||'not persisted'));\n          renderProviderKnowledge(repo,workspaceId,provider.id);
+          node(planPanel,'Plan record',collected.status.toUpperCase()+' · '+(collected.plan&&collected.plan.id||'not persisted'));
+          renderProviderKnowledge(repo,workspaceId,provider.id);
           var sessionPanel=el('providerRegressionSession');
           if(window.STXProviderRegressionSession){
            var startButton=document.createElement('button');startButton.type='button';startButton.textContent='Start new validation session';startButton.style.cssText='margin:8px 0;padding:9px 12px;border:1px solid #66758a;border-radius:8px;background:#202833;color:#f1f4f8;font:11px inherit;cursor:pointer';
