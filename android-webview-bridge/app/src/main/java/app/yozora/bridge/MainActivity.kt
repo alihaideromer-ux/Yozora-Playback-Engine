@@ -883,8 +883,8 @@ class MainActivity : Activity() {
             if (accepted != batch.events.size) {
                 throw IllegalStateException("Partial acknowledgement: $accepted/${batch.events.size}")
             }
-            val removed = eventStore.acknowledgeBatch(batch.id)
-            pendingQueueCount = (pendingQueueCount - removed).coerceAtLeast(0)
+            eventStore.acknowledgeBatch(batch.id)
+            pendingQueueCount = eventStore.pendingCount()
             val queued = pendingQueueCount
             runOnUiThread {
                 probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued"
