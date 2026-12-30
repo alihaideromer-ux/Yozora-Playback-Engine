@@ -2,6 +2,38 @@
 
 This file records durable decisions and the reasons behind them. Add new entries rather than silently rewriting history.
 
+## 2026-12-30 — Evolve Android probe into a purpose-built browser
+
+Decision:
+- Treat the Android application as a purpose-built browser for Yozora streaming investigation, not a generic browser overloaded with permanently visible diagnostic controls.
+- Keep the default browsing surface minimal and content-first.
+- Put detailed Network, Provider, HLS, Playback, and Evidence tools in a dedicated contextual investigation workspace.
+- Capture locally and automatically during active browsing sessions; STX connectivity is optional and must not determine whether evidence is collected.
+- Do not autoplay a hard-coded episode on app launch.
+
+Reason: The tool must be usable as a browser in its own right while retaining specialized investigation depth. A clean main surface reduces friction; contextual tools preserve capability without competing with the page.
+
+## 2026-12-30 — Durable, acknowledgement-aware evidence delivery
+
+Decision:
+- Persist captured events locally before treating them as safely queued.
+- Give events and upload batches stable identifiers.
+- Retain events until the receiver confirms acceptance.
+- Validate accepted counts and use receiver-side idempotency/deduplication so retries after lost responses do not create duplicate evidence.
+- Preserve queued events across app process death and device restart.
+
+Reason: The current in-memory queue can lose evidence on process death, and the current sender removes a batch after any 2xx response without validating the accepted count. Reliable investigation requires a traceable capture-to-Lab delivery chain.
+
+## 2026-12-30 — Keep browser evolution bounded and isolated
+
+Decision:
+- Track the work through the committed [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md).
+- M1 combines a clean minimal browser foundation with durable capture integrity.
+- Keep the existing Android POC draft PR unmerged until its branch divergence, build baseline, and intended review boundary are resolved.
+- Coordinate any STX receiver changes through the separate STX workstream; do not change production Worker, playback engine, provider behavior, or production storage as part of this work.
+
+Reason: The browser and capture pipeline are connected foundations, while STX receiver changes have a separate ownership/review boundary. A bounded milestone prevents scope expansion and protects known-good playback behavior.
+
 ## 2026-12-28 — Keep Anixio inspection POC isolated
 
 Decision: Continue Anixio request-chain investigation in `feat/android-webview-response-probe`, through draft PR #36, based on `feat/android-webview-bridge-poc`.
@@ -12,7 +44,7 @@ Reason: The lightweight Android WebView is a focused way to observe browser requ
 
 Decision: Maintain a project status file, decision log, and evidence-based checkpoint documents. Do not start a new experiment until the current milestone's verified results and next unknowns are recorded.
 
-Reason: Parallel/branched conversations create continuity risk. GitHub documentation and Git history must be the durable source of truth; chat is a working session.
+Reason: Parallel/branched conversations create continuity risk. GitHub documentation and Git history must be the durable source of truth; chat is a working session and must not be the only place where decisions or test results exist.
 
 ## 2026-12-28 — Preserve two distinct export modes
 
