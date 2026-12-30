@@ -118,7 +118,7 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - Added an Android instrumentation test that creates synthetic events, closes and reopens the SQLite store, verifies the same batch ID and event IDs recover, and verifies only an acknowledged batch is deleted.
 - Added an emulator-backed `connectedDebugAndroidTest` step to the Android WebView Bridge workflow.
 - STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain pending inbox batches/receipts for 30 days. Pending receipts retain event payload to restore an inbox item if expiry races a delayed retry; Lab acknowledgement removes that payload and promotes the small receipt to a permanent deduplication marker.
-- Latest Android runs for head `4de6f71`: WebView bridge build + emulator outbox test `52749611780`, APK build `52749611781`, and playback tests `52749611723`. All were queued at the last inspection. STX run `52750149340` for receiver commit `ff73d17` was also queued; no result is claimed.
+- Latest Android runs for head `4de6f71`: WebView bridge build + emulator outbox test `52749611780`, APK build `52749611781`, and playback tests `52749611723`. All were queued at the last inspection. STX run `52750376253` for receiver smoke-test commit `9c45092` was also queued; no result is claimed.
 - Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
 
 ### M1 implementation checkpoint
