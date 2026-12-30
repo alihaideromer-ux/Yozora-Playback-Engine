@@ -11,7 +11,7 @@ if(typeof module==='object'&&module.exports){
 'use strict';
 if(!Contracts)throw new Error('STXContracts must be loaded before the workspace repository.');
 var DB_NAME='stx_lab_workspace_v1';
-var DB_VERSION=1;
+var DB_VERSION=2;
 function isObject(value){return !!value&&typeof value==='object'&&!Array.isArray(value);}
 function isNonEmptyString(value){return typeof value==='string'&&value.trim().length>0;}
 function makeError(message){return new Error(message);}
@@ -34,6 +34,7 @@ function createIndexedDBDriver(indexedDBApi){
      events.createIndex('correlationId','correlationId',{unique:false});
      events.createIndex('workspaceId','workspaceId',{unique:false});
     }
+    if(!db.objectStoreNames.contains('leases'))db.createObjectStore('leases',{keyPath:'leaseKey'});
    };
    request.onsuccess=function(){resolve(request.result);};
    request.onerror=function(){dbPromise=null;reject(request.error||makeError('STX workspace database open failed.'));};
@@ -71,6 +72,26 @@ function createIndexedDBDriver(indexedDBApi){
   getEvents:function(){return read('events',function(store){return store.getAll();});},
   putMany:function(records){return write(['records'],function(tx){var store=tx.objectStore('records');records.forEach(function(record){store.put(record);});});},
   appendEvents:function(events){return write(['events'],function(tx){var store=tx.objectStore('events');events.forEach(function(event){store.put(event);});});},
+  acquireLease:function(leaseKey,ownerId,now,expiresAt){
+   return open().then(function(db){return new Promise(function(resolve,reject){
+    var tx=db.transaction(['leases'],'readwrite'),store=tx.objectStore('leases'),request=store.get(leaseKey),acquired=false;
+    request.onsuccess=function(){var current=request.result;if(!current||current.expiresAt<=now||current.ownerId===ownerId){store.put({leaseKey:leaseKey,ownerId:ownerId,expiresAt:expiresAt,updatedAt:now});acquired=true;}};
+    request.onerror=function(){try{tx.abort();}catch(ignore){}reject(request.error||makeError('STX lease read failed.'));};
+    tx.oncomplete=function(){resolve(acquired);};
+    tx.onerror=function(){reject(tx.error||makeError('STX lease transaction failed.'));};
+    tx.onabort=function(){reject(tx.error||makeError('STX lease transaction aborted.'));};
+   });});
+  },
+  releaseLease:function(leaseKey,ownerId){
+   return open().then(function(db){return new Promise(function(resolve,reject){
+    var tx=db.transaction(['leases'],'readwrite'),store=tx.objectStore('leases'),request=store.get(leaseKey);
+    request.onsuccess=function(){var current=request.result;if(current&&current.ownerId===ownerId)store.delete(leaseKey);};
+    request.onerror=function(){try{tx.abort();}catch(ignore){}reject(request.error||makeError('STX lease read failed.'));};
+    tx.oncomplete=function(){resolve();};
+    tx.onerror=function(){reject(tx.error||makeError('STX lease release failed.'));};
+    tx.onabort=function(){reject(tx.error||makeError('STX lease release aborted.'));};
+   });});
+  },
   close:function(){if(!dbPromise)return Promise.resolve();return dbPromise.then(function(db){db.close();dbPromise=null;});}
  };
 }
@@ -304,6 +325,20 @@ function createRepository(options){
    return driver.putMany(nextRecords).then(function(){return nextRecords;});
   });
  }
+ function acquireKnowledgeRefreshLease(workspaceId,providerId,ownerId,ttlMs){
+  if(typeof driver.acquireLease!=='function')return Promise.reject(makeError('Persistent cross-tab lease storage is unavailable.'));
+  var now=Date.now(),key='provider-knowledge|'+workspaceId+'|'+providerId;
+  return driver.acquireLease(key,ownerId,now,now+Math.max(10000,Number(ttlMs)||90000)).then(function(acquired){return {acquired:acquired,leaseKey:key,ownerId:ownerId,expiresAt:now+Math.max(10000,Number(ttlMs)||90000)};});
+ }
+ function renewKnowledgeRefreshLease(lease,ttlMs){
+  if(!lease||typeof driver.acquireLease!=='function')return Promise.resolve(false);
+  var now=Date.now(),expiresAt=now+Math.max(10000,Number(ttlMs)||90000);
+  return driver.acquireLease(lease.leaseKey,lease.ownerId,now,expiresAt).then(function(acquired){if(acquired)lease.expiresAt=expiresAt;return acquired;});
+ }
+ function releaseKnowledgeRefreshLease(lease){
+  if(!lease||typeof driver.releaseLease!=='function')return Promise.resolve();
+  return driver.releaseLease(lease.leaseKey,lease.ownerId);
+ }
  function appendEvent(event){
   var result=Contracts.validateEvent(event);
   if(!result.valid) return Promise.reject(makeError('Invalid event: '+result.errors.join('; ')));
@@ -326,6 +361,9 @@ function createRepository(options){
   linkInvestigationCapture:linkInvestigationCapture,
   appendEvent:appendEvent,
   listEvents:listEvents,
+  acquireKnowledgeRefreshLease:acquireKnowledgeRefreshLease,
+  renewKnowledgeRefreshLease:renewKnowledgeRefreshLease,
+  releaseKnowledgeRefreshLease:releaseKnowledgeRefreshLease,
   close:typeof driver.close==='function'?driver.close:function(){return Promise.resolve();}
  };
 }
