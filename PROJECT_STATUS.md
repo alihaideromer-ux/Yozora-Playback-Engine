@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest Android source commit: `4de6f71255c825eceaf932f7ccab804996569f2d` (compact capture/queue status with synchronized pending-count cache). Latest Android documentation commit: `73dd6a547b0b48c84784d6a3dd2d09f86021c24f`. Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; emulator test workflow is configured in `.github/workflows/android-webview-bridge.yml`.
+- Latest Android source commit: `4de6f71255c825eceaf932f7ccab804996569f2d` (compact capture/queue status with synchronized pending-count cache). Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; emulator test workflow is configured in `.github/workflows/android-webview-bridge.yml`.
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
