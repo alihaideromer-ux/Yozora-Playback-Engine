@@ -112,3 +112,12 @@ At the start of each session:
 3. Inspect the active PR, head/base SHAs, branch ancestry, recent commits, and CI.
 4. Confirm the active goal and smallest risky test before implementation.
 5. Update status, decisions, and evidence checkpoints as verified state changes.
+
+
+## Latest CI diagnosis — 2026-12-31
+
+- Android Probe APK run `52848538579` passed on `1222db0`; artifact `18280214155` is available: https://api.github.com/repos/alihaideromer-ux/Yozora-Playback-Engine/actions/artifacts/18280214155/zip
+- Playback Engine Tests run `52848538694` passed.
+- Android WebView Bridge run `52848538690` compiled the APK successfully but failed during emulator startup, before the durable-outbox instrumentation test ran. Logs show Ubuntu 26.04, missing `emulator-5554`, and `Timeout waiting for emulator to boot`; this is infrastructure failure, not a test assertion failure.
+- Workflow runner pinned to Ubuntu 24.04 in commit `5de33c359443717460a4ff8b1647d4875944f1fb`. GitHub did not start a new Actions run for the contents-API commit; the pinned workflow still needs a fresh run to validate the adjustment.
+- PR #36 remains open/draft/unmerged and non-mergeable due to base divergence. PR #37 remains draft/unmerged. No production deployment or merge.
