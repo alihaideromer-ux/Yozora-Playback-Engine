@@ -598,8 +598,18 @@ class MainActivity : Activity() {
         web.loadUrl(candidate)
     }
 
+    private fun refreshCaptureStatus() {
+        if (!::captureStatus.isInitialized || !::eventStore.isInitialized) return
+        val pending = eventStore.pendingCount()
+        val captureLabel = if (capturePaused) "CAPTURE PAUSED" else "CAPTURE ACTIVE"
+        val syncLabel = if (syncEnabled) "STX CONNECTED" else "STX DISCONNECTED"
+        captureStatus.text = (if (capturePaused) "Ⅱ " else "● ") +
+            captureLabel + " · " + pending + " PENDING · " + syncLabel
+    }
+
     private fun showInvestigation() {
         refreshLog()
+        refreshCaptureStatus()
         probeSyncStatus.text = "STX LINK: " + (if (syncEnabled) "connected" else "disconnected") +
             " · queued " + eventStore.pendingCount()
         investigationPanel.visibility = View.VISIBLE
@@ -630,7 +640,7 @@ class MainActivity : Activity() {
     private fun togglePause() {
         capturePaused = !capturePaused
         pauseButton.text = if (capturePaused) "RESUME CAPTURE" else "PAUSE CAPTURE"
-        captureStatus.text = if (capturePaused) "Ⅱ CAPTURE PAUSED" else "● CAPTURE ACTIVE  ·  " + if (syncEnabled) "STX CONNECTED" else "STX DISCONNECTED"
+        refreshCaptureStatus()
         Toast.makeText(this, if (capturePaused) "Capture paused; browsing continues" else "Capture resumed", Toast.LENGTH_SHORT).show()
     }
     private fun cycleFilter() {
@@ -780,12 +790,14 @@ class MainActivity : Activity() {
                 eventStore.enqueue(event)
             } catch (error: Exception) {
                 probeSyncStatus.text = "LOCAL CAPTURE ERROR: " + (error.message ?: "storage unavailable")
+                captureStatus.text = "⚠ LOCAL CAPTURE ERROR"
             }
             synchronized(events) {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
             }
             refreshLog()
+            refreshCaptureStatus()
             scheduleProbeSync(false)
         }
     }
@@ -820,7 +832,7 @@ class MainActivity : Activity() {
                     probeConnectButton.text = "CONNECTED"
                     probeConnectButton.isEnabled = false
                     probeSyncStatus.text = "STX LINK: connected · queued " + eventStore.pendingCount() + " · workspace " + result.optString("workspaceId")
-                    captureStatus.text = "● CAPTURE ACTIVE  ·  STX CONNECTED"
+                    refreshCaptureStatus()
                     Toast.makeText(this, "STX connected · automatic evidence sync enabled", Toast.LENGTH_LONG).show()
                     scheduleProbeSync(true)
                 }
@@ -833,7 +845,7 @@ class MainActivity : Activity() {
                     probeConnectButton.isEnabled = true
                     probeKeyInput.isEnabled = true
                     probeSyncStatus.text = "STX LINK: " + (error.message ?: "connection failed")
-                    captureStatus.text = "● CAPTURE ACTIVE  ·  STX DISCONNECTED"
+                    refreshCaptureStatus()
                 }
             }
         }
@@ -871,7 +883,7 @@ class MainActivity : Activity() {
             val queued = eventStore.pendingCount()
             runOnUiThread {
                 probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued"
-                captureStatus.text = "● CAPTURE ACTIVE  ·  STX CONNECTED · $queued QUEUED"
+                refreshCaptureStatus()
             }
             if (queued > 0) scheduleProbeSync(false)
         } catch (error: Exception) { runOnUiThread { probeSyncStatus.text = "STX LINK: sync retry · " + (error.message ?: "network error") }; mainHandler.postDelayed({ scheduleProbeSync(true) }, 5000) }
