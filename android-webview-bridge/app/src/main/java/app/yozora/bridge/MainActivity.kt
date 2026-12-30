@@ -43,6 +43,13 @@ class MainActivity : Activity() {
     private lateinit var captureStatus: TextView
     private lateinit var investigationPanel: View
     private lateinit var logView: TextView
+    private lateinit var providerSummaryView: TextView
+    private lateinit var hlsSummaryView: TextView
+    private lateinit var playbackSummaryView: TextView
+    private lateinit var hlsBodyView: TextView
+    private var showFullHlsBody = false
+    private val investigationTabButtons = mutableMapOf<String, Button>()
+    private lateinit var investigationBody: FrameLayout
     private val events = mutableListOf<JSONObject>()
     private lateinit var eventStore: ProbeEventStore
     private val captureSessionId = UUID.randomUUID().toString()
@@ -236,103 +243,184 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
 
-        investigationPanel = ScrollView(this).apply {
+        investigationPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(18, 18, 18))
             visibility = View.GONE
-            isFillViewport = true
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(8), dp(12), dp(18))
-                addView(LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(TextView(this@MainActivity).apply {
-                        text = "INVESTIGATION"
-                        textSize = 15f
-                        setTextColor(Color.WHITE)
-                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
-                    addView(makeButton("CLOSE") { hideInvestigation() }.apply {
-                        textSize = 10f
-                        setTextColor(Color.rgb(120, 210, 180))
-                    }, LinearLayout.LayoutParams(dp(76), dp(38)))
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = "Capture runs locally even when STX is disconnected."
-                    textSize = 11f
-                    setTextColor(Color.LTGRAY)
-                    setPadding(3, 0, 3, dp(8))
-                })
-                val captureControls = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                pauseButton = makeButton("PAUSE CAPTURE") { togglePause() }
-                compactButton = makeButton("COMPACT: ON") {
-                    compactMode = !compactMode
-                    compactButton.text = if (compactMode) "COMPACT: ON" else "COMPACT: OFF"
-                    refreshLog()
-                }
-                filterButton = makeButton("EVENT: ALL") { cycleFilter() }
-                trackFilterButton = makeButton("TRACK: ALL") { cycleTrackFilter() }
-                captureControls.addView(pauseButton, weightParams())
-                captureControls.addView(compactButton, weightParams())
-                captureControls.addView(filterButton, weightParams())
-                captureControls.addView(trackFilterButton, weightParams())
-                addView(captureControls)
-
-                val exportControls = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
-                exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
-                exportControls.addView(makeButton("COPY FILTER") { prepareChunkedExport(false, true) }, weightParams())
-                exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
-                addView(exportControls)
-                exportStatus = TextView(this@MainActivity).apply {
-                    text = "EXPORT: idle"
-                    textSize = 11f
-                    setTextColor(Color.rgb(120, 210, 180))
-                    setPadding(5, 2, 5, 7)
-                }
-                addView(exportStatus)
-
-                probeKeyInput = EditText(this@MainActivity).apply {
-                    setSingleLine(true)
-                    textSize = 12f
-                    setTextColor(Color.WHITE)
-                    setHintTextColor(Color.LTGRAY)
-                    hint = "STX pairing key"
-                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-                }
-                addView(probeKeyInput, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
-                ))
-                val probeControls = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                probeConnectButton = makeButton("CONNECT STX") { connectStxProbe() }
-                probeControls.addView(probeConnectButton, weightParams())
-                probeControls.addView(makeButton("SYNC NOW") { scheduleProbeSync(true) }, weightParams())
-                addView(probeControls)
-                probeSyncStatus = TextView(this@MainActivity).apply {
-                    text = "STX LINK: disconnected · queued " + eventStore.pendingCount()
-                    textSize = 11f
-                    setTextColor(Color.LTGRAY)
-                    setPadding(5, 2, 5, 7)
-                }
-                addView(probeSyncStatus)
-                addView(TextView(this@MainActivity).apply {
-                    text = "REQUEST / RESPONSE TIMELINE"
-                    setTextColor(Color.rgb(120, 210, 180))
-                    textSize = 11f
-                    setPadding(3, 8, 3, 4)
-                })
-                logView = TextView(this@MainActivity).apply {
-                    textSize = 10f
-                    setTextColor(Color.LTGRAY)
-                    setPadding(5, 5, 5, 5)
-                    setBackgroundColor(Color.rgb(29, 29, 29))
-                }
-                addView(ScrollView(this@MainActivity).apply {
-                    addView(logView)
-                }, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(260)
-                ))
-            })
+            setPadding(dp(10), dp(6), dp(10), dp(10))
         }
+        val workspaceHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        workspaceHeader.addView(TextView(this).apply {
+            text = "INVESTIGATION"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dp(46), 1f))
+        workspaceHeader.addView(makeButton("CLOSE") { hideInvestigation() }.apply {
+            textSize = 10f
+            setTextColor(Color.rgb(120, 210, 180))
+        }, LinearLayout.LayoutParams(dp(76), dp(38)))
+        (investigationPanel as LinearLayout).addView(workspaceHeader)
+
+        val workspaceTabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf("NETWORK", "PROVIDER", "HLS", "PLAYBACK", "EVIDENCE").forEach { tab ->
+            val button = makeButton(tab) { showInvestigationTab(tab) }.apply {
+                textSize = 8f
+                setPadding(dp(2), 0, dp(2), 0)
+            }
+            investigationTabButtons[tab] = button
+            workspaceTabs.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f))
+        }
+        (investigationPanel as LinearLayout).addView(workspaceTabs)
+        investigationBody = FrameLayout(this)
+        (investigationPanel as LinearLayout).addView(investigationBody,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        fun makePage(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(12))
+        }
+        fun makePageScroll(content: View): ScrollView = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+        fun makeSectionTitle(value: String) = TextView(this).apply {
+            text = value
+            textSize = 12f
+            setTextColor(Color.rgb(120, 210, 180))
+            setPadding(dp(3), dp(10), dp(3), dp(6))
+        }
+        fun makeSummaryText() = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(8), dp(8), dp(8), dp(12))
+            setBackgroundColor(Color.rgb(29, 29, 29))
+            setTextIsSelectable(true)
+        }
+
+        val networkPage = makePage()
+        networkPage.addView(makeSectionTitle("REQUEST / RESPONSE TIMELINE"))
+        val networkControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        filterButton = makeButton("EVENT: ALL") { cycleFilter() }
+        trackFilterButton = makeButton("TRACK: ALL") { cycleTrackFilter() }
+        networkControls.addView(filterButton, weightParams())
+        networkControls.addView(trackFilterButton, weightParams())
+        networkPage.addView(networkControls)
+        logView = makeSummaryText()
+        networkPage.addView(logView)
+        val networkScroll = makePageScroll(networkPage)
+
+        val providerPage = makePage()
+        providerPage.addView(makeSectionTitle("EPISODE AND PROVIDER CONTEXT"))
+        providerPage.addView(TextView(this).apply {
+            text = "Captured page and player signals only. This view does not resolve providers or alter playback."
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(3), 0, dp(3), dp(8))
+        })
+        providerSummaryView = makeSummaryText()
+        providerPage.addView(providerSummaryView)
+        val providerScroll = makePageScroll(providerPage)
+
+        val hlsPage = makePage()
+        hlsPage.addView(makeSectionTitle("CAPTURED HLS PLAYLISTS"))
+        hlsPage.addView(TextView(this).apply {
+            text = "Playlist metadata comes from captured responses. A listed segment is not proof that it played."
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(3), 0, dp(3), dp(8))
+        })
+        hlsSummaryView = makeSummaryText()
+        hlsPage.addView(hlsSummaryView)
+        hlsPage.addView(makeButton("TOGGLE PLAYLIST BODY") {
+            showFullHlsBody = !showFullHlsBody
+            refreshInvestigationSummaries()
+        })
+        hlsBodyView = makeSummaryText()
+        hlsPage.addView(hlsBodyView)
+        val hlsScroll = makePageScroll(hlsPage)
+
+        val playbackPage = makePage()
+        playbackPage.addView(makeSectionTitle("OBSERVED PLAYBACK STATE"))
+        playbackPage.addView(TextView(this).apply {
+            text = "Only recorded player, navigation, and error events are shown. Missing events remain unknown."
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(3), 0, dp(3), dp(8))
+        })
+        playbackSummaryView = makeSummaryText()
+        playbackPage.addView(playbackSummaryView)
+        val playbackScroll = makePageScroll(playbackPage)
+
+        val evidencePage = makePage()
+        evidencePage.addView(TextView(this).apply {
+            text = "Capture runs locally even when STX is disconnected."
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(3), 0, dp(3), dp(8))
+        })
+        val captureControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pauseButton = makeButton("PAUSE CAPTURE") { togglePause() }
+        compactButton = makeButton("COMPACT: ON") {
+            compactMode = !compactMode
+            compactButton.text = if (compactMode) "COMPACT: ON" else "COMPACT: OFF"
+            refreshLog()
+        }
+        captureControls.addView(pauseButton, weightParams())
+        captureControls.addView(compactButton, weightParams())
+        evidencePage.addView(captureControls)
+        evidencePage.addView(makeSectionTitle("EXPORT"))
+        val exportControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
+        exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
+        exportControls.addView(makeButton("COPY FILTER") { prepareChunkedExport(false, true) }, weightParams())
+        evidencePage.addView(exportControls)
+        evidencePage.addView(makeButton("NEXT PART") { copyNextChunk() })
+        exportStatus = TextView(this).apply {
+            text = "EXPORT: idle"
+            textSize = 11f
+            setTextColor(Color.rgb(120, 210, 180))
+            setPadding(dp(5), dp(4), dp(5), dp(8))
+        }
+        evidencePage.addView(exportStatus)
+        evidencePage.addView(makeSectionTitle("STX CONNECTION"))
+        probeKeyInput = EditText(this).apply {
+            setSingleLine(true)
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            hint = "STX pairing key"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        evidencePage.addView(probeKeyInput, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+        ))
+        val probeControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        probeConnectButton = makeButton("CONNECT STX") { connectStxProbe() }
+        probeControls.addView(probeConnectButton, weightParams())
+        probeControls.addView(makeButton("SYNC NOW") { scheduleProbeSync(true) }, weightParams())
+        evidencePage.addView(probeControls)
+        probeSyncStatus = TextView(this).apply {
+            text = "STX LINK: disconnected · queued " + eventStore.pendingCount()
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(5), dp(5), dp(5), dp(8))
+        }
+        evidencePage.addView(probeSyncStatus)
+        val evidenceScroll = makePageScroll(evidencePage)
+
+        listOf(networkScroll, providerScroll, hlsScroll, playbackScroll, evidenceScroll).forEach {
+            investigationBody.addView(it, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        investigationBody.tag = listOf(networkScroll, providerScroll, hlsScroll, playbackScroll, evidenceScroll)
+        showInvestigationTab("NETWORK")
         root.addView(investigationPanel, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
@@ -609,11 +697,85 @@ class MainActivity : Activity() {
             captureLabel + " · " + pending + " PENDING · " + syncLabel
     }
 
+    private fun showInvestigationTab(tab: String) {
+        val pages = investigationBody.tag as? List<*> ?: return
+        val selected = listOf("NETWORK", "PROVIDER", "HLS", "PLAYBACK", "EVIDENCE").indexOf(tab)
+        if (selected < 0) return
+        pages.forEachIndexed { index, view ->
+            (view as? View)?.visibility = if (index == selected) View.VISIBLE else View.GONE
+        }
+        investigationTabButtons.forEach { (name, button) ->
+            button.setTextColor(if (name == tab) Color.rgb(120, 210, 180) else Color.LTGRAY)
+        }
+        refreshInvestigationSummaries()
+    }
+
+    private fun refreshInvestigationSummaries() {
+        if (!::providerSummaryView.isInitialized) return
+        val snapshot = synchronized(events) { events.toList() }
+        val latestEpisode = snapshot.lastOrNull { it.optString("type") == "EPISODE_LOAD" || it.optString("type") == "PLAYER_NAVIGATION" }
+        val latestTrack = snapshot.lastOrNull { it.optString("type") == "PLAYER_AUDIO_TRACKS" || it.optString("type") == "PLAYER_AUDIO_TRACK_CHANGED" }
+        val trackDetails = latestTrack?.optJSONObject("details") ?: JSONObject()
+        val trackValue = latestTrack?.optString("track")?.takeIf { it.isNotBlank() } ?: activePlayerTrack
+        val trackSource = latestTrack?.optString("trackSource")?.takeIf { it.isNotBlank() } ?: activePlayerTrackSource
+        val trackConfidence = latestTrack?.optString("trackConfidence")?.takeIf { it.isNotBlank() } ?: "CURRENT STATE"
+        providerSummaryView.text = buildString {
+            append("Capture adapter: Anixio-specific\n")
+            append("Active episode: ").append(activeEpisodePath.ifBlank { "Unknown / not detected" }).append("\n")
+            append("Latest episode signal: ").append(latestEpisode?.optString("type") ?: "None captured").append("\n")
+            append("Audio track: ").append(trackValue.ifBlank { "UNKNOWN" }).append("\n")
+            append("Track label: ").append(trackDetails.optString("selectedLabel", "Not available")).append("\n")
+            append("Classification source: ").append(trackSource.ifBlank { "none" }).append("\n")
+            append("Confidence: ").append(trackConfidence).append("\n\n")
+            append("Recent episode/player events\n")
+            val recent = snapshot.filter { it.optString("type") in setOf("EPISODE_LOAD", "PLAYER_NAVIGATION", "PLAYER_AUDIO_TRACKS", "PLAYER_AUDIO_TRACK_CHANGED") }.takeLast(30)
+            if (recent.isEmpty()) append("No episode or player events captured.")
+            else recent.forEach { append(it.optString("time")).append("  ").append(it.optString("type")).append("\n").append(it.optString("url")).append("\n\n") }
+        }
+        val playlists = snapshot.filter { it.optString("type") == "API_RESPONSE" &&
+            it.optJSONObject("details")?.optString("classification") in setOf("HLS_MASTER", "HLS_MEDIA") }
+        hlsSummaryView.text = if (playlists.isEmpty()) "No HLS playlist responses captured yet." else buildString {
+            append("Captured playlist responses: ").append(playlists.size).append("\n\n")
+            playlists.takeLast(30).forEachIndexed { index, event ->
+                val d = event.optJSONObject("details") ?: JSONObject()
+                append("#").append(index + 1).append("  ").append(d.optString("classification")).append("\n")
+                append("Time: ").append(event.optString("time")).append(" · HTTP ").append(d.optInt("status", -1)).append("\n")
+                append("Entries: ").append(d.optInt("playlistUrlCount")).append(" · Segments: ").append(d.optInt("segmentCount")).append("\n")
+                append("Duration: ").append(String.format(Locale.US, "%.1f", d.optDouble("totalDurationSeconds"))).append("s\n")
+                append("Hosts: ").append(d.optJSONArray("segmentHosts")?.let { arr -> (0 until arr.length()).joinToString(", ") { arr.optString(it) } } ?: "Unknown").append("\n")
+                append("Fingerprint: ").append(d.optString("playlistFingerprint", "Not available")).append("\n\n")
+            }
+        }
+        val latestPlaylist = playlists.lastOrNull()
+        val body = latestPlaylist?.optJSONObject("details")?.optString("body").orEmpty()
+        hlsBodyView.text = when {
+            latestPlaylist == null -> "No captured playlist body."
+            body.isBlank() -> "The selected response has no stored playlist body."
+            !showFullHlsBody -> "Playlist body hidden. Tap TOGGLE PLAYLIST BODY to inspect the latest captured body."
+            else -> body + if (body.length >= 48000) "\n\n[Body may be truncated by capture limit]" else ""
+        }
+        val playerEvents = snapshot.filter { it.optString("type") in setOf("PLAYER_AUDIO_TRACKS", "PLAYER_AUDIO_TRACK_CHANGED", "PLAYER_NAVIGATION", "EPISODE_LOAD", "HTTP_ERROR", "LOAD_ERROR") }
+        playbackSummaryView.text = if (playerEvents.isEmpty()) "No playback-related events captured yet." else buildString {
+            append("Latest episode: ").append(activeEpisodePath.ifBlank { "Unknown" }).append("\n")
+            append("Current observed audio track: ").append(activePlayerTrack).append(" (").append(activePlayerTrackSource).append(")\n")
+            append("Captured playback-related events: ").append(playerEvents.size).append("\n\n")
+            playerEvents.takeLast(45).forEach { event ->
+                val d = event.optJSONObject("details") ?: JSONObject()
+                append(event.optString("time")).append("  ").append(event.optString("type")).append("\n")
+                if (event.optString("type") == "HTTP_ERROR") append("HTTP status: ").append(d.optInt("status", -1)).append(" · ").append(d.optString("reason")).append("\n")
+                if (event.optString("type") == "LOAD_ERROR") append("Load error: ").append(d.optString("description")).append("\n")
+                if (event.optString("type").startsWith("PLAYER_AUDIO")) append("Track: ").append(d.optString("selectedLabel", d.optString("detectedTrack", "Unknown"))).append("\n")
+                append(event.optString("url")).append("\n\n")
+            }
+        }
+    }
+
     private fun showInvestigation() {
         refreshLog()
         refreshCaptureStatus()
         probeSyncStatus.text = "STX LINK: " + (if (syncEnabled) "connected" else "disconnected") +
             " · queued " + pendingQueueCount
+        refreshInvestigationSummaries()
         investigationPanel.visibility = View.VISIBLE
     }
 
