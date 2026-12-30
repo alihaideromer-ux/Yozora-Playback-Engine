@@ -7,7 +7,8 @@ else root.STXEvidenceIntelligence=factory(root,root.STXContracts);
 if(!Contracts)throw new Error('STXContracts must load before evidence intelligence.');
 function arr(v){return Array.isArray(v)?v:[];}
 function unique(values){var seen={};return values.filter(function(v){if(!v||seen[v])return false;seen[v]=true;return true;});}
-function hostOf(value){try{return new URL(value).hostname.toLowerCase().replace(/\.$/,'').replace(/^www\./,'');}catch(e){var host=String(value||'unknown').trim().toLowerCase().replace(/\.$/,'').replace(/^www\./,'');return host||'unknown';}}\nfunction endpointClassification(url,context){var engine=root.STXProviderDiscovery;if(engine&&typeof engine.classifyEndpoint==='function')return engine.classifyEndpoint(url,context||{});return {category:'unknown',confidence:'low',reason:'Provider discovery module unavailable'};}
+function hostOf(value){try{return new URL(value).hostname.toLowerCase().replace(/\.$/,'').replace(/^www\./,'');}catch(e){var host=String(value||'unknown').trim().toLowerCase().replace(/\.$/,'').replace(/^www\./,'');return host||'unknown';}}
+function endpointClassification(url,context){var engine=root.STXProviderDiscovery;if(engine&&typeof engine.classifyEndpoint==='function')return engine.classifyEndpoint(url,context||{});return {category:'unknown',confidence:'low',reason:'Provider discovery module unavailable'};}
 function classifyStatus(status){
  if(status===401)return {category:'authentication',label:'Authentication required or credentials rejected',severity:'warning'};
  if(status===403)return {category:'authorization',label:'Request forbidden by provider',severity:'warning'};
