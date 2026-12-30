@@ -8,7 +8,7 @@ var first=Reliability.derive([],provider,{requestCount:0,patterns:[]});
 assert.strictEqual(first.score,null);
 assert.strictEqual(first.rating,'insufficient-evidence');
 var older=session('s-old','pl1','2026-01-01',[{checkId:'resolve',status:'failed',evidenceRefs:['old-ref']}]);
-var newer=session('s-new','pl1','2026-01-02',[{checkId:'resolve',status:'passed',evidenceRefs:['new-ref']},{checkId:'auth',status:'not-applicable',evidenceRefs:[]}]);
+var newer=session('s-new','pl1','2026-01-02',[{checkId:'resolve',status:'passed',evidenceRefs:['new-ref']},{checkId:'auth',status:'not-applicable',evidenceRefs:[]},{checkId:'media',status:'not-started',evidenceRefs:[]}]);
 var secondPlaylist=session('s-two','pl2','2026-01-03',[{checkId:'resolve',status:'failed',evidenceRefs:['fail-ref']},{checkId:'auth',status:'passed',evidenceRefs:['auth-ref']}]);
 var records=[older,newer,secondPlaylist];
 var result=Reliability.derive(records,provider,{requestCount:10,captureCount:3,episodeCount:3,statusCounts:{'200':8,'403':1,'500':1},patterns:[{host:'a.example',captureCount:3},{host:'b.example',captureCount:1}],evidenceRefs:['req1']});
@@ -16,6 +16,7 @@ assert.strictEqual(result.metrics.latestPlaylistSessions,2,'Only latest session 
 assert.strictEqual(result.metrics.passed,2);
 assert.strictEqual(result.metrics.failed,1);
 assert.strictEqual(result.metrics.verifiedChecks,3);
+assert.strictEqual(result.metrics.validationCoverage,75,'Pending applicable checks reduce coverage while not-applicable checks are excluded');
 assert.strictEqual(result.metrics.authFailures,1);
 assert.strictEqual(result.metrics.serverErrors,1);
 assert.strictEqual(result.metrics.requestSuccessRate,80);
