@@ -109,14 +109,16 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 
 ## 7. Current execution checkpoint
 
-- Android branch: `feat/android-webview-response-probe`; latest inspected PR #36 head: `978b64551844cf05842d85ce0c37dc744b820fd1`.
+- Android branch: `feat/android-webview-response-probe`; latest inspected PR #36 head: `48eee9b58fa614c02dba5de7454ab7000dbab726`.
 - PR #36 remains draft and unmerged, targeting `feat/android-webview-bridge-poc`. GitHub reports it as not mergeable because its branch lineage is divergent; do not merge or silently retarget it.
 - Baseline Android build and playback tests passed on the unchanged POC source at `f7445ed`.
 - Android source now contains a SQLite-backed local outbox, stable event/session/batch IDs, accepted-count validation, and a receiver capability check.
 - The Android app now launches to a clean start surface, supports general HTTP/HTTPS navigation and search, and groups investigation controls in a separate Inspect workspace. The hard-coded episode launch and always-visible probe controls have been removed.
 - Browser navigation is limited to HTTP/HTTPS, file/content access is disabled, and the response bridge checks that the reported page and API host are both Anixio.
+- Added an Android instrumentation test that creates synthetic events, closes and reopens the SQLite store, verifies the same batch ID and event IDs recover, and verifies only an acknowledged batch is deleted.
+- Added an emulator-backed `connectedDebugAndroidTest` step to the Android WebView Bridge workflow.
 - STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain unacknowledged inbox evidence for 30 days.
-- Latest Android CI runs: WebView bridge build `52748496842`, APK build `52748496878`, playback tests `52748496893`. Latest STX workflow run: `52748511817`. All were still queued at the last inspection; no result is claimed.
+- Latest Android workflow: WebView bridge build and outbox instrumentation run `52749153318`; playback tests `52749153278`. Both were queued at the last inspection. Earlier APK-only run `52748496878` and STX run `52748511817` were also queued; no result is claimed.
 - Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
 
 ### M1 implementation checkpoint
@@ -129,8 +131,8 @@ Implemented in source:
 5. Workspace-scoped STX idempotency receipts retained after inbox acknowledgement and pairing-key renewal.
 
 Still required before M1 completion:
-1. Passing Android and STX CI.
-2. Synthetic persistence/restart verification and real-device disconnected → restart → reconnect test.
+1. Passing Android build and emulator instrumentation, plus STX regression CI.
+2. Real-device disconnected → force-stop/relaunch → reconnect test and evidence reconciliation.
 3. Regression verification of compact and full-HLS export.
 4. Device verification of general browsing, navigation, Inspect overlay, and no autoplay on launch.
 
