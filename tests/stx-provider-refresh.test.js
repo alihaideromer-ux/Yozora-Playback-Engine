@@ -2,12 +2,23 @@
 var assert=require('assert');
 var Contracts=require('../src/stx-contracts');
 var Refresh=require('../preview/stx-provider-refresh');
-function fixture(){
- var records=[],events=[],calls=[];
+function fixture(sharedLeases){
+ var records=[],events=[],calls=[],leases=sharedLeases||{};
  var repository={
   openWorkspace:function(workspaceId){return Promise.resolve({records:records.filter(function(r){return r.data&&r.data.workspaceId===workspaceId;})});},
   listEvents:function(){return Promise.resolve(events.slice());},
   appendEvent:function(event){events.push(event);return Promise.resolve(event);},
+  acquireKnowledgeRefreshLease:function(workspaceId,providerId,ownerId,ttlMs){
+   var key='provider-knowledge|'+workspaceId+'|'+providerId,now=Date.now(),current=leases[key];
+   if(!current||current.expiresAt<=now||current.ownerId===ownerId)leases[key]={ownerId:ownerId,expiresAt:now+ttlMs};
+   return Promise.resolve({acquired:!!(leases[key]&&leases[key].ownerId===ownerId),leaseKey:key,ownerId:ownerId,expiresAt:leases[key]&&leases[key].expiresAt});
+  },
+  renewKnowledgeRefreshLease:function(lease,ttlMs){
+   var current=leases[lease.leaseKey];
+   if(!current||current.ownerId!==lease.ownerId||current.expiresAt<=Date.now())return Promise.resolve(false);
+   current.expiresAt=Date.now()+ttlMs;return Promise.resolve(true);
+  },
+  releaseKnowledgeRefreshLease:function(lease){var current=leases[lease.leaseKey];if(current&&current.ownerId===lease.ownerId)delete leases[lease.leaseKey];return Promise.resolve();},
   _events:events,_calls:calls,_records:records
  };
  return repository;
@@ -55,6 +66,18 @@ async function run(){
  var pair=await Promise.all([a,b]);
  assert.strictEqual(pair[0].status,'refreshed');
  assert.strictEqual(lockCalls.filter(function(x){return x.name==='learning';}).length,1,'duplicate trigger does not launch concurrent builds');
+
+ var sharedLeases={},tabRepoA=fixture(sharedLeases),tabRepoB=fixture(sharedLeases);
+ var tabEvent=dirty(tabRepoA,'w5','p5','request-tab'),tabCalls=[],tabRelease;
+ var tabGate=new Promise(function(resolve){tabRelease=resolve;}),tabModules=modules(tabCalls,null,tabGate);
+ var tabA=Refresh.createCoordinator(),tabB=Refresh.createCoordinator();
+ var tabRunA=tabA.refresh(tabRepoA,'w5','p5',tabModules);
+ var tabRunB=await tabB.refresh(tabRepoB,'w5','p5',modules([],null));
+ assert.strictEqual(tabRunB.status,'busy','a second tab is denied while another tab owns the persistent lease');
+ assert.strictEqual(tabCalls.filter(function(x){return x.name==='learning';}).length,1,'the second tab does not start a competing build');
+ tabRelease();
+ assert.strictEqual((await tabRunA).status,'refreshed');
+ assert.strictEqual(tabEvent.providerId,'p5');
 
  var isolatedRepo=fixture(),p1=dirty(isolatedRepo,'w4','p1','r1'),p2=dirty(isolatedRepo,'w4','p2','r2'),isolatedCalls=[];
  await Refresh.refresh(isolatedRepo,'w4','p1',modules(isolatedCalls));
