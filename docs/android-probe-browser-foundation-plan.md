@@ -113,4 +113,7 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - PR #36 remains draft and targets `feat/android-webview-bridge-poc`.
 - The branch and its PR base have diverged; the branch is 36 commits ahead and 2 commits behind its base. PR mergeability currently reports false. Do not merge or silently retarget it.
 - Baseline CI verified on the unchanged Android source at f7445ed: Android Probe APK run 52598909937 passed; Android WebView Bridge POC run 52598910010 passed; Playback Engine Tests run 52598909993 passed. The combined status also reports a Vercel build-rate-limit failure, which is separate from the passing Android workflows.
-- No implementation changes are included in this planning document. M1 implementation may continue on the existing active branch after the baseline build passes. Keep PR #36 draft and unmerged; resolve its base divergence before review or merge, or establish a clean integration branch if required.
+- M1 planning is committed. The first implementation slice adds a SQLite-backed outbox, event/session IDs, stable batch IDs, accepted-count validation, and a receiver capability check.
+- The STX preview branch adds idempotent batch receipt storage and a duplicate-upload smoke test.
+- Baseline Android build and playback tests passed at `f7445ed`; new Android and STX CI runs are queued. Real-device restart/reconnect validation remains outstanding.
+- Continue on the existing active branch while PR #36 stays draft. Resolve its base divergence before review or merge; do not silently retarget it.
