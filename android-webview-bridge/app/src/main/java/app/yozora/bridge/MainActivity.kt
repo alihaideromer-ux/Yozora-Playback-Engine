@@ -584,7 +584,7 @@ class MainActivity : Activity() {
             return
         }
         val episodePath = if (uri!!.host.equals("anixo.buzz", true) &&
-            Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(uri.path.orEmpty())) uri.path else ""
+            Regex("^/e/[0-9]+/[0-9]+/(sub|dub)/?$").matches(uri.path.orEmpty())) uri.path.orEmpty() else ""
         address.setText(candidate)
         startPage.visibility = View.GONE
         web.visibility = View.VISIBLE
