@@ -70,6 +70,7 @@ Current commits:
 - STX 30-day inbox retention: `14a5667d9c327868e970f46e04ffc5d76fb44a95`
 - STX acknowledged-receipt retention and scaled inbox limits: `b40f570094653799bdfbe4030ec13ac4264c57e9`
 - STX pending-receipt payload recovery: `ff73d1735c2621edc389da8edf3997858a1fe40f`
+- STX cross-repair inbox visibility regression test: `9c4509258eab19d4f29413151e470867614e5878`
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
