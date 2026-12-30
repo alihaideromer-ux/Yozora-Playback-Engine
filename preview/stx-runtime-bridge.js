@@ -20,8 +20,10 @@ function create(options){
    return repository.openWorkspace(context.workspaceId).then(function(opened){
     var playlist=(opened.playlists||[]).filter(function(item){return item.id===context.playlistId;})[0];
     if(!playlist||playlist.data.workspaceId!==opened.workspace.id)throw new Error('Runtime event rejected: playlist does not belong to selected workspace.');
-    var providerKey=String(meta.providerKey||payload.providerKey||payload.provider||'');
-    var provider=(opened.records||[]).filter(function(item){return item.kind==='provider'&&item.data&&normalize(item.data.providerKey)===normalize(providerKey);})[0]||null;
+    var providerKey=String(meta.providerKey||payload.providerKey||payload.provider||''),records=opened.records||[],linkedProviderId=playlist.data.providerId||null;
+    if(!linkedProviderId&&playlist.data.sourceId){var linkedSource=records.filter(function(item){return item.kind==='source'&&item.id===playlist.data.sourceId;})[0];linkedProviderId=linkedSource&&linkedSource.data.providerId||null;}
+    var provider=linkedProviderId?records.filter(function(item){return item.kind==='provider'&&item.id===linkedProviderId&&item.data&&item.data.workspaceId===opened.workspace.id;})[0]||null:null;
+    if(!provider)provider=records.filter(function(item){return item.kind==='provider'&&item.data&&item.data.workspaceId===opened.workspace.id&&normalize(item.data.providerKey)===normalize(providerKey);})[0]||null;
     var correlationId=meta.correlationId||context.correlationId||contracts.createId('cor');
     var dedupeKey=String(meta.dedupeKey||'');
     if(dedupeKey&&seen[dedupeKey])return {duplicate:true,eventId:seen[dedupeKey]};
