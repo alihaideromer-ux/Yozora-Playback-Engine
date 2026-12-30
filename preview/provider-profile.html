@@ -73,8 +73,8 @@ function renderProviderRecovery(repo,workspaceId,providerId){
 function renderProviderKnowledge(repo,workspaceId,providerId){
  var panel=el('providerKnowledge');if(!panel||!window.STXProviderKnowledge)return;
  var builders=[window.STXProviderLearning,window.STXProviderReliability,window.STXProviderDiagnostics,window.STXProviderRecovery,window.STXProviderPromotion];
- var tasks=builders.map(function(module){return module&&typeof module.build==='function'?module.build(repo,workspaceId,providerId):Promise.resolve(null);});
- Promise.all(tasks).then(function(){return window.STXProviderKnowledge.build(repo,workspaceId,providerId);}).then(function(result){
+ var chain=Promise.resolve();builders.forEach(function(module){chain=chain.then(function(){return module&&typeof module.build==='function'?module.build(repo,workspaceId,providerId):null;});});
+ chain.then(function(){return window.STXProviderKnowledge.build(repo,workspaceId,providerId);}).then(function(result){
   var d=result.data||result.report&&result.report.data||{},l=d.learning||{},r=d.reliability||{},m=r.metrics||{},diag=d.diagnostics||{},rec=d.recovery||{},candidate=d.candidate||{};
   panel.innerHTML='';
   node(panel,'Knowledge status',String(result.status||'ready').toUpperCase()+' · '+String(d.providerName||providerId)+' · '+(d.evidenceRefs||[]).length+' linked evidence references');
