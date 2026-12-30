@@ -31,22 +31,26 @@ jobs:
           set -euo pipefail
           BASE="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe"
           ORIGIN="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev"
+          WORKSPACE_ID="ws_$(openssl rand -hex 12)"
+          BATCH_ID="probe-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           KEY="$(openssl rand -hex 32)"
-          curl -fsS -X POST "$BASE/pair" -H "Origin: $ORIGIN" -H "Content-Type: application/json" --data "{\"workspaceId\":\"ws_0123456789abcdef\",\"key\":\"$KEY\"}" >/tmp/stx-pair.json
+          curl -fsS -X POST "$BASE/pair" -H "Origin: $ORIGIN" -H "Content-Type: application/json" --data "{\"workspaceId\":\"$WORKSPACE_ID\",\"key\":\"$KEY\"}" >/tmp/stx-pair.json
           curl -fsS "$BASE/status" -H "X-STX-Probe-Key: $KEY" >/tmp/stx-status.json
           node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-status.json","utf8"));if(d.idempotencyVersion!==1)process.exit(1);'
-          PAYLOAD='{"batchId":"probe-idempotency-smoke-1","events":[{"eventId":"evt-smoke-1","capturedAt":1798651200000,"sessionId":"session-smoke","time":"12:00:00","type":"API_RESPONSE","url":"https://anixo.buzz/api/stream/m3u8","method":"GET","details":{"classification":"HLS_MEDIA","body":"#EXTM3U\\nhttps://cdn.example/segment.ts?token=should-not-leak"}}]}'
+          PAYLOAD='{"batchId":"'"$BATCH_ID"'","events":[{"eventId":"evt-smoke-1","capturedAt":1798651200000,"sessionId":"session-smoke","time":"12:00:00","type":"API_RESPONSE","url":"https://anixo.buzz/api/stream/m3u8","method":"GET","details":{"classification":"HLS_MEDIA","body":"#EXTM3U\\nhttps://cdn.example/segment.ts?token=should-not-leak"}}]}'
           curl -fsS -X POST "$BASE/events" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data "$PAYLOAD" >/tmp/stx-send-1.json
           curl -fsS -X POST "$BASE/events" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data "$PAYLOAD" >/tmp/stx-send-2.json
           NEW_KEY="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
-          PAIR_BODY=$(printf '{"workspaceId":"ws_0123456789abcdef","key":"%s"}' "$NEW_KEY")
+          PAIR_BODY=$(printf '{"workspaceId":"%s","key":"%s"}' "$WORKSPACE_ID" "$NEW_KEY")
+          sleep 2
           curl -fsS -X POST "$BASE/pair" -H "Content-Type: application/json" --data "$PAIR_BODY" >/tmp/stx-pair-2.json
           curl -fsS "$BASE/inbox" -H "X-STX-Probe-Key: $NEW_KEY" >/tmp/stx-inbox-new-key-before-ack.json
           node -e 'const fs=require("fs");const first=JSON.parse(fs.readFileSync("/tmp/stx-send-1.json","utf8"));const second=JSON.parse(fs.readFileSync("/tmp/stx-send-2.json","utf8"));const inbox=JSON.parse(fs.readFileSync("/tmp/stx-inbox-new-key-before-ack.json","utf8"));if(first.duplicate!==false||second.duplicate!==true||first.batchId!==second.batchId||inbox.batches.filter(b=>b.id===first.batchId).length!==1)process.exit(1);const event=inbox.batches.find(b=>b.id===first.batchId).events[0];if(event.eventId!=="evt-smoke-1"||event.sessionId!=="session-smoke"||event.details.body.includes("should-not-leak")||!event.details.body.includes("[REDACTED]"))process.exit(1);fs.writeFileSync("/tmp/stx-batch-id",first.batchId);'
           BATCH_ID="$(cat /tmp/stx-batch-id)"
           curl -fsS -X POST "$BASE/ack" -H "X-STX-Probe-Key: $NEW_KEY" -H "Content-Type: application/json" --data "{\"ids\":[\"$BATCH_ID\"]}" >/tmp/stx-ack.json
+          sleep 2
           curl -fsS "$BASE/inbox" -H "X-STX-Probe-Key: $NEW_KEY" >/tmp/stx-inbox-after-ack.json
-          node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-inbox-after-ack.json","utf8"));if(d.batches.some(b=>b.id==="probe-idempotency-smoke-1"))process.exit(1);'
+          BATCH_ID="$BATCH_ID" node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-inbox-after-ack.json","utf8"));if(d.batches.some(b=>b.id===process.env.BATCH_ID))process.exit(1);'
           curl -fsS -X POST "$BASE/events" -H "X-STX-Probe-Key: $NEW_KEY" -H "Content-Type: application/json" --data "$PAYLOAD" >/tmp/stx-send-after-ack.json
           node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-send-after-ack.json","utf8"));if(d.duplicate!==true||d.accepted!==1)process.exit(1);'
           CONFLICT_PAYLOAD=$(PAYLOAD="$PAYLOAD" node -e 'const p=JSON.parse(process.env.PAYLOAD);p.events[0].details.status=418;process.stdout.write(JSON.stringify(p))')
