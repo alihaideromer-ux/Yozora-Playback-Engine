@@ -215,3 +215,13 @@ This checkpoint supersedes earlier pending-build notes above.
 - GitHub's contents-API commit did not trigger a new Actions run. A fresh run using the pinned workflow definition remains required; do not claim the runner adjustment is validated yet.
 - The separate Android Probe APK workflow passed on HLS UI commit `1222db0` (run `52848538579`, artifact `18280214155`), and Playback Engine Tests passed (run `52848538694`).
 - M2 and the combined M1/M2 regression pass remain open. Do not start M3.
+
+
+## Pinned-runner verification update — 2026-12-31
+
+Correction to the prior note: the pinned workflow did trigger. GitHub Actions run `52850683418` was created for commit `5de33c359443717460a4ff8b1647d4875944f1fb` on the pinned `ubuntu-24.04` runner.
+
+- Runner setup, Android SDK setup, Gradle setup, and debug APK compilation all passed.
+- The durable-outbox instrumentation step is currently running; upload is pending until it completes.
+- This is the first run that actually exercises the pinned runner. Await its final result before deciding whether to change emulator setup further.
+- Do not describe the runner adjustment as untriggered or instrumentation as passed until the run concludes.
