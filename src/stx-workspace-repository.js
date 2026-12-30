@@ -153,21 +153,60 @@ function createRepository(options){
     updatedAt:new Date().toISOString()
    });
    requireValid(next);
-   return driver.putMany([next]).then(function(){return next;});
+   return driver.putMany([next]).then(function(){return markKnowledgeDirtyForRecord(next).then(function(){return next;});});
+  });
+ }
+ function markKnowledgeDirty(workspaceId,playlistId,providerId,source){
+  if(!providerId)return Promise.resolve(null);
+  source=source||{};
+  return driver.getEvents().then(function(events){
+   events=events||[];
+   var existing=events.filter(function(event){
+    return event.kind==='provider.knowledge-refresh-needed'&&event.providerId===providerId&&event.payload&&
+     (source.captureId?event.payload.captureId===source.captureId:event.payload.sourceRecordId===source.sourceRecordId&&event.payload.sourceRevision===source.sourceRevision);
+   })[0];
+   if(existing)return existing;
+   var payload={reason:source.reason||'provider-evidence-changed',message:source.message||'New provider evidence is available; rebuild provider knowledge.'};
+   ['captureId','sourceRecordId','sourceRecordKind','sourceRevision'].forEach(function(key){if(source[key]!==undefined&&source[key]!==null)payload[key]=source[key];});
+   var event=Contracts.createEvent('provider.knowledge-refresh-needed',payload,{
+    workspaceId:workspaceId,playlistId:playlistId,providerId:providerId,
+    producer:{runtime:'lab',module:'stx-workspace-repository',version:'1'}
+   });
+   return driver.appendEvents([event]).then(function(){return event;});
+  });
+ }
+ function markKnowledgeDirtyForRecord(record){
+  var d=record&&record.data||{},kind=record&&record.kind;
+  var relevant=kind==='request'||kind==='resource'||kind==='playlist'||(kind==='analysis'&&d.analysisType==='stx-provider-regression-session-v1');
+  if(!relevant)return Promise.resolve(null);
+  var context={workspaceId:d.workspaceId||null,playlistId:d.playlistId||null,providerId:d.providerId||null};
+  var lookup=kind==='resource'&&d.requestId?driver.get(d.requestId):Promise.resolve(null);
+  return lookup.then(function(request){
+   if(request&&request.data){
+    context.workspaceId=context.workspaceId||request.data.workspaceId;
+    context.playlistId=context.playlistId||request.data.playlistId;
+    context.providerId=context.providerId||request.data.providerId;
+   }
+   var playlistLookup=context.playlistId?driver.get(context.playlistId):Promise.resolve(null);
+   return playlistLookup.then(function(playlist){
+    if(playlist&&playlist.data){
+     context.workspaceId=context.workspaceId||playlist.data.workspaceId;
+     context.providerId=context.providerId||playlist.data.providerId;
+    }
+    if(!context.providerId)return null;
+    return markKnowledgeDirty(context.workspaceId,context.playlistId,context.providerId,{
+     reason:kind==='analysis'?'provider-regression-result-added':kind==='playlist'?'provider-playlist-changed':'provider-request-evidence-changed',
+     message:kind==='analysis'?'A new regression session is available; rebuild provider knowledge.':'Provider request, resource, or playlist evidence changed; rebuild provider knowledge.',
+     sourceRecordId:record.id,sourceRecordKind:kind,sourceRevision:record.revision
+    });
+   });
   });
  }
  function markCaptureKnowledgeDirty(workspaceId,playlistId,providerId,captureId){
   if(!providerId)return Promise.resolve(null);
-  return driver.getEvents().then(function(events){
-   events=events||[];
-   var existing=events.filter(function(event){return event.kind==='provider.knowledge-refresh-needed'&&event.providerId===providerId&&event.payload&&event.payload.captureId===captureId;})[0];
-   if(existing)return existing;
-   var event=Contracts.createEvent('provider.knowledge-refresh-needed',{
-    reason:'new-investigation-capture-linked',captureId:captureId,playlistId:playlistId,
-    message:'New capture evidence is available; rebuild provider knowledge.'
-   },{workspaceId:workspaceId,playlistId:playlistId,providerId:providerId,
-    producer:{runtime:'lab',module:'stx-workspace-repository',version:'1'}});
-   return driver.appendEvents([event]).then(function(){return event;});
+  return markKnowledgeDirty(workspaceId,playlistId,providerId,{
+   reason:'new-investigation-capture-linked',captureId:captureId,
+   message:'New capture evidence is available; rebuild provider knowledge.'
   });
  }
  function linkInvestigationCapture(input){
