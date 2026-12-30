@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Provider Profile · Yozora STX Lab</title>
 <script src="../src/stx-contracts.js"></script><script src="../src/stx-workspace-repository.js"></script><!-- Provider registry is included in the Pages preview asset build. -->
-<script src="../src/stx-provider-registry.js"></script><script src="./playlist-inspector.js"></script><script src="./stx-architecture-map.js"></script><script src="./stx-provider-learning.js"></script><script src="./stx-provider-promotion.js"></script><script src="./stx-provider-test-plan.js"></script><script src="./stx-provider-evidence-collector.js"></script><script src="./stx-provider-regression-session.js"></script><script src="./stx-provider-regression-report.js"></script><script src="./stx-provider-reliability.js"></script><script src="./stx-provider-diagnostics.js"></script><script src="./stx-provider-recovery.js"></script><script src="./stx-provider-knowledge.js"></script><script src="./stx-provider-refresh.js"></script>
+<script src="../src/stx-provider-registry.js"></script><script src="./playlist-inspector.js"></script><script src="./stx-architecture-map.js"></script><script src="./stx-provider-learning.js"></script><script src="./stx-provider-promotion.js"></script><script src="./stx-provider-test-plan.js"></script><script src="./stx-provider-evidence-collector.js"></script><script src="./stx-provider-regression-session.js"></script><script src="./stx-provider-regression-report.js"></script><script src="./stx-provider-reliability.js"></script><script src="./stx-provider-diagnostics.js"></script><script src="./stx-provider-recovery.js"></script><script src="./stx-provider-knowledge.js"></script><script src="./stx-provider-comparison.js"></script><script src="./stx-provider-refresh.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#090a0c;color:#eceef2;--panel:#12151b;--line:#2b303a;--muted:#929aa7}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#222630,transparent 48%),#090a0c}.shell{width:min(1120px,100% - 28px);margin:0 auto;padding:24px 0 48px}.back{color:#cbd1da;text-decoration:none;font-size:12px}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:25px 0 18px;border-bottom:1px solid var(--line)}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:5px 0 7px}.eyebrow{font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}.muted{color:var(--muted);font-size:12px;line-height:1.6}.pill{border:1px solid #444b58;border-radius:99px;padding:7px 10px;font-size:10px;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.panel{min-width:0;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.panel.wide{grid-column:1/-1}h2{font-size:13px;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.stat{padding:10px;border:1px solid #2b303a;border-radius:9px;background:#0d1015}.stat span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase}.stat strong{display:block;font:600 17px ui-monospace,monospace;margin-top:5px;overflow-wrap:anywhere}.item{padding:10px 0;border-top:1px solid #282d36;font-size:11px;line-height:1.55;overflow-wrap:anywhere}.item:first-of-type{border-top:0}.item strong{display:block;color:#e4e8ef;margin-bottom:3px}.tag{display:inline-block;margin:3px 4px 0 0;padding:3px 6px;border:1px solid #343b47;border-radius:6px;color:#c0c7d2;font:9px ui-monospace,monospace}.empty{color:var(--muted);font-size:11px;padding:8px 0}.error{color:#ffaaaa}.mono{font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}@media(max-width:650px){.grid{grid-template-columns:1fr}.panel.wide{grid-column:auto}.head{display:block}.pill{display:inline-block;margin-top:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><script src="./stx-build-identity.js" defer></script>
@@ -22,7 +22,7 @@
 <section class="panel wide"><h2>Provider reliability intelligence</h2><div class="muted">Evidence-weighted reliability from the latest validation session per playlist, captured HTTP outcomes, and historical regression signals. Incomplete checks reduce coverage; attempted checks never count as passes.</div><div id="providerReliability"></div></section>
  <section class="panel wide"><h2>Provider diagnostics · evidence-linked causes</h2><div class="muted">Separates confirmed validation failures from likely signals. Status codes are clues, not automatic root-cause proof. Every diagnosis links to evidence and a specific next test.</div><div id="providerDiagnostics"></div></section>
  <section class="panel wide"><h2>Provider recovery intelligence · learned outcomes</h2><div class="muted">Record the action taken against a confirmed failure, then evaluate it against a later evidence-backed session for the same playlist. Only verified failed-to-passed transitions enter the recovery playbook.</div><div id="providerRecovery"></div></section>
-<section class="panel wide"><h2>Provider knowledge base · consolidated intelligence</h2><div class="muted">Connects learned traffic patterns, validation reliability, diagnoses, verified recovery outcomes and candidate unknowns. Next-test recommendations are evidence-ranked suggestions only.</div><div id="providerKnowledge"></div></section>
+<section class="panel wide"><h2>Provider knowledge base · consolidated intelligence</h2><div class="muted">Connects learned traffic patterns, validation reliability, diagnoses, verified recovery outcomes and candidate unknowns. Next-test recommendations are evidence-ranked suggestions only.</div><div id="providerKnowledge"></div></section>\n<section class="panel wide"><h2>Cross-provider comparison · selection intelligence</h2><div class="muted">Compares providers in this workspace using verified core capabilities first, then evidence-weighted reliability. A ranking is not a guarantee of availability; missing evidence remains unranked.</div><div id="providerComparison"></div></section>
 <section class="panel wide"><h2>Regression session · guided validation</h2><div class="muted">Start a playlist-scoped run, then sync it against captured evidence. Attempted steps remain unverified until their evidence requirements are met.</div><div id="providerRegressionSession"></div></section>
 <section class="panel wide"><h2>Provider architecture map</h2><div class="muted">Only relationships supported by captured playlist bodies and matching request records are shown. Unmatched playlist URIs remain declared dependencies, not confirmed network requests.</div><div id="architecture"></div></section>
 <section class="panel"><h2>Evidence & findings</h2><div id="evidence"></div></section>
@@ -71,6 +71,24 @@ function renderProviderRecovery(repo,workspaceId,providerId){
  }).catch(function(error){panel.innerHTML='';empty(panel,'Recovery intelligence failed: '+(error.message||String(error)));});
 }
 var providerAuxiliaryRendered=false,providerRefreshTimer=null;
+function renderProviderComparison(repo,workspaceId,currentProviderId){
+ var panel=el('providerComparison');if(!panel||!window.STXProviderComparison)return;
+ repo.openWorkspace(workspaceId).then(function(opened){
+  var result=window.STXProviderComparison.compare(opened.records||[]),summary=result.summary||{};
+  panel.innerHTML='';
+  node(panel,'Workspace comparison',summary.providers+' provider profile(s) · '+summary.verifiedCore+' core-ready · '+summary.blocked+' blocked by failed core checks · '+summary.insufficientEvidence+' need more evidence');
+  node(panel,'Selection rule',result.method);
+  node(panel,'Required core capabilities',result.requiredCapabilities.join(' · '));
+  result.providers.forEach(function(row){
+   var current=row.providerId===currentProviderId;
+   node(panel,(current?'CURRENT · ':'#'+row.position+' · ')+row.name+' · '+String(row.eligibility).toUpperCase(),(row.score===null?'No comparable score':row.score+'/100')+' · '+row.confidence+' confidence · '+row.capabilityCounts.verified+' verified / '+row.capabilityCounts.failed+' failed / '+row.capabilityCounts.untested+' untested / '+row.capabilityCounts.unknown+' unknown · reliability '+(row.reliabilityScore===null?'n/a':row.reliabilityScore)+'/100 · captured HTTP 2xx '+(row.httpResponseRate===null?'n/a':row.httpResponseRate+'%'));
+   row.requiredCapabilities.forEach(function(cap){node(panel,'  '+cap.id,String(cap.status).toUpperCase()+' · refs '+cap.evidenceRefs.join(', '));});
+   row.reasons.forEach(function(reason){node(panel,'  Interpretation',reason);});
+   if(row.evidenceRefs.length)node(panel,'  Evidence index',row.evidenceRefs.join(', '));
+  });
+  if(!result.providers.length)empty(panel,'No provider profiles are available in this workspace yet.');
+ }).catch(function(error){panel.innerHTML='';empty(panel,'Provider comparison could not be built: '+(error.message||String(error)));});
+}
 function renderProviderKnowledge(repo,workspaceId,providerId){
  var panel=el('providerKnowledge');if(!panel||!window.STXProviderKnowledge||!window.STXProviderRefresh)return;
  panel.innerHTML='';node(panel,'Refresh state','CHECKING EVENT QUEUE · exact workspace and provider scope');
@@ -147,7 +165,7 @@ function run(){
   if(!provider)throw new Error('Provider profile was not found in this workspace.');
   if(providerRefreshTimer)clearInterval(providerRefreshTimer);
   providerRefreshTimer=setInterval(function(){if(document.visibilityState==='visible')renderProviderKnowledge(repo,workspaceId,provider.id);},15000);
-  var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
+  renderProviderComparison(repo,workspaceId,provider.id);\n  var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
   if(data.name&&hosts.indexOf(data.name)<0)hosts.unshift(data.name);
   el('name').textContent=data.name||data.providerKey||'Unnamed provider';el('identity').textContent='Provider ID · '+provider.id+' · Workspace · '+workspaceId;
   el('confidence').textContent=String(data.confidence||'unknown').toUpperCase()+' CONFIDENCE';
