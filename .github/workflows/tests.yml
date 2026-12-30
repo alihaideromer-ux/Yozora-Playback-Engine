@@ -44,6 +44,14 @@ jobs:
           curl -fsS -X POST "$BASE/ack" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data "{\"ids\":[\"$BATCH_ID\"]}" >/tmp/stx-ack.json
           curl -fsS "$BASE/inbox" -H "X-STX-Probe-Key: $KEY" >/tmp/stx-inbox-after-ack.json
           node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-inbox-after-ack.json","utf8"));if(d.batches.some(b=>b.id==="probe-idempotency-smoke-1"))process.exit(1);'
+          curl -fsS -X POST "$BASE/events" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data "$PAYLOAD" >/tmp/stx-send-after-ack.json
+          node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-send-after-ack.json","utf8"));if(d.duplicate!==true||d.accepted!==1)process.exit(1);'
+          NEW_KEY="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
+          curl -fsS -X POST "$BASE/pair" -H "Content-Type: application/json" --data "{\\"workspaceId\\":\\"ws_0123456789abcdef\\",\\"key\\":\\"$NEW_KEY\\"}" >/tmp/stx-pair-2.json
+          curl -fsS -X POST "$BASE/events" -H "X-STX-Probe-Key: $NEW_KEY" -H "Content-Type: application/json" --data "$PAYLOAD" >/tmp/stx-send-new-key.json
+          node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-send-new-key.json","utf8"));if(d.duplicate!==true||d.accepted!==1)process.exit(1);'
+          curl -fsS "$BASE/inbox" -H "X-STX-Probe-Key: $NEW_KEY" >/tmp/stx-inbox-new-key.json
+          node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/stx-inbox-new-key.json","utf8"));if(d.batches.some(b=>b.id==="probe-idempotency-smoke-1"))process.exit(1);'
       - run: node tests/stx-contracts.test.js && node tests/stx-playlist-fixture.test.js && node tests/stx-workspace-repository.test.js && node tests/stx-playlist-ingestion.test.js && node tests/stx-playlist-inspector-integration.test.js && node tests/stx-provider-registry.test.js && node tests/stx-test-data.test.js && node tests/stx-guided-workflow.test.js
       - run: npm test
 
