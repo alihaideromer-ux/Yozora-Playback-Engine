@@ -47,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var hlsSummaryView: TextView
     private lateinit var playbackSummaryView: TextView
     private lateinit var hlsBodyView: TextView
+    private lateinit var hlsPlaylistList: LinearLayout
+    private var selectedHlsEventId = ""
     private var showFullHlsBody = false
     private val investigationTabButtons = mutableMapOf<String, Button>()
     private lateinit var investigationBody: FrameLayout
@@ -337,7 +339,10 @@ class MainActivity : Activity() {
         })
         hlsSummaryView = makeSummaryText()
         hlsPage.addView(hlsSummaryView)
-        hlsPage.addView(makeButton("TOGGLE PLAYLIST BODY") {
+        hlsPage.addView(makeSectionTitle("SELECT A CAPTURED PLAYLIST"))
+        hlsPlaylistList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hlsPage.addView(hlsPlaylistList)
+        hlsPage.addView(makeButton("TOGGLE SELECTED PLAYLIST BODY") {
             showFullHlsBody = !showFullHlsBody
             refreshInvestigationSummaries()
         })
@@ -746,12 +751,30 @@ class MainActivity : Activity() {
                 append("Fingerprint: ").append(d.optString("playlistFingerprint", "Not available")).append("\n\n")
             }
         }
-        val latestPlaylist = playlists.lastOrNull()
-        val body = latestPlaylist?.optJSONObject("details")?.optString("body").orEmpty()
+        val selectedPlaylist = playlists.firstOrNull { it.optString("eventId") == selectedHlsEventId }
+            ?: playlists.lastOrNull()
+        selectedHlsEventId = selectedPlaylist?.optString("eventId").orEmpty()
+        hlsPlaylistList.removeAllViews()
+        playlists.takeLast(20).forEachIndexed { index, event ->
+            val d = event.optJSONObject("details") ?: JSONObject()
+            val eventId = event.optString("eventId")
+            val selected = eventId == selectedHlsEventId
+            val label = "#${playlists.size - minOf(20, playlists.size) + index + 1} · ${d.optString("classification")} · HTTP ${d.optInt("status", -1)} · ${d.optString("playlistFingerprint").take(8)}"
+            hlsPlaylistList.addView(makeButton(label) {
+                selectedHlsEventId = eventId
+                showFullHlsBody = false
+                refreshInvestigationSummaries()
+            }.apply {
+                textSize = 9f
+                setTextColor(if (selected) Color.rgb(120, 210, 180) else Color.LTGRAY)
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+        }
+        val body = selectedPlaylist?.optJSONObject("details")?.optString("body").orEmpty()
         hlsBodyView.text = when {
-            latestPlaylist == null -> "No captured playlist body."
+            selectedPlaylist == null -> "No captured playlist body."
             body.isBlank() -> "The selected response has no stored playlist body."
-            !showFullHlsBody -> "Playlist body hidden. Tap TOGGLE PLAYLIST BODY to inspect the latest captured body."
+            !showFullHlsBody -> "Playlist body hidden. Tap TOGGLE SELECTED PLAYLIST BODY to inspect the selected captured response."
             else -> body + if (body.length >= 48000) "\n\n[Body may be truncated by capture limit]" else ""
         }
         val playerEvents = snapshot.filter { it.optString("type") in setOf("PLAYER_AUDIO_TRACKS", "PLAYER_AUDIO_TRACK_CHANGED", "PLAYER_NAVIGATION", "EPISODE_LOAD", "HTTP_ERROR", "LOAD_ERROR") }
