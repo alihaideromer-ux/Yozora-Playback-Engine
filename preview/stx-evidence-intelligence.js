@@ -43,18 +43,20 @@ function analyzePlaylist(resource){
  }catch(error){return {status:'invalid',reason:String(error.message||error).slice(0,240)};}
 }
 function reportFromRecords(opened,analysis){
+ opened=opened||{};var records=arr(opened.records).filter(Boolean),workspace=opened.workspace||{};
+ if(!analysis||!analysis.id||!analysis.data)throw new TypeError('Evidence analysis record is incomplete.');
  var strategy=records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
- var findings=arr(analysis.data.diagnoses).map(function(item){return opened.records.filter(function(r){return r.id===item.findingId;})[0];}).filter(Boolean);
+ var findings=arr(analysis.data.diagnoses).map(function(item){return records.filter(function(r){return r&&r.id===item.findingId;})[0];}).filter(Boolean);
  var obs=analysis.data.observations||{};
  var profilesById={};
  arr(analysis.data.providerProfiles).forEach(function(profile){
-  var record=opened.records.filter(function(r){return r.kind==='provider'&&r.id===profile.providerId;})[0];
+  var record=records.filter(function(r){return r&&r.kind==='provider'&&r.id===profile.providerId;})[0];
   if(record)profilesById[record.id]=Object.assign({},profile,{record:record});
  });
  // Provider cards represent the durable workspace inventory, not just the most recent capture batch.
  // A later episode may observe only one host; it must not make earlier saved provider profiles disappear.
- opened.records.filter(function(record){
-  return record.kind==='provider'&&record.data&&record.data.workspaceId===opened.workspace.id;
+ records.filter(function(record){
+  return record&&record.kind==='provider'&&record.data&&record.data.workspaceId===workspace.id;
  }).forEach(function(record){
   if(profilesById[record.id])return;
   var data=record.data||{},observed=data.observed||{},endpoints=arr(observed.endpoints);
@@ -72,6 +74,7 @@ function reportFromRecords(opened,analysis){
 }
 function latest(repository,workspaceId,playlistId){
  return repository.openWorkspace(workspaceId).then(function(opened){
+  opened=opened||{};opened.records=arr(opened.records).filter(Boolean);opened.playlists=arr(opened.playlists).filter(Boolean);
   var reports=opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&(!playlistId||r.data.playlistId===playlistId);}).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
   return reports.length?reportFromRecords(opened,reports[0]):null;
  });
@@ -80,6 +83,8 @@ function process(repository,workspaceId,playlistId,imported){
  if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecords!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
  imported=imported||{};
  return repository.openWorkspace(workspaceId).then(function(opened){
+  opened=opened||{};opened.records=arr(opened.records).filter(Boolean);opened.playlists=arr(opened.playlists).filter(Boolean);
+  if(!opened.workspace||!opened.workspace.id)throw new TypeError('Evidence workspace record is missing or incomplete.');
   var prior=imported.batchId&&opened.records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-auto-evidence-intelligence'&&r.data.batchId===imported.batchId;})[0];
   if(prior)return reportFromRecords(opened,prior);
   var allRequests=opened.records.filter(function(r){return r.kind==='request'&&r.data&&r.data.playlistId===playlistId&&!!r.data.probeBatchId;});
