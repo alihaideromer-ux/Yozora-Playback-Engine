@@ -31,7 +31,7 @@ function build(records,provider){
   parsed.segments.forEach(function(x){if(x.uri)refs.push({url:x.uri,type:'segment',detail:'Segment '+x.sequence+' · '+x.duration+'s'});});
   refs.slice(0,300).forEach(function(ref,i){
    declared++;var target=endpoint(ref.url),id='declared:'+pid+':'+i,found=requestByEndpoint[target]||[];
-   var type=ref.type==='variant'?'playlist':ref.type==='subtitle'?'subtitle':ref.type==='key'?'encryption-key':ref.type==='init-map'?'init-map':'media-segment';
+   var type=ref.type==='variant'?'playlist':ref.type.indexOf('subtitle')===0?'subtitle':ref.type==='key'?'encryption-key':ref.type==='init-map'?'init-map':'media-segment';
    addNode(id,type,safeLabel(ref.url),ref.detail+(found.length?' · observed '+found.length+' matching request(s)':' · declared in playlist'));
    addEdge(pid,id,'playlist-declares-'+ref.type,'high',[request.id,resource.id],'URI is explicitly present in the captured playlist body.');
    found.forEach(function(match){matched++;addEdge('request:'+match.id,id,'captured-request-matches','high',[match.id,resource.id],'Captured request matches the playlist-declared host and path.');});
