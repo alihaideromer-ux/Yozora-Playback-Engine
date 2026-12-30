@@ -75,7 +75,7 @@ function filterPerformance(result,providerId,playlistId){
 function comparePerformancePeriods(result,options){
  options=options||{};var windowDays=Math.max(2,Number(options.windowDays)||7),minSamples=Math.max(1,Number(options.minSamples)||3),threshold=Math.max(0,Number(options.thresholdPoints)||10),scopes=arr(result&&result.scopes),out=[];
  scopes.forEach(function(scope){
-  var days=arr(scope.trend).filter(function(x){return x&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date);}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  var days=arr(scope.trend).filter(function(x){return x&&/^\d{4}-\\d{2}-\\d{2}$/.test(x.date);}).sort(function(a,b){return a.date.localeCompare(b.date);});
   if(!days.length)return;var latest=Date.parse(days[days.length-1].date+'T00:00:00Z'),dayMs=86400000,currentStart=latest-(windowDays-1)*dayMs,previousStart=currentStart-windowDays*dayMs;
   function aggregate(start,end){var x={resolutionResolved:0,resolutionFailed:0,playbackSessions:0,playbackStarted:0,errors:0,dates:[],evidenceRefs:[]};days.forEach(function(d){var t=Date.parse(d.date+'T00:00:00Z');if(t>=start&&t<=end){x.dates.push(d.date);x.resolutionResolved+=Number(d.resolutionResolved||0);x.resolutionFailed+=Number(d.resolutionFailed||0);x.playbackSessions+=Number(d.playbackSessions||0);x.playbackStarted+=Number(d.playbackStarted||0);x.errors+=Number(d.errors||0);}});return x;}
   var prev=aggregate(previousStart,currentStart-dayMs),curr=aggregate(currentStart,latest),metrics=[];
