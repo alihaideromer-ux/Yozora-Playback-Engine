@@ -65,6 +65,12 @@ async function run(){
  await repository.saveRecord(evidence);
  await assert.rejects(repository.saveRecord(Object.assign({},evidence,{data:{captureId:'cap_test',partNumber:1,sha256:'changed',immutable:true}})),/immutable/);
 
+ var provider=Contracts.createRecord('provider',{workspaceId:created.workspace.id,providerKey:'test-provider',name:'Test provider'});
+ await repository.saveRecord(provider);
+ var providerPlaylist=(await repository.openWorkspace(created.workspace.id)).playlists[0];
+ providerPlaylist.data.providerId=provider.id;
+ await repository.saveRecord(providerPlaylist);
+
  var externalCapture={id:'capture-original-1',label:'Verified HLS capture',track:'SUB',expectedPartCount:2,state:'receiving'};
  var externalParts=[
   {id:'capture-original-1:1',captureId:externalCapture.id,partNumber:1,totalParts:2,byteLength:128,digest:'a'.repeat(64),mimeType:'application/vnd.apple.mpegurl',receivedAt:'2026-12-29T10:00:00.000Z',payload:new ArrayBuffer(128)},
@@ -77,6 +83,11 @@ async function run(){
   investigationId:'investigation-original-1',capture:externalCapture,parts:externalParts
  });
  assert.strictEqual(linked.alreadyLinked,false);
+ assert.ok(linked.refreshEvent,'a new linked capture emits a provider knowledge refresh event');
+ assert.strictEqual(linked.refreshEvent.kind,'provider.knowledge-refresh-needed');
+ assert.strictEqual(linked.refreshEvent.providerId,provider.id);
+ assert.strictEqual(linked.refreshEvent.payload.captureId,linked.capture.id);
+ assert.strictEqual(linked.refreshEvent.payload.reason,'new-investigation-capture-linked');
  assert.strictEqual(linked.evidenceParts.length,2);
  assert.strictEqual(linked.capture.data.externalCaptureId,externalCapture.id);
  assert.strictEqual(linked.capture.data.evidenceStorage,'external-reference-only');
@@ -88,6 +99,8 @@ async function run(){
   investigationId:'investigation-original-1',capture:externalCapture,parts:externalParts
  });
  assert.strictEqual(linkedAgain.alreadyLinked,true,'repeating a matching bridge operation is idempotent');
+ assert.strictEqual(linkedAgain.refreshEvent.eventId,linked.refreshEvent.eventId,'duplicate capture imports reuse the original refresh event');
+ assert.strictEqual((await repository.listEvents()).filter(function(event){return event.kind==='provider.knowledge-refresh-needed'&&event.payload.captureId===linked.capture.id;}).length,1,'duplicate imports do not duplicate refresh events');
  assert.strictEqual(linkedAgain.capture.id,linked.capture.id);
  assert.strictEqual((await repository.openWorkspace(created.workspace.id)).records.filter(function(record){return record.kind==='evidence-part';}).length,2);
  assert.ok((await repository.openWorkspace(created.workspace.id)).playlists[0].data.captureIds.indexOf(linked.capture.id)!==-1);
