@@ -243,3 +243,11 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Runner setup, JDK 17, Android SDK, Gradle, and debug APK compilation have passed.
 - The durable-outbox instrumentation step is currently in progress; artifact upload remains pending behind that step.
 - This run is the direct validation of the `ANDROID_I_WANT_MY_TCG=yes` correction. Do not claim emulator or instrumentation success until the job completes.
+
+
+## Instrumentation dependency fix and rerun — 2026-12-31
+
+- TCG fallback run `52853109863` booted the emulator successfully (`sys.boot_completed=1`) and built the debug APK. Instrumentation then stopped during Gradle dependency resolution before tests executed: the declared coordinate `androidx.test:ext:junit:1.2.1` does not exist.
+- Corrected the dependency coordinate to `androidx.test.ext:junit:1.2.1` in `android-webview-bridge/app/build.gradle.kts`, commit `b626f1265b5154e6b0028d465c181ee0a6d8ed6f`.
+- Validation reruns triggered for the corrected commit: Android WebView Bridge `52856319007`, Android Probe APK `52856319029`, and Playback Engine Tests `52856319033`. At this checkpoint the Android 13.14 and Node 22 test jobs both passed; APK builds were still running, and the emulator instrumentation result was pending.
+- The previous failure is a build-dependency configuration issue, not an emulator failure or a test assertion. Keep M2 open until the corrected instrumentation run completes and the remaining M1/M2 regression evidence is collected.
