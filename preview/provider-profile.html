@@ -70,11 +70,12 @@ function renderProviderRecovery(repo,workspaceId,providerId){
   if(!(recovery.attempts||[]).length&& !supported.length)empty(panel,'No confirmed failed check is ready for a recovery record. Complete a playlist-scoped validation session first.');
  }).catch(function(error){panel.innerHTML='';empty(panel,'Recovery intelligence failed: '+(error.message||String(error)));});
 }
+var providerAuxiliaryRendered=false,providerRefreshTimer=null;
 function renderProviderKnowledge(repo,workspaceId,providerId){
  var panel=el('providerKnowledge');if(!panel||!window.STXProviderKnowledge||!window.STXProviderRefresh)return;
  panel.innerHTML='';node(panel,'Refresh state','CHECKING EVENT QUEUE · exact workspace and provider scope');
  var modules={learning:window.STXProviderLearning,promotion:window.STXProviderPromotion,testPlan:window.STXProviderTestPlan,evidenceCollector:window.STXProviderEvidenceCollector,reliability:window.STXProviderReliability,diagnostics:window.STXProviderDiagnostics,recovery:window.STXProviderRecovery,knowledge:window.STXProviderKnowledge};
- window.STXProviderRefresh.refresh(repo,workspaceId,providerId,modules).then(function(refreshResult){window.__stxProviderRefreshState=refreshResult;
+ window.STXProviderRefresh.refresh(repo,workspaceId,providerId,modules).then(function(refreshResult){window.__stxProviderRefreshState=refreshResult;if(!providerAuxiliaryRendered||refreshResult.status!=='current'){renderProviderReliability(repo,workspaceId,providerId);renderProviderDiagnostics(repo,workspaceId,providerId);renderProviderRecovery(repo,workspaceId,providerId);providerAuxiliaryRendered=true;}
   var result=refreshResult.results&&refreshResult.results.knowledge;
   if(!result&&refreshResult.knowledge)result={report:refreshResult.knowledge,data:refreshResult.knowledge.data,status:refreshResult.status};
   if(!result)return repo.openWorkspace(workspaceId).then(function(opened){var saved=(opened.records||[]).filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-knowledge-v1'&&r.data.providerId===providerId;})[0];return {data:saved&&saved.data||{},status:refreshResult.status};});
@@ -119,7 +120,8 @@ function run(){
  return repo.openWorkspace(workspaceId).then(function(opened){
   var records=opened.records,provider=records.filter(function(r){return r.id===providerId&&r.kind==='provider'})[0];
   if(!provider)throw new Error('Provider profile was not found in this workspace.');
-  renderProviderReliability(repo,workspaceId,provider.id);renderProviderDiagnostics(repo,workspaceId,provider.id);renderProviderRecovery(repo,workspaceId,provider.id);
+  if(providerRefreshTimer)clearInterval(providerRefreshTimer);
+  providerRefreshTimer=setInterval(function(){if(document.visibilityState==='visible')renderProviderKnowledge(repo,workspaceId,provider.id);},15000);
   var data=provider.data||{},observed=data.observed||{},hosts=Array.isArray(data.hostAliases)?data.hostAliases.slice():[];
   if(data.name&&hosts.indexOf(data.name)<0)hosts.unshift(data.name);
   el('name').textContent=data.name||data.providerKey||'Unnamed provider';el('identity').textContent='Provider ID · '+provider.id+' · Workspace · '+workspaceId;
