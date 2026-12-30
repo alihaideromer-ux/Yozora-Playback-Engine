@@ -146,3 +146,11 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Workflow run `52853109863` was triggered by the `ANDROID_I_WANT_MY_TCG=yes` workflow correction in commit `966b6bb`.
 - JDK, Android SDK, Gradle setup, and APK compilation passed.
 - Durable-outbox instrumentation is currently running; APK artifact upload is pending. No instrumentation pass is claimed yet.
+
+
+## Instrumentation dependency fix and rerun — 2026-12-31
+
+- Run `52853109863` successfully booted the TCG emulator and compiled the APK, then stopped before instrumentation execution because Gradle could not resolve the incorrect coordinate `androidx.test:ext:junit:1.2.1`.
+- Corrected it to `androidx.test.ext:junit:1.2.1` in `android-webview-bridge/app/build.gradle.kts`; fix commit `b626f1265b5154e6b0028d465c181ee0a6d8ed6f`.
+- Reruns: Android WebView Bridge `52856319007`, Android Probe APK `52856319029`, Playback Engine Tests `52856319033`. Node 13.14 and Node 22 test jobs passed; APK build and emulator instrumentation were still pending at this checkpoint.
+- The failure was dependency resolution, not emulator boot or an application test assertion. M2 remains open; combined M1/M2 regression remains scheduled after implementation. No M3, merge, or production deploy.
