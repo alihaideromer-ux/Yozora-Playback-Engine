@@ -96,22 +96,44 @@ export async function onRequest(context) {
     const id = /^[A-Za-z0-9_-]{8,80}$/.test(suppliedBatchId)
       ? suppliedBatchId
       : Date.now().toString(36) + "-" + crypto.randomUUID();
-    const storageKey = "inbox:" + keyHash + ":" + id;
+    // Scope delivery receipts to the workspace, not the one-hour pairing key.
+    // This preserves deduplication when a probe reconnects with a newly issued key.
+    const storageKey = "inbox:" + pair.workspaceId + ":" + id;
+    const receiptKey = "receipt:" + pair.workspaceId + ":" + id;
+    const fingerprint = await digest(JSON.stringify(events));
+    const receiptRaw = await kv.get(receiptKey);
+    if (receiptRaw) {
+      const receipt = JSON.parse(receiptRaw);
+      if (receipt.fingerprint !== fingerprint)
+        return json({ error: "Batch ID was already used for different event content" }, 409, cors);
+      return json({ ok: true, batchId: id, accepted: receipt.accepted, duplicate: true }, 202, cors);
+    }
     const existing = await kv.get(storageKey);
     if (existing) {
       const saved = JSON.parse(existing);
+      const savedFingerprint = saved.fingerprint || await digest(JSON.stringify(saved.events));
+      if (savedFingerprint !== fingerprint)
+        return json({ error: "Batch ID was already used for different event content" }, 409, cors);
+      await kv.put(receiptKey, JSON.stringify({
+        id, fingerprint, accepted: saved.events.length, workspaceId: pair.workspaceId
+      }));
       return json({ ok: true, batchId: id, accepted: saved.events.length, duplicate: true }, 202, cors);
     }
     await kv.put(storageKey, JSON.stringify({
       id,
       workspaceId: pair.workspaceId,
       receivedAt: new Date().toISOString(),
+      fingerprint,
       events
     }), { expirationTtl: 3600 });
+    // Keep the small idempotency receipt after Lab acknowledges/deletes the inbox item.
+    await kv.put(receiptKey, JSON.stringify({
+      id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId
+    }));
     return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
   }
   if (action === "inbox" && request.method === "GET") {
-    const listed = await kv.list({ prefix: "inbox:" + keyHash + ":", limit: 40 });
+    const listed = await kv.list({ prefix: "inbox:" + pair.workspaceId + ":", limit: 40 });
     const batches = [];
     for (const item of listed.keys) {
       const value = await kv.get(item.name);
@@ -125,7 +147,7 @@ export async function onRequest(context) {
     const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
     for (const id of ids) {
       if (typeof id === "string" && /^[a-z0-9-]{8,80}$/i.test(id))
-        await kv.delete("inbox:" + keyHash + ":" + id);
+        await kv.delete("inbox:" + pair.workspaceId + ":" + id);
     }
     return json({ ok: true, acknowledged: ids.length }, 200, cors);
   }
