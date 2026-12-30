@@ -16,17 +16,18 @@ assert.strictEqual(Recovery.evaluate(attempt,before,cross).status,'not-comparabl
 assert.strictEqual(Recovery.evaluate(attempt,after,before).status,'needs-follow-up');
 assert.strictEqual(Recovery.evaluate(attempt,before,session('s-fail','pl-1','failed',['fail-ref'],'2026-01-04T00:00:00.000Z')).status,'not-recovered');
 assert.strictEqual(Recovery.evaluate(attempt,session('s-unverified','pl-1','failed',[],'2026-01-01T00:00:00.000Z'),after).status,'baseline-unverified');
-var saved=[],events=[];
+var saved=[],events=[],startedAttemptId=null;
 var followup=null;var repo={openWorkspace:function(){return Promise.resolve({records:[before].concat(followup?[followup]:[]).concat(saved)});},saveRecord:function(record){var i=saved.findIndex(function(x){return x.id===record.id;});if(i>=0)saved[i]=record;else saved.push(record);return Promise.resolve(record);},appendEvent:function(event){events.push(event);return Promise.resolve(event);}};
 Recovery.start(repo,'w1',provider,{type:'playlist-retrieval-failure',title:'Playlist failed',playlistId:'pl-1',sessionId:'s-before',evidenceRefs:['before-ref'],nextTest:'Inspect exact response.'},'Retested playlist with updated headers').then(function(started){
  assert.strictEqual(started.status,'created');
+ startedAttemptId=started.attempt.id;
  return Recovery.start(repo,'w1',provider,{type:'playlist-retrieval-failure',title:'Playlist failed',playlistId:'pl-1',sessionId:'s-before',evidenceRefs:['before-ref'],nextTest:'Inspect exact response.'},'Retested playlist with updated headers');
 }).then(function(duplicate){
  assert.strictEqual(duplicate.status,'unchanged');
  assert.strictEqual(saved.length,1);
  assert.strictEqual(events.length,1);
  followup=session('s-after-runtime','pl-1','passed',['after-ref'],new Date(Date.now()+1000).toISOString());
- return Recovery.evaluateLatest(repo,'w1',started.attempt.id);
+ return Recovery.evaluateLatest(repo,'w1',startedAttemptId);
 }).then(function(evaluated){
  assert.strictEqual(evaluated.data.status,'verified-improvement');
  return Recovery.build(repo,'w1',provider);
