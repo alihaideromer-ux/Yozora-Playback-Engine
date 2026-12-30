@@ -36,7 +36,7 @@ function createIndexedDBDriver(indexedDBApi){
     }
     if(!db.objectStoreNames.contains('leases'))db.createObjectStore('leases',{keyPath:'leaseKey'});
    };
-   request.onsuccess=function(){resolve(request.result);};
+   request.onsuccess=function(){var db=request.result;db.onversionchange=function(){db.close();dbPromise=null;};resolve(db);};
    request.onerror=function(){dbPromise=null;reject(request.error||makeError('STX workspace database open failed.'));};
    request.onblocked=function(){dbPromise=null;reject(makeError('STX workspace database upgrade is blocked by another open tab.'));};
   });
