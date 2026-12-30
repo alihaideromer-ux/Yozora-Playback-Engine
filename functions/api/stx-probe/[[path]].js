@@ -127,7 +127,7 @@ export async function onRequest(context) {
       fingerprint,
       events
     }), { expirationTtl: 2592000 });
-    // Keep the small idempotency receipt after Lab acknowledges/deletes the inbox item.
+    // Pending receipts expire with the inbox; Lab ACK promotes the receipt to a permanent dedupe marker.
     await kv.put(receiptKey, JSON.stringify({
       id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId,
       acknowledged: false
@@ -135,7 +135,7 @@ export async function onRequest(context) {
     return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
   }
   if (action === "inbox" && request.method === "GET") {
-    const listed = await kv.list({ prefix: "inbox:" + pair.workspaceId + ":", limit: 40 });
+    const listed = await kv.list({ prefix: "inbox:" + pair.workspaceId + ":", limit: 1000 });
     const batches = [];
     for (const item of listed.keys) {
       const value = await kv.get(item.name);
@@ -146,7 +146,7 @@ export async function onRequest(context) {
   if (action === "ack" && request.method === "POST") {
     let body;
     try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
-    const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
+    const ids = Array.isArray(body.ids) ? body.ids.slice(0, 1000) : [];
     for (const id of ids) {
       if (typeof id !== "string" || !/^[a-z0-9-]{8,80}$/i.test(id)) continue;
       const receiptKey = "receipt:" + pair.workspaceId + ":" + id;
