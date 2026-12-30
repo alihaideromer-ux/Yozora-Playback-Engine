@@ -22,7 +22,7 @@ These existing features are the starting point, not a reason to reopen completed
 ## Milestones
 
 ### 1. Performance change intelligence
-**Status:** implementation in progress
+**Status:** implementation deployed; automated validation pending
 
 - Compare consecutive evidence-backed observation windows for the same exact provider and playlist.
 - Detect improvement, deterioration, stability, new observations, or insufficient evidence.
@@ -33,7 +33,7 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** comparison results are deterministic, tested, and visible in the provider profile with their evidence and limitations.
 
 ### 2. Persistent workspace and provider identity
-**Status:** pending
+**Status:** in progress
 
 - Verify create, save, reload, reopen, and export/import workflows in a real browser.
 - Establish canonical relationships among project, investigation, capture, provider, playlist, and source records.
@@ -86,14 +86,15 @@ These existing features are the starting point, not a reason to reopen completed
 
 | Milestone | Status | Commit / validation evidence |
 |---|---|---|
-| 1. Performance change intelligence | In progress | Comparison helper, tests, and provider-profile UI staged; validation and deployment pending |
-| 2. Persistent workspace and provider identity | Pending | Not started |
+| 1. Performance change intelligence | Implementation deployed; validation pending | Comparison helper, tests, and provider-profile UI deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; GitHub runs 52724120925 and 52724120966 queued |
+| 2. Persistent workspace and provider identity | In progress | Canonical provider-profile merge implemented in `27dbe718fcb3d9e5747d97158eefd563eb14aae7`; registry test already covers exact identity preservation and idempotent merge. Real-browser reload/export-import verification remains outstanding. |
 | 3. Evidence bridge and candidate-adapter lifecycle | Pending | Not started |
 | 4. Unified investigation experience | Pending | Not started |
 | 5. Stabilization and release closure | Pending | Not started |
 
 ## Change log
 
-- 2026-12-30: Began milestone 1 with exact-scope consecutive-window comparison, minimum-sample gating, synthetic exclusion inherited from the historical aggregator, and descriptive-only interpretation. Validation and deployment pending.
+- 2026-12-30: Milestone 1 comparison implementation and provider-profile UI deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html` (commit `63359f9e4f8e9f13dc8bbbd2154a82d50768f665`). GitHub regression and playback workflows remain queued; milestone is not yet marked complete.
+- 2026-12-30: Milestone 2 canonical provider merge added (commit `27dbe718fcb3d9e5747d97158eefd563eb14aae7`), preserving the canonical profile, moving exact source/playlist references, retaining the merged alias record, and emitting a merge event. Browser persistence smoke page corrected to IndexedDB schema version 2. Browser verification remains outstanding.
 
 - 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
