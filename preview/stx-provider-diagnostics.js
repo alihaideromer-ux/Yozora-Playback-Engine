@@ -34,6 +34,8 @@ function derive(records,provider){
    var def=CHECKS[step.checkId];if(!def||step.status!=='failed'||!arr(step.evidenceRefs).length)return;
    findings.push(finding(def.type,scope,'high','confirmed',def.title,def.stage+' has an explicit failed regression check. The linked evidence confirms this validation stage failed; it does not automatically establish a deeper root cause.',step.evidenceRefs,def.next,related));
   });
+  var hasEvidenceBackedFailure=arr(session.data.steps).some(function(step){return step.status==='failed'&&arr(step.evidenceRefs).length>0;});
+  if(!hasEvidenceBackedFailure)return;
   requests.filter(function(r){return r.data.playlistId===playlistId;}).forEach(function(r){
    var status=Number(r.data.status),category=Discovery?Discovery.classifyEndpoint(r.data.url||r.data.location||'',{contentType:r.data.contentType||r.data.responseContentType}).category:'unknown';
    if(status===401||status===403){
