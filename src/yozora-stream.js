@@ -44,6 +44,7 @@ function StreamOrchestrator(options){
   this.onError=options.onError||function(){};
   this.selected=null;
   this.providerCursor=-1;
+  this.activeProvider=null;
   this.query='';
   this.sequence=0;
   this.restoringSession=false;
@@ -81,7 +82,9 @@ StreamOrchestrator.prototype.reportPlaybackSuccess=function(provider){
 StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
   var timeout=Number(timeoutMs)||15000;
+  var requestPath=String(path).split('?')[0];
   for(var attempt=0;attempt<2;attempt++){
+    var attemptStartedAt=Date.now();
     var controller=typeof AbortController==='function'?new AbortController():null;
     var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
     var response,raw;
@@ -89,19 +92,23 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
       response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
       raw=await response.text();
       var data;
-      try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status);}
-      if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed'));
+      try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
+      if(!response.ok)throw new Error(label+' HTTP '+response.status+' · '+(data.error||'request failed')+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');
       return data;
     }catch(error){
-      if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds');
+      if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds · '+requestPath);
       var message=String(error&&error.message||'network error');
       var transient=!!error&&(error.name==='TypeError'||error.name==='NetworkError'||/failed to fetch|networkerror|load failed|network request failed|connection reset/i.test(message));
-      if(transient&&attempt===0){
-        this.onLog(label+' transient connection failure · retrying once…');
-        await new Promise(function(resolve){setTimeout(resolve,250);});
-        continue;
+      if(transient){
+        var elapsed=Date.now()-attemptStartedAt;
+        this.onLog(label+' transport failure · '+requestPath+' · attempt '+(attempt+1)+'/2 · '+elapsed+'ms · '+(error.name||'Error')+' · '+message);
+        if(attempt===0){
+          this.onLog(label+' transient connection failure · retrying once…');
+          await new Promise(function(resolve){setTimeout(resolve,250);});
+          continue;
+        }
+        throw new Error(label+' connection failed after retry · '+message+' · '+requestPath+' · '+elapsed+'ms');
       }
-      if(transient)throw new Error(label+' connection failed after retry · '+message);
       throw error;
     }finally{if(timer)clearTimeout(timer);}
   }
@@ -469,7 +476,7 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:source.type||'',route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
@@ -554,6 +561,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       }else self.providerCursor++;
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
+      self.activeProvider=provider;
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
@@ -602,6 +610,36 @@ StreamOrchestrator.prototype.resolve=async function(options){
 StreamOrchestrator.prototype.resolveAlternate=function(){
   if(!this.selected)throw new Error('Select a valid anime title before trying alternate providers.');
   return this.resolveNextProvider('manual alternate provider requested');
+};
+StreamOrchestrator.prototype.resolveProvider=function(providerName,reason){
+  if(!this.selected)throw new Error('Select a valid anime title before choosing a provider.');
+  var provider=this.providerOrder.find(function(name){return name.toLowerCase()===String(providerName||'').toLowerCase();});
+  if(!provider)throw new Error('Unknown playback provider: '+providerName);
+  this.cancel();
+  var self=this,sequence=++this.sequence;
+  this.activeProvider=provider;
+  this.providerCursor=this.providerOrder.indexOf(provider);
+  this.onState('Trying '+provider+' directly · '+this.mode.toUpperCase()+' episode '+this.episode+'…','');
+  this.onLog('Manual provider selection · '+provider+' · automatic provider sequence bypassed.');
+  var resolver=provider==='MegaPlay'?this.resolveMegaPlay:
+    provider==='Xanime'?this.resolveXanime:
+    provider==='AnimeGG'?this.resolveAnimeGG:
+    provider==='AniZone'?this.resolveAniZone:this.resolveAnimeParadise;
+  var operation=Promise.resolve().then(function(){return resolver.call(self,sequence,reason||'manual provider selection');})
+    .catch(function(error){
+      if(!self.current(sequence))return {stale:true};
+      self.onState(provider+' lookup failed · '+error.message,'bad');
+      self.onLog('Manual provider failed · '+provider+' · '+error.message);
+      self.onError(error);
+      return {error:error,provider:provider};
+    }).finally(function(){if(self.providerResolutionPromise===operation)self.providerResolutionPromise=null;});
+  this.providerResolutionPromise=operation;
+  return operation;
+};
+StreamOrchestrator.prototype.retryLookup=function(){
+  var provider=this.activeProvider||this.providerOrder[Math.max(0,this.providerCursor)]||this.providerOrder[0];
+  this.onLog('Retry lookup requested · retrying '+provider+' immediately; no wait for the remaining provider sequence.');
+  return this.resolveProvider(provider,'manual retry');
 };
 StreamOrchestrator.prototype.cancel=function(){this.sequence++;this.providerResolutionPromise=null;};
 root.YozoraStreamOrchestrator=StreamOrchestrator;
