@@ -11,6 +11,7 @@
 <meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
 </head>
 <body><main class="shell"><a class="back" id="backToLab" href="./index.html">← Back to STX Lab</a><header class="head"><div><div class="eyebrow">STX · Provider intelligence</div><h1 id="name">Loading provider…</h1><div class="muted" id="identity"></div></div><span class="pill" id="confidence">LOADING</span></header><section class="grid">
+<section class="panel wide"><h2>Investigation summary · evidence at a glance</h2><div id="investigationSummary"></div></section>
 <section class="panel wide"><h2>Provider overview</h2><div class="stats" id="stats"></div><div class="item" id="classification"></div></section>
 <section class="panel"><h2>Identity & observed hosts</h2><div id="hosts"></div></section>
 <section class="panel wide"><h2>Identity reconciliation</h2><div id="identityCandidates"></div></section>
@@ -258,6 +259,7 @@ function run(){
   node(el('classification'),'Observed methods',(observed.methods||[]).join(', ')||'None recorded');node(el('classification'),'HTTP status counts',Object.keys(observed.statuses||{}).map(function(k){return k+' × '+observed.statuses[k]}).join(' · ')||'None recorded');node(el('classification'),'Authentication signals',(observed.authSignals||[]).join('; ')||'None recorded');
   var related=records.filter(function(r){var d=r.data||{};return d.providerId===provider.id||d.providerKey===data.providerKey||(d.providerIds||[]).indexOf(provider.id)>=0});
   var requestIds=related.filter(function(r){return r.kind==='request'}).map(function(r){return r.id});
+  var summary=el('investigationSummary');node(summary,'Provider identity',String(data.name||data.providerKey)+' · '+provider.id);node(summary,'Workspace',workspaceId);node(summary,'Linked records',related.length+' total · '+requestIds.length+' requests · '+related.filter(function(r){return r.kind==='capture'}).length+' captures · '+related.filter(function(r){return r.kind==='evidence-part'||r.kind==='evidence'}).length+' evidence records');node(summary,'Playlist scopes',related.filter(function(r){return r.kind==='playlist'}).map(function(r){return r.id+' · '+(r.data.title||r.data.name||r.data.format||'playlist');}).join(' | ')||'No playlist linked');node(summary,'Workflow','Learning → evidence → diagnostics → regression → performance → candidate lifecycle. Open the sections below for source records and provenance.');
 
   var learningPanel=el('providerLearning');
   if(window.STXProviderLearning){
