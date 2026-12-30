@@ -11,8 +11,29 @@
 <script src="../src/core/hls-engine.js"></script>
 <script src="../src/yozora-playback.js"></script>
 <script src="../src/provider-health.js"></script>
+<script src="../src/provider-capabilities.js"></script>
+<script src="../src/source-health.js"></script>
+<script src="../src/provider-delivery-diagnostics.js"></script>
 <script src="../src/yozora-stream.js"></script>
+<script src="../src/stx-contracts.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="../src/stx-workspace-repository.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-playlist-ingest.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-provider-registry.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-provider-discovery.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+
 <script src="./playlist-inspector.js"></script>
+<script src="./stx-test-data.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+ <script src="./stx-guided-workflow.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-evidence-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-evidence-intelligence.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-live-investigation.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-live-investigation-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-episode-identity.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-workspace-navigation.js"></script>
+<script src="./stx-provider-blueprints.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-runtime-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-workspace-timeline.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-probe-connector.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./embed-explorer.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
@@ -29,23 +50,85 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .small{font-size:10px;color:#838a97;line-height:1.55}.helper{margin:10px 0 0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.control-actions{padding-top:4px;border-top:1px solid #272b34;margin-top:5px}
 #results{display:grid;gap:7px;max-height:245px;overflow:auto;padding-right:2px}.result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:#0d1015;padding:11px;border-radius:9px;border:1px solid #292e38}.result:hover{background:#171b22}.result.selected{border-color:#d6dae2;background:#1b1e25}.result-title{font-size:12px;color:#edf0f4;font-weight:600}.result-meta{font-size:10px;color:#858d9a;margin-top:4px}.result span.small{white-space:nowrap}
 #status{font-size:11px;color:#c5cbd4;padding:11px 12px;background:#0d1015;border:1px solid #292e37;border-radius:9px;min-height:40px;line-height:1.5}hr{border:0;border-top:1px solid #292d36;margin:16px 0}
-.diagnostics-panel{grid-column:1/-1}.diagnostics-toolbar{display:flex;align-items:center;gap:8px}.live-label{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:#aeb5c0}.live-label .dot{background:#bfc4ce}.log-wrap{position:relative}#log{height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090b0f;border:1px solid #252a33;border-radius:9px;padding:13px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c1c8d3;scrollbar-color:#353b46 #0b0d11}
+.diagnostics-panel{grid-column:1/-1;min-width:0}.diagnostics-panel .panel-head{align-items:flex-start;flex-wrap:wrap}.diagnostics-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%}.diagnostics-toolbar button{max-width:100%;white-space:normal}.live-label{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:#aeb5c0}.live-label .dot{background:#bfc4ce}.log-wrap{position:relative}#log{height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#090b0f;border:1px solid #252a33;border-radius:9px;padding:13px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c1c8d3;scrollbar-color:#353b46 #0b0d11}
 .footer-note{display:flex;justify-content:space-between;gap:12px;padding:17px 2px 0;color:#69717e;font-size:10px}.footer-note span:last-child{text-align:right}
 @media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr)}.app-shell{padding-inline:18px}.intro-note{display:none}}
-@media(max-width:760px){.app-shell{padding:16px 12px 30px}.topbar{align-items:flex-start}.top-meta{gap:6px}.pill{font-size:10px;padding:6px 8px}.brand-mark{width:34px;height:34px}.brand h1{font-size:15px}.intro{padding:20px 2px 16px}.intro p{font-size:12px}.layout{grid-template-columns:1fr}.main-column,.side-column{display:contents}.player-panel{order:1}.provider-panel{order:2}.controls-panel{order:3}.diagnostics-panel{order:4;grid-column:auto}.workspace-nav{position:sticky;top:0;z-index:5;background:#0b0c0f;padding-top:2px}.panel{padding:14px;border-radius:13px}.diagnostics-panel #log{height:190px}}
+@media(max-width:760px){.diagnostics-panel .panel-head{flex-direction:column;align-items:stretch}.diagnostics-toolbar{justify-content:flex-start;width:100%}.diagnostics-toolbar button{flex:1 1 auto}.app-shell{padding:16px 12px 30px}.topbar{align-items:flex-start}.top-meta{gap:6px}.pill{font-size:10px;padding:6px 8px}.brand-mark{width:34px;height:34px}.brand h1{font-size:15px}.intro{padding:20px 2px 16px}.intro p{font-size:12px}.layout{grid-template-columns:1fr}.main-column,.side-column{display:contents}.player-panel{order:1}.provider-panel{order:2}.controls-panel{order:3}.diagnostics-panel{order:4;grid-column:auto}.workspace-nav{position:sticky;top:0;z-index:5;background:#0b0c0f;padding-top:2px}.panel{padding:14px;border-radius:13px}.diagnostics-panel #log{height:190px}}
 @media(max-width:430px){.topbar{gap:8px}.top-meta .pill:last-child{display:none}.intro h2{font-size:23px}.grid2{gap:8px}.actions button{flex:1 1 auto}.stage-caption{font-size:9px}.footer-note{font-size:9px}}
 
 .workspace-overview{margin:0 0 18px}.workspace-overview-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:11px}.workspace-overview-head h3{font-size:12px;margin:0;font-weight:650}.workspace-overview-head p{margin:4px 0 0;color:#858c99;font-size:10px}.tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.tool-card{display:block;min-width:0;padding:13px;border:1px solid #292e38;border-radius:11px;background:#11141a;color:inherit;text-decoration:none;transition:border-color .15s,background .15s}.tool-card:hover{border-color:#59616e;background:#171b22}.tool-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tool-card strong{font-size:11px;font-weight:650}.tool-state{font:9px ui-monospace,monospace;color:#c2c7d0;border:1px solid #343a45;border-radius:999px;padding:4px 6px;white-space:nowrap}.tool-state.planned{color:#858c99;border-color:#2d323b}.tool-card p{margin:8px 0 0;color:#858c99;font-size:10px;line-height:1.5}.workspace-nav a{border-bottom-color:transparent}.workspace-nav a[aria-current="page"]{color:#f0f1f4;border-color:#d9dce2}
 @media(max-width:760px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-overview-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:430px){.tool-grid{grid-template-columns:1fr}.tool-card{padding:12px}}
 
+.stx-guided-workflow{margin-top:13px;padding:12px;border:1px solid #343a45;border-radius:10px;background:#101319}.stx-guided-workflow[hidden]{display:none}.stx-workflow-stages{display:grid;gap:6px}.stx-workflow-stage{width:100%;font:inherit;text-align:left;color:inherit;cursor:pointer;transition:border-color .15s,background .15s}.stx-workflow-stage:hover,.stx-workflow-stage:focus-visible{border-color:#8b96a8;background:#151a22;outline:2px solid #69778d;outline-offset:2px}.stx-workflow-copy{display:grid;min-width:0;text-align:left}
+ .stx-workflow-stage{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px;border:1px solid #292e38;border-radius:8px;background:#0c0f14}.stx-workflow-number{display:grid;place-items:center;width:23px;height:23px;border:1px solid #414753;border-radius:7px;font:10px ui-monospace,monospace;color:#c4cad4}.stx-workflow-stage strong{font-size:10px;color:#e4e7ec}.stx-workflow-stage .small{margin-top:3px}.stx-workflow-state{font:9px ui-monospace,monospace;color:#929aa7;text-transform:uppercase}.stx-workflow-stage.complete .stx-workflow-state{color:#a8e6b4}.stx-workflow-stage.next{border-color:#646b78}.stx-workflow-stage.next .stx-workflow-state{color:#e6d29c}.stx-workflow-stage.queued{opacity:.72}.stx-workflow-stage.queued .stx-workflow-state{color:#818895}.stx-guided-workflow #stxWorkflowArtifacts{margin-top:10px;overflow-wrap:anywhere}
+ 
+.stx-start-here{margin:12px 0 16px;padding:14px;border:1px solid #3a414d;border-radius:11px;background:#11151c}
+.stx-start-heading h3{font-size:16px;margin:5px 0}.stx-start-heading p{max-width:720px;margin:0}
+.stx-start-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:13px}
+.stx-start-step{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #303743;border-radius:9px;background:#0b0e13;min-width:0}
+.stx-start-number{display:grid;place-items:center;flex:0 0 25px;height:25px;border:1px solid #687384;border-radius:50%;font:600 11px ui-monospace,monospace;color:#eef1f5}
+.stx-start-step h4{font-size:12px;margin:2px 0 5px}.stx-start-step p{margin:0 0 10px;line-height:1.5}
+.stx-start-step>div{min-width:0;flex:1}.stx-start-step button{width:100%}
+.stx-secondary-actions{margin:12px 0;padding:10px 12px;border:1px solid #303743;border-radius:9px;background:#0c0f14}
+.stx-secondary-actions summary{cursor:pointer;color:#cbd1da;font-size:11px;font-weight:650}
+.stx-secondary-actions .stx-workspace-controls:first-of-type{margin-top:10px}
+@media(max-width:760px){.stx-start-steps{grid-template-columns:1fr}.stx-start-step{padding:10px}}
+.stx-probe-setup{margin-top:14px;padding:13px;border:1px solid #59616e;border-radius:10px;background:#10151d}.stx-probe-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.stx-probe-head h3{font-size:13px;margin:4px 0 3px}.stx-probe-head p{max-width:700px;margin:0}.stx-probe-setup input[hidden],.stx-probe-setup button[hidden]{display:none}@media(max-width:600px){.stx-probe-setup{padding:11px}.stx-probe-head{display:block}.stx-probe-setup .actions button{width:100%}}\n.stx-provider-setup{margin-top:14px;padding:13px;border:1px solid #3a414d;border-radius:10px;background:#101319}
+.stx-provider-setup-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.stx-provider-setup-head h3{font-size:13px;margin:4px 0 3px;color:#e8ebf0}
+.stx-provider-setup-head p{margin:0;max-width:560px}
+.stx-step-label{font-size:9px;letter-spacing:.1em;color:#aeb7c5;font-weight:700}
+.stx-step-count{font:10px ui-monospace,monospace;color:#8f98a6;white-space:nowrap}
+.stx-classification-details{margin-top:12px;border:1px solid #2c323d;border-radius:9px;background:#0c0f14}
+.stx-classification-details summary{padding:11px 12px;cursor:pointer;color:#e0e4eb;font-size:11px;font-weight:650}
+.stx-classification-details summary span{margin-left:7px;color:#858e9b;font-size:10px;font-weight:400}
+.stx-classification-details>p{padding:0 12px;margin:0 0 10px}
+.stx-classification-group{padding:11px 12px;border-top:1px solid #272d37}
+.stx-classification-group h4{font-size:11px;margin:0 0 4px;color:#dce1e9}
+.stx-classification-group>p{margin:0 0 8px}
+.stx-provider-classification{margin:0;gap:9px}
+.stx-provider-classification .field{margin:0}
+.stx-evidence-note{margin:10px 0 0}
+.stx-intel-overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:8px 0 14px}
+.stx-intel-stat span{display:block;font-size:9px;color:#858c99;text-transform:uppercase;letter-spacing:.06em}
+.stx-intel-stat strong{display:block;font-size:17px;margin-top:4px;color:#e7eaf0}
+.stx-intel-section-title{font-size:12px;margin:12px 0 8px;color:#e2e6ed}
+.stx-provider-profile{padding:11px;border:1px solid #303743;border-radius:9px;background:#0c1016;margin:7px 0}.stx-provider-profile[role=link]{cursor:pointer;transition:border-color .15s,background .15s}.stx-provider-profile[role=link]:hover,.stx-provider-profile[role=link]:focus-visible{border-color:#7b8492;background:#141922;outline:2px solid #687487;outline-offset:2px}
+.stx-provider-profile-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.stx-provider-profile-top strong{font-size:12px;overflow-wrap:anywhere}
+.stx-provider-profile-top span{font:9px ui-monospace,monospace;color:#aeb7c5}
+.stx-provider-profile p{margin:6px 0 0;overflow-wrap:anywhere}
+.stx-profile-endpoints,.stx-intel-raw{margin-top:9px;border-top:1px solid #29303a;padding-top:8px}
+.stx-profile-endpoints summary,.stx-intel-raw summary{cursor:pointer;color:#cbd2dc;font-size:10px}
+.stx-profile-endpoints div,.stx-intel-raw .stx-intel-stat{font:10px/1.5 ui-monospace,monospace;color:#aeb6c3;overflow-wrap:anywhere;padding:5px 0}
+@media(max-width:600px){.stx-intel-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.stx-provider-setup{padding:11px}.stx-classification-details summary span{display:block;margin:4px 0 0}.stx-provider-setup-head{gap:6px}}
+
+.stx-ingestion{margin-top:14px;padding:13px;border:1px solid #343a45;border-radius:10px;background:#0e1116}.stx-workspace-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}.stx-workspace-controls .field{margin:8px 0}.stx-provider-classification{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.stx-provider-classification .field{margin:0}.stx-workspace-meta,.stx-workspace-status{margin-top:10px;padding:9px 10px;border:1px solid #292e38;border-radius:8px;background:#090c10;color:#9ea6b3;font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}.stx-workspace-status[data-state="good"]{color:#a8e6b4}.stx-workspace-status[data-state="bad"]{color:#ff9c9c}.stx-workspace-status[data-state="pending"]{color:#e8c77a}.stx-workspace-controls .actions{margin:0 0 8px}@media(max-width:600px){.stx-workspace-controls,.stx-provider-classification{grid-template-columns:1fr}.stx-workspace-controls .actions button{width:100%}}
 .inspector-panel{margin-top:16px}.inspector-inputs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}.inspector-status{margin:12px 0;padding:10px 12px;border:1px solid #292e37;border-radius:9px;background:#0d1015;color:#c5cbd4;font-size:11px;line-height:1.5}.inspector-status[data-state="bad"]{color:#ff9c9c}.inspector-status[data-state="good"]{color:#a8e6b4}.inspector-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.inspector-summary[hidden]{display:none}.inspector-stat{padding:10px;border:1px solid #292e38;border-radius:9px;background:#0d1015;min-width:0}.inspector-stat span{display:block;color:#858c99;font-size:9px;text-transform:uppercase;letter-spacing:.08em}.inspector-stat strong{display:block;margin-top:5px;font:600 15px ui-monospace,monospace;color:#e6e9ee;overflow-wrap:anywhere}.inspector-results{display:grid;gap:12px;margin-top:12px}.inspector-subhead{font-size:11px;font-weight:650;color:#d7dbe2;margin:2px 0 7px}.inspector-table-wrap{overflow:auto;border:1px solid #292e38;border-radius:9px}.inspector-table{width:100%;border-collapse:collapse;min-width:580px;font-size:10px}.inspector-table th,.inspector-table td{padding:9px 10px;text-align:left;border-bottom:1px solid #252a33;vertical-align:top}.inspector-table th{background:#0d1015;color:#9ba2af;font-weight:600;white-space:nowrap}.inspector-table td{color:#cbd0d9;overflow-wrap:anywhere;max-width:360px}.inspector-table tr:last-child td{border-bottom:0}.inspector-table a{color:#d8dce4;overflow-wrap:anywhere}.inspector-raw{margin-top:12px;border:1px solid #292e38;border-radius:9px;background:#0d1015}.inspector-raw summary{padding:10px 12px;color:#aeb5c0;font-size:10px;cursor:pointer}.inspector-raw pre{max-height:280px;overflow:auto;margin:0;padding:12px;border-top:1px solid #292e38;color:#c1c8d3;font:10px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tool-card[href="#playlist-inspector-panel"]{border-color:#59616e}.tool-card[href="#playlist-inspector-panel"]:hover{border-color:#aab0ba}
 @media(max-width:760px){.inspector-inputs{grid-template-columns:1fr}.inspector-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .embed-explorer-panel{margin-top:16px}.embed-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.embed-form .field{min-width:0}.embed-preview{margin-top:14px;border:1px solid #292e38;border-radius:10px;overflow:hidden;background:#050608}.embed-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-bottom:1px solid #292e38;background:#0d1015}.embed-preview-head span{font-size:10px;color:#9ba2af}.embed-preview iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#050608}.embed-preview-empty{min-height:210px;display:grid;place-items:center;padding:24px;text-align:center;color:#818895;font-size:11px}.embed-url{margin-top:10px;padding:10px 12px;border:1px solid #292e38;border-radius:9px;background:#0d1015;color:#bfc6d1;font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-word}.embed-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.embed-note{margin-top:10px;color:#8d95a2;font-size:10px;line-height:1.55}.embed-status{margin-top:10px;font-size:10px;color:#aab2bf;min-height:15px}
 @media(max-width:760px){.embed-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.embed-form{grid-template-columns:1fr}.embed-preview-head{align-items:flex-start;flex-direction:column}.embed-preview iframe{min-height:210px}}
+\n.provider-picker{margin:12px 0 8px}.provider-chips{display:flex;flex-wrap:wrap;gap:6px}.provider-chip{padding:6px 10px;border-radius:999px;background:#0d1015;border:1px solid #303540;color:#aeb5c0;font-size:10px;font-weight:600;line-height:1.2;min-height:28px}.provider-chip:hover:not(:disabled){background:#1b1f27;border-color:#59616e}.provider-chip.active,.provider-chip.active:hover,.provider-chip.active:focus,.provider-chip.active:focus-visible,.provider-chip.active:active{background:#252a33!important;color:#f4f5f7!important;-webkit-text-fill-color:#f4f5f7!important;border-color:#aeb5c0!important;opacity:1}.provider-chip:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}\n.provider-capability-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;margin:9px 0 12px}.provider-capability-card{background:#0d1015;border:1px solid #292e37;border-radius:9px;padding:9px 10px;min-width:0}.provider-capability-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px}.provider-capability-head strong{font-size:11px;color:#e4e7ec}.provider-health-state{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#aeb5c0}.provider-capability-meta{font-size:10px;line-height:1.55;color:#969eaa;overflow-wrap:anywhere}.provider-health-state.healthy{color:#9dd7a8}.provider-health-state.blocked,.provider-health-state.open,.provider-health-state.rate-limited{color:#e9a0a0}.provider-health-state.degraded,.provider-health-state.half-open{color:#e5c58d}
+
+.anilist-tools{margin-top:12px;padding:11px;border:1px solid #292e38;border-radius:10px;background:#0d1015}
+.anilist-tools-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.anilist-tools-head strong{font-size:11px;color:#e4e7ec}.anilist-tools-head span{font-size:9px;color:#858c99}
+.anilist-quick-picks,.anilist-recent{display:flex;flex-wrap:wrap;gap:6px}
+.anilist-quick-picks button,.anilist-recent button{padding:6px 9px;border-radius:999px;font-size:10px;background:#171b22}
+.anilist-recent-wrap{margin-top:10px}.anilist-recent-label{font-size:9px;color:#858c99;margin-bottom:6px}
+.delivery-panel{margin-bottom:14px}.delivery-list{display:grid;gap:8px}.delivery-trace{border:1px solid #292e38;border-radius:9px;background:#0d1015;padding:10px}.delivery-trace-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.delivery-trace-head strong{font-size:11px}.delivery-trace-meta{font-size:9px;color:#858c99;margin-top:4px}.delivery-state{font:9px ui-monospace,monospace;text-transform:uppercase;color:#c2c7d0}.delivery-state.verified{color:#9dd7a8}.delivery-state.failed{color:#e9a0a0}.delivery-state.playing{color:#e5c58d}.delivery-stages{display:grid;gap:5px;margin-top:9px}.delivery-stage{display:grid;grid-template-columns:minmax(115px,.7fr) minmax(0,2fr) auto;gap:8px;align-items:start;padding-top:6px;border-top:1px solid #242933;font-size:9px}.delivery-stage-name{color:#cbd0d9}.delivery-stage-detail{color:#929aa7;overflow-wrap:anywhere}.delivery-stage-time{color:#7f8794;font:9px ui-monospace,monospace;white-space:nowrap}
+@media(max-width:560px){.delivery-stage{grid-template-columns:1fr auto}.delivery-stage-detail{grid-column:1/-1;grid-row:2}}
+.stx-tool-card{border-color:#697384;background:linear-gradient(145deg,#1a202a,#11151c)}.stx-tool-card .tool-state{color:#e2e6ed;border-color:#626c7d}.stx-tool-card:hover{border-color:#c0c7d2}#stx-lab-entry{scroll-margin-top:76px}.stx-workflow-guide{margin:12px 0;padding:14px;border:1px solid #343b47;border-radius:12px;background:linear-gradient(145deg,#151a22,#10141b)}.stx-workflow-guide-kicker{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#aeb7c5;font-weight:700}.stx-workflow-guide h3{font-size:16px;margin:6px 0;color:#f1f3f6}.stx-workflow-guide>p{max-width:850px;line-height:1.6}.stx-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.stx-guide-grid>div{min-width:0;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-guide-grid strong{font-size:10px;color:#e1e5eb}.stx-guide-grid p{margin:5px 0 0;line-height:1.55}.stx-workflow-stage.active{border-color:#aeb7c5;box-shadow:inset 0 0 0 1px #aeb7c5;background:#252c37}.stx-workflow-stage:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}@media(max-width:560px){.stx-guide-grid{grid-template-columns:1fr}.stx-workflow-guide{padding:11px}}
+
+.stx-intelligence-panel{margin:0 0 16px;border-color:#3b414d}.stx-intelligence-panel h3{font-size:15px;margin:3px 0 5px}.stx-intel-summary{padding:12px;border:1px solid #303641;border-radius:9px;background:#0d1015;color:#d5dae2;font-size:12px;line-height:1.6}.stx-intel-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:10px}.stx-intel-stat{padding:9px 10px;border:1px solid #2a303a;border-radius:8px;background:#11151b;color:#bfc6d1;font-size:10px}.stx-intel-recommendations{margin-top:11px;padding:11px 12px;border:1px solid #2a303a;border-radius:9px;background:#11151b;color:#cbd1da;font-size:11px;line-height:1.6}.stx-intel-recommendations strong{font-size:11px;color:#f0f2f5}.stx-intel-recommendations ol{margin:7px 0 0;padding-left:19px}.stx-intel-recommendations li+li{margin-top:4px}
+.stx-timeline{margin-top:14px}.stx-timeline-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.stx-timeline-filters button{padding:6px 10px;font-size:10px;color:#aeb7c5;background:#11151b;border-color:#303743}.stx-timeline-filters button.active,.stx-timeline-filters button[aria-pressed="true"]{color:#111318;background:#e2e5ea;border-color:#e2e5ea}.stx-timeline-more{display:flex;justify-content:center;margin-top:10px}.stx-timeline-more button{min-width:150px}.stx-timeline-list{display:grid;gap:7px;margin-top:10px}.stx-timeline-item{display:grid;grid-template-columns:125px minmax(0,1fr);gap:10px;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-timeline-time{font-size:10px;color:#98a2b1;line-height:1.5}.stx-timeline-main{min-width:0}.stx-timeline-main strong{display:block;font-size:11px;color:#e4e8ee;overflow-wrap:anywhere}.stx-timeline-meta{font-size:10px;color:#9ca6b5;margin-top:4px;overflow-wrap:anywhere}.stx-timeline-details{margin-top:6px}.stx-timeline-details summary{font-size:10px;color:#aeb7c5;cursor:pointer}.stx-timeline-details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#c4ccd7;max-height:220px;overflow:auto}.stx-timeline-empty{padding:12px;border:1px dashed #343b47;border-radius:9px;color:#9ca6b5;font-size:11px}@media(max-width:560px){.stx-timeline-item{grid-template-columns:1fr;gap:3px}}
 </style>
+<script src="./stx-build-identity.js" defer></script>
+<meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
 </head>
 <body>
 <div class="app-shell">
@@ -54,10 +137,11 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
 </header>
 <section class="intro"><div><div class="eyebrow">Development workspace</div><h2>HLS Lab</h2><p>A modular workspace for playback testing, provider orchestration, and stream diagnostics.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
-<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="./provider-compatibility.html">Provider Compatibility</a><a href="./embed-adapter.html">Embed Adapter</a><a href="./customization-studio.html">Customization Studio</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#stx-lab-entry">STX Lab</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="./provider-compatibility.html">Provider Compatibility</a><a href="./embed-adapter.html">Embed Adapter</a><a href="./customization-studio.html">Customization Studio</a><a href="./investigation-lab.html">Investigation Lab</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <section class="workspace-overview" id="workspace-overview" aria-labelledby="workspace-tools-title">
  <div class="workspace-overview-head"><div><h3 id="workspace-tools-title">Engineering tools</h3><p>One workspace for stream testing, provider resolution, and source investigation.</p></div><span class="panel-hint">MODULE STATUS</span></div>
  <div class="tool-grid">
+  <a class="tool-card stx-tool-card" href="#stx-lab-entry"><div class="tool-card-top"><strong>STX Lab · Provider Investigation</strong><span class="tool-state">GUIDED</span></div><p>Follow the nine-stage workflow to inspect playlists, understand provider mechanisms, capture evidence, validate playback, and preserve reusable knowledge.</p></a>
   <a class="tool-card" href="#player-panel"><div class="tool-card-top"><strong>Playback Studio</strong><span class="tool-state">AVAILABLE</span></div><p>Play direct HLS and normalized provider sources through the real playback SDK.</p></a>
   <a class="tool-card" href="#provider-panel"><div class="tool-card-top"><strong>Provider Lab</strong><span class="tool-state">AVAILABLE</span></div><p>Search title identities, resolve episodes, switch providers, and test failover.</p></a>
   <a class="tool-card" href="#diagnostics-panel"><div class="tool-card-top"><strong>Diagnostics</strong><span class="tool-state">AVAILABLE</span></div><p>Follow playback and orchestration events in the live event stream.</p></a>
@@ -66,6 +150,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <a class="tool-card" href="./source-registry.html"><div class="tool-card-top"><strong>Source Registry</strong><span class="tool-state">AVAILABLE</span></div><p>Store reusable HLS URL patterns, fill episode and slug variables, inspect manifests, and test playback.</p></a>
   <a class="tool-card" href="./proxy-compatibility.html"><div class="tool-card-top"><strong>Proxy Compatibility</strong><span class="tool-state">NEW</span></div><p>Compare direct and Worker delivery, inspect child variants, request media segments, and validate playback.</p></a>
   <a class="tool-card" href="./provider-compatibility.html"><div class="tool-card-top"><strong>Provider Compatibility</strong><span class="tool-state">NEW</span></div><p>Classify direct HLS, Referer, session, and embed routes using separate access and playback evidence.</p></a>
+  <a class="tool-card" href="./investigation-lab.html"><div class="tool-card-top"><strong>Investigation Lab</strong><span class="tool-state">NEW</span></div><p>Organize investigations, preserve raw capture evidence, validate integrity, and recover portable workspaces.</p></a>
  </div>
 </section>
 <div class="layout">
@@ -89,23 +174,96 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <aside class="side-column">
   <section class="panel provider-panel" id="provider-panel">
    <div class="panel-head"><div class="panel-title"><span class="panel-index">03</span> Provider orchestration</div><span class="panel-hint">Discovery → Resolve</span></div>
-   <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
+   <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://yozora-hls-proxy-staging.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
+   <div class="field provider-picker"><label>Providers</label><div class="provider-chips" id="providerChips" role="group" aria-label="Choose provider for title search and direct testing"><button type="button" class="provider-chip" data-provider="All" aria-pressed="false">All</button><button type="button" class="provider-chip active" data-provider="MegaPlay" aria-pressed="true">MegaPlay</button><button type="button" class="provider-chip" data-provider="Xanime" aria-pressed="false">Xanime</button><button type="button" class="provider-chip" data-provider="AnimeDunya" aria-pressed="false">AnimeDunya</button><button type="button" class="provider-chip" data-provider="AnimeGG" aria-pressed="false">AnimeGG</button><button type="button" class="provider-chip" data-provider="AniZone" aria-pressed="false">AniZone</button><button type="button" class="provider-chip" data-provider="AnimeParadise" aria-pressed="false">AnimeParadise</button></div><span class="small">Search checks the selected provider's title index. All searches every provider index. Identity sources (Kitsu and AniList) are used to attach canonical IDs where needed.</span></div>
    <div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
+   <div id="providerStatus" class="provider-capability-grid" aria-live="polite"><p class="small">Provider capabilities and health appear after the Worker is initialized.</p></div>
    <div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
+   <div class="anilist-tools">
+    <div class="anilist-tools-head"><strong>AniList title discovery</strong><span>Direct GraphQL · independent of provider search</span></div>
+    <div class="actions" style="margin:0 0 9px"><button id="searchAniList">Search AniList</button></div>
+    <div class="anilist-quick-picks" id="aniListQuickPicks" aria-label="AniList quick picks"></div>
+    <div class="anilist-recent-wrap"><div class="anilist-recent-label">Recently selected</div><div class="anilist-recent" id="aniListRecent"></div></div>
+   </div>
    <hr>
    <div class="panel-head"><div class="panel-title">Resolution status</div><span class="panel-hint">Live</span></div>
    <div id="status" aria-live="polite">Ready. Enter a title and search the configured providers.</div>
    <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
    <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
    <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
-   <p class="small helper">Provider order: MegaPlay → Xanime → AnimeParadise. Source failover is handled by the SDK; exhausted sources can advance to another provider.</p>
+   <div class="field"><label>Focused test</label><button id="resolveProvider" disabled>Resolve selected provider</button><select id="providerSelect" hidden aria-hidden="true" tabindex="-1"><option value="All">All</option><option value="MegaPlay">MegaPlay</option><option value="Xanime">Xanime</option><option value="AnimeDunya">AnimeDunya</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></div>
+   <div class="actions"><button id="retryProvider" disabled>Retry current provider</button></div>
+   <p class="small helper">Automatic order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Use direct provider testing to isolate one adapter without advancing the chain.</p>
   </section>
  </aside>
  <section class="panel diagnostics-panel" id="diagnostics-panel">
-  <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="clear">Clear log</button></div></div>
+  <div class="panel-head"><div class="panel-title"><span class="panel-index">04</span> Live diagnostics</div><div class="diagnostics-toolbar"><span class="live-label"><span class="dot"></span> Event stream</span><button id="copyLog">Copy log</button><button id="exportLog">Export log</button><button id="copyResponse" disabled>Copy response</button><button id="exportDebug">Export debug report</button><button id="clear">Clear log</button></div></div>
+  <div class="delivery-panel"><div class="panel-head"><div class="panel-title">Provider delivery trace</div><span class="panel-hint">Latest resolution attempts</span></div><div id="deliveryTraces" class="delivery-list"><p class="small">Run a provider resolution to trace its delivery stages.</p></div></div>
   <div class="log-wrap"><div id="log" aria-live="polite">Preview lab ready. Player will mount automatically. Provider requests start only when you search.</div></div>
  </section>
 </div>
+
+<section class="panel stx-ingestion" id="stx-lab-entry" aria-labelledby="stx-lab-title">
+  <div class="panel-head"><div class="panel-title" id="stx-lab-title">STX Lab · Provider Investigation</div><span class="panel-hint">Start here · guided process</span></div>
+<section class="stx-probe-setup" aria-labelledby="stx-probe-title">
+ <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Connect your phone in one step. STX automatically uses the current investigation, or creates one when needed. Captured requests, responses and playlists sync into it.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
+ <div class="actions"><button id="stxProbePair" class="primary" type="button">Connect Android Probe</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Disconnect</button></div>
+ <div class="field"><label for="stxProbeKeyDisplay">Temporary pairing key · paste into the Android APK</label><input id="stxProbeKeyDisplay" type="text" readonly hidden autocomplete="off" spellcheck="false"></div>
+ <p class="small">The key expires after one hour. Keep it private; anyone holding it can submit probe events to this investigation.</p>
+ <div class="stx-workspace-status" id="stxProbeStatus" data-state="pending" aria-live="polite">Tap Connect Android Probe. STX will prepare the investigation and pair your device.</div>
+</section>
+<section class="panel stx-intelligence-panel" id="stx-intelligence-panel" aria-labelledby="stx-intelligence-title">
+ <div class="panel-head"><div><div class="stx-step-label">AUTOMATIC · EVIDENCE INTELLIGENCE</div><h3 id="stx-intelligence-title">Investigation report</h3><p class="small">STX organizes incoming probe evidence, parses captured playlists and generates evidence-linked findings and next steps.</p></div><span class="stx-step-count" id="stxIntelConfidence">AWAITING CAPTURE</span></div>
+ <div id="stxIntelSummary" class="stx-intel-summary" aria-live="polite">Connect the Android Probe and load an episode. STX will build the first report automatically.</div>
+ <div id="stxIntelDetails" class="stx-intel-details" hidden></div>
+ <div id="stxIntelRecommendations" class="stx-intel-recommendations" hidden></div>
+</section>
+<div class="stx-start-here"><div class="stx-start-heading"><span class="stx-step-label">MANUAL PLAYLIST INVESTIGATION</span><h3>Investigate a playlist manually</h3><p class="small">For Android capture, use Connect Android Probe above—STX prepares the workspace automatically. These steps are for manually inspecting and saving a playlist.</p></div>
+<div class="stx-start-steps">
+<article class="stx-start-step"><span class="stx-start-number">1</span><div><h4>Create your investigation</h4><p class="small">Keep this provider’s playlist, evidence, tests and findings together.</p><div class="field"><label for="stxWorkspaceTitle">Workspace name</label><input id="stxWorkspaceTitle" value="Provider investigation" maxlength="100"></div><button id="stxCreateWorkspace" class="primary" type="button">Create workspace</button></div></article>
+<article class="stx-start-step"><span class="stx-start-number">2</span><div><h4>Inspect the provider playlist</h4><p class="small">Paste the provider’s M3U8 playlist URL. This reads its structure; it does not start playback.</p><button id="stxGoInspect" type="button">Go to playlist inspection</button></div></article>
+<article class="stx-start-step"><span class="stx-start-number">3</span><div><h4>Save it into this investigation</h4><p class="small">After inspection, return here and save the parsed playlist. This unlocks the guided workflow.</p><button id="stxSaveInspection" class="primary" disabled type="button">Save inspected playlist</button></div></article>
+</div></div>
+
+<details class="stx-secondary-actions"><summary>Continue an existing investigation or load sample data</summary>
+<div class="stx-workspace-controls"><div class="field"><label for="stxWorkspaceId">Existing workspace ID</label><input id="stxWorkspaceId" placeholder="ws_…" autocomplete="off"></div><div class="actions"><button id="stxOpenWorkspace" type="button">Open workspace</button></div></div>
+<div class="stx-workspace-controls"><div class="field"><label for="stxPlaylistSelect">Saved and test playlists</label><select id="stxPlaylistSelect"><option value="">Open STX storage to load playlists…</option></select></div><div class="actions"><button id="stxRefreshPlaylists" type="button">Refresh list</button></div></div>
+<div class="stx-workspace-controls"><div class="field"><label for="stxTestScenario">Sample investigation</label><select id="stxTestScenario"><option value="public-static">Public · multiple qualities</option><option value="token-expiring">Token · expiring access</option><option value="session-header">Session · special headers</option><option value="encrypted-hls">Encrypted · rotating keys</option></select></div><div class="actions"><button id="stxLoadTestScenario" type="button">Load sample</button></div></div>
+<p class="small">Sample data is isolated and does not contact real providers.</p></details>
+<div class="stx-workspace-meta" id="stxWorkspaceMeta" aria-live="polite">No STX workspace selected.</div>
+
+  <section class="stx-provider-setup" aria-labelledby="stx-provider-setup-title">
+   <div class="stx-provider-setup-head"><div><div class="stx-step-label">NEXT · PROVIDER PROFILE</div><h3 id="stx-provider-setup-title">Who serves this playlist?</h3><p class="small">Give the source a name first. The technical details are optional and can be filled in after the investigation.</p></div><span class="stx-step-count">01 / 02</span></div>
+   <div class="field"><label for="stxProviderName">Provider name</label><input id="stxProviderName" placeholder="e.g. Xanime" maxlength="100"></div>
+   <details class="stx-classification-details">
+    <summary>Technical details <span>Optional · explain how this provider works</span></summary>
+    <p class="small">Choose what the evidence shows. If you are unsure, leave the setting as “Not determined” and continue.</p>
+    <div class="stx-classification-group"><h4>1. How does access work?</h4><p class="small">What must a request have to be accepted?</p>
+     <div class="stx-provider-classification">
+      <div class="field"><label for="stxAuthMode">Login / authentication</label><select id="stxAuthMode"><option value="unknown">Not determined</option><option value="public">No login required</option><option value="token">Token in the URL</option><option value="cookie">Browser cookie required</option><option value="session">Active session required</option><option value="mixed">More than one method</option></select></div>
+      <div class="field"><label for="stxAuthorization">URL / request permission</label><select id="stxAuthorization"><option value="unknown">Not determined</option><option value="public">Public URL</option><option value="signed">Signed URL (contains a signature)</option><option value="session-bound">Tied to an active session</option><option value="header-bound">Needs special request headers</option></select></div>
+     </div>
+    </div>
+    <div class="stx-classification-group"><h4>2. Does access expire?</h4><p class="small">This describes the token or permission, not the video itself.</p>
+     <div class="field"><label for="stxValidity">Access lifetime</label><select id="stxValidity"><option value="unknown">Not determined</option><option value="persistent">Does not appear to expire</option><option value="expirable">Expires after some time</option><option value="renewable">Can be refreshed / renewed</option><option value="one-time">Works only once</option></select></div>
+    </div>
+    <div class="stx-classification-group"><h4>3. How is the stream delivered?</h4><p class="small">Where does the playlist come from, and what kind of playlist is it?</p>
+     <div class="stx-provider-classification">
+      <div class="field"><label for="stxDelivery">Delivery route</label><select id="stxDelivery"><option value="unknown">Not determined</option><option value="direct">Direct from provider</option><option value="proxy">Through a proxy / Worker</option><option value="header-dependent">Requires special headers</option></select></div>
+      <div class="field"><label for="stxPlaylistKind">Playlist behavior</label><select id="stxPlaylistKind"><option value="unknown">Not determined</option><option value="static">Fixed playlist (VOD)</option><option value="dynamic">Updates while playing (live)</option><option value="encrypted">Uses encrypted segments</option><option value="multi-variant">Offers multiple quality levels</option></select></div>
+     </div>
+    </div>
+    <div class="stx-classification-group"><h4>How sure are we?</h4><div class="field"><label for="stxProviderConfidence">Evidence confidence</label><select id="stxProviderConfidence"><option value="unknown">Not assessed</option><option value="low">Low · one clue only</option><option value="medium">Medium · repeated observation</option><option value="high">High · directly verified</option></select></div></div>
+   </details>
+   <p class="small stx-evidence-note">When saved, these choices are linked to the selected playlist’s analysis, captures, and findings. Unknown values stay unknown; you do not need to guess.</p>
+   <div class="actions"><button id="stxRegisterProvider" class="primary" disabled>Save provider profile &amp; link playlist</button></div>
+  </section>
+  <div class="stx-workspace-status" id="stxWorkspaceStatus" aria-live="polite">STX storage has not been opened yet.</div>
+     <section class="stx-ingestion" id="stxProviderBlueprintPanel"><div class="panel-head"><div><div class="stx-step-label">G4 · PROVIDER KNOWLEDGE</div><div class="panel-title">Provider blueprint</div></div><span class="panel-hint">Evidence-backed · reusable</span></div><p class="small">Combine the selected provider's classification, captured observations, runtime capabilities and health history into one reusable blueprint. Unknown traits remain unknown until evidence supports them.</p><div class="actions"><button id="stxBuildBlueprint" class="primary" type="button">Build / refresh provider blueprint</button></div><div id="stxBlueprintSummary" class="stx-workspace-status" aria-live="polite">Select a playlist and link a provider to build its blueprint.</div><div id="stxBlueprintDetails" class="stx-intel-details" hidden></div></section>
+   <section class="stx-ingestion" id="stxEvidenceBridge"><div class="panel-head"><div class="panel-title">Investigation Evidence</div><span class="panel-hint">Reference-only · original evidence stays untouched</span></div><p class="small">Load captures from the existing Investigation Lab, select one, then link its verified SHA-256 evidence references to the currently selected playlist.</p><div class="actions"><button id="stxLoadCaptures" type="button">Load Investigation Lab captures</button><button id="stxLinkCapture" class="primary" type="button" disabled>Link selected capture</button></div><div class="field"><label for="stxCaptureSelect">Existing captures</label><select id="stxCaptureSelect"><option value="">Load captures first…</option></select></div><div class="stx-workspace-status" id="stxEvidenceStatus" aria-live="polite">No Investigation Lab data loaded.</div></section><section class="stx-guided-workflow" id="stxGuidedWorkflow" hidden><div class="panel-head"><div class="panel-title">Guided Provider Investigation</div><span class="panel-hint">Live status from the selected playlist</span></div><div id="stxWorkflowStages" class="stx-workflow-stages" aria-label="Nine-stage provider investigation workflow"></div><section class="stx-workflow-guide" id="stxWorkflowGuide" aria-live="polite"><div class="stx-workflow-guide-kicker">STAGE INSTRUCTIONS</div><h3 id="stxGuideTitle">Select a workflow stage</h3><p id="stxGuidePurpose" class="small"></p><div class="stx-guide-grid"><div><strong>What you need</strong><p id="stxGuideNeeds" class="small"></p></div><div><strong>What to do</strong><p id="stxGuideAction" class="small"></p></div><div><strong>Success looks like</strong><p id="stxGuideSuccess" class="small"></p></div><div><strong>Next step</strong><p id="stxGuideNext" class="small"></p></div></div><div class="actions"><button id="stxGuideGo" class="primary" type="button">Go to this stage</button></div></section><div class="small" id="stxWorkflowArtifacts"></div><div class="actions"><button id="stxRunChecks" class="primary" type="button">Run checks on selected playlist</button></div><div class="stx-workspace-status" id="stxCheckResults" aria-live="polite">No validation run yet.</div>
+ </section>
+
+<section class="panel stx-timeline" id="stxWorkspaceTimeline" aria-labelledby="stxTimelineTitle"><div class="panel-head"><div><div class="stx-step-label">SHARED EVENT HISTORY</div><h3 id="stxTimelineTitle">Workspace timeline</h3><p class="small">Correlated activity from playlist ingestion, provider registration, probe captures and playback sessions.</p></div><button id="stxRefreshTimeline" type="button">Refresh timeline</button></div><div id="stxTimelineSummary" class="small">Select a playlist to load its event history.</div><div class="stx-timeline-filters" id="stxTimelineFilters" role="group" aria-label="Filter event history"><button type="button" data-timeline-filter="all" aria-pressed="true" class="active">All</button><button type="button" data-timeline-filter="new" aria-pressed="false">New</button><button type="button" data-timeline-filter="changes" aria-pressed="false">Changes</button><button type="button" data-timeline-filter="errors" aria-pressed="false">Errors</button><button type="button" data-timeline-filter="analysis" aria-pressed="false">Analysis</button></div><div id="stxTimelineList" class="stx-timeline-list" aria-live="polite"><div class="stx-timeline-empty">No timeline loaded.</div></div><div class="stx-timeline-more"><button id="stxTimelineLoadMore" type="button" hidden>Load more events</button></div></section>
 
 <section class="panel inspector-panel" id="playlist-inspector-panel">
  <div class="panel-head"><div class="panel-title"><span class="panel-index">05</span> Playlist Inspector</div><span class="panel-hint">HLS manifest analysis · read-only</span></div>
@@ -118,6 +276,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div id="playlistStatus" class="inspector-status" aria-live="polite">Ready. Enter a playlist URL and inspect it through the configured Worker.</div>
  <div id="playlistSummary" class="inspector-summary" hidden></div>
  <div id="playlistResults" class="inspector-results"></div>
+
+ 
  <details class="inspector-raw"><summary>Raw manifest response</summary><pre id="playlistRaw">No manifest loaded.</pre></details>
 </section>
 
@@ -147,15 +307,114 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <script>
 (function(){
 'use strict';
-var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false;
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,activeSources=[],stxRuntimeBridgeInstance=null,stxCurrentCorrelationId=null,stxTelemetryStageIndex=0,stxCorrelationByTrace=Object.create(null);
 var $=function(id){return document.getElementById(id)};
+var lastProviderResponse=null;
+var deliveryDiagnostics=typeof YozoraDeliveryDiagnostics==='function'?new YozoraDeliveryDiagnostics({limit:20}):null;
+function renderDeliveryTraces(items){var host=$('deliveryTraces');if(!host)return;host.innerHTML='';if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='Run a provider resolution to trace its delivery stages.';host.appendChild(empty);return;}items.slice(0,8).forEach(function(trace){var card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),state=document.createElement('span'),meta=document.createElement('div'),stages=document.createElement('div');card.className='delivery-trace';head.className='delivery-trace-head';name.textContent=trace.provider+' · '+trace.title+' · Ep '+trace.episode;state.className='delivery-state '+trace.status;state.textContent=trace.status;head.appendChild(name);head.appendChild(state);meta.className='delivery-trace-meta';meta.textContent=new Date(trace.startedAt).toLocaleTimeString()+' · '+trace.mode.toUpperCase()+' · '+trace.id;stages.className='delivery-stages';trace.stages.forEach(function(stage){var row=document.createElement('div'),label=document.createElement('div'),detail=document.createElement('div'),time=document.createElement('div');row.className='delivery-stage';label.className='delivery-stage-name';label.textContent=stage.name.replace(/_/g,' ');detail.className='delivery-stage-detail';detail.textContent=[stage.message,stage.status?'HTTP '+stage.status:'',stage.bytes!=null?stage.bytes+' bytes':'',stage.url,stage.failure].filter(Boolean).join(' · ')||'Recorded';time.className='delivery-stage-time';time.textContent=stage.elapsedMs+'ms';row.appendChild(label);row.appendChild(detail);row.appendChild(time);stages.appendChild(row);});card.appendChild(head);card.appendChild(meta);card.appendChild(stages);host.appendChild(card);});}
+if(deliveryDiagnostics)deliveryDiagnostics.subscribe(renderDeliveryTraces);
+ function beginDeliveryTrace(provider){stxCurrentCorrelationId=STXContracts.createId('cor');stxTelemetryStageIndex=0;if(!deliveryDiagnostics)return;var traceId=deliveryDiagnostics.begin({provider:provider||$('providerSelect').value,title:stream&&stream.selected&&stream.selected.title||selectedResult&&selectedResult.title||$('animeQuery').value,episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value});stxCorrelationByTrace[traceId]=stxCurrentCorrelationId;return traceId;}
+ function stxRuntimeBridge(){
+  if(stxRuntimeBridgeInstance)return stxRuntimeBridgeInstance;
+  if(!window.STXRuntimeBridge)return null;
+  stxRuntimeBridgeInstance=STXRuntimeBridge.create({repository:stxRepository(),contracts:STXContracts,getContext:function(){
+   var playlistId=stxCurrentPlaylistId();if(!playlistId)return null;
+   return stxRepository().listPlaylists().then(function(catalog){var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];return selected?{workspaceId:selected.workspace.id,playlistId:playlistId,correlationId:stxCurrentCorrelationId||undefined}:null;});
+  },onEvent:function(){stxRefreshTimeline();}});
+  return stxRuntimeBridgeInstance;
+ }
+ function stxRecordRuntimeEvent(kind,payload,meta){
+  var bridge;try{bridge=stxRuntimeBridge();}catch(error){log('STX runtime bridge unavailable',error.message||String(error));return Promise.resolve(null);}
+  if(!bridge)return Promise.resolve(null);
+  meta=meta||{};if(!meta.correlationId&&stxCurrentCorrelationId)meta.correlationId=stxCurrentCorrelationId;
+  return bridge.record(kind,payload,meta).catch(function(error){log('STX runtime event failed · '+kind,error.message||String(error));return null;});
+ }
+ if(deliveryDiagnostics){
+  var originalDeliveryStage=deliveryDiagnostics.stage;
+  deliveryDiagnostics.stage=function(name,detail){
+   var row=originalDeliveryStage.call(this,name,detail),trace=this.current||this.history[0]||{},index=stxTelemetryStageIndex++,correlationId=stxCorrelationByTrace[trace.id]||stxCurrentCorrelationId;
+   stxRecordRuntimeEvent('delivery.stage-recorded',{traceId:trace.id||null,providerKey:trace.provider||'',episode:trace.episode||null,mode:trace.mode||null,stage:String(name),status:row&&row.status,ok:row&&row.ok,elapsedMs:row&&row.elapsedMs,bytes:row&&row.bytes,contentType:row&&row.contentType},{providerKey:trace.provider||'',module:'delivery-diagnostics',correlationId:correlationId||undefined,dedupeKey:trace.id?trace.id+':stage:'+index:''});
+   return row;
+  };
+  var originalDeliveryFinish=deliveryDiagnostics.finish;
+  deliveryDiagnostics.finish=function(status,message){
+   var trace=this.current||this.history[0]||{},correlationId=stxCorrelationByTrace[trace.id]||stxCurrentCorrelationId;
+   var result=originalDeliveryFinish.call(this,status,message);
+   stxRecordRuntimeEvent('delivery.trace-finished',{traceId:trace.id||null,providerKey:trace.provider||'',episode:trace.episode||null,mode:trace.mode||null,status:String(status||trace.status||'unknown'),stageCount:(trace.stages||[]).length},{providerKey:trace.provider||'',module:'delivery-diagnostics',correlationId:correlationId||undefined,dedupeKey:trace.id?trace.id+':finished':''});
+   return result;
+  };
+ }
+ function stxAttachStreamTelemetry(instance){
+  if(!instance||instance.__stxTelemetryAttached)return instance;
+  instance.__stxTelemetryAttached=true;
+  function wrap(name,handler){var original=instance[name];if(typeof original!=='function')return;instance[name]=function(){var args=Array.prototype.slice.call(arguments),result=original.apply(this,args);try{handler.call(this,args,result);}catch(error){log('STX telemetry hook failed · '+name,error.message||String(error));}return result;};}
+  wrap('reportProviderSuccess',function(args){var provider=String(args[0]||''),state=this.providerHealth&&this.providerHealth.get(provider);stxRecordRuntimeEvent('provider.health-updated',{providerKey:provider,stage:String(args[1]||'playback'),outcome:'success',status:state&&state.status||'unknown',resolutionStatus:state&&state.resolutionStatus||'unknown',playbackStatus:state&&state.playbackStatus||'unknown',successes:state&&state.totalSuccesses||0,failures:state&&state.totalFailures||0},{providerKey:provider,module:'provider-health'});});
+  wrap('reportProviderFailure',function(args){var provider=String(args[0]||''),error=args[2];if(error&&error.providerNeutral)return;var state=this.providerHealth&&this.providerHealth.get(provider);stxRecordRuntimeEvent('provider.health-updated',{providerKey:provider,stage:String(args[1]||'playback'),outcome:'failure',status:state&&state.status||'unknown',resolutionStatus:state&&state.resolutionStatus||'unknown',playbackStatus:state&&state.playbackStatus||'unknown',successes:state&&state.totalSuccesses||0,failures:state&&state.totalFailures||0,remainingMs:state&&state.remainingMs||0},{providerKey:provider,module:'provider-health'});});
+  wrap('reportSourceSuccess',function(args){var source=args[0]||{},state=this.sourceHealth&&this.sourceHealth.get(source);stxRecordRuntimeEvent('source.health-updated',{providerKey:source.provider||'',server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),sourceKey:this.sourceHealth&&this.sourceHealth.keyFor(source)||'',outcome:'success',status:state&&state.status||'unknown',successes:state&&state.successes||0,failures:state&&state.failures||0},{providerKey:source.provider||'',module:'source-health'});});
+  wrap('reportSourceFailure',function(args){var source=args[0]||{},state=this.sourceHealth&&this.sourceHealth.get(source);stxRecordRuntimeEvent('source.health-updated',{providerKey:source.provider||'',server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),sourceKey:this.sourceHealth&&this.sourceHealth.keyFor(source)||'',outcome:'failure',status:state&&state.status||'unknown',successes:state&&state.successes||0,failures:state&&state.failures||0,remainingMs:state&&state.remainingMs||0},{providerKey:source.provider||'',module:'source-health'});});
+  if(instance.providerCapabilities&&typeof instance.providerCapabilities.observe==='function'&&!instance.providerCapabilities.observe.__stxTelemetry){
+   var observe=instance.providerCapabilities.observe;
+   var wrappedObserve=function(provider,sources,mode){var result=observe.call(this,provider,sources,mode);if(result)stxRecordRuntimeEvent('provider.capabilities-observed',{providerKey:provider,audioMode:result.audioMode,sourceCount:result.sourceCount,sourceTypes:result.sourceTypes,subtitleCount:result.subtitleCount,subtitlesAvailable:result.subtitlesAvailable,subtitleLanguages:result.subtitleLanguages},{providerKey:provider,module:'provider-capabilities'});return result;};
+   wrappedObserve.__stxTelemetry=true;instance.providerCapabilities.observe=wrappedObserve;
+  }
+  return instance;
+ }
+
+
+function downloadText(filename,content){
+ var blob=new Blob([content],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+}
+function copyText(value){
+ if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(value);
+ return new Promise(function(resolve,reject){
+  var area=document.createElement('textarea');area.value=value;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();
+  try{var ok=document.execCommand('copy');area.remove();ok?resolve():reject(new Error('Clipboard copy was blocked.'));}catch(error){area.remove();reject(error);}
+ });
+}
 function log(label,detail){
  var line=new Date().toLocaleTimeString()+'  '+label+(detail===undefined?'':' · '+(typeof detail==='string'?detail:JSON.stringify(detail)));
  $('log').textContent+='\n'+line;$('log').scrollTop=$('log').scrollHeight;
 }
 function status(message,kind){$('status').textContent=message;$('status').style.color=kind==='bad'?'#ff9c9c':kind==='good'?'#a8e6b4':'#c5c8d1';}
 function workerBase(){return $('workerBase').value.trim().replace(/\/$/,'');}
-function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;}
+function renderProviderStatus(){
+ var host=$('providerStatus');if(!host)return;host.innerHTML='';
+ if(!stream||typeof stream.getProviderStatus!=='function'){var waiting=document.createElement('p');waiting.className='small';waiting.textContent='Provider capabilities and health appear after the Worker is initialized.';host.appendChild(waiting);return;}
+ if(typeof stream.getSourceHealth==='function'&&activeSources.length){
+  stream.getSourceHealth(activeSources).forEach(function(item){
+   var state=item.health,card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),health=document.createElement('span'),meta=document.createElement('div');
+   card.className='provider-capability-card';head.className='provider-capability-head';
+   name.textContent=(item.provider||'Source')+' · '+(item.server||item.quality||item.type||'candidate');
+   health.className='provider-health-state '+String(state.status||'unknown');health.textContent=state.status||'unknown';
+   if(state.remainingMs>0)health.textContent+=' · '+Math.ceil(state.remainingMs/1000)+'s';
+   head.appendChild(name);head.appendChild(health);meta.className='provider-capability-meta';
+   meta.textContent=(item.type||'unknown').toUpperCase()+' · '+(state.successes||0)+' successful start(s) / '+(state.failures||0)+' failure(s)'+(state.lastError?' · '+state.lastError:'');
+   card.appendChild(head);card.appendChild(meta);host.appendChild(card);
+  });
+ }
+ stream.getProviderStatus().forEach(function(item){
+  var card=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),health=document.createElement('span'),meta=document.createElement('div');
+  card.className='provider-capability-card';head.className='provider-capability-head';name.textContent=item.provider;
+  health.className='provider-health-state '+String(item.health.status||'unknown');health.textContent=item.health.status||'unknown';
+  if(item.health.remainingMs>0)health.textContent+=' · '+Math.ceil(item.health.remainingMs/1000)+'s';
+  head.appendChild(name);head.appendChild(health);meta.className='provider-capability-meta';
+  var cap=item.capabilities,observed=cap.observed;
+  var audio=cap.audio.map(function(value){return value.toUpperCase();}).join(' / ');
+  var media='Supports '+cap.mediaTypes.map(function(value){return value.toUpperCase();}).join(' / ');
+  var observedMedia=observed?'Observed '+(observed.sourceTypes.length?observed.sourceTypes.map(function(value){return value.toUpperCase();}).join(' / '):'unknown source type'):'No source type observed yet';
+  var subtitles=observed?(observed.subtitlesAvailable?'Subtitles observed · '+observed.subtitleCount+' track(s)'+(observed.subtitleLanguages.length?' · '+observed.subtitleLanguages.join(', '):''):'No subtitles observed'):'Subtitles · provider-dependent';
+  var resolution='Resolution · '+(item.health.resolutionStatus||item.health.status||'unknown');
+  var playback='Playback · '+(item.health.playbackStatus||'unknown')+' ('+(item.health.playbackSuccesses||0)+' ok / '+(item.health.playbackFailures||0)+' failed)';
+  var lastFailure=item.health.lastError?' · Last error: '+item.health.lastError:'';
+  var playbackFailure=item.health.lastPlaybackError?' · Playback error: '+item.health.lastPlaybackError:'';
+  meta.textContent=audio+' · '+media+' · '+observedMedia+' · '+subtitles+' · '+resolution+' · '+playback+(item.health.lastStage?' · Last stage: '+item.health.lastStage:'')+(cap.automaticFallback?' · automatic fallback':' · opt-in only')+lastFailure+playbackFailure;
+  card.appendChild(head);card.appendChild(meta);host.appendChild(card);
+ });
+}
+function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready||$('providerSelect').value==='All';$('retryProvider').disabled=!ready;}
+function syncProviderChips(){var selected=$('providerSelect').value;document.querySelectorAll('#providerChips [data-provider]').forEach(function(chip){var active=chip.getAttribute('data-provider')===selected;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active?'true':'false');});}
+$('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();setProviderButtons();});
 function renderResults(items){
  var host=$('results');host.innerHTML='';
  if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
@@ -163,11 +422,176 @@ function renderResults(items){
   var button=document.createElement('button');button.type='button';button.className='result'+(selectedResult&&selectedResult.title===item.title&&selectedResult.id===item.id?' selected':'');
   var left=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');
   title.className='result-title';title.textContent=item.title;
-  meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'');
+  meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'')+(item.format?' · '+item.format:'')+(item.year?' · '+item.year:'')+(item.episodes?' · '+item.episodes+' eps':'');
   left.appendChild(title);left.appendChild(meta);button.appendChild(left);
   var choose=document.createElement('span');choose.className='small';choose.textContent='Select';button.appendChild(choose);
-  button.onclick=function(){try{selectedResult=stream.select(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
+  button.onclick=function(){try{selectedResult=stream.select(item);rememberAniListTitle(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
   host.appendChild(button);
+ });
+}
+
+var aniListQuickTitles=['Black Clover','Hunter x Hunter','One Piece','Naruto Shippuden','Jujutsu Kaisen','Demon Slayer','Solo Leveling','Tensei Goblin dakedo Shitsumon aru'];
+var aniListRecentKey='yozora_anilist_recent_v1',aniListRecent=[];
+try{aniListRecent=JSON.parse(localStorage.getItem(aniListRecentKey)||'[]');if(!Array.isArray(aniListRecent))aniListRecent=[];}catch(ignoreAniListStorage){aniListRecent=[];}
+var aniListFetch=window.fetch.bind(window),aniListSearchSequence=0;
+function mapAniListMedia(media){
+ var title=(media.title&&(media.title.english||media.title.romaji))||'';
+ return {id:Number(media.id)||0,malId:Number(media.idMal)||0,title:title,provider:'AniList',providerId:'',providerIds:{},score:100,format:media.format||'',year:Number(media.seasonYear)||0,episodes:Number(media.episodes)||0,synonyms:Array.isArray(media.synonyms)?media.synonyms.slice(0,8):[]};
+}
+function rememberAniListTitle(item){
+ if(!item||item.provider!=='AniList')return;
+ aniListRecent=[item].concat(aniListRecent.filter(function(row){return Number(row.id)!==Number(item.id);})).slice(0,8);
+ try{localStorage.setItem(aniListRecentKey,JSON.stringify(aniListRecent));}catch(ignoreAniListSave){}
+ renderAniListRecent();
+}
+function renderAniListRecent(){
+ var host=$('aniListRecent');if(!host)return;host.innerHTML='';
+ if(!aniListRecent.length){var empty=document.createElement('span');empty.className='small';empty.textContent='No recent AniList titles yet.';host.appendChild(empty);return;}
+ aniListRecent.forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.textContent=item.title||('AniList '+item.id);
+  button.onclick=function(){
+   if(!ensureOrchestrator())return;
+   try{selectedResult=stream.select(item);renderResults([item]);rememberAniListTitle(item);setProviderButtons();status('Selected '+selectedResult.title+' from recent AniList titles. Choose a provider and resolve an episode.','good');log('Recent AniList title selected',{title:item.title,id:item.id,malId:item.malId});}
+   catch(error){status(error.message,'bad');}
+  };
+  host.appendChild(button);
+ });
+}
+function searchAniList(query,quickPick){
+ query=String(query||'').trim();if(!query)return Promise.resolve([]);
+ if(!ensureOrchestrator())return Promise.resolve([]);
+ var sequence=++aniListSearchSequence;
+ if(stream){stream.cancel();stream.selected=null;}
+ selectedResult=null;setProviderButtons();renderResults([]);
+ $('searchAniList').disabled=true;
+ status('Searching AniList for '+query+'…','');
+ log('AniList GraphQL search started',{query:query});
+ var gql='query($s:String){Page(perPage:8){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english native} synonyms format episodes seasonYear coverImage{medium}}}}';
+ return aniListFetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:gql,variables:{s:query}})})
+  .then(function(response){if(!response.ok)throw new Error('AniList HTTP '+response.status);return response.json();})
+  .then(function(payload){
+   if(sequence!==aniListSearchSequence)return [];
+   if(payload.errors&&payload.errors.length)throw new Error(payload.errors[0].message||'AniList GraphQL error');
+   var media=payload.data&&payload.data.Page&&payload.data.Page.media||[];
+   var items=media.map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
+   if(!items.length){status('No AniList matches for '+query+'.','bad');renderResults([]);return [];}
+   renderResults(items);
+   if(quickPick){
+    var chosen=items[0];selectedResult=stream.select(chosen);rememberAniListTitle(chosen);renderResults(items);setProviderButtons();
+    status('Quick pick selected '+chosen.title+'. Choose a provider and resolve an episode.','good');
+    log('AniList quick pick selected',{title:chosen.title,id:chosen.id,malId:chosen.malId,format:chosen.format,year:chosen.year,episodes:chosen.episodes});
+   }else{
+    status(items.length+' AniList match(es). Select the correct series.','good');
+    log('AniList results received',{query:query,count:items.length,top:items.slice(0,4).map(function(item){return {title:item.title,id:item.id,malId:item.malId,format:item.format,year:item.year,episodes:item.episodes};})});
+   }
+   return items;
+  })
+  .catch(function(error){if(sequence===aniListSearchSequence){status('AniList search failed · '+error.message,'bad');log('AniList search failed',error.message);}return [];})
+  .finally(function(){if(sequence===aniListSearchSequence)$('searchAniList').disabled=false;});
+}
+$('searchAniList').onclick=function(){searchAniList($('animeQuery').value,false);};
+$('aniListQuickPicks').innerHTML=aniListQuickTitles.map(function(title){return '<button type="button" data-anilist-quick="'+title.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+title.replace(/&/g,'&amp;')+'</button>';}).join('');
+$('aniListQuickPicks').addEventListener('click',function(event){var button=event.target.closest('[data-anilist-quick]');if(button)searchAniList(button.getAttribute('data-anilist-quick'),true);});
+renderAniListRecent();
+
+
+async function stxBuildProviderBlueprint(quiet){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId){$('stxBlueprintSummary').textContent='Select a playlist before building a provider blueprint.';return null;}
+ var button=$('stxBuildBlueprint');if(button)button.disabled=true;
+ try{
+  var repo=stxRepository(),catalog=await repo.listPlaylists(),selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
+  if(!selected)throw new Error('Selected playlist is no longer available.');
+  var result=await STXProviderBlueprints.build(repo,selected.workspace.id,playlistId);
+  $('stxBlueprintSummary').textContent=result.status==='needs-provider'?result.message:'Blueprint '+result.status+' · '+result.provider.data.providerKey+' · '+result.blueprint.data.status.toUpperCase()+' · confidence '+String(result.blueprint.data.confidence||'unknown').toUpperCase()+' · '+result.mechanisms.length+' mechanism(s) · '+(result.verified?'real-provider validation complete':'verification still required')+'.';
+  var host=$('stxBlueprintDetails');host.textContent='';host.hidden=result.status!=='built'&&result.status!=='unchanged';
+  var workflow=await STXGuidedWorkflow.runForPlaylist(repo,playlistId);stxRenderGuidedWorkflow(workflow);
+  if(host.hidden)return result;
+  var heading=document.createElement('strong');heading.textContent='Observed mechanisms and next actions';host.appendChild(heading);
+  var list=document.createElement('ol');
+  result.mechanisms.forEach(function(item){var row=document.createElement('li');row.textContent=item.data.title+' · '+item.data.status+' · '+item.data.confidence+' confidence';list.appendChild(row);});
+  host.appendChild(list);
+  var strategy=result.strategy;
+  if(strategy&&strategy.data.actions&&strategy.data.actions.length){var actionTitle=document.createElement('strong');actionTitle.textContent='Recommended investigation actions';host.appendChild(actionTitle);var actions=document.createElement('ol');strategy.data.actions.forEach(function(action){var row=document.createElement('li');row.textContent=action.action;actions.appendChild(row);});host.appendChild(actions);}
+  stxRefreshTimeline();
+  if(!quiet)stxStatus('Provider blueprint '+result.status+' · '+result.mechanisms.length+' evidence-linked mechanism(s).','good');
+  return result;
+ }catch(error){$('stxBlueprintSummary').textContent='Blueprint could not be built · '+(error.message||String(error));if(!quiet)stxStatus(error.message||String(error),'bad');return null;}
+ finally{if(button)button.disabled=false;}
+}
+$('stxBuildBlueprint').onclick=function(){stxBuildProviderBlueprint(false);};
+
+function stxRecordPlaybackSignal(name,detail){
+ if(!stxActivePlaybackSession)return Promise.resolve(null);
+ var record=stxActivePlaybackSession,now=new Date().toISOString(),data=Object.assign({},record.data);
+ data.events=(data.events||[]).concat([{name:name,at:now,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null}]).slice(-100);
+ if(detail&&typeof detail.currentTime==='number')data.lastObservedTime=detail.currentTime;
+ if(name==='ended')data.status='ended';
+ if(name==='error')data.status='failed';
+ if(name==='playing'&&data.status!=='playing')data.status='playing';
+ var next=Object.assign({},record,{revision:record.revision+1,updatedAt:now,data:data});
+ stxActivePlaybackSession=next;
+ var repo;try{repo=stxRepository();}catch(error){return Promise.reject(error);}
+ return repo.saveRecord(next).then(function(saved){
+  stxActivePlaybackSession=saved;
+  var event=STXContracts.createEvent('playback.session-signal',{sessionId:saved.id,signal:name,currentTime:detail&&typeof detail.currentTime==='number'?detail.currentTime:null,qualityIndex:detail&&Number.isInteger(detail.index)?detail.index:null,qualityHeight:detail&&Number.isFinite(Number(detail.height))?Number(detail.height):null},{workspaceId:data.workspaceId,playlistId:data.playlistId,playbackSessionId:saved.id,correlationId:data.correlationId,causationId:data.lastEventId||undefined,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+  return repo.appendEvent(event).then(function(){var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});return repo.saveRecord(linked).then(function(updated){stxActivePlaybackSession=updated;stxRefreshTimeline();return updated;});});
+ });
+}
+function stxRecordFinding(category,message,detail){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId||!message)return Promise.resolve(null);
+ detail=detail||{};
+ return stxRepository().listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
+  return stxRepository().openWorkspace(selected.workspace.id).then(function(opened){
+   var trace=deliveryDiagnostics&&deliveryDiagnostics.snapshot()[0]||null;
+   var existing=(opened.records||[]).filter(function(record){return record.kind==='finding'&&record.data&&record.data.playlistId===playlistId&&record.data.traceId===String(trace&&trace.id||'')&&record.data.category===String(category)&&record.data.summary===String(message);})[0];
+   if(existing)return existing;
+   var evidence=(opened.records||[]).filter(function(record){return record.kind==='request'&&record.data&&record.data.playlistId===playlistId&&record.data.evidenceType==='provider-source-resolution';}).map(function(record){return record.id;});
+   var activeSession=stxActivePlaybackSession&&stxActivePlaybackSession.data&&stxActivePlaybackSession.data.playlistId===playlistId?stxActivePlaybackSession:null;
+   var priorResolution=(opened.records||[]).filter(function(item){return item.kind==='request'&&item.data&&item.data.playlistId===playlistId&&item.data.evidenceType==='provider-source-resolution'&&item.data.ok;}).sort(function(a,b){return String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt));})[0]||null;
+   var causalRecord=activeSession||priorResolution,correlationId=causalRecord&&causalRecord.data.correlationId||STXContracts.createId('cor'),causationId=causalRecord&&causalRecord.data.lastEventId||undefined;
+   var finding=STXContracts.createRecord('finding',{workspaceId:selected.workspace.id,playlistId:playlistId,providerId:selected.playlist.data.providerId||null,title:String(category).replace(/[-_]/g,' ')+' · '+String(message).slice(0,100),category:String(category),severity:detail.severity||'warning',status:'observed',summary:String(message).slice(0,1000),observations:{traceId:trace&&trace.id||null,traceStatus:trace&&trace.status||null,stage:detail.stage||null,provider:detail.provider||trace&&trace.provider||null,episode:trace&&trace.episode||null,mode:trace&&trace.mode||null,source:detail.source?{server:String(detail.source.server||''),type:String(detail.source.type||''),quality:String(detail.source.quality||''),location:detail.source.url?STXContracts.redactLocation(detail.source.url):null}:null},traceId:trace&&trace.id||'',correlationId:correlationId,causationId:causationId||null,evidenceRefs:evidence,synthetic:!!selected.isTest,observedAt:new Date().toISOString()});
+   return stxRepository().saveRecord(finding).then(function(saved){
+    var event=STXContracts.createEvent('investigation.finding-recorded',{findingId:saved.id,category:saved.data.category,severity:saved.data.severity,traceId:saved.data.traceId},{workspaceId:selected.workspace.id,playlistId:playlistId,providerId:saved.data.providerId||undefined,playbackSessionId:activeSession&&activeSession.id||undefined,correlationId:correlationId,causationId:causationId,producer:{runtime:'browser',module:'yozora-delivery-diagnostics',version:'1'}});
+    return stxRepository().appendEvent(event).then(function(){stxRefreshTimeline();return STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId).then(function(workflow){stxRenderGuidedWorkflow(workflow);stxStatus('Diagnostic finding saved · '+saved.id,'good');log('STX finding recorded',{findingId:saved.id,category:category,traceId:saved.data.traceId});return saved;});});
+   });
+  });
+ });
+}
+function stxRecordSourceResolution(sources,detail){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId||!Array.isArray(sources)||!sources.length)return Promise.resolve(null);
+ return stxRepository().listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
+  var descriptors=sources.slice(0,20).map(function(source){return {provider:String(source.provider||detail.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:source.url?STXContracts.redactLocation(source.url):null};});
+  var correlationId=stxCurrentCorrelationId||STXContracts.createId('cor');
+  var record=STXContracts.createRecord('request',{workspaceId:selected.workspace.id,playlistId:playlistId,evidenceType:'provider-source-resolution',providerKey:String(detail.provider||''),episode:Number(detail.episode)||null,mode:String(detail.mode||''),sourceCount:sources.length,sources:descriptors,ok:true,synthetic:false,correlationId:correlationId,resolvedAt:new Date().toISOString()});
+  return stxRepository().saveRecord(record).then(function(saved){
+   var event=STXContracts.createEvent('provider.source-resolved',{requestId:saved.id,providerKey:saved.data.providerKey,sourceCount:saved.data.sourceCount,synthetic:false},{workspaceId:selected.workspace.id,playlistId:playlistId,requestId:saved.id,correlationId:correlationId,producer:{runtime:'browser',module:'yozora-stream',version:'1'}});
+   return stxRepository().appendEvent(event).then(function(){
+    var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});
+    return stxRepository().saveRecord(linked).then(function(updated){stxStatus('Live provider resolution evidence recorded · '+saved.id,'good');stxRefreshTimeline();return updated;});
+   });
+  });
+ });
+}
+function stxStartPlaybackSession(detail){
+ var playlistId=stxCurrentPlaylistId();if(!playlistId)return Promise.resolve(null);
+ return stxRepository().listPlaylists().then(function(catalog){
+  var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!selected)return null;
+  var source=detail&&detail.source||{},location=source.url?STXContracts.redactLocation(source.url):null;
+  return stxRepository().openWorkspace(selected.workspace.id).then(function(opened){
+   var priorResolution=(opened.records||[]).filter(function(item){return item.kind==='request'&&item.data&&item.data.playlistId===playlistId&&item.data.evidenceType==='provider-source-resolution'&&item.data.ok;}).sort(function(a,b){return String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt));})[0]||null;
+   var correlationId=priorResolution&&priorResolution.data.correlationId||STXContracts.createId('cor'),causationId=priorResolution&&priorResolution.data.lastEventId||undefined;
+   var record=STXContracts.createRecord('playback-session',{workspaceId:selected.workspace.id,playlistId:playlistId,status:'playing',startedAt:new Date().toISOString(),correlationId:correlationId,lastEventId:causationId||null,source:{provider:String(source.provider||''),server:String(source.server||''),type:String(source.type||''),quality:String(source.quality||''),location:location},events:[{name:'playback-started',at:new Date().toISOString(),currentTime:typeof detail.currentTime==='number'?detail.currentTime:0}],lastObservedTime:typeof detail.currentTime==='number'?detail.currentTime:0,synthetic:selected.isTest});
+   return stxRepository().saveRecord(record).then(function(saved){
+    stxActivePlaybackSession=saved;
+    var event=STXContracts.createEvent('playback.session-started',{sessionId:saved.id,source:saved.data.source,synthetic:saved.data.synthetic},{workspaceId:selected.workspace.id,playlistId:playlistId,playbackSessionId:saved.id,correlationId:correlationId,causationId:causationId,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
+    return stxRepository().appendEvent(event).then(function(){
+     var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});
+     return stxRepository().saveRecord(linked).then(function(updated){stxActivePlaybackSession=updated;stxRefreshTimeline();stxStatus('Actual playback session recorded · '+saved.id,'good');return updated;});
+    });
+   });
+  });
  });
 }
 function mountPlayer(){
@@ -177,10 +601,28 @@ function mountPlayer(){
   container:$('player'),proxyBase:workerBase()+'/proxy/stream',
   artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true},
   onEvent:function(type,detail){
+   if(type==='level-switched')stxRecordPlaybackSignal('quality-switched',detail||{}).catch(function(error){log('STX quality-switch capture failed',error.message||String(error));});
+   if(type==='source-failed'){
+    if(deliveryDiagnostics)deliveryDiagnostics.stage('source_delivery_failed',{ok:false,message:detail.reason||'Source failed',failure:'source_delivery_failed',url:detail.source&&detail.source.url});
+    stxRecordFinding('source-delivery-failed',detail.reason||'Playback source failed',{severity:'error',stage:'source_delivery_failed',source:detail.source}).catch(function(error){log('STX finding capture failed',error.message||String(error));});
+    if(stream&&stream.reportSourceFailure)stream.reportSourceFailure(detail.source,new Error('Source failed · '+(detail.reason||'playback error')));
+    log('playback event: source-failed',{provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality,type:detail.source&&detail.source.type,reason:detail.reason,sourceIndex:detail.sourceIndex,total:detail.total});
+    renderProviderStatus();return;
+   }
+   if(type==='playback-started'){
+    stxStartPlaybackSession(detail).catch(function(error){log('STX playback session capture failed',error.message||String(error));});
+    if(deliveryDiagnostics)deliveryDiagnostics.stage('playback_started',{ok:true,message:'Browser media element entered playing state'});
+    if(stream&&stream.reportSourceSuccess)stream.reportSourceSuccess(detail.source);
+    if(stream&&stream.reportPlaybackSuccess){stream.reportPlaybackSuccess(stream.getCurrentProvider());renderProviderStatus();}
+    log('playback event: playback-started',{currentTime:detail.currentTime,sourceIndex:detail.sourceIndex,provider:detail.source&&detail.source.provider,server:detail.source&&detail.source.server,quality:detail.source&&detail.source.quality});return;
+   }
+   if(deliveryDiagnostics&&/^(manifest-parsed|media-attached|direct-media-first-frame|direct-media-ready|manifest-failed|media-request-failed|fatal|direct-media-error)$/.test(type)){var failed=/failed|error|fatal/.test(type);deliveryDiagnostics.stage(type==='direct-media-first-frame'?'first_frame':type.replace(/-/g,'_'),{ok:!failed,status:detail&&detail.status,message:failed?(detail.details||detail.message||type):(type==='direct-media-first-frame'?'First video frame presented': 'Playback engine event'),url:detail&&detail.url,failure:failed?type:''});}
    log('playback event: '+type,detail);
-   if(type==='playback-started'&&stream&&stream.reportPlaybackSuccess)stream.reportPlaybackSuccess(stream.getCurrentProvider());
-   if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
-    if(stream.reportPlaybackFailure)stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));
+      if(type==='failover-exhausted'&&stream&&!providerRetryBusy){
+    stxRecordFinding('provider-failover-exhausted','All available sources for the current provider failed',{severity:'error',stage:'failover_exhausted'}).catch(function(error){log('STX finding capture failed',error.message||String(error));});
+    if(typeof detail.currentTime==='number'&&isFinite(detail.currentTime))stream.resumeAt=Math.max(0,detail.currentTime);
+    log('Playback fallback checkpoint',{currentTime:stream.resumeAt,episode:stream.episode,mode:stream.mode});
+    if(stream.reportPlaybackFailure){stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));renderProviderStatus();}
     providerRetryBusy=true;log('All sources for current provider exhausted · requesting next provider');
     stream.resolveNextProvider('playback source candidates exhausted').then(function(result){
      if(result&&result.error)status(result.error.message,'bad');
@@ -194,27 +636,39 @@ function mountPlayer(){
    if(tracks&&tracks.subtitles){var s=$('subtitle');s.innerHTML='<option value="">Off</option>';tracks.subtitles.forEach(function(t){var o=document.createElement('option');o.value=t.key;o.textContent=t.label||t.lang||t.key;s.appendChild(o);});}
   }
  });
- playback.mount();log('Playback SDK mounted');return true;
+ playback.mount();
+ if(playback.video&&playback.video.addEventListener){
+  ['seeking','seeked','waiting','canplay','ended','error'].forEach(function(name){
+   playback.video.addEventListener(name,function(){stxRecordPlaybackSignal(name,{currentTime:Number(playback.video.currentTime)||0}).catch(function(error){log('STX playback signal capture failed',error.message||String(error));});});
+  });
+ }
+ log('Playback SDK mounted');return true;
 }
 function makeOrchestrator(){
  var base=workerBase();if(!base){status('Enter the Worker base URL first.','bad');return false;}
  if(stream)stream.cancel();
- stream=new YozoraStreamOrchestrator({
+ stream=stxAttachStreamTelemetry(new YozoraStreamOrchestrator({
   workerBase:base,proxyBase:base+'/proxy/stream',
   episode:Math.max(1,Number($('episode').value)||1),mode:$('mode').value,
   restoreSession:false,sessionKey:'yozora_preview_provider_lab_v1',
-  onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);},
-  onLog:function(message){log('orchestrator',message);},
+  onState:function(message,kind){status(message,kind);log('orchestrator state: '+kind,message);renderProviderStatus();},
+  onLog:function(message){log('orchestrator',message);renderProviderStatus();},
+  onResponse:function(record){if(deliveryDiagnostics)deliveryDiagnostics.stage('provider_worker_response',{ok:record.ok,status:record.status,bytes:String(record.body||'').length,message:record.label+' · '+record.elapsedMs+'ms',url:record.path,failure:record.ok?'':'worker_http_error'});if(!/search/i.test(record.label)){lastProviderResponse=record;$('copyResponse').disabled=false;log('Provider response captured',{label:record.label,path:record.path,status:record.status,bytes:record.body.length,elapsedMs:record.elapsedMs});}},
   onResults:function(items){selectedResult=null;renderResults(items);setProviderButtons();},
   onSelected:function(item){selectedResult=item;setProviderButtons();},
   onSources:function(sources,detail){
+    stxRecordSourceResolution(sources,detail).catch(function(error){log('STX source resolution capture failed',error.message||String(error));});
+    if(deliveryDiagnostics){deliveryDiagnostics.stage('extraction_completed',{ok:true,message:'Worker returned normalized source data'});deliveryDiagnostics.stage('source_returned',{ok:sources.length>0,message:sources.length+' normalized source(s)'});}
+    activeSources=sources.slice();
    log('Normalized sources ready',{provider:detail.provider,count:sources.length,episode:detail.episode});
+   renderProviderStatus();
    if(!mountPlayer())return;
    playback.load(sources,{startTime:detail.resumeAt||0});
    status(detail.provider+' returned '+sources.length+' source(s). Loading playback.','good');
   },
-  onError:function(error){status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
- });
+  onError:function(error){if(deliveryDiagnostics)deliveryDiagnostics.stage('resolution_failed',{ok:false,message:error.message||String(error),failure:'provider_resolution_failed'});stxRecordFinding('provider-resolution-failed',error.message||String(error),{severity:'error',stage:'resolution_failed'}).catch(function(findingError){log('STX finding capture failed',findingError.message||String(findingError));});status(error.message||String(error),'bad');log('Orchestrator error',error.message||String(error));}
+ }));
+ renderProviderStatus();
  return true;
 }
 function ensureOrchestrator(){if(!stream||stream.workerBase!==workerBase())return makeOrchestrator();return true;}
@@ -224,7 +678,7 @@ $('searchTitle').onclick=async function(){
  selectedResult=null;setProviderButtons();renderResults([]);
  var query=$('animeQuery').value.trim();if(!query){status('Enter an anime title before searching.','bad');return;}
  titleSearchBusy=true;$('searchTitle').disabled=true;$('searchTitle').textContent='Searching…';
- try{log('Starting title discovery',query);var result=await stream.search(query);if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
+ try{var searchProvider=$('providerSelect').value;log('Starting title discovery',{query:query,provider:searchProvider});var result=await stream.search(query,{provider:searchProvider});if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
  catch(error){status(error.message,'bad');log('Search failed',error.message);}
  finally{titleSearchBusy=false;$('searchTitle').disabled=false;$('searchTitle').textContent='Search providers';}
 };
@@ -232,14 +686,28 @@ $('cancelSearch').onclick=function(){if(stream){stream.cancel();status('Current 
 $('resolve').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
- try{log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode});var result=await stream.resolve();if(result&&result.error)status(result.error.message,'bad');}
+ try{var selectedProvider=$('providerSelect').value;beginDeliveryTrace(selectedProvider);log('Resolving selected episode',{title:stream.selected.title,episode:stream.episode,mode:stream.mode,provider:selectedProvider});var result=selectedProvider==='All'?await stream.resolve():await stream.resolveProvider(selectedProvider,'selected provider search');if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Resolution failed',error.message);}
 };
 $('alternate').onclick=async function(){
  if(!ensureOrchestrator()||!stream.selected)return;
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
- try{var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
+ try{beginDeliveryTrace('Next provider');var result=await stream.resolveAlternate();if(result&&result.error)status(result.error.message,'bad');}
  catch(error){status(error.message,'bad');log('Alternate provider failed',error.message);}
+};
+$('resolveProvider').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ var provider=$('providerSelect').value;
+ if(provider==='All'){status('Choose one provider chip before running a focused provider test. Use Resolve episode to test all providers.','bad');log('Focused provider test skipped','All is a discovery mode, not a playback provider.');return;}
+ try{beginDeliveryTrace(provider);var result=await stream.resolveProvider(provider,'manual HLS Lab provider test');if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Direct provider test failed',error.message);}
+};
+$('retryProvider').onclick=async function(){
+ if(!ensureOrchestrator()||!stream.selected)return;
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ try{beginDeliveryTrace(stream.getCurrentProvider&&stream.getCurrentProvider()||'Retry current provider');var result=await stream.retryLookup();if(result&&result.error)status(result.error.message,'bad');}
+ catch(error){status(error.message,'bad');log('Provider retry failed',error.message);}
 };
 $('loadDirect').onclick=function(){
  var url=$('mediaUrl').value.trim();if(!url){status('Enter a direct media URL first.','bad');return;}
@@ -254,6 +722,24 @@ $('destroy').onclick=function(){if(playback){playback.destroy();playback=null;lo
 $('applyQuality').onclick=function(){if(playback)playback.setQuality(Number($('quality').value));};
 $('applyAudio').onclick=function(){if(playback)playback.setAudioTrack(Number($('audio').value));};
 $('applySubtitle').onclick=function(){if(playback)playback.setSubtitleTrack($('subtitle').value||null);};
+$('copyLog').onclick=function(){copyText($('log').textContent).then(function(){status('Diagnostics log copied.','good');}).catch(function(error){status('Could not copy log · '+error.message,'bad');});};
+$('exportLog').onclick=function(){downloadText('yozora-diagnostics-'+Date.now()+'.txt',$('log').textContent);status('Diagnostics log exported.','good');};
+$('copyResponse').onclick=function(){
+ if(!lastProviderResponse){status('No provider HTTP response has been captured yet.','bad');return;}
+ var record=lastProviderResponse,content=JSON.stringify(record,null,2);
+ copyText(content).then(function(){status('Latest provider response copied · '+record.label,'good');}).catch(function(error){status('Could not copy response · '+error.message,'bad');});
+};
+$('exportDebug').onclick=function(){
+ var report={
+  generatedAt:new Date().toISOString(),page:location.href,userAgent:navigator.userAgent,
+  workerBase:workerBase(),status:$('status').textContent,query:$('animeQuery').value,
+  selectedTitle:selectedResult?selectedResult.title:null,selectedIdentity:selectedResult?{id:selectedResult.id,malId:selectedResult.malId,provider:selectedResult.provider}:null,
+  episode:Number($('episode').value)||1,mode:$('mode').value,directProvider:$('providerSelect').value,
+  latestProviderResponse:lastProviderResponse,diagnostics:$('log').textContent
+ };
+ downloadText('yozora-debug-report-'+Date.now()+'.json',JSON.stringify(report,null,2));
+ status('Debug report exported. It includes the latest captured HTTP response and diagnostics.','good');
+};
 $('clear').onclick=function(){$('log').textContent='Diagnostics cleared.';};
 $('workerBase').onchange=function(){if(stream){stream.cancel();stream=null;selectedResult=null;renderResults([]);setProviderButtons();status('Worker changed. Search again to initialize the new endpoint.','');}};
 
@@ -288,12 +774,142 @@ function renderPlaylistInspection(result){
  if(result.keys.length)host.appendChild(inspectorTable('Encryption declarations',['Method','Key format','IV','Key URI'],result.keys.map(function(item){return [item.method,item.keyFormat||'—',item.iv||'—',item.uri?{href:item.uri,label:item.uri}:'—'];})));
  if(result.maps.length)host.appendChild(inspectorTable('Initialization maps',['URI','Byte range'],result.maps.map(function(item){return [{href:item.uri,label:item.uri},item.byterange||'—'];})));
 }
-var playlistRequestSequence=0;
+var playlistRequestSequence=0,lastInspectedPlaylist=null,lastInspectedSourceUrl="",selectedStxPlaylistId=null;
+var stxEvidenceBridge=null,stxExternalCaptures=[],stxExternalInvestigations=[],stxExternalParts=[],stxActivePlaybackSession=null;
+function stxStatus(message,state){var node=$('stxWorkspaceStatus');node.textContent=message;node.dataset.state=state||'';}
+var stxWorkflowDestinations={
+ discover:{target:'stxPlaylistSelect',focus:'stxPlaylistSelect'},
+ understand:{target:'playlist-inspector-panel',focus:'playlistUrl'},
+ analyze:{target:'playlistResults',focus:'playlistUrl'},
+ normalize:{target:'provider-panel',focus:'stxProviderName'},
+ diagnose:{target:'diagnostics-panel',focus:null},
+ test:{target:'stxEvidenceBridge',focus:'stxLoadCaptures'},
+ play:{target:'player-panel',focus:'mediaUrl'},
+ validate:{target:'stxRunChecks',focus:'stxRunChecks'},
+ reuse:{target:'stxWorkflowArtifacts',focus:'stxWorkflowArtifacts'}
+};
+var stxWorkflowGuideContent={
+ discover:{purpose:'Choose the exact playlist and workspace that this investigation will follow. Every later record is attached to this selection.',needs:'An existing saved playlist, an inspected playlist to save, or a built-in test scenario.',action:'Select a saved playlist or load a test scenario. Create or reopen a workspace only when needed.',success:'A playlist is selected and its workspace is visible in the workspace status.',next:'Understand the manifest structure and its declared resources.'},
+ understand:{purpose:'Read the manifest as a delivery map before changing provider assumptions.',needs:'A master or media playlist URL, plus an optional referer when required.',action:'Inspect the playlist. Review variants, segments, keys, maps, and resource URLs, then save the inspection to STX.',success:'The parsed playlist and its resource records are saved and linked to the selected playlist.',next:'Analyze the saved structure and identify the delivery mechanism.'},
+ analyze:{purpose:'Turn the parsed manifest into structured evidence that later diagnosis and classification can rely on.',needs:'A saved STX playlist with a completed structural analysis.',action:'Run or review structural analysis and inspect the generated results. Avoid treating a test fixture as live-provider proof.',success:'A non-regression structural analysis is linked to this playlist.',next:'Normalize the provider identity and evidence-backed classification.'},
+ normalize:{purpose:'Give the source a stable provider identity and describe how it authenticates and delivers media.',needs:'Provider name and available analysis, captures, or findings. Unknown is acceptable when evidence is incomplete.',action:'Register and link the provider. Set only classification fields supported by observed evidence.',success:'A provider record is linked to the selected playlist with supporting evidence references.',next:'Diagnose failures using the live delivery trace and recorded findings.'},
+ diagnose:{purpose:'Understand where provider resolution or delivery fails, and preserve useful observations as findings.',needs:'A recent provider attempt or delivery trace. A failure is not required if investigating normal behavior.',action:'Review the latest delivery trace and event log. Reproduce a failure when useful; findings are recorded from supported diagnostic events.',success:'The relevant trace is understood and any observed failure has a linked finding.',next:'Test request dependencies and connect source captures from Investigation Lab.'},
+ test:{purpose:'Compare real provider behavior with the playlist model, including request dependencies and credential lifetime.',needs:'A fresh Investigation Lab capture for real evidence. Synthetic scenarios are useful for learning only.',action:'Load existing Investigation Lab captures and link the appropriate capture. Then exercise fresh source resolution and renewal behavior.',success:'The capture is linked with verified evidence references and live resolution evidence is recorded where applicable.',next:'Play the resolved source and verify actual playback behavior.'},
+ play:{purpose:'Verify that a resolved source works in the player, not merely that a URL was returned.',needs:'A resolved source and selected playlist. Use a real provider source for real-provider validation.',action:'Start playback, seek, observe buffering/recovery, and switch HLS quality when available.',success:'A playback session records the required start, seek, recovery, and quality-switch signals.',next:'Run the evidence-backed validation checks.'},
+ validate:{purpose:'Evaluate the investigation against the nine checks without allowing missing evidence to appear complete.',needs:'Structural analysis, provider links, capture evidence, live resolution, and playback observations as applicable.',action:'Run checks on the selected playlist. Follow each failed or pending result to the missing evidence or action.',success:'All required checks pass with no failed or pending items for the intended real-provider workflow.',next:'Review and reuse the validated mechanism and regression test.'},
+ reuse:{purpose:'Preserve the verified provider mechanism so future investigations can start from known behavior.',needs:'A complete evidence-backed validation run. Synthetic-only results remain test knowledge.',action:'Review the generated mechanism profile, investigation strategy, and regression test. Reuse only what validation supports.',success:'The provider profile and regression test represent verified, reusable knowledge with traceable evidence.',next:'Use the saved profile as the starting point for the next provider investigation.'}
+};
+var stxActiveWorkflowStage='discover';
+function stxRenderWorkflowGuide(stageId){
+ var guide=stxWorkflowGuideContent[stageId];if(!guide)return;
+ stxActiveWorkflowStage=stageId;
+ $('stxGuideTitle').textContent=stageId.charAt(0).toUpperCase()+stageId.slice(1);
+ $('stxGuidePurpose').textContent=guide.purpose;
+ $('stxGuideNeeds').textContent=guide.needs;
+ $('stxGuideAction').textContent=guide.action;
+ $('stxGuideSuccess').textContent=guide.success;
+ $('stxGuideNext').textContent=guide.next;
+ $('stxGuideGo').textContent='Go to '+stageId;
+ document.querySelectorAll('#stxWorkflowStages .stx-workflow-stage').forEach(function(node){node.classList.toggle('active',node.getAttribute('data-stage-id')===stageId);});
+}
+function stxNavigateWorkflowStage(stageId){
+ var destination=stxWorkflowDestinations[stageId];if(!destination)return;
+ stxRenderWorkflowGuide(stageId);
+ var target=$(destination.target),focus=destination.focus?$(destination.focus):null;
+ if(!target)return;
+ target.scrollIntoView({behavior:'smooth',block:'center'});
+ window.setTimeout(function(){if(focus&&typeof focus.focus==='function')focus.focus({preventScroll:true});},220);
+}
+function stxRenderGuidedWorkflow(workflow){
+ var panel=$('stxGuidedWorkflow'),host=$('stxWorkflowStages');
+ host.textContent='';
+ workflow.stages.forEach(function(stage,index){
+  var item=document.createElement('button');item.type='button';item.className='stx-workflow-stage '+stage.status;item.setAttribute('data-stage-id',stage.id);item.setAttribute('aria-label',stage.label+'. '+stage.status+'. Show instructions and go to this step.');
+  var number=document.createElement('span');number.className='stx-workflow-number';number.textContent=String(index+1);
+  var body=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('span'),state=document.createElement('span');
+  body.className='stx-workflow-copy';title.textContent=stage.label;detail.className='small';detail.textContent=stage.detail;state.className='stx-workflow-state';state.textContent=stage.status==='complete'?'Complete':stage.status==='next'?'Next':'Queued';
+  body.appendChild(title);body.appendChild(detail);item.appendChild(number);item.appendChild(body);item.appendChild(state);
+  item.addEventListener('click',function(){stxRenderWorkflowGuide(stage.id);stxNavigateWorkflowStage(stage.id);});
+  host.appendChild(item);
+ });
+ $('stxWorkflowArtifacts').textContent='Generated records · mechanism '+workflow.mechanism.id+' · strategy '+workflow.strategy.id+' · regression test '+workflow.regressionTest.id+'. '+(workflow.synthetic?'Synthetic fixture':'Saved workspace')+' · statuses reflect linked evidence and actual playback.';
+ var active=workflow.stages.filter(function(stage){return stage.status==='next';})[0]||workflow.stages.filter(function(stage){return stage.status==='queued';})[0]||workflow.stages[workflow.stages.length-1];
+ stxRenderWorkflowGuide(active?active.id:'discover');
+ panel.hidden=false;
+}
+document.addEventListener('click',function(event){if(event.target&&event.target.id==='stxGuideGo')stxNavigateWorkflowStage(stxActiveWorkflowStage);});
+function stxRepository(){
+ var required=['STXContracts','STXWorkspaceRepository','STXRuntimeBridge','STXProviderBlueprints','STXPlaylistIngestion','STXProviderRegistry','STXTestData','STXGuidedWorkflow','STXEvidenceBridge','STXEvidenceIntelligence','STXWorkspaceTimeline'];
+ var missing=required.filter(function(name){return !window[name];});
+ if(missing.length){
+  var failed=(window.__STX_SCRIPT_ERRORS||[]).slice();
+  var details=failed.length?' · failed script request(s): '+failed.join(', '):' · no script error event recorded; check module execution and deployment paths.';
+  throw new Error('STX initialization failed. Missing global(s): '+missing.join(', ')+details);
+ }
+ if(!window.indexedDB)throw new Error('STX modules loaded, but IndexedDB is unavailable in this browser context.');
+ return STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
+}
+async function stxRefreshPlaylists(repo,preferredId){
+ var select=$('stxPlaylistSelect'),catalog=await repo.listPlaylists(),savedId='';try{savedId=localStorage.getItem('stxSelectedPlaylistId')||'';}catch(ignore){}var chosen=preferredId||selectedStxPlaylistId||select.value||savedId;
+ select.textContent='';
+ if(!catalog.length){var empty=document.createElement('option');empty.value='';empty.textContent='No saved playlists yet';select.appendChild(empty);selectedStxPlaylistId=null;return catalog;}
+ var saved=document.createElement('optgroup');saved.label='Saved playlists';var tests=document.createElement('optgroup');tests.label='Test playlists';
+ catalog.forEach(function(item){var option=document.createElement('option');option.value=item.playlist.id;option.textContent=item.workspaceTitle+' · '+(item.playlist.data.title||'Untitled playlist')+' · '+(item.playlist.data.lifecycle||'empty');(item.isTest?tests:saved).appendChild(option);});
+ if(saved.children.length)select.appendChild(saved);if(tests.children.length)select.appendChild(tests);
+ if(!catalog.some(function(item){return item.playlist.id===chosen;}))chosen=catalog[0].playlist.id;
+ select.value=chosen;selectedStxPlaylistId=chosen;try{localStorage.setItem('stxSelectedPlaylistId',chosen);}catch(ignore){}return catalog;
+}
+async function stxSelectPlaylist(repo,playlistId){
+ var catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];if(!match)throw new Error('Selected playlist is no longer available.');
+ var opened=await repo.openWorkspace(match.workspace.id),playlist=opened.playlists.filter(function(item){return item.id===playlistId;})[0];if(!playlist)throw new Error('Selected playlist does not belong to its workspace.');
+ selectedStxPlaylistId=playlist.id;try{localStorage.setItem('stxSelectedPlaylistId',playlist.id);}catch(ignore){}$('stxWorkspaceId').value=opened.workspace.id;stxShowWorkspace(opened.workspace,playlist);$('stxRegisterProvider').disabled=!playlist.data.sourceId;
+ await stxBuildProviderBlueprint(true);
+ log('STX playlist selected',{workspaceId:opened.workspace.id,playlistId:playlist.id,lifecycle:playlist.data.lifecycle});return {workspace:opened.workspace,playlist:playlist,records:opened.records};
+}
+function stxCurrentPlaylistId(){return selectedStxPlaylistId||$('stxPlaylistSelect').value||null;}
+function stxShowWorkspace(workspace,playlist){selectedStxPlaylistId=playlist.id;try{localStorage.setItem('stxSelectedPlaylistId',playlist.id);}catch(ignore){}$('stxWorkspaceId').value=workspace.id;$('stxWorkspaceMeta').textContent='Workspace: '+workspace.id+' · Selected playlist: '+playlist.id+' · '+(workspace.data.title||'Untitled');var select=$('stxPlaylistSelect');if(select.querySelector('option[value="'+playlist.id+'"]'))select.value=playlist.id;stxRefreshTimeline();}
+var stxTimelineVisibleCount=25,stxTimelineFilter='all';
+async function stxRefreshTimeline(){
+ var list=$('stxTimelineList'),summary=$('stxTimelineSummary'),playlistId=stxCurrentPlaylistId();
+ if(!playlistId){summary.textContent='Select a playlist to load its event history.';list.innerHTML='<div class="stx-timeline-empty">No playlist selected.</div>';$('stxTimelineLoadMore').hidden=true;return;}
+ try{
+  var repo=stxRepository(),catalog=await repo.listPlaylists(),match=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
+  if(!match)throw new Error('Selected playlist is not available in STX storage.');
+  var events=await repo.listEvents(),selection=STXWorkspaceTimeline.selectEvents(events,match.workspace.id,playlistId,stxTimelineVisibleCount,stxTimelineFilter),filtered=selection.items;
+  summary.textContent='Showing '+filtered.length+' of '+selection.total+' matching event(s) · '+selection.overallTotal+' total · '+selection.correlationCount+' correlation group(s) · newest first';
+  list.textContent='';
+  if(!filtered.length){var empty=document.createElement('div');empty.className='stx-timeline-empty';empty.textContent=selection.overallTotal?'No events match this filter.':'No persisted events for this playlist yet. New probe, provider, ingestion and playback activity will appear here.';list.appendChild(empty);}
+  filtered.forEach(function(event){
+   var item=document.createElement('article');item.className='stx-timeline-item';
+   var time=document.createElement('time');time.className='stx-timeline-time';var date=new Date(event.occurredAt);time.textContent=isNaN(date.getTime())?'Time unavailable':date.toLocaleString();
+   var main=document.createElement('div');main.className='stx-timeline-main';
+   var title=document.createElement('strong');title.textContent=String(event.kind||'unknown event').replace(/\./g,' · ');main.appendChild(title);
+   var meta=document.createElement('div');meta.className='stx-timeline-meta';meta.textContent=(event.producer&&event.producer.module||'unknown module')+' · '+(event.producer&&event.producer.runtime||'unknown runtime')+' · '+String(event.correlationId||'no correlation id');main.appendChild(meta);
+   var details=document.createElement('details');details.className='stx-timeline-details';var detailSummary=document.createElement('summary');detailSummary.textContent='Event relationships and payload';details.appendChild(detailSummary);
+   var pre=document.createElement('pre');pre.textContent=JSON.stringify(STXWorkspaceTimeline.safeEvent(event),null,2);details.appendChild(pre);main.appendChild(details);
+   item.appendChild(time);item.appendChild(main);list.appendChild(item);
+  });
+  $('stxTimelineLoadMore').hidden=selection.total<=filtered.length;
+  $('stxTimelineLoadMore').textContent='Load more events · '+(selection.total-filtered.length)+' remaining';
+ }catch(error){summary.textContent='Timeline could not be loaded · '+(error.message||String(error));list.innerHTML='<div class="stx-timeline-empty">Refresh after STX storage is available.</div>';$('stxTimelineLoadMore').hidden=true;}
+}
+$('stxTimelineFilters').addEventListener('click',function(event){
+ var button=event.target.closest('[data-timeline-filter]');if(!button)return;
+ stxTimelineFilter=button.getAttribute('data-timeline-filter');stxTimelineVisibleCount=25;
+ Array.prototype.forEach.call($('stxTimelineFilters').querySelectorAll('[data-timeline-filter]'),function(item){var active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',active?'true':'false');});
+ stxRefreshTimeline();
+});
+$('stxTimelineLoadMore').addEventListener('click',function(){stxTimelineVisibleCount+=25;stxRefreshTimeline();});
+
+$('stxRefreshTimeline').onclick=stxRefreshTimeline;
+
+
 $('inspectPlaylist').onclick=async function(){
  var rawUrl=$('playlistUrl').value.trim(),referer=$('playlistReferer').value.trim(),base=workerBase();
  if(!rawUrl){$('playlistStatus').textContent='Enter a playlist URL first.';$('playlistStatus').dataset.state='bad';return;}
  if(!base){$('playlistStatus').textContent='Set the HLS Proxy Worker base URL in Provider Lab first.';$('playlistStatus').dataset.state='bad';return;}
  var parsedUrl;try{parsedUrl=new URL(rawUrl);if(parsedUrl.protocol!=='http:'&&parsedUrl.protocol!=='https:')throw new Error('Only HTTP and HTTPS playlist URLs are supported.');}catch(error){$('playlistStatus').textContent=error.message||'Enter a valid HTTP(S) URL.';$('playlistStatus').dataset.state='bad';return;}
+ lastInspectedPlaylist=null;lastInspectedSourceUrl='';$('stxSaveInspection').disabled=true;
  var sequence=++playlistRequestSequence,proxyUrl=base+'/proxy/stream?url='+encodeURIComponent(rawUrl);
  if(referer)proxyUrl+='&referer='+encodeURIComponent(referer);
  $('playlistStatus').textContent='Fetching playlist through the configured Worker…';$('playlistStatus').dataset.state='';
@@ -304,6 +920,7 @@ $('inspectPlaylist').onclick=async function(){
   var body=await response.text();
   if(sequence!==playlistRequestSequence)return;
   var result=YozoraPlaylistInspector.parse(body,response.url||proxyUrl);
+  lastInspectedPlaylist=result;lastInspectedSourceUrl=rawUrl;$("stxSaveInspection").disabled=false;
   renderPlaylistInspection(result);$('playlistRaw').textContent=body;
   $('playlistStatus').textContent='Inspection complete · '+(result.kind==='master'?'master playlist':'media playlist')+' · '+result.variants.length+' variant(s), '+result.segments.length+' segment(s).';
   $('playlistStatus').dataset.state='good';
@@ -314,7 +931,140 @@ $('inspectPlaylist').onclick=async function(){
   log('Playlist inspection failed',error.message||String(error));
  }finally{if(sequence===playlistRequestSequence)$('inspectPlaylist').disabled=false;}
 };
-$('clearPlaylist').onclick=function(){playlistRequestSequence++;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
+
+$('stxLoadTestScenario').onclick=async function(){
+ var button=$('stxLoadTestScenario'),scenarioId=$('stxTestScenario').value;
+ button.disabled=true;stxStatus('Loading synthetic test scenario…','');
+ try{
+  var repo=stxRepository(),result=await STXTestData.seed(repo,scenarioId),workflow=await STXGuidedWorkflow.run(repo,result);await stxRefreshPlaylists(repo,result.playlist.id);
+  stxRenderGuidedWorkflow(workflow);
+  await stxRefreshPlaylists(repo,result.playlist.id);stxShowWorkspace(result.workspace,result.playlist);
+  $('stxProviderName').value=result.provider.data.name;
+  $('stxRegisterProvider').disabled=true;
+  stxStatus('Test scenario loaded · '+result.resources.length+' resources · provider '+result.provider.data.providerKey+' · analysis '+result.analysis.id+' · finding '+result.finding.id+'. This is isolated synthetic data.','good');
+  log('STX test scenario loaded',{scenario:scenarioId,workspaceId:result.workspace.id,providerId:result.provider.id,resourceCount:result.resources.length});
+ }catch(error){stxStatus(error.message||String(error),'bad');log('STX test scenario failed',error.message||String(error));}
+ finally{button.disabled=false;}
+};
+$('stxPlaylistSelect').onchange=async function(){var id=this.value;if(!id)return;try{await stxSelectPlaylist(stxRepository(),id);stxStatus('Selected playlist. Workspace context and playlist-linked actions updated.','good');}catch(error){stxStatus(error.message||String(error),'bad');}};
+$('stxRefreshPlaylists').onclick=async function(){var button=this;button.disabled=true;try{var catalog=await stxRefreshPlaylists(stxRepository(),stxCurrentPlaylistId());stxStatus('Playlist list refreshed · '+catalog.length+' saved and test playlist(s).','good');}catch(error){stxStatus(error.message||String(error),'bad');}finally{button.disabled=false;}};
+
+function stxEvidenceStatus(message,state){var node=$('stxEvidenceStatus');node.textContent=message;node.dataset.state=state||'';}
+function stxRenderExternalCaptures(){
+ var select=$('stxCaptureSelect');select.textContent='';
+ stxExternalCaptures.forEach(function(capture){
+  var count=stxExternalParts.filter(function(part){return part.captureId===capture.id;}).length;
+  var option=document.createElement('option');option.value=capture.id;option.textContent=(capture.label||'Untitled capture')+' · '+count+' part(s) · '+capture.id;select.appendChild(option);
+ });
+ if(!stxExternalCaptures.length){var empty=document.createElement('option');empty.value='';empty.textContent='No captures found';select.appendChild(empty);}
+ var chosen=stxExternalCaptures.filter(function(c){return c.id===select.value;})[0]||stxExternalCaptures[0];
+ if(chosen)select.value=chosen.id;
+ var parts=chosen?stxExternalParts.filter(function(p){return p.captureId===chosen.id;}):[];
+ $('stxLinkCapture').disabled=!chosen||!parts.length||!stxCurrentPlaylistId();
+ if(chosen)stxEvidenceStatus('Selected: '+chosen.label+' · '+parts.length+' stored evidence part(s) · '+parts.reduce(function(n,p){return n+(p.byteLength||0);},0)+' bytes. Source payload remains in Investigation Lab.','');
+}
+async function stxLoadExternalCaptures(){
+ stxEvidenceStatus('Reading the existing Investigation Lab database…');
+ stxEvidenceBridge=STXEvidenceBridge.create({indexedDB:window.indexedDB,crypto:window.crypto,repository:stxRepository()});
+ var result=await stxEvidenceBridge.load();
+ stxExternalInvestigations=result.investigations;stxExternalCaptures=result.captures;stxExternalParts=result.parts;
+ stxRenderExternalCaptures();
+ stxEvidenceStatus('Loaded '+stxExternalInvestigations.length+' investigations · '+stxExternalCaptures.length+' captures · '+stxExternalParts.length+' evidence parts.','good');
+}
+$('stxLoadCaptures').onclick=async function(){this.disabled=true;try{await stxLoadExternalCaptures();}catch(error){stxEvidenceStatus(error.message||String(error),'bad');}finally{this.disabled=false;}};
+$('stxCaptureSelect').onchange=function(){stxRenderExternalCaptures();};
+$('stxLinkCapture').onclick=async function(){
+ var button=this,captureId=$('stxCaptureSelect').value,playlistId=stxCurrentPlaylistId();button.disabled=true;
+ try{
+  if(!stxEvidenceBridge)throw new Error('Load Investigation Lab captures first.');
+  if(!playlistId)throw new Error('Select a saved or test playlist first.');
+  var selected=await stxSelectPlaylist(stxRepository(),playlistId);
+  var linked=await stxEvidenceBridge.link({workspaceId:selected.workspace.id,playlistId:playlistId,captureId:captureId,investigations:stxExternalInvestigations,captures:stxExternalCaptures,parts:stxExternalParts});
+  var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId);stxRenderGuidedWorkflow(refreshedWorkflow);
+  stxEvidenceStatus((linked.alreadyLinked?'Existing evidence link verified.':'Capture linked successfully.')+'\\nSTX capture: '+linked.capture.id+'\\nEvidence references: '+linked.evidenceParts.length+'\\nRaw bytes copied: 0\\nSource evidence remains unchanged.','good');
+  log('STX Investigation Lab capture linked',{playlistId:playlistId,captureId:linked.capture.id,parts:linked.evidenceParts.length});
+   stxRefreshTimeline();
+ }catch(error){stxEvidenceStatus(error.message||String(error),'bad');}
+ finally{button.disabled=false;stxRenderExternalCaptures();}
+};
+$('stxRunChecks').onclick=async function(){
+ var button=this,playlistId=stxCurrentPlaylistId();button.disabled=true;
+ try{
+  if(!playlistId)throw new Error('Select a saved or test playlist first.');
+  var result=await STXGuidedWorkflow.runChecks(stxRepository(),playlistId);
+  await stxBuildProviderBlueprint(true);
+  var refreshedWorkflow=await STXGuidedWorkflow.runForPlaylist(stxRepository(),playlistId);stxRenderGuidedWorkflow(refreshedWorkflow);
+  var lines=result.checks.map(function(check){return (check.status==='pass'?'PASS':check.status==='fail'?'FAIL':'PENDING')+' · '+check.label+' — '+check.detail;});
+  $('stxCheckResults').textContent='Validation run '+result.run.id+' · '+result.summary.passed+' passed · '+result.summary.failed+' failed · '+result.summary.pending+' pending.\\n'+lines.join('\\n');
+  $('stxCheckResults').dataset.state=result.summary.failed?'bad':result.summary.pending?'pending':'good';
+  var checkMessage=result.summary.failed?result.summary.failed+' validation check(s) failed. Review the recorded results.':result.summary.pending?result.summary.pending+' validation check(s) remain pending. No incomplete run is marked successful.':'All '+result.summary.total+' validation checks passed.';
+  stxStatus('Playlist checks saved. '+checkMessage,result.summary.failed?'bad':result.summary.pending?'pending':'good');
+  log('STX playlist checks completed',{playlistId:playlistId,runId:result.run.id,summary:result.summary});
+ }catch(error){$('stxCheckResults').textContent=error.message||String(error);$('stxCheckResults').dataset.state='bad';stxStatus(error.message||String(error),'bad');}
+ finally{button.disabled=false;}
+};
+$('stxGoInspect').onclick=function(){var target=$('playlist-inspector-panel');target.scrollIntoView({behavior:'smooth',block:'start'});window.setTimeout(function(){$('playlistUrl').focus({preventScroll:true});},250);};
+$('stxCreateWorkspace').onclick=async function(){
+ var title=$('stxWorkspaceTitle').value.trim();if(!title){stxStatus('Enter a workspace title first.','bad');return;}
+ var button=$('stxCreateWorkspace');button.disabled=true;
+ try{var repo=stxRepository(),created=await repo.createWorkspace({title:title,format:'hls'});await stxRefreshPlaylists(repo,created.playlist.id);stxShowWorkspace(created.workspace,created.playlist);stxStatus('Workspace created and persisted in IndexedDB. You can now save the inspected playlist to the selected playlist.','good');log('STX workspace created',{workspaceId:created.workspace.id,playlistId:created.playlist.id});}
+ catch(error){stxStatus(error.message||String(error),'bad');log('STX workspace creation failed',error.message||String(error));}
+ finally{button.disabled=false;}
+};
+$('stxOpenWorkspace').onclick=async function(){
+ var id=$('stxWorkspaceId').value.trim();if(!id){stxStatus('Enter a workspace ID first.','bad');return;}
+ var button=$('stxOpenWorkspace');button.disabled=true;
+ try{var repo=stxRepository(),opened=await repo.openWorkspace(id),playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId()&&item.data.workspaceId===id;})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];if(!playlist)throw new Error('Workspace has no playlist to open.');await stxRefreshPlaylists(repo,playlist.id);stxShowWorkspace(opened.workspace,playlist);stxStatus('Workspace reopened from IndexedDB · '+opened.records.length+' records available.','good');log('STX workspace reopened',{workspaceId:id,recordCount:opened.records.length});}
+ catch(error){stxStatus(error.message||String(error),'bad');log('STX workspace open failed',error.message||String(error));}
+ finally{button.disabled=false;}
+};
+$('stxSaveInspection').onclick=async function(){
+ var workspaceId=$('stxWorkspaceId').value.trim(),parsed=lastInspectedPlaylist,sourceUrl=lastInspectedSourceUrl;
+ if(!parsed||!sourceUrl){stxStatus('Inspect a playlist first.','bad');return;}
+ if(!workspaceId){stxStatus('Create or open an STX workspace first.','bad');return;}
+ var button=$('stxSaveInspection');button.disabled=true;
+ try{
+  var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId),playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId();})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  if(!playlist)throw new Error('Workspace has no playlist to receive this inspection.');
+  var raw=$('playlistRaw').textContent,bytes=new TextEncoder().encode(raw),digest=null;
+  if(window.crypto&&window.crypto.subtle){var hash=await window.crypto.subtle.digest('SHA-256',bytes);digest=Array.from(new Uint8Array(hash)).map(function(value){return value.toString(16).padStart(2,'0');}).join('');}
+  var result=await STXPlaylistIngestion.ingestParsedPlaylist(repo,{
+   workspaceId:workspaceId,playlistId:playlist.id,
+   source:{url:sourceUrl,deliveryMode:'worker-proxy',provenance:'playlist-inspector'},
+   parsed:parsed,inputDigest:digest,inputByteLength:bytes.byteLength,
+   parserId:'YozoraPlaylistInspector',parserVersion:'current'
+  });
+  await stxRefreshPlaylists(repo,result.playlist.id);
+  stxShowWorkspace(result.workspace,result.playlist);
+  $('stxRegisterProvider').disabled=false;stxStatus('Saved · '+result.resources.length+' resource records · analysis '+result.analysis.id+' · source '+result.source.id+'. You can now register and link its provider. Raw manifest text and URL values were not stored in STX records.','good');
+  log('Playlist inspection saved to STX',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:result.source.id,analysisId:result.analysis.id,resources:result.resources.length,inputDigest:digest});
+ }catch(error){stxStatus(error.message||String(error),'bad');log('STX playlist ingestion failed',error.message||String(error));}
+ finally{button.disabled=!lastInspectedPlaylist;}
+};
+$('stxRegisterProvider').onclick=async function(){
+ var workspaceId=$('stxWorkspaceId').value.trim(),name=$('stxProviderName').value.trim();
+ if(!workspaceId||!name){stxStatus('Open a workspace and enter a provider name first.','bad');return;}
+ var button=$('stxRegisterProvider');button.disabled=true;var registered=null;
+ try{
+  var repo=stxRepository(),opened=await repo.openWorkspace(workspaceId);
+  var playlist=opened.playlists.filter(function(item){return item.id===stxCurrentPlaylistId();})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  if(!playlist||!playlist.data.sourceId)throw new Error('Save an inspected playlist before registering its provider.');
+  var classification={authMode:$('stxAuthMode').value,validity:$('stxValidity').value,authorization:$('stxAuthorization').value,delivery:$('stxDelivery').value,playlist:$('stxPlaylistKind').value};
+  var evidenceRecords=(opened.records||[]).filter(function(record){return record.data&&record.data.playlistId===playlist.id&&['analysis','capture','finding','evidence-part'].indexOf(record.kind)!==-1;});
+  var evidenceRefs=evidenceRecords.map(function(record){return record.id;});
+  var confidence=$('stxProviderConfidence').value;
+  if(Object.keys(classification).some(function(field){return classification[field]!=='unknown';})&&!evidenceRefs.length)throw new Error('Attach at least one saved analysis, capture or finding before applying a non-unknown classification.');
+  var providerCorrelationId=STXContracts.createId('cor');
+  registered=await STXProviderRegistry.registerProvider(repo,{workspaceId:workspaceId,name:name,providerKey:name,classification:classification,confidence:confidence,evidenceRefs:evidenceRefs,correlationId:providerCorrelationId});
+  var linked=await STXProviderRegistry.linkSourceProvider(repo,{workspaceId:workspaceId,playlistId:playlist.id,sourceId:playlist.data.sourceId,providerId:registered.provider.id,confidence:confidence,correlationId:providerCorrelationId,causationId:registered.event.eventId});
+  stxStatus('Provider '+registered.provider.data.providerKey+' '+(registered.created?'registered':'updated')+' and linked. '+evidenceRefs.length+' playlist evidence record(s) attached.','good');
+  log('STX provider registered and linked',{workspaceId:workspaceId,playlistId:playlist.id,sourceId:linked.source.id,providerId:registered.provider.id,created:registered.created,classification:classification,evidenceRefs:evidenceRefs});
+   await stxBuildProviderBlueprint(true);
+   stxRefreshTimeline();
+ }catch(error){var message=registered?'Provider profile '+registered.provider.data.providerKey+' was saved, but source linking did not finish. Retry Register & Link to complete the same provider link. · '+(error.message||String(error)):(error.message||String(error));stxStatus(message,'bad');log('STX provider registration/link failed',{providerId:registered&&registered.provider.id,error:error.message||String(error)});}
+ finally{button.disabled=false;}
+};
+$('clearPlaylist').onclick=function(){playlistRequestSequence++;lastInspectedPlaylist=null;lastInspectedSourceUrl='';$('stxSaveInspection').disabled=true;clearPlaylistResults();$('playlistStatus').textContent='Inspection results cleared.';$('playlistStatus').dataset.state='';$('inspectPlaylist').disabled=false;};
 
 
 var activeEmbedUrl='';
@@ -351,7 +1101,68 @@ $('loadEmbed').onclick=function(){
 $('clearEmbed').onclick=function(){activeEmbedUrl='';$('embedFrameHost').className='embed-preview-empty';$('embedFrameHost').textContent='Player cleared. Choose a provider and load an embed to preview it here.';$('embedGeneratedUrl').textContent='Generated embed URL will appear here.';$('embedHost').textContent='No provider loaded';$('embedStatus').textContent='Player cleared.';$('embedStatus').style.color='';$('openEmbed').disabled=true;};
 $('openEmbed').onclick=function(){if(activeEmbedUrl)window.open(activeEmbedUrl,'_blank','noopener,noreferrer');};
 
+try{var initialRepository=stxRepository();stxRefreshPlaylists(initialRepository).then(async function(catalog){if(catalog.length)await stxSelectPlaylist(initialRepository,selectedStxPlaylistId||catalog[0].playlist.id);stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
+syncProviderChips();
 mountPlayer();
+// Expose the narrow workspace bridge used by the separately loaded probe connector.
+window.stxRenderEvidenceIntelligence=function(report){
+  stxRefreshTimeline();
+ var summary=$('stxIntelSummary'),details=$('stxIntelDetails'),recommendations=$('stxIntelRecommendations'),confidence=$('stxIntelConfidence');
+ if(!summary||!report)return;
+ summary.textContent=(report.profiles&&report.profiles.length?report.profiles.length+' provider host profile(s) updated. ':'')+(report.automation?'Automatically generated '+report.automation.mechanisms.length+' mechanism profile(s), '+report.automation.strategies.length+' strategy/strategies and '+report.automation.regressionTests.length+' regression test draft(s). ':'')+(report.summary||[]).join(' ');
+ if(confidence)confidence.textContent='PROFILE CONFIDENCE · '+String(report.confidence||'unknown').toUpperCase();
+ if(details){
+  details.hidden=false;details.textContent='';
+  var overview=document.createElement('div');overview.className='stx-intel-overview';
+  [['Playback',report.requestCount],['Episodes',report.episodeCount],['All traffic',report.totalObservedRequestCount],['Ads',report.trafficCounts&&report.trafficCounts.advertising||0],['Page assets',report.trafficCounts&&report.trafficCounts['page-infrastructure']||0],['Unknown',report.trafficCounts&&report.trafficCounts.unknown||0],['Responses',report.responseCount],['HLS playlists',report.playlistCount],['Parsed',report.parsedPlaylistCount],['Findings',report.diagnosticCount]].forEach(function(pair){var card=document.createElement('div');card.className='stx-intel-stat';var label=document.createElement('span');label.textContent=pair[0];var value=document.createElement('strong');value.textContent=String(pair[1]||0);card.appendChild(label);card.appendChild(value);overview.appendChild(card);});
+  details.appendChild(overview);
+  var heading=document.createElement('h4');heading.className='stx-intel-section-title';heading.textContent='Provider profiles';details.appendChild(heading);
+  (report.profiles||[]).forEach(function(profile){
+   var card=document.createElement('article');card.className='stx-provider-profile';
+   var providerId=profile.record&&profile.record.id;
+   if(providerId){card.tabIndex=0;card.setAttribute('role','link');card.setAttribute('aria-label','Open provider profile '+profile.host);var openProfile=function(event){if(event&&event.target&&event.target.closest&&event.target.closest('details'))return;var target=new URL('./provider-profile.html',location.href);target.searchParams.set('workspaceId',profile.record.data.workspaceId);target.searchParams.set('providerId',providerId);target.searchParams.set('returnTo',location.href);location.assign(target.href);};card.addEventListener('click',openProfile);card.addEventListener('keydown',function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile(event);}});}
+   var top=document.createElement('div');top.className='stx-provider-profile-top';
+   var name=document.createElement('strong');name.textContent=profile.host;var badge=document.createElement('span');badge.textContent=String(profile.confidence||'unknown').toUpperCase()+' CONFIDENCE';top.appendChild(name);top.appendChild(badge);card.appendChild(top);
+   var meta=document.createElement('p');meta.className='small';meta.textContent=profile.requestCount+' requests · '+profile.endpointCount+' endpoints · profile stored';card.appendChild(meta);
+   var family=profile.record&&profile.record.data&&profile.record.data.hostFamily;if(family&&family.hosts&&family.hosts.length>1){var familyLine=document.createElement('p');familyLine.className='small';familyLine.textContent='Related host family: '+family.canonicalHost+' · '+family.hosts.length+' hosts · '+String(family.confidence||'unknown')+' confidence';card.appendChild(familyLine);}
+   var stored=profile.record&&profile.record.data&&profile.record.data.observed;
+   if(stored){
+    var signals=document.createElement('p');signals.className='small';signals.textContent='Methods: '+(stored.methods||[]).join(', ')+' · Statuses: '+Object.keys(stored.statuses||{}).map(function(k){return k+'×'+stored.statuses[k];}).join(', ')+' · '+(stored.authSignals||[]).join('; ');card.appendChild(signals);
+    var endpointDetails=document.createElement('details');endpointDetails.className='stx-profile-endpoints';var summaryEl=document.createElement('summary');summaryEl.textContent='Endpoint inventory ('+(stored.endpoints||[]).length+')';endpointDetails.appendChild(summaryEl);
+    (stored.endpoints||[]).forEach(function(endpoint){var line=document.createElement('div');line.textContent=String(endpoint.category||'unknown').toUpperCase()+' · '+(endpoint.methods||[]).join('/')+' '+endpoint.path+' · '+endpoint.count+' request(s)';endpointDetails.appendChild(line);});card.appendChild(endpointDetails);
+   }
+   details.appendChild(card);
+  });
+  var raw=document.createElement('details');raw.className='stx-intel-raw';var rawSummary=document.createElement('summary');rawSummary.textContent='Advanced evidence relationships ('+(report.dependencyGraph||[]).length+')';raw.appendChild(rawSummary);
+  (report.dependencyGraph||[]).forEach(function(edge){var row=document.createElement('div');row.className='stx-intel-stat';row.textContent=edge.from+' → '+edge.to+' · '+edge.kind+' · '+edge.confidence+' confidence';row.title=edge.note||'';raw.appendChild(row);});details.appendChild(raw);
+ }
+ if(recommendations){
+  recommendations.hidden=false;recommendations.textContent='';
+  var heading=document.createElement('strong');heading.textContent='What the lab needs next';recommendations.appendChild(heading);
+  var list=document.createElement('ol');(report.recommendations||[]).forEach(function(value){var item=document.createElement('li');item.textContent=value;list.appendChild(item);});recommendations.appendChild(list);
+ }
+ if(stxCurrentPlaylistId())stxBuildProviderBlueprint(true).catch(function(error){log('Automatic provider blueprint build failed',error.message||String(error));});
+};
+window.stxRepository=stxRepository;
+window.stxCurrentPlaylistId=stxCurrentPlaylistId;
+window.stxEnsureWorkspaceForProbe=async function(){
+ var repo=stxRepository(),catalog=await repo.listPlaylists(),currentId=stxCurrentPlaylistId();
+ var match=catalog.filter(function(item){return item.playlist.id===currentId;})[0]||catalog[0]||null;
+ if(match){
+  var opened=await repo.openWorkspace(match.workspace.id);
+  var playlist=opened.playlists.filter(function(item){return item.id===match.playlist.id;})[0]||opened.playlists.filter(function(item){return item.id===opened.workspace.data.primaryPlaylistId;})[0]||opened.playlists[0];
+  if(!playlist)throw new Error('The selected investigation has no playlist.');
+  await stxRefreshPlaylists(repo,playlist.id);stxShowWorkspace(opened.workspace,playlist);
+  $('stxRegisterProvider').disabled=!playlist.data.sourceId;
+  return {workspaceId:opened.workspace.id,playlistId:playlist.id,created:false};
+ }
+ var title=$('stxWorkspaceTitle').value.trim()||'Android probe investigation';
+ var created=await repo.createWorkspace({title:title,format:'hls'});
+ await stxRefreshPlaylists(repo,created.playlist.id);stxShowWorkspace(created.workspace,created.playlist);
+ stxStatus('Investigation created automatically for Android probe capture.','good');
+ log('STX probe investigation created',{workspaceId:created.workspace.id,playlistId:created.playlist.id});
+ return {workspaceId:created.workspace.id,playlistId:created.playlist.id,created:true};
+};
 })();
 </script>
 </body>

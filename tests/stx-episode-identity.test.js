@@ -1,0 +1,16 @@
+'use strict';
+var assert=require('assert');
+var Identity=require('../preview/stx-episode-identity');
+var first=Identity.fromEvent({type:'PLAYER_NAVIGATION',url:'https://anixo.buzz/e/180136/1/sub?autoPlay=1'});
+var dub=Identity.fromEvent({type:'API_RESPONSE',url:'https://anixo.buzz/api/stream/resolve',details:{pageUrl:'https://anixo.buzz/e/180136/1/dub'}});
+var second=Identity.fromEvent({type:'PAGE_START',url:'https://anixo.buzz/e/180136/2/sub'});
+assert.strictEqual(first.key,'anixo.buzz:180136:1');
+assert.strictEqual(dub.key,first.key,'sub and dub variants share episode identity');
+assert.strictEqual(first.track,'SUB');
+assert.strictEqual(dub.track,'DUB');
+assert.notStrictEqual(second.key,first.key,'different episodes remain separate');
+assert.strictEqual(Identity.dedupeKey(first.key,'same-request'),Identity.dedupeKey(dub.key,'same-request'));
+assert.notStrictEqual(Identity.dedupeKey(first.key,'same-request'),Identity.dedupeKey(second.key,'same-request'));
+assert.strictEqual(Identity.fromEvent({type:'PAGE_START',url:'https://anixo.buzz/'}).clear,true,'leaving an episode clears inherited context');
+assert.strictEqual(Identity.fromEvent({type:'RESOURCE_REQUEST',url:'https://cdn.example/segment.ts'}),null,'unrelated resource requests inherit the current workspace episode context');
+console.log('STX episode identity tests passed.');

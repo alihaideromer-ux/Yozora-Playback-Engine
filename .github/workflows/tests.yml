@@ -18,4 +18,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Check STX Probe JavaScript
+        if: matrix.node-version == 22
+        run: |
+          node --check preview/stx-probe-connector.js
+          cp 'functions/api/stx-probe/[[path]].js' /tmp/stx-probe-relay.mjs
+          node --check /tmp/stx-probe-relay.mjs
+      - name: Smoke test deployed STX Probe relay
+        if: matrix.node-version == 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe"
+          ORIGIN="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev"
+          KEY="$(openssl rand -hex 32)"
+          curl -fsS -X POST "$BASE/pair" -H "Origin: $ORIGIN" -H "Content-Type: application/json" --data "{\"workspaceId\":\"ws_0123456789abcdef\",\"key\":\"$KEY\"}" >/tmp/stx-pair.json
+          curl -fsS "$BASE/status" -H "X-STX-Probe-Key: $KEY" >/tmp/stx-status.json
+          grep -q '"ok":true' /tmp/stx-status.json
+          curl -fsS -X POST "$BASE/events" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data '{"events":[{"time":"12:00:00","type":"API_RESPONSE","url":"https://anixo.buzz/api/stream/m3u8","method":"GET","details":{"classification":"HLS_MEDIA","body":"#EXTM3U\\nhttps://cdn.example/segment.ts?token=should-not-leak"}}]}' >/tmp/stx-send.json
+          curl -fsS "$BASE/inbox" -H "X-STX-Probe-Key: $KEY" >/tmp/stx-inbox.json
+          node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("/tmp/stx-inbox.json","utf8"));if(!d.batches.length||d.batches[0].events[0].details.body.includes("should-not-leak")||!d.batches[0].events[0].details.body.includes("[REDACTED]"))process.exit(1);fs.writeFileSync("/tmp/stx-batch-id",d.batches[0].id);'
+          BATCH_ID="$(cat /tmp/stx-batch-id)"
+          curl -fsS -X POST "$BASE/ack" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data "{\"ids\":[\"$BATCH_ID\"]}" >/tmp/stx-ack.json
+      - run: node tests/stx-contracts.test.js && node tests/stx-playlist-fixture.test.js && node tests/stx-workspace-repository.test.js && node tests/stx-playlist-ingestion.test.js && node tests/stx-playlist-inspector-integration.test.js && node tests/stx-provider-registry.test.js && node tests/stx-test-data.test.js && node tests/stx-guided-workflow.test.js
       - run: npm test
+
+  worker-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test --prefix workers/yozora-proxy
