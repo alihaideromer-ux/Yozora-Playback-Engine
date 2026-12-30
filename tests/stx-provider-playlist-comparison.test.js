@@ -5,6 +5,7 @@ var Comparison=require('../preview/stx-provider-comparison');
 function provider(key){return Contracts.createRecord('provider',{providerKey:key,name:key.toUpperCase()});}
 function knowledge(p,id,capabilities){return Contracts.createRecord('analysis',{analysisType:'stx-provider-knowledge-v1',providerId:p.id,generatedAt:'2026-12-01T00:00:00.000Z',capabilities:{capabilities:capabilities.map(function(c){return {id:c.id,status:c.status,playlistScopes:c.scopes||[],evidenceRefs:c.refs||[]};})}},{id:id,createdAt:'2026-12-01T00:00:00.000Z'});}
 var alpha=provider('alpha'),beta=provider('beta'),gamma=provider('gamma');
+var delta=provider('delta');
 var a=knowledge(alpha,'ka',[
  {id:'source-resolution',status:'verified',scopes:[{playlistId:'alpha-hls-1',status:'verified',evidenceRefs:['a-res']}]},
  {id:'hls',status:'verified',scopes:[{playlistId:'alpha-hls-1',status:'verified',evidenceRefs:['a-hls']}]},
@@ -22,7 +23,18 @@ var g=knowledge(gamma,'kg',[
  {id:'hls',status:'verified',scopes:[{playlistId:'gamma-mixed-1',status:'failed',evidenceRefs:['g-hls-fail']},{playlistId:'gamma-mixed-2',status:'verified',evidenceRefs:['g-hls-pass']}]},
  {id:'media-delivery',status:'verified',scopes:[{playlistId:'gamma-mixed-1',status:'verified',evidenceRefs:['g-seg']},{playlistId:'gamma-mixed-2',status:'verified',evidenceRefs:['g-seg2']}]}
 ]);
-var records=[alpha,beta,gamma,a,b,g];
+var d=knowledge(delta,'kd',[
+ {id:'source-resolution',status:'verified',scopes:[{playlistId:'delta-hls-3',status:'verified',evidenceRefs:['d-res']}]},
+ {id:'authentication-context',status:'unknown',scopes:[{playlistId:'delta-hls-3',status:'unknown'}]},
+ {id:'hls',status:'verified',scopes:[{playlistId:'delta-hls-3',status:'verified',evidenceRefs:['d-hls']}]},
+ {id:'media-delivery',status:'verified',scopes:[{playlistId:'delta-hls-3',status:'verified',evidenceRefs:['d-media']}]},
+ {id:'subtitles',status:'verified',scopes:[{playlistId:'delta-hls-3',status:'verified',evidenceRefs:['d-subs']}]},
+ {id:'quality-switching',status:'verified',scopes:[{playlistId:'delta-hls-3',status:'verified',evidenceRefs:['d-quality']}]},
+ {id:'seeking',status:'verified',scopes:[{playlistId:'delta-hls-3',status:'verified',evidenceRefs:['d-seek']}]},
+ {id:'encryption',status:'unknown',scopes:[{playlistId:'delta-hls-3',status:'unknown'}]},
+ {id:'recovery',status:'unknown',scopes:[{playlistId:'delta-hls-3',status:'unknown'}]}
+]);
+var records=[alpha,beta,gamma,delta,a,b,g,d];
 var hls=Comparison.compareForRequirement(records,'hls');
 assert.strictEqual(hls.providers[0].providerId,alpha.id,'HLS profile selects provider with exact playlist-scoped HLS proof');
 assert.strictEqual(hls.providers[0].playlistId,'alpha-hls-1');
@@ -36,4 +48,17 @@ var gammaHls=hls.providers.filter(function(x){return x.providerId===gamma.id;})[
 assert.strictEqual(gammaHls.playlistId,'gamma-mixed-2','a passing playlist does not get contaminated by a different playlist failure');
 assert.strictEqual(gammaHls.availablePlaylistScopes,2,'separate playlist scopes remain individually visible');
 assert.strictEqual(hls.method.indexOf('never combined')!==-1,true);
+var subtitle=Comparison.compareForRequirement(records,'hls-subtitles');
+assert.strictEqual(subtitle.providers[0].providerId,delta.id,'subtitle profile requires playlist-scoped subtitle proof');
+assert.strictEqual(subtitle.providers[0].eligibility,'requirements-verified');
+var adaptive=Comparison.compareForRequirement(records,'hls-adaptive');
+assert.strictEqual(adaptive.providers[0].providerId,delta.id,'adaptive profile requires quality switching and seeking evidence');
+assert.strictEqual(adaptive.providers[0].requiredCapabilities.filter(function(x){return x.status==='verified';}).length,5);
+var complete=Comparison.compareForRequirement(records,'hls-complete');
+var deltaComplete=complete.providers.filter(function(x){return x.providerId===delta.id;})[0];
+assert.strictEqual(deltaComplete.eligibility,'insufficient-evidence','unknown auth, encryption and recovery cannot be inferred from HLS success');
+assert.strictEqual(deltaComplete.requiredCapabilities.filter(function(x){return x.status==='unknown';}).length,3);
+var encrypted=Comparison.compareForRequirement(records,'hls-encrypted');
+assert.strictEqual(encrypted.providers.filter(function(x){return x.providerId===delta.id;})[0].eligibility,'insufficient-evidence','encryption remains unknown without explicit key-delivery evidence');
+
 console.log('STX playlist-specific provider comparison tests passed.');
