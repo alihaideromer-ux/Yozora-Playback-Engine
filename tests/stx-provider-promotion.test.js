@@ -18,4 +18,12 @@ var weak=Promotion.derive(provider,{captureCount:1,episodeCount:1,patterns:[],pl
 assert.strictEqual(weak.status,'insufficient-evidence');
 assert.strictEqual(weak.readiness.passed,0);
 assert.ok(!JSON.stringify(candidate).includes('token='));
+
+var proof={valid:true,run:{id:'run1'},playlist:{id:'playlist1'},summary:{passed:5,failed:0,pending:0}};
+var verified=Promotion.derive(provider,Object.assign({id:learning.id},learning.data),{id:'bp1',data:{status:'verified',synthetic:false,evidenceRefs:['bp-ref']}},proof);
+assert.strictEqual(verified.promotionStatus,'regression-verified');
+assert.strictEqual(verified.regressionProof.runId,'run1');
+var unproven=Promotion.derive(provider,Object.assign({id:learning.id},learning.data),{id:'bp1',data:{status:'verified',synthetic:false,evidenceRefs:['bp-ref']}},null);
+assert.strictEqual(unproven.promotionStatus,'blocked-unverified','a verified-looking blueprint without a validated run proof must not promote knowledge');
+
 console.log('STX provider promotion tests passed.');
