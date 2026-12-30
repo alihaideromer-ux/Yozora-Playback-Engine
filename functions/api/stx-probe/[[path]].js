@@ -115,8 +115,9 @@ export async function onRequest(context) {
       if (savedFingerprint !== fingerprint)
         return json({ error: "Batch ID was already used for different event content" }, 409, cors);
       await kv.put(receiptKey, JSON.stringify({
-        id, fingerprint, accepted: saved.events.length, workspaceId: pair.workspaceId
-      }));
+        id, fingerprint, accepted: saved.events.length, workspaceId: pair.workspaceId,
+        acknowledged: false
+      }), { expirationTtl: 2592000 });
       return json({ ok: true, batchId: id, accepted: saved.events.length, duplicate: true }, 202, cors);
     }
     await kv.put(storageKey, JSON.stringify({
@@ -128,8 +129,9 @@ export async function onRequest(context) {
     }), { expirationTtl: 2592000 });
     // Keep the small idempotency receipt after Lab acknowledges/deletes the inbox item.
     await kv.put(receiptKey, JSON.stringify({
-      id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId
-    }));
+      id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId,
+      acknowledged: false
+    }), { expirationTtl: 2592000 });
     return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
   }
   if (action === "inbox" && request.method === "GET") {
@@ -146,8 +148,17 @@ export async function onRequest(context) {
     try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
     const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
     for (const id of ids) {
-      if (typeof id === "string" && /^[a-z0-9-]{8,80}$/i.test(id))
-        await kv.delete("inbox:" + pair.workspaceId + ":" + id);
+      if (typeof id !== "string" || !/^[a-z0-9-]{8,80}$/i.test(id)) continue;
+      const receiptKey = "receipt:" + pair.workspaceId + ":" + id;
+      const receiptRaw = await kv.get(receiptKey);
+      if (receiptRaw) {
+        const receipt = JSON.parse(receiptRaw);
+        receipt.acknowledged = true;
+        receipt.acknowledgedAt = new Date().toISOString();
+        // Rewriting without an expiry keeps the dedupe marker after Lab import.
+        await kv.put(receiptKey, JSON.stringify(receipt));
+      }
+      await kv.delete("inbox:" + pair.workspaceId + ":" + id);
     }
     return json({ ok: true, acknowledged: ids.length }, 200, cors);
   }
