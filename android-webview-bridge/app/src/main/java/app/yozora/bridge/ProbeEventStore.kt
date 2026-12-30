@@ -47,7 +47,7 @@ class ProbeEventStore(
     }
 
     @Synchronized
-    fun enqueue(event: JSONObject) {
+    fun enqueue(event: JSONObject): Boolean {
         val eventId = event.optString("eventId")
         require(eventId.isNotBlank()) { "Probe event is missing eventId" }
         val values = ContentValues().apply {
@@ -55,12 +55,13 @@ class ProbeEventStore(
             put("created_at", event.optLong("capturedAt", System.currentTimeMillis()))
             put("payload", event.toString())
         }
-        writableDatabase.insertWithOnConflict(
+        val insertedRow = writableDatabase.insertWithOnConflict(
             "probe_events",
             null,
             values,
             SQLiteDatabase.CONFLICT_IGNORE
         )
+        return insertedRow != -1L
     }
 
     /**
