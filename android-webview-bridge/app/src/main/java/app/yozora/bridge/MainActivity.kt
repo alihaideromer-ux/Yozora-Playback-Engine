@@ -786,9 +786,11 @@ class MainActivity : Activity() {
             event.put("track", trackInfo.first)
                 .put("trackSource", trackInfo.second)
                 .put("trackConfidence", confidence)
+            var persisted = true
             try {
                 eventStore.enqueue(event)
             } catch (error: Exception) {
+                persisted = false
                 probeSyncStatus.text = "LOCAL CAPTURE ERROR: " + (error.message ?: "storage unavailable")
                 captureStatus.text = "⚠ LOCAL CAPTURE ERROR"
             }
@@ -797,7 +799,7 @@ class MainActivity : Activity() {
                 if (events.size > 400) events.removeAt(0)
             }
             refreshLog()
-            refreshCaptureStatus()
+            if (persisted) refreshCaptureStatus()
             scheduleProbeSync(false)
         }
     }
