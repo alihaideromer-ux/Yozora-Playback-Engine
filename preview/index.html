@@ -31,6 +31,7 @@
 <script src="./stx-episode-identity.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-workspace-navigation.js"></script>
 <script src="./stx-provider-blueprints.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
+<script src="./stx-adapter-lifecycle.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-runtime-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-workspace-timeline.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-probe-connector.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
@@ -320,7 +321,7 @@ if(deliveryDiagnostics)deliveryDiagnostics.subscribe(renderDeliveryTraces);
   stxRuntimeBridgeInstance=STXRuntimeBridge.create({repository:stxRepository(),contracts:STXContracts,getContext:function(){
    var playlistId=stxCurrentPlaylistId();if(!playlistId)return null;
    return stxRepository().listPlaylists().then(function(catalog){var selected=catalog.filter(function(item){return item.playlist.id===playlistId;})[0];return selected?{workspaceId:selected.workspace.id,playlistId:playlistId,correlationId:stxCurrentCorrelationId||undefined}:null;});
-  },onEvent:function(){stxRefreshTimeline();}});
+  },onEvent:function(event){stxRefreshTimeline();if(event&&window.STXAdapterLifecycle&&typeof window.STXAdapterLifecycle.observeRuntimeEvent==='function'){window.STXAdapterLifecycle.observeRuntimeEvent(stxRepository(),event).catch(function(error){log('STX adapter runtime monitor failed',error.message||String(error));});}}});
   return stxRuntimeBridgeInstance;
  }
  function stxRecordRuntimeEvent(kind,payload,meta){

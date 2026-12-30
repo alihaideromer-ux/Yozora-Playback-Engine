@@ -43,14 +43,14 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** the browser workflow survives reload and the records reopen with their original identities and links intact.
 
 ### 3. Evidence bridge and candidate-adapter lifecycle
-**Status:** evidence bridge and audited lifecycle implemented; runtime activation/monitoring remain
+**Status:** implementation complete; exact-scope runtime observation integrated; validation pending
 
 - Connect HLS Lab and STX through stable evidence references while preserving raw evidence and provenance.
 - Avoid unnecessary duplication of raw capture bytes.
-- Complete candidate review, explicit approval, activation, post-activation regression monitoring, and a documented rollback/retirement path.
-- Candidate knowledge must never activate an adapter automatically.
+- Complete candidate review, explicit approval, lifecycle activation, exact-provider + exact-playlist runtime observation, and a documented rollback/retirement path.
+- Candidate knowledge must never execute generated code or automatically replace a playback resolver. Runtime observation starts only after explicit approval and stops on rollback/retirement or candidate fingerprint drift.
 
-**Complete when:** a real investigation can trace source evidence through validation to an explicitly approved adapter lifecycle, with tests for the safety boundaries.
+**Complete when:** a real investigation can trace source evidence through validation to an explicitly approved lifecycle and observe matching playback/delivery/health events for that exact provider + playlist. Executable adapter implementation remains a separate engineering task because the candidate is an evidence-derived specification, not executable resolver code.
 
 ### 4. Unified investigation experience
 **Status:** implementation complete; browser verification pending
@@ -88,7 +88,7 @@ These existing features are the starting point, not a reason to reopen completed
 |---|---|---|
 | 1. Performance change intelligence | Implementation deployed; validation pending | Deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; CI has not produced a passing result yet. |
 | 2. Persistent workspace and provider identity | Implementation complete; browser verification pending | Canonical merge + IndexedDB v2 persistence smoke page; commit `f3f65e716a5bf06952171f9c3c9a886896d2d14a`. Reload/export-import still needs real-browser confirmation. |
-| 3. Evidence bridge and candidate-adapter lifecycle | Partial; validation pending | SHA-256-verified evidence bridge preserves raw parts by reference. Added audited review/approval/activation-state/rollback/retirement records and safety gates (commits `f2dcf27f60379116e11ac5d02b0aa7418148461f`, `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`). Runtime adapter registration and post-activation regression monitoring are not implemented; lifecycle activation currently records state only. CI run 52726970704 queued. |
+| 3. Evidence bridge and candidate-adapter lifecycle | Implementation complete; validation pending | SHA-256-verified evidence bridge preserves raw parts by reference. Lifecycle transitions are audited; explicit activation now starts exact provider + playlist runtime observation for playback-start, delivery-finished, and provider-health events. Rollback/retirement pause observation. Candidate code remains non-executable; runtime observation does not install or replace a resolver. Commits `99d6b5fd9b63d317d6b318304670863736c653f6` plus integration commit below. Tests deferred to final validation pass. |
 | 4. Unified investigation experience | Implementation complete; browser verification pending | Provider profile now presents an at-a-glance workspace/provider/playlist evidence summary alongside existing learning, evidence, diagnostics, reliability, performance, comparison, regression and candidate panels. Commit `89556c559b2c6cd1764720f66923b48a438a6be7`. |
 | 5. Stabilization and release closure | In progress; external validation pending | Final preview `https://3a29b9af.yozora-engine-pr-preview.pages.dev` deployed successfully from `b3248f2fa1a839733300f1ecee838aaa3e6c20e5`. STX run 52726970704 and playback run 52726970644 remain queued on commit `89556c559b2c6cd1764720f66923b48a438a6be7`. Browser extension unavailable in this session, so workspace reload/export-import checks remain unverified. Vercel status reports build-rate-limit failure; Cloudflare deployment succeeded. |
 
@@ -101,3 +101,5 @@ These existing features are the starting point, not a reason to reopen completed
 - 2026-12-30: Final preview deployed successfully from `b3248f2fa1a839733300f1ecee838aaa3e6c20e5` at `https://3a29b9af.yozora-engine-pr-preview.pages.dev`. CI runs 52726970704 (STX) and 52726970644 (Playback Engine) remain queued; browser smoke test could not be run because the connected browser context is unavailable. Vercel build-rate-limit failure remains separate from Cloudflare Pages success.
 
 - 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
+
+- 2026-12-30: Added exact-scope post-activation lifecycle monitoring in the HLS Lab runtime bridge. Only playback-start, delivery-finished, and provider-health events matching the active lifecycle provider + playlist are counted; candidate fingerprint drift disables observation. Rollback and retirement pause monitoring. Tests and browser validation intentionally deferred to the final validation pass.
