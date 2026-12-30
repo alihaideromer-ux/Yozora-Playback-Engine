@@ -27,7 +27,7 @@ function deriveBehaviour(learning){
  var successful=Object.keys(statusTotals).reduce(function(sum,code){var n=Number(statusTotals[code])||0;return sum+(Number(code)>=200&&Number(code)<300?n:0);},0);
  return {status:changes.changed?'changed':'no-detected-change',changeSummary:{newPatterns:newPatterns.length,notObservedPatterns:notObserved.length,statusChanges:statusChanges.length,riskyStatusChanges:riskyStatusChanges.length,newPlaylistPatterns:newPlaylist.length},httpOutcomes:{observedRequests:total,successful2xx:successful,successRate:total?Math.round(successful/total*100):null,statusCounts:statusTotals,interpretation:'HTTP response outcomes only. They do not establish that media decoded or playback succeeded.'},signals:{
   elevatedHttpErrors:endpointRows.filter(function(row){return row.clientErrors+row.serverErrors>0;}).length,
-  newErrorStatusPatterns:riskyStatusChanges.map(function(change){return {key:change.key,statuses:arr(change.statuses).filter(function(code){return Number(code)>=400;});};}),
+  newErrorStatusPatterns:riskyStatusChanges.map(function(change){return {key:change.key,statuses:arr(change.statuses).filter(function(code){return Number(code)>=400;})};}),
   newlyObservedEndpoints:newPatterns,notObservedInCurrentEvidence:notObserved,
   playlistShapeChanges:newPlaylist
  },topEndpoints:endpointRows.slice(0,20),endpointPatternCount:endpointRows.length,evidenceRefs:unique(refs)};
