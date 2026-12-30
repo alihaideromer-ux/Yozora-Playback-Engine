@@ -13,6 +13,16 @@ Decision:
 
 Reason: The tool must be usable as a browser in its own right while retaining specialized investigation depth. A clean main surface reduces friction; contextual tools preserve capability without competing with the page.
 
+## 2026-12-30 — Minimal browser surface with contextual inspection
+
+Decision:
+- Launch into a neutral browser start surface, never a hard-coded episode.
+- Support general HTTP/HTTPS navigation and search in the main browser.
+- Keep the main screen to address/navigation controls, a compact capture/sync indicator, and one Inspect entry point.
+- Place capture filters, event timeline, export actions, and STX pairing/sync in the contextual Inspect workspace.
+
+Reason: The application must function as a browser in its own right while retaining specialist investigation tools without controls competing with page content.
+
 ## 2026-12-30 — Durable, acknowledgement-aware evidence delivery
 
 Decision:
@@ -23,6 +33,16 @@ Decision:
 - Preserve queued events across app process death and device restart.
 
 Reason: The current in-memory queue can lose evidence on process death, and the current sender removes a batch after any 2xx response without validating the accepted count. Reliable investigation requires a traceable capture-to-Lab delivery chain.
+
+## 2026-12-30 — Workspace-scoped STX idempotency receipts
+
+Decision:
+- Scope stable batch receipts to the STX workspace rather than the temporary pairing key.
+- Retain compact receipts after the Lab inbox item is acknowledged so a retry after a lost response cannot recreate the inbox item.
+- Reject reuse of a batch ID with different normalized event content.
+- Keep the receiver changes in the separate draft STX workstream and preview-only until reviewed.
+
+Reason: Pairing keys expire and can be renewed, while local pending batches can outlive a pairing session. Deduplication must survive both Lab acknowledgement and re-pairing.
 
 ## 2026-12-30 — Keep browser evolution bounded and isolated
 
