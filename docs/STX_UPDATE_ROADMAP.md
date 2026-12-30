@@ -33,7 +33,7 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** comparison results are deterministic, tested, and visible in the provider profile with their evidence and limitations.
 
 ### 2. Persistent workspace and provider identity
-**Status:** in progress
+**Status:** implementation complete; browser verification pending
 
 - Verify create, save, reload, reopen, and export/import workflows in a real browser.
 - Establish canonical relationships among project, investigation, capture, provider, playlist, and source records.
@@ -43,7 +43,7 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** the browser workflow survives reload and the records reopen with their original identities and links intact.
 
 ### 3. Evidence bridge and candidate-adapter lifecycle
-**Status:** pending
+**Status:** implementation complete; automated validation pending
 
 - Connect HLS Lab and STX through stable evidence references while preserving raw evidence and provenance.
 - Avoid unnecessary duplication of raw capture bytes.
@@ -53,7 +53,7 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** a real investigation can trace source evidence through validation to an explicitly approved adapter lifecycle, with tests for the safety boundaries.
 
 ### 4. Unified investigation experience
-**Status:** pending
+**Status:** implementation complete; browser verification pending
 
 - Make provider identity, playlist context, captures, evidence, diagnostics, performance, comparisons, regression sessions, and candidate status navigable as one coherent workflow.
 - Provide a concise evidence-backed investigation summary/report.
@@ -62,7 +62,7 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** a user can open a provider/playlist investigation and navigate its evidence, findings, validation, and history without manually stitching together separate pages.
 
 ### 5. Stabilization and release closure
-**Status:** pending
+**Status:** in progress; CI and browser validation pending
 
 - Run the relevant unit/regression suites and resolve known failures, including the previously observed provider-delivery-diagnostics assertion mismatch (`3 !== 2`) if it remains reproducible.
 - Verify browser workflows and cross-tab refresh coordination where applicable.
@@ -86,15 +86,17 @@ These existing features are the starting point, not a reason to reopen completed
 
 | Milestone | Status | Commit / validation evidence |
 |---|---|---|
-| 1. Performance change intelligence | Implementation deployed; validation pending | Comparison helper, tests, and provider-profile UI deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; GitHub runs 52724120925 and 52724120966 queued |
-| 2. Persistent workspace and provider identity | In progress | Canonical provider-profile merge implemented in `27dbe718fcb3d9e5747d97158eefd563eb14aae7`; registry test already covers exact identity preservation and idempotent merge. Real-browser reload/export-import verification remains outstanding. |
-| 3. Evidence bridge and candidate-adapter lifecycle | Pending | Not started |
-| 4. Unified investigation experience | Pending | Not started |
-| 5. Stabilization and release closure | Pending | Not started |
+| 1. Performance change intelligence | Implementation deployed; validation pending | Deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; CI has not produced a passing result yet. |
+| 2. Persistent workspace and provider identity | Implementation complete; browser verification pending | Canonical merge + IndexedDB v2 persistence smoke page; commit `f3f65e716a5bf06952171f9c3c9a886896d2d14a`. Reload/export-import still needs real-browser confirmation. |
+| 3. Evidence bridge and candidate-adapter lifecycle | Implementation complete; CI pending | Existing SHA-256-verified external evidence bridge preserves raw parts by reference; added explicit review/approve/activate/rollback/retire lifecycle with regression-proof and synthetic-data gates. Commits `f2dcf27f60379116e11ac5d02b0aa7418148461f` and `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`. Lifecycle test added to `npm test`; CI pending. Activation is lifecycle state only, not runtime adapter registration. |
+| 4. Unified investigation experience | Implementation complete; browser verification pending | Provider profile now presents an at-a-glance workspace/provider/playlist evidence summary alongside existing learning, evidence, diagnostics, reliability, performance, comparison, regression and candidate panels. Commit `89556c559b2c6cd1764720f66923b48a438a6be7`. |
+| 5. Stabilization and release closure | In progress | Latest code commit `89556c559b2c6cd1764720f66923b48a438a6be7`; Cloudflare deployment and GitHub CI still being checked. Vercel status reports build-rate-limit failure. |
 
 ## Change log
 
 - 2026-12-30: Milestone 1 comparison implementation and provider-profile UI deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html` (commit `63359f9e4f8e9f13dc8bbbd2154a82d50768f665`). GitHub regression and playback workflows remain queued; milestone is not yet marked complete.
 - 2026-12-30: Milestone 2 canonical provider merge added (commit `27dbe718fcb3d9e5747d97158eefd563eb14aae7`), preserving the canonical profile, moving exact source/playlist references, retaining the merged alias record, and emitting a merge event. Browser persistence smoke page corrected to IndexedDB schema version 2. Browser verification remains outstanding.
+- 2026-12-30: Milestone 3 lifecycle state machine added (commits `f2dcf27f60379116e11ac5d02b0aa7418148461f`, `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`). Approval requires non-synthetic candidate and verified regression proof; activation requires prior approval; rollback/retirement are audited. This does not register executable runtime adapters.
+- 2026-12-30: Milestone 4 investigation summary added to the provider profile (commit `89556c559b2c6cd1764720f66923b48a438a6be7`), connecting identity, linked record counts, playlist scope and existing evidence/validation panels.
 
 - 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
