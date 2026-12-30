@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest Android source commit: `c8cf0db569e686048ec589dba499f7c1e252700a` (clean browser surface, general navigation, and probe bridge scoping). Latest documentation commit: `dc33a542d8420988bcfa8cb48bd2c92186f0baf8`.
+- Latest Android source commit: `c8cf0db569e686048ec589dba499f7c1e252700a` (clean browser surface, general navigation, and probe bridge scoping). Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; latest Android workflow commit: `48eee9b58fa614c02dba5de7454ab7000dbab726`.
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
@@ -52,7 +52,7 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 - PR #36 remains draft and must not be merged or silently retargeted.
 - Its head branch is 36 commits ahead and 2 commits behind `feat/android-webview-bridge-poc`; GitHub currently reports the PR as not mergeable.
 - Baseline CI verified on the unchanged Android source at f7445ed: Android Probe APK run 52598909937 passed; Android WebView Bridge POC run 52598910010 passed; Playback Engine Tests run 52598909993 passed. The combined status also showed a Vercel build-rate-limit failure, which is separate from the passing Android workflows.
-- An Android Gradle build workflow exists at `.github/workflows/android-webview-bridge.yml`; a separate APK artifact workflow also exists.
+- `.github/workflows/android-webview-bridge.yml` now builds the APK and runs the durable outbox instrumentation test on an Android emulator before uploading the APK artifact.
 - Continue M1 on the existing active branch while keeping PR #36 draft and unmerged. Resolve its base divergence before review or merge; do not silently retarget it.
 
 ## Current milestone
@@ -71,14 +71,14 @@ Current commits:
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
-- Latest Android runs 52748496878 (APK), 52748496842 (WebView bridge), and 52748496893 (playback tests) are queued.
-- Latest STX run 52748511817 is queued.
+- Latest Android WebView build + emulator instrumentation run 52749153318 is queued; Playback Engine Tests run 52749153278 is queued.
+- Earlier APK-only run 52748496878 and STX regression run 52748511817 remain queued.
 - Earlier queued runs have not started; no pass/fail result is available for the new changes.
 - No real-device process-restart/reconnect test has been performed for the new outbox.
 
 Next actions:
 1. Verify the queued CI runs.
-2. Test a small synthetic event set across app force-stop/relaunch and STX reconnection.
+2. Run the new emulator instrumentation test for synthetic queue recovery; then test a real Android force-stop/relaunch and STX reconnection.
 3. Validate the browser shell and durable outbox on Android; fix any CI/device failures before declaring M1 complete.
 
 ## Working constraints
