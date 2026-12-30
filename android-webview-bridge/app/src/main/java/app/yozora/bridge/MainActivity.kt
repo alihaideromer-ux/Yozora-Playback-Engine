@@ -28,6 +28,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -37,7 +38,8 @@ class MainActivity : Activity() {
     private lateinit var address: EditText
     private lateinit var logView: TextView
     private val events = mutableListOf<JSONObject>()
-    private val pendingProbeEvents = mutableListOf<JSONObject>()
+    private lateinit var eventStore: ProbeEventStore
+    private val captureSessionId = UUID.randomUUID().toString()
     private val syncExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var syncEnabled = false
@@ -68,6 +70,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        eventStore = ProbeEventStore(this)
         window.statusBarColor = Color.rgb(18, 18, 18)
         window.navigationBarColor = Color.rgb(18, 18, 18)
         val root = LinearLayout(this).apply {
@@ -577,7 +580,10 @@ class MainActivity : Activity() {
         if (capturePaused) return
         runOnUiThread {
             if (capturePaused) return@runOnUiThread
-            val event = JSONObject().put("time", timeFormat.format(Date()))
+            val event = JSONObject().put("eventId", UUID.randomUUID().toString())
+                .put("capturedAt", System.currentTimeMillis())
+                .put("sessionId", captureSessionId)
+                .put("time", timeFormat.format(Date()))
                 .put("type", type).put("url", redactUrl(url)).put("method", method).put("details", details)
             val trackInfo = trackForEvent(event)
             val confidence = when {
@@ -589,11 +595,15 @@ class MainActivity : Activity() {
             event.put("track", trackInfo.first)
                 .put("trackSource", trackInfo.second)
                 .put("trackConfidence", confidence)
+            try {
+                eventStore.enqueue(event)
+            } catch (error: Exception) {
+                probeSyncStatus.text = "LOCAL CAPTURE ERROR: " + (error.message ?: "storage unavailable")
+            }
             synchronized(events) {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
             }
-            synchronized(pendingProbeEvents) { pendingProbeEvents.add(JSONObject(event.toString())); if (pendingProbeEvents.size > 300) pendingProbeEvents.removeAt(0) }
             refreshLog()
             scheduleProbeSync(false)
         }
@@ -620,12 +630,15 @@ class MainActivity : Activity() {
         syncExecutor.execute {
             try {
                 val result = relayRequest("status", "GET", key, null)
+                if (result.optInt("idempotencyVersion", 0) < 1) {
+                    throw IllegalStateException("STX receiver needs idempotent batch support")
+                }
                 syncEnabled = true
                 runOnUiThread {
                     connectInProgress = false
                     probeConnectButton.text = "CONNECTED"
                     probeConnectButton.isEnabled = false
-                    probeSyncStatus.text = "STX LINK: connected · workspace " + result.optString("workspaceId")
+                    probeSyncStatus.text = "STX LINK: connected · queued " + eventStore.pendingCount() + " · workspace " + result.optString("workspaceId")
                     Toast.makeText(this, "STX connected · automatic evidence sync enabled", Toast.LENGTH_LONG).show()
                     scheduleProbeSync(true)
                 }
@@ -663,13 +676,18 @@ class MainActivity : Activity() {
     private fun flushProbeEvents() {
         if (!syncEnabled) return
         val key = activeProbeKey
-        val batch = synchronized(pendingProbeEvents) { pendingProbeEvents.take(6).map { JSONObject(it.toString()) } }
-        if (batch.isEmpty()) return
+        val batch = eventStore.nextBatch(6) ?: return
         try {
-            val result = relayRequest("events", "POST", key, JSONObject().put("events", JSONArray(batch)))
-            synchronized(pendingProbeEvents) { repeat(minOf(batch.size, pendingProbeEvents.size)) { pendingProbeEvents.removeAt(0) } }
-            runOnUiThread { probeSyncStatus.text = "STX LINK: sent " + result.optInt("accepted") + " event(s) · queued " + synchronized(pendingProbeEvents) { pendingProbeEvents.size } }
-            if (synchronized(pendingProbeEvents) { pendingProbeEvents.isNotEmpty() }) scheduleProbeSync(false)
+            val result = relayRequest("events", "POST", key,
+                JSONObject().put("batchId", batch.id).put("events", JSONArray(batch.events)))
+            val accepted = result.optInt("accepted", -1)
+            if (accepted != batch.events.size) {
+                throw IllegalStateException("Partial acknowledgement: $accepted/${batch.events.size}")
+            }
+            eventStore.acknowledgeBatch(batch.id)
+            val queued = eventStore.pendingCount()
+            runOnUiThread { probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued" }
+            if (queued > 0) scheduleProbeSync(false)
         } catch (error: Exception) { runOnUiThread { probeSyncStatus.text = "STX LINK: sync retry · " + (error.message ?: "network error") }; mainHandler.postDelayed({ scheduleProbeSync(true) }, 5000) }
     }
     private fun visibleEvents(): List<JSONObject> {
@@ -843,6 +861,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         web.stopLoading()
         web.destroy()
+        if (::eventStore.isInitialized) eventStore.close()
         super.onDestroy()
     }
 }
