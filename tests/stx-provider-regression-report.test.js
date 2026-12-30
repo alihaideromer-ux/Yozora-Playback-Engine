@@ -20,4 +20,15 @@ assert.strictEqual(mismatch.reason,'playlist-mismatch');
 var stable=Report.compare(current,session('s0','pl1',[{checkId:'resolve',status:'failed',evidenceRefs:['r1']},{checkId:'media',status:'passed',evidenceRefs:['r2']}]));
 assert.strictEqual(stable.summary.regressed,0);
 assert.strictEqual(stable.summary.recovered,0);
-console.log('STX provider regression report tests passed.');
+var saved=[],events=[];
+var repo={openWorkspace:function(){return Promise.resolve({records:[prior,current].concat(saved)});},saveRecord:function(record){var index=saved.findIndex(function(x){return x.id===record.id;});if(index>=0)saved[index]=record;else saved.push(record);return Promise.resolve(record);},appendEvent:function(event){events.push(event);return Promise.resolve(event);}};
+Report.build(repo,'ws1','s2').then(function(firstBuild){
+ assert.strictEqual(firstBuild.status,'created');
+ assert.strictEqual(firstBuild.data.summary.regressed,1);
+ return Report.build(repo,'ws1','s2');
+}).then(function(secondBuild){
+ assert.strictEqual(secondBuild.status,'unchanged');
+ assert.strictEqual(saved.length,1,'Unchanged report must not create a duplicate record');
+ assert.strictEqual(events.length,1,'Unchanged report must not append a duplicate event');
+ console.log('STX provider regression report tests passed.');
+}).catch(function(error){console.error(error);process.exitCode=1;});
