@@ -235,3 +235,11 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - The workflow change should trigger a fresh run. Treat it as a targeted infrastructure fix, not as proof that instrumentation now passes. Verify the new run's emulator boot, instrumentation result, and artifact upload.
 - If TCG startup exceeds the existing 600-second boot timeout or proves too slow, stop and reassess the runner strategy rather than repeatedly retrying unchanged settings.
 - M2 remains open; M1+M2 combined regression remains deferred until implementation closes. Do not start M3.
+
+
+## TCG fallback run started — 2026-12-31
+
+- Workflow run `52853109863` was triggered by the TCG fallback workflow commit `966b6bb6a0ecebfd7f6292c58b90cc3dfbd6d947`.
+- Runner setup, JDK 17, Android SDK, Gradle, and debug APK compilation have passed.
+- The durable-outbox instrumentation step is currently in progress; artifact upload remains pending behind that step.
+- This run is the direct validation of the `ANDROID_I_WANT_MY_TCG=yes` correction. Do not claim emulator or instrumentation success until the job completes.
