@@ -125,7 +125,7 @@ export async function onRequest(context) {
       receivedAt: new Date().toISOString(),
       fingerprint,
       events
-    }), { expirationTtl: 3600 });
+    }), { expirationTtl: 2592000 });
     // Keep the small idempotency receipt after Lab acknowledges/deletes the inbox item.
     await kv.put(receiptKey, JSON.stringify({
       id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId
