@@ -121,3 +121,13 @@ At the start of each session:
 - Android WebView Bridge run `52848538690` compiled the APK successfully but failed during emulator startup, before the durable-outbox instrumentation test ran. Logs show Ubuntu 26.04, missing `emulator-5554`, and `Timeout waiting for emulator to boot`; this is infrastructure failure, not a test assertion failure.
 - Workflow runner pinned to Ubuntu 24.04 in commit `5de33c359443717460a4ff8b1647d4875944f1fb`. GitHub did not start a new Actions run for the contents-API commit; the pinned workflow still needs a fresh run to validate the adjustment.
 - PR #36 remains open/draft/unmerged and non-mergeable due to base divergence. PR #37 remains draft/unmerged. No production deployment or merge.
+
+
+## Pinned-runner verification update — 2026-12-31
+
+Correction to the prior note: the pinned workflow did trigger. GitHub Actions run `52850683418` was created for commit `5de33c359443717460a4ff8b1647d4875944f1fb` on the pinned `ubuntu-24.04` runner.
+
+- Runner setup, Android SDK setup, Gradle setup, and debug APK compilation all passed.
+- The durable-outbox instrumentation step is currently running; upload is pending until it completes.
+- This is the first run that actually exercises the pinned runner. Await its final result before deciding whether to change emulator setup further.
+- Do not describe the runner adjustment as untriggered or instrumentation as passed until the run concludes.
