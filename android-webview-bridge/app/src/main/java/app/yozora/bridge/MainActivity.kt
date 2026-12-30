@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         startPage = TextView(this).apply {
-            text = "YOZORA PROBE BROWSER\\n\\nBrowse normally. Capture runs quietly in the background.\\n\\nOpen INSPECT whenever you need streaming evidence, network details, or STX sync."
+            text = "YOZORA PROBE BROWSER\n\nBrowse normally. Capture runs quietly in the background.\n\nOpen INSPECT whenever you need streaming evidence, network details, or STX sync."
             textSize = 15f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
@@ -360,14 +360,14 @@ class MainActivity : Activity() {
                 .put("bodyLength", body.length)
                 .put("bodyTruncated", body.length > 48000)
             if (kind == "HLS_MEDIA" || kind == "HLS_MASTER") {
-                val segmentUrls = Regex("(?m)^https?://[^\\r\\n]+")
+                val segmentUrls = Regex("(?m)^https?://[^\\r\n]+")
                     .findAll(body).map { it.value.trim() }.toList()
                 val durations = Regex("#EXTINF:([0-9.]+)")
                     .findAll(body).mapNotNull { it.groupValues[1].toDoubleOrNull() }.toList()
                 val hosts = segmentUrls.mapNotNull {
                     try { android.net.Uri.parse(it).host } catch (_: Exception) { null }
                 }.distinct()
-                val fingerprintInput = segmentUrls.joinToString("\\n")
+                val fingerprintInput = segmentUrls.joinToString("\n")
                 val digest = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(fingerprintInput.toByteArray(Charsets.UTF_8))
                     .joinToString("") { "%02x".format(it) }
