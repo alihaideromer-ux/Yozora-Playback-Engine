@@ -122,5 +122,31 @@ function linkSourceProvider(repository,input){
   });
  });
 }
-return {normalizeKey:keyOf,normalizeClassification:classificationOf,registerProvider:registerProvider,linkSourceProvider:linkSourceProvider,classificationFields:Object.keys(FIELDS)};
+function mergeProviderProfiles(repository,input){
+ input=input||{};
+ try{requireRepository(repository);}catch(error){return Promise.reject(error);}
+ var workspaceId=input.workspaceId,canonicalId=input.canonicalProviderId,duplicateId=input.duplicateProviderId;
+ if(!text(workspaceId)||!text(canonicalId)||!text(duplicateId))return Promise.reject(new TypeError('Workspace, canonical provider, and duplicate provider IDs are required.'));
+ if(canonicalId===duplicateId)return Promise.reject(new Error('A provider cannot be merged into itself.'));
+ return repository.openWorkspace(workspaceId).then(function(opened){
+  var records=opened.records||[],canonical=records.filter(function(r){return r.kind==='provider'&&r.id===canonicalId;})[0],duplicate=records.filter(function(r){return r.kind==='provider'&&r.id===duplicateId;})[0];
+  if(!canonical||canonical.data.workspaceId!==workspaceId)throw new Error('Canonical provider does not belong to the selected workspace.');
+  if(!duplicate||duplicate.data.workspaceId!==workspaceId)throw new Error('Duplicate provider does not belong to the selected workspace.');
+  if(duplicate.data.identityStatus==='merged'){if(duplicate.data.mergedInto===canonicalId)return {workspace:opened.workspace,canonical:canonical,duplicate:duplicate,alreadyMerged:true};throw new Error('Provider is already merged into another provider.');}
+  var timestamp=new Date().toISOString(),nextCanonical=Object.assign({},canonical,{revision:canonical.revision+1,updatedAt:timestamp,data:Object.assign({},canonical.data)});
+  var evidence=(nextCanonical.data.evidenceRefs||[]).slice(),seen={};evidence.forEach(function(item){seen[typeof item==='string'?item:item&&item.recordId]=true;});
+  (duplicate.data.evidenceRefs||[]).forEach(function(item){var id=typeof item==='string'?item:item&&item.recordId;if(id&&!seen[id]){seen[id]=true;evidence.push(item);}});
+  nextCanonical.data.evidenceRefs=evidence;
+  nextCanonical.data.sourceIds=Array.from(new Set((nextCanonical.data.sourceIds||[]).concat(duplicate.data.sourceIds||[])));
+  var updates=[nextCanonical],movedSources=[];
+  records.forEach(function(record){if(record.id===canonicalId||record.id===duplicateId)return;var d=record.data||{};if((record.kind==='source'||record.kind==='playlist')&&d.providerId===duplicateId){var next=Object.assign({},record,{revision:record.revision+1,updatedAt:timestamp,data:Object.assign({},d,{providerId:canonicalId})});updates.push(next);if(record.kind==='source')movedSources.push(record.id);}});
+  var nextDuplicate=Object.assign({},duplicate,{revision:duplicate.revision+1,updatedAt:timestamp,data:Object.assign({},duplicate.data,{identityStatus:'merged',mergedInto:canonicalId,mergedAt:timestamp})});updates.push(nextDuplicate);
+  var workspace=Object.assign({},opened.workspace,{revision:opened.workspace.revision+1,updatedAt:timestamp,data:Object.assign({},opened.workspace.data)});
+  workspace.data.providerIds=(workspace.data.providerIds||[]).filter(function(id){return id!==duplicateId;});updates.push(workspace);
+  return repository.saveRecords(updates).then(function(saved){
+   return emit(repository,'provider.profiles-merged',{canonicalProviderId:canonicalId,duplicateProviderId:duplicateId,movedSourceIds:movedSources,evidenceCount:evidence.length},workspaceId,canonicalId,null,input.correlationId).then(function(event){return {workspace:saved[saved.length-1],canonical:saved[0],duplicate:saved[saved.length-2],event:event,alreadyMerged:false};});
+  });
+ });
+}
+return {normalizeKey:keyOf,normalizeClassification:classificationOf,registerProvider:registerProvider,linkSourceProvider:linkSourceProvider,mergeProviderProfiles:mergeProviderProfiles,classificationFields:Object.keys(FIELDS)};
 });
