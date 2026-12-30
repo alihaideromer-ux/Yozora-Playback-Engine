@@ -5,7 +5,6 @@ if(typeof module==='object'&&module.exports){Contracts=require('../src/stx-contr
 else root.STXProviderRefresh=factory(root.STXContracts);
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this),function(Contracts){
 'use strict';
-var locks={};
 function arr(value){return Array.isArray(value)?value:[];}
 function scopeKey(workspaceId,providerId){return String(workspaceId)+'|'+String(providerId);}
 function eventsFor(repository,workspaceId,providerId){
@@ -62,12 +61,17 @@ function runLeased(repository,workspaceId,providerId,modules){
   return repository.releaseKnowledgeRefreshLease(lease).then(function(){throw error;},function(){throw error;});
  });
 }
-function refresh(repository,workspaceId,providerId,modules){
- if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.listEvents!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible event-enabled STX repository is required.'));
- if(!workspaceId||!providerId)return Promise.reject(new TypeError('Workspace and provider IDs are required.'));
- var key=scopeKey(workspaceId,providerId);if(locks[key])return locks[key];
- locks[key]=runLeased(repository,workspaceId,providerId,modules||{}).then(function(result){delete locks[key];return result;},function(error){delete locks[key];throw error;});
- return locks[key];
+function createCoordinator(){
+ var locks={};
+ function refresh(repository,workspaceId,providerId,modules){
+  if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.listEvents!=='function'||typeof repository.appendEvent!=='function')return Promise.reject(new TypeError('A compatible event-enabled STX repository is required.'));
+  if(!workspaceId||!providerId)return Promise.reject(new TypeError('Workspace and provider IDs are required.'));
+  var key=scopeKey(workspaceId,providerId);if(locks[key])return locks[key];
+  locks[key]=runLeased(repository,workspaceId,providerId,modules||{}).then(function(result){delete locks[key];return result;},function(error){delete locks[key];throw error;});
+  return locks[key];
+ }
+ return {refresh:refresh};
 }
-return {refresh:refresh,eventsFor:eventsFor,pipeline:pipeline};
+var defaultCoordinator=createCoordinator();
+return {refresh:defaultCoordinator.refresh,createCoordinator:createCoordinator,eventsFor:eventsFor,pipeline:pipeline};
 });
