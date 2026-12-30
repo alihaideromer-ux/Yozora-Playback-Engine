@@ -131,3 +131,11 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - The durable-outbox instrumentation step is currently running; upload is pending until it completes.
 - This is the first run that actually exercises the pinned runner. Await its final result before deciding whether to change emulator setup further.
 - Do not describe the runner adjustment as untriggered or instrumentation as passed until the run concludes.
+
+
+## Emulator TCG fallback correction — 2026-12-31
+
+- Run `52850683418`: APK build passed; emulator startup failed before instrumentation. The emulator log exposed the exact cause: software CPU emulation was disabled unless `ANDROID_I_WANT_MY_TCG=yes` was set.
+- Workflow commit `966b6bb6a0ecebfd7f6292c58b90cc3dfbd6d947` now passes that documented environment variable to the emulator-runner action so the hosted runner can use the TCG fallback.
+- A new Actions run is required to verify emulator boot and instrumentation. No instrumentation pass is claimed yet.
+- M2 remains active. Complete the bounded workspace review, then run the combined M1/M2 regression suite. Do not start M3.
