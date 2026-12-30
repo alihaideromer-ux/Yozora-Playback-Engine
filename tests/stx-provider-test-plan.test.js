@@ -5,6 +5,7 @@ var TestPlan=require('../preview/stx-provider-test-plan');
 var candidate=Contracts.createRecord('analysis',{analysisType:'stx-provider-adapter-candidate-v1',providerId:'provider-1',providerKey:'xanime',status:'candidate-ready',promotionStatus:'blocked-unverified',evidenceRefs:['ev1'],spec:{resolver:{evidenceRefs:['resolve-1']},playlist:{evidenceRefs:['playlist-1']},sourceShape:{subtitles:[{evidenceRefs:['subtitle-1']}]},deliverySignals:{segmentPatterns:[{evidenceRefs:['segment-1']}],keyPatterns:[{evidenceRefs:['key-1']}]}}});
 var plan=TestPlan.derive(candidate);
 assert.strictEqual(plan.status,'planned-not-executed');
+assert.strictEqual(plan.candidateId,candidate.id);
 assert.strictEqual(plan.checks.length,6);
 assert.strictEqual(plan.summary.passed,0);
 assert.strictEqual(plan.summary.pending,6);
