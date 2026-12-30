@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest Android source commit: `4de6f71255c825eceaf932f7ccab804996569f2d` (compact capture/queue status with synchronized pending-count cache). Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; emulator test workflow is configured in `.github/workflows/android-webview-bridge.yml`.
+- Latest Android source commit: `b4d41287e3c0841d6985bfdb1bd12f02485dc454` (fix nullable episode path in browser navigation). The prior compact capture/queue status and SQLite outbox instrumentation coverage remain in the branch.
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
@@ -80,9 +80,11 @@ Validation status:
 - No real-device process-restart/reconnect test has been performed for the new outbox.
 
 Next actions:
-1. Verify the queued CI runs.
-2. Run the new emulator instrumentation test for synthetic queue recovery; then test a real Android force-stop/relaunch and STX reconnection.
-3. Validate the browser shell and durable outbox on Android; fix any CI/device failures before declaring M1 complete.
+1. Obtain the final result of Android WebView Bridge POC run `52843723342` and record the emulator instrumentation outcome.
+2. On the Android device, verify clean launch, ordinary browsing/navigation, Inspect overlay, and no autoplay.
+3. Run disconnected capture → force-stop/relaunch → reconnect and reconcile event IDs/counts in STX.
+4. Repeat compact filtered and full-HLS export regression checks.
+5. Update the PR validation record and close M1 only when all acceptance criteria have evidence.
 
 ## Working constraints
 
