@@ -151,7 +151,8 @@ function renderProviderComparison(repo,workspaceId,currentProviderId){
  var panel=el('providerComparison');if(!panel||!window.STXProviderComparison)return;
  repo.openWorkspace(workspaceId).then(function(opened){
   var records=opened.records||[],profileId=panel.getAttribute('data-requirement-profile')||'hls';
-   renderPlaybackRequestRecommender(records);\n  renderHistoricalPerformance(records);
+   renderPlaybackRequestRecommender(records);
+  renderHistoricalPerformance(records);
   var result=window.STXProviderComparison.compareForRequirement(records,profileId),summary=result.summary||{};
   panel.innerHTML='';
   node(panel,'Requirement profile','Choose the stream format the provider must support. Each provider is assessed against its own playlist evidence.');
