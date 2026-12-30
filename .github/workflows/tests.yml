@@ -15,7 +15,8 @@ on:
 # Keep only the newest validation run for a branch/PR.
 concurrency:
   group: playback-validation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never interrupt an active validation run; a newer push waits as the pending run.
+  cancel-in-progress: false
 
 jobs:
   test:

@@ -176,7 +176,7 @@ Purpose: finish the already-implemented STX update in a controlled sequence, res
 
 - 2026-12-31 audit of the latest 100 branch workflow-run records returned by GitHub Actions (314 total records existed for the branch at query time): 51 Playback Engine Tests records contained 26 cancellations, 24 failures, and 1 in-progress run; 49 STX regression records contained 15 cancellations and 34 failures.
 - The same commit SHAs repeatedly appeared in both workflow families. This confirms duplicate validation was materially multiplying runs during the update.
-- The history also shows many successive commits arriving seconds apart. With push-triggered validation, each new commit could supersede an earlier run. The new concurrency policy intentionally cancels an older in-progress run when a newer commit arrives on the same branch/ref.
+- The history also shows many successive commits arriving seconds apart. With push-triggered validation, each new commit could supersede an earlier pending run. The initial concurrency correction used `cancel-in-progress: true`, which could also terminate an active validation when a newer commit arrived; this is now being changed to `false` so an active run is allowed to finish.
 - A run's `cancelled` conclusion alone does not identify whether it was manually cancelled or cancelled by concurrency. The historical list does not expose a reliable per-run cancellation actor/reason, so this audit does not attribute every cancellation to a person or a specific mechanism.
 - These counts describe the latest 100 returned branch records at audit time, not all 314 records and not a claim that all cancellations were caused by one mechanism.
 
@@ -185,9 +185,17 @@ Purpose: finish the already-implemented STX update in a controlled sequence, res
 1. **No commit-per-edit loop:** make related implementation fixes locally/in the working branch, then commit a coherent, focused batch with tests.
 2. **One push per validation checkpoint:** do not push every intermediate edit. Push when a batch is ready for its intended CI run.
 3. **One authoritative workflow:** keep the duplicate STX workflow removed on this branch; the consolidated workflow runs the full suite once and the proxy-worker suite separately.
-4. **Supersede only when intentional:** concurrency cancellation is a safety net for genuinely newer commits, not a routine workflow-control button. Avoid pushing another commit while a decisive run is active unless a real fix is required.
+4. **Protect active validation:** `cancel-in-progress: false` keeps the currently running validation alive. GitHub concurrency still allows only one running and one pending run per group; a newer push can replace an older pending run. Avoid rapid pushes so that pending-run replacement is not used as a workflow.
 5. **No manual cancellation as a progress shortcut:** allow a useful validation run to finish. Cancel only a demonstrably obsolete or stuck run, and record the reason.
 6. **Retry narrowly:** if code is unchanged and a job failed transiently, rerun failed jobs only; if code changes, make one diagnosed fix batch and start one new authoritative run.
 7. **Track outcomes, not cancellation count alone:** the goal is one completed, evidence-backed validation result for each meaningful code batch, with no duplicate suite execution and no avoidable superseded runs.
 
-The cancellation history is therefore treated as an execution-process defect as well as a CI configuration issue. The workflow consolidation addresses duplicate execution; batching and push discipline address avoidable superseding of runs. This remains part of milestone 5 and must be reviewed before closure.
+The cancellation history is therefore treated as an execution-process defect as well as a CI configuration issue. The workflow consolidation addresses duplicate execution; `cancel-in-progress: false` protects active validation; batching and push discipline address avoidable replacement of pending runs. This remains part of milestone 5 and must be reviewed before closure.
+
+### Active-run protection change (2026-12-31)
+
+- The authoritative run `52852640428` remains reported as `in_progress` on commit `3131605d6642cbe93f9a8c122943a3462c7ff0ea`. The proxy-worker job passed, and the Node 22 STX Probe syntax and deployed-relay smoke steps passed. Both Node matrix jobs remain inside `npm test`.
+- The run metadata had not updated since its start, and the job-log download endpoint returned `BlobNotFound` while the jobs were still active. This does not identify a failing test or prove a hang; the precise test position is currently unavailable.
+- Changed the concurrency policy from `cancel-in-progress: true` to `false`. New pushes will no longer cancel an active validation. GitHub retains at most one pending run for the same concurrency group, so batching remains necessary to avoid replacement of pending runs.
+- Do not manually cancel run `52852640428` as a shortcut. Let it finish; after it completes, validate the updated concurrency policy with the next single consolidated run.
+- This is the first implementation step for the cancellation-prevention fix. It does not yet establish that the long-running `npm test` stage is healthy; test-stage duration remains an open investigation item.
