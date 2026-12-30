@@ -205,3 +205,13 @@ This checkpoint supersedes earlier pending-build notes above.
 - Android WebView Bridge workflow `52848538690` built the APK successfully, but its emulator durable-outbox instrumentation step is still running. The artifact-upload step has not yet started. Do not mark emulator instrumentation passed.
 - Combined M1 + M2 regression remains intentionally deferred until M2 implementation is complete, per the user's decision. The backlog remains: emulator durable-outbox result, real-device restart/reconnect reconciliation, compact/full-HLS export regression, and browser/navigation/Inspect/no-autoplay verification.
 - M2 remains in implementation/verification; do not start M3. PR #36 remains draft and unmerged because GitHub reports base/head divergence.
+
+
+## Emulator instrumentation failure and runner adjustment — 2026-12-31
+
+- Android WebView Bridge workflow `52848538690` compiled the debug APK successfully, then failed before instrumentation could start because the hosted emulator never appeared as `emulator-5554`; the runner repeatedly returned `adb: device 'emulator-5554' not found` and ended with `Timeout waiting for emulator to boot`.
+- This is an emulator startup/runner failure. The instrumentation test itself did not execute, so no application-level pass/fail conclusion can be drawn from this run.
+- The workflow runner was pinned from `ubuntu-latest` (the failed job used Ubuntu 26.04) to `ubuntu-24.04` in commit `5de33c359443717460a4ff8b1647d4875944f1fb` to avoid moving runner-image changes.
+- GitHub's contents-API commit did not trigger a new Actions run. A fresh run using the pinned workflow definition remains required; do not claim the runner adjustment is validated yet.
+- The separate Android Probe APK workflow passed on HLS UI commit `1222db0` (run `52848538579`, artifact `18280214155`), and Playback Engine Tests passed (run `52848538694`).
+- M2 and the combined M1/M2 regression pass remain open. Do not start M3.
