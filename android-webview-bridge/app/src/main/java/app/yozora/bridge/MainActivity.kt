@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private val events = mutableListOf<JSONObject>()
     private lateinit var eventStore: ProbeEventStore
     private val captureSessionId = UUID.randomUUID().toString()
+    @Volatile private var pendingQueueCount = 0
     private val syncExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var syncEnabled = false
@@ -76,6 +77,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         eventStore = ProbeEventStore(this)
+        pendingQueueCount = eventStore.pendingCount()
         window.statusBarColor = Color.rgb(18, 18, 18)
         window.navigationBarColor = Color.rgb(18, 18, 18)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(18, 18, 18)) }
@@ -600,7 +602,7 @@ class MainActivity : Activity() {
 
     private fun refreshCaptureStatus() {
         if (!::captureStatus.isInitialized || !::eventStore.isInitialized) return
-        val pending = eventStore.pendingCount()
+        val pending = pendingQueueCount
         val captureLabel = if (capturePaused) "CAPTURE PAUSED" else "CAPTURE ACTIVE"
         val syncLabel = if (syncEnabled) "STX CONNECTED" else "STX DISCONNECTED"
         captureStatus.text = (if (capturePaused) "Ⅱ " else "● ") +
@@ -611,7 +613,7 @@ class MainActivity : Activity() {
         refreshLog()
         refreshCaptureStatus()
         probeSyncStatus.text = "STX LINK: " + (if (syncEnabled) "connected" else "disconnected") +
-            " · queued " + eventStore.pendingCount()
+            " · queued " + pendingQueueCount
         investigationPanel.visibility = View.VISIBLE
     }
 
@@ -788,7 +790,7 @@ class MainActivity : Activity() {
                 .put("trackConfidence", confidence)
             var persisted = true
             try {
-                eventStore.enqueue(event)
+                if (eventStore.enqueue(event)) pendingQueueCount += 1
             } catch (error: Exception) {
                 persisted = false
                 probeSyncStatus.text = "LOCAL CAPTURE ERROR: " + (error.message ?: "storage unavailable")
@@ -833,7 +835,7 @@ class MainActivity : Activity() {
                     connectInProgress = false
                     probeConnectButton.text = "CONNECTED"
                     probeConnectButton.isEnabled = false
-                    probeSyncStatus.text = "STX LINK: connected · queued " + eventStore.pendingCount() + " · workspace " + result.optString("workspaceId")
+                    probeSyncStatus.text = "STX LINK: connected · queued " + pendingQueueCount + " · workspace " + result.optString("workspaceId")
                     refreshCaptureStatus()
                     Toast.makeText(this, "STX connected · automatic evidence sync enabled", Toast.LENGTH_LONG).show()
                     scheduleProbeSync(true)
@@ -881,8 +883,9 @@ class MainActivity : Activity() {
             if (accepted != batch.events.size) {
                 throw IllegalStateException("Partial acknowledgement: $accepted/${batch.events.size}")
             }
-            eventStore.acknowledgeBatch(batch.id)
-            val queued = eventStore.pendingCount()
+            val removed = eventStore.acknowledgeBatch(batch.id)
+            pendingQueueCount = (pendingQueueCount - removed).coerceAtLeast(0)
+            val queued = pendingQueueCount
             runOnUiThread {
                 probeSyncStatus.text = "STX LINK: accepted $accepted event(s) · queued $queued"
                 refreshCaptureStatus()
