@@ -19,9 +19,12 @@ data class ProbeEventBatch(
  * confirms the complete batch. Retrying after process death therefore reuses
  * the same ID instead of creating a new logical upload.
  */
-class ProbeEventStore(context: Context) : SQLiteOpenHelper(
+class ProbeEventStore(
+    context: Context,
+    databaseName: String = "yozora_probe_outbox.db"
+) : SQLiteOpenHelper(
     context.applicationContext,
-    "yozora_probe_outbox.db",
+    databaseName,
     null,
     1
 ) {
