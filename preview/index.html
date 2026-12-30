@@ -1124,11 +1124,12 @@ window.stxRenderEvidenceIntelligence=function(report){
    var top=document.createElement('div');top.className='stx-provider-profile-top';
    var name=document.createElement('strong');name.textContent=profile.host;var badge=document.createElement('span');badge.textContent=String(profile.confidence||'unknown').toUpperCase()+' CONFIDENCE';top.appendChild(name);top.appendChild(badge);card.appendChild(top);
    var meta=document.createElement('p');meta.className='small';meta.textContent=profile.requestCount+' requests · '+profile.endpointCount+' endpoints · profile stored';card.appendChild(meta);
+   var family=profile.record&&profile.record.data&&profile.record.data.hostFamily;if(family&&family.hosts&&family.hosts.length>1){var familyLine=document.createElement('p');familyLine.className='small';familyLine.textContent='Related host family: '+family.canonicalHost+' · '+family.hosts.length+' hosts · '+String(family.confidence||'unknown')+' confidence';card.appendChild(familyLine);}
    var stored=profile.record&&profile.record.data&&profile.record.data.observed;
    if(stored){
     var signals=document.createElement('p');signals.className='small';signals.textContent='Methods: '+(stored.methods||[]).join(', ')+' · Statuses: '+Object.keys(stored.statuses||{}).map(function(k){return k+'×'+stored.statuses[k];}).join(', ')+' · '+(stored.authSignals||[]).join('; ');card.appendChild(signals);
     var endpointDetails=document.createElement('details');endpointDetails.className='stx-profile-endpoints';var summaryEl=document.createElement('summary');summaryEl.textContent='Endpoint inventory ('+(stored.endpoints||[]).length+')';endpointDetails.appendChild(summaryEl);
-    (stored.endpoints||[]).forEach(function(endpoint){var line=document.createElement('div');line.textContent=(endpoint.methods||[]).join('/')+' '+endpoint.path+' · '+endpoint.count+' request(s)';endpointDetails.appendChild(line);});card.appendChild(endpointDetails);
+    (stored.endpoints||[]).forEach(function(endpoint){var line=document.createElement('div');line.textContent=String(endpoint.category||'unknown').toUpperCase()+' · '+(endpoint.methods||[]).join('/')+' '+endpoint.path+' · '+endpoint.count+' request(s)';endpointDetails.appendChild(line);});card.appendChild(endpointDetails);
    }
    details.appendChild(card);
   });
