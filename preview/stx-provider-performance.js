@@ -67,5 +67,10 @@ function historicalPerformance(records){
  rows.sort(function(a,b){return String(a.providerName).localeCompare(String(b.providerName))||String(a.playlistId).localeCompare(String(b.playlistId));});
  return {version:1,scopes:rows,trend:Object.keys(trend).sort().map(function(k){return trend[k];}),method:'Exact provider ID + exact playlist ID. Synthetic records are excluded. Resolution success rate uses only explicit true/false outcomes; unknown attempts are excluded from that denominator. Playback-start rate is sessions with an explicit playback-started event divided by recorded sessions. Recovery is shown as an event count because no recovery-attempt denominator is defined. Missing events are not failures.',empty:rows.length===0};
 }
-return {historicalPerformance:historicalPerformance};
+function filterPerformance(result,providerId,playlistId){
+ var scopes=arr(result&&result.scopes).filter(function(row){return (!providerId||row.providerId===providerId)&&(!playlistId||row.playlistId===playlistId);}),days={};
+ scopes.forEach(function(row){arr(row.trend).forEach(function(item){var d=days[item.date];if(!d)d=days[item.date]={date:item.date,resolutionAttempts:0,resolutionResolved:0,resolutionFailed:0,playbackSessions:0,playbackStarted:0,mediaReady:0,recovery:0,errors:0};['resolutionAttempts','resolutionResolved','resolutionFailed','playbackSessions','playbackStarted','mediaReady','recovery','errors'].forEach(function(key){d[key]+=Number(item[key]||0);});});});
+ return {scopes:scopes,trend:Object.keys(days).sort().map(function(k){return days[k];}),empty:scopes.length===0};
+}
+return {historicalPerformance:historicalPerformance,filterPerformance:filterPerformance};
 });

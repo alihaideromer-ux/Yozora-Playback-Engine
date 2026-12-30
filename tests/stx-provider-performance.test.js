@@ -45,3 +45,11 @@ assert.ok(result.trend.some(function(x){return x.date==='2026-12-29'&&x.playback
 assert.strictEqual(Performance.historicalPerformance([]).empty,true);
 assert.ok(result.method.indexOf('Recovery is shown as an event count')!==-1);
 console.log('STX provider historical performance tests passed.');
+
+var alphaOnly=Performance.filterPerformance(result,alpha.id,'');
+assert.strictEqual(alphaOnly.scopes.length,2,'provider filter keeps only that provider');
+assert.ok(alphaOnly.trend.some(function(x){return x.date==='2026-12-29'&&x.playbackSessions===2;}));
+var onePlaylist=Performance.filterPerformance(result,alpha.id,'pl-1');
+assert.strictEqual(onePlaylist.scopes.length,1,'playlist filter narrows to exact provider-playlist pair');
+assert.strictEqual(onePlaylist.trend.reduce(function(n,x){return n+x.playbackSessions;},0),1);
+assert.strictEqual(Performance.filterPerformance(result,'missing-provider','').empty,true);

@@ -94,17 +94,48 @@ function renderPlaybackRequestRecommender(records){
 }
 function renderHistoricalPerformance(records){
  var panel=el('providerHistoricalPerformance');if(!panel||!window.STXProviderPerformance||!window.STXProviderPerformance.historicalPerformance)return;
- var result=window.STXProviderPerformance.historicalPerformance(records);panel.innerHTML='';
- if(result.empty){empty(panel,'No real source-resolution or playback-session outcomes have been recorded yet. Synthetic test records are excluded.');return;}
- node(panel,'Historical scope',result.scopes.length+' exact provider + playlist pair(s) · '+result.trend.length+' observed day bucket(s)');
- result.scopes.forEach(function(row){
+ var full=window.STXProviderPerformance.historicalPerformance(records),providerValue=panel.getAttribute('data-provider-filter')||'',playlistValue=panel.getAttribute('data-playlist-filter')||'',metricValue=panel.getAttribute('data-metric-filter')||'resolution';
+ panel.innerHTML='';
+ if(full.empty){empty(panel,'No real source-resolution or playback-session outcomes have been recorded yet. Synthetic test records are excluded.');return;}
+ function addSelect(label,options,value,attribute){
+  var wrap=document.createElement('label');wrap.style.cssText='display:inline-flex;flex-direction:column;gap:5px;margin:5px 10px 10px 0;color:#aeb9c8;font-size:11px';
+  var caption=document.createElement('span');caption.textContent=label;wrap.appendChild(caption);
+  var control=document.createElement('select');control.setAttribute('aria-label',label);control.style.cssText='min-width:170px;padding:9px;border:1px solid #596779;border-radius:8px;background:#0d1015;color:#eceef2;font:12px inherit';
+  options.forEach(function(option){var item=document.createElement('option');item.value=option.value;item.textContent=option.label;control.appendChild(item);});
+  control.value=value;control.addEventListener('change',function(){panel.setAttribute(attribute,control.value);if(attribute==='data-provider-filter')panel.setAttribute('data-playlist-filter','');renderHistoricalPerformance(records);});
+  wrap.appendChild(control);panel.appendChild(wrap);
+ }
+ var providerOptions=[{value:'',label:'All providers'}],seen={};
+ full.scopes.forEach(function(row){if(!seen[row.providerId]){seen[row.providerId]=true;providerOptions.push({value:row.providerId,label:row.providerName});}});
+ if(!providerOptions.some(function(x){return x.value===providerValue;}))providerValue='';
+ addSelect('Provider',providerOptions,providerValue,'data-provider-filter');
+ var playlistOptions=[{value:'',label:'All playlists'}],playlists={};
+ full.scopes.forEach(function(row){if((!providerValue||row.providerId===providerValue)&&!playlists[row.playlistId]){playlists[row.playlistId]=true;playlistOptions.push({value:row.playlistId,label:row.playlistId});}});
+ if(!playlistOptions.some(function(x){return x.value===playlistValue;}))playlistValue='';
+ addSelect('Playlist',playlistOptions,playlistValue,'data-playlist-filter');
+ addSelect('Timeline metric',[{value:'resolution',label:'Resolution success rate'},{value:'sessions',label:'Playback sessions'},{value:'errors',label:'Playback errors'},{value:'recovery',label:'Recovery events'}],metricValue,'data-metric-filter');
+ var filtered=window.STXProviderPerformance.filterPerformance(full,providerValue,playlistValue);
+ node(panel,'Historical scope',filtered.scopes.length+' exact provider + playlist pair(s) · '+filtered.trend.length+' observed day bucket(s)');
+ if(filtered.empty){empty(panel,'No observations match this provider and playlist selection.');return;}
+ var chart=document.createElement('div');chart.setAttribute('role','img');chart.setAttribute('aria-label','Daily historical performance timeline');chart.style.cssText='display:flex;flex-direction:column;gap:9px;margin:12px 0 18px;padding:12px;border:1px solid #303b49;border-radius:10px;background:#10151c';
+ var heading=document.createElement('div');heading.textContent=metricValue==='resolution'?'Daily resolution success rate':metricValue==='sessions'?'Daily playback sessions':metricValue==='errors'?'Daily playback errors':'Daily recovery events';heading.style.cssText='font-weight:600;color:#e7edf5;font-size:12px';chart.appendChild(heading);
+ var values=filtered.trend.map(function(day){if(metricValue==='resolution'){var known=day.resolutionResolved+day.resolutionFailed;return known?Math.round(day.resolutionResolved/known*100):null;}return Number(day[metricValue==='sessions'?'playbackSessions':metricValue==='errors'?'errors':'recovery']||0);});
+ var max=Math.max.apply(Math,values.filter(function(v){return v!==null;}).concat([1]));
+ filtered.trend.forEach(function(day,index){
+  var line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:92px minmax(50px,1fr) 78px;align-items:center;gap:9px';
+  var date=document.createElement('span');date.textContent=day.date;date.style.cssText='font-size:10px;color:#aeb9c8';line.appendChild(date);
+  var track=document.createElement('div');track.style.cssText='height:10px;background:#252e3a;border-radius:8px;overflow:hidden';
+  var bar=document.createElement('div'),value=values[index];bar.style.cssText='height:100%;width:'+(value===null?0:Math.max(value>0?2:0,value/max*100))+'%;background:'+(metricValue==='errors'?'#c87979':metricValue==='recovery'?'#76a995':'#79a8cf')+';border-radius:8px';track.appendChild(bar);line.appendChild(track);
+  var amount=document.createElement('span');amount.textContent=value===null?'no denominator':(metricValue==='resolution'?value+'%':String(value));amount.style.cssText='font-size:10px;color:#d5deea;text-align:right';line.appendChild(amount);chart.appendChild(line);
+ });
+ panel.appendChild(chart);
+ filtered.scopes.forEach(function(row){
   var rate=row.resolutionSuccessRate===null?'unavailable':row.resolutionSuccessRate+'% ('+row.resolutionResolved+'/'+row.resolutionOutcomeCount+' explicit outcomes)';
   var start=row.playbackStartRate===null?'unavailable':row.playbackStartRate+'% ('+row.playbackStartedSessions+'/'+row.playbackSessions+' sessions)';
   node(panel,row.providerName+' · '+row.playlistId,'Resolution: '+rate+' · '+row.resolutionAttempts+' attempts ('+row.resolutionUnknown+' unknown) · Playback start: '+start+' · '+row.playbackSessions+' sessions · '+row.mediaReadyEvents+' media-ready · '+row.recoveryEvents+' recovery events · '+row.seekEvents+' seeks · '+row.qualitySwitchEvents+' quality switches · '+row.errorEvents+' errors · last observed '+(row.lastObservedAt||'unknown'));
-  if(row.trend.length){row.trend.forEach(function(day){node(panel,'  '+day.date,'Resolution '+day.resolutionResolved+'/'+day.resolutionAttempts+' explicit success/failure attempts · '+day.playbackSessions+' sessions · '+day.playbackStarted+' starts · '+day.mediaReady+' media-ready · '+day.recovery+' recovery · '+day.errors+' errors');});}
-  if(row.evidenceRefs.length)node(panel,'  Evidence refs',row.evidenceRefs.join(', '));
+  if(row.evidenceRefs.length)node(panel,'Evidence refs',row.evidenceRefs.join(', '));
  });
- node(panel,'Metric definitions',result.method);
+ node(panel,'Metric definitions',full.method);
 }
 function renderProviderComparison(repo,workspaceId,currentProviderId){
  var panel=el('providerComparison');if(!panel||!window.STXProviderComparison)return;
