@@ -117,8 +117,8 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - Browser navigation is limited to HTTP/HTTPS, file/content access is disabled, and the response bridge checks that the reported page and API host are both Anixio.
 - Added an Android instrumentation test that creates synthetic events, closes and reopens the SQLite store, verifies the same batch ID and event IDs recover, and verifies only an acknowledged batch is deleted.
 - Added an emulator-backed `connectedDebugAndroidTest` step to the Android WebView Bridge workflow.
-- STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain unacknowledged inbox evidence for 30 days.
-- Latest Android runs for head `4de6f71`: WebView bridge build + emulator outbox test `52749611780`, APK build `52749611781`, and playback tests `52749611723`. All were queued at the last inspection. STX run `52748511817` was also queued; no result is claimed.
+- STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, reject reuse of a batch ID with changed content, and retain pending inbox batches/receipts for 30 days. Lab acknowledgement promotes the small receipt to a permanent deduplication marker.
+- Latest Android runs for head `4de6f71`: WebView bridge build + emulator outbox test `52749611780`, APK build `52749611781`, and playback tests `52749611723`. All were queued at the last inspection. STX run `52749881096` for receiver commit `b40f570` was also queued; no result is claimed.
 - Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
 
 ### M1 implementation checkpoint
