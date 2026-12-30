@@ -43,7 +43,7 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** the browser workflow survives reload and the records reopen with their original identities and links intact.
 
 ### 3. Evidence bridge and candidate-adapter lifecycle
-**Status:** implementation complete; automated validation pending
+**Status:** evidence bridge and audited lifecycle implemented; runtime activation/monitoring remain
 
 - Connect HLS Lab and STX through stable evidence references while preserving raw evidence and provenance.
 - Avoid unnecessary duplication of raw capture bytes.
@@ -88,9 +88,9 @@ These existing features are the starting point, not a reason to reopen completed
 |---|---|---|
 | 1. Performance change intelligence | Implementation deployed; validation pending | Deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; CI has not produced a passing result yet. |
 | 2. Persistent workspace and provider identity | Implementation complete; browser verification pending | Canonical merge + IndexedDB v2 persistence smoke page; commit `f3f65e716a5bf06952171f9c3c9a886896d2d14a`. Reload/export-import still needs real-browser confirmation. |
-| 3. Evidence bridge and candidate-adapter lifecycle | Implementation complete; CI pending | Existing SHA-256-verified external evidence bridge preserves raw parts by reference; added explicit review/approve/activate/rollback/retire lifecycle with regression-proof and synthetic-data gates. Commits `f2dcf27f60379116e11ac5d02b0aa7418148461f` and `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`. Lifecycle test added to `npm test`; CI pending. Activation is lifecycle state only, not runtime adapter registration. |
+| 3. Evidence bridge and candidate-adapter lifecycle | Partial; validation pending | SHA-256-verified evidence bridge preserves raw parts by reference. Added audited review/approval/activation-state/rollback/retirement records and safety gates (commits `f2dcf27f60379116e11ac5d02b0aa7418148461f`, `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`). Runtime adapter registration and post-activation regression monitoring are not implemented; lifecycle activation currently records state only. CI run 52726970704 queued. |
 | 4. Unified investigation experience | Implementation complete; browser verification pending | Provider profile now presents an at-a-glance workspace/provider/playlist evidence summary alongside existing learning, evidence, diagnostics, reliability, performance, comparison, regression and candidate panels. Commit `89556c559b2c6cd1764720f66923b48a438a6be7`. |
-| 5. Stabilization and release closure | In progress | Latest code commit `89556c559b2c6cd1764720f66923b48a438a6be7`; Cloudflare deployment and GitHub CI still being checked. Vercel status reports build-rate-limit failure. |
+| 5. Stabilization and release closure | In progress; external validation pending | Final preview `https://3a29b9af.yozora-engine-pr-preview.pages.dev` deployed successfully from `b3248f2fa1a839733300f1ecee838aaa3e6c20e5`. STX run 52726970704 and playback run 52726970644 remain queued on commit `89556c559b2c6cd1764720f66923b48a438a6be7`. Browser extension unavailable in this session, so workspace reload/export-import checks remain unverified. Vercel status reports build-rate-limit failure; Cloudflare deployment succeeded. |
 
 ## Change log
 
@@ -98,5 +98,6 @@ These existing features are the starting point, not a reason to reopen completed
 - 2026-12-30: Milestone 2 canonical provider merge added (commit `27dbe718fcb3d9e5747d97158eefd563eb14aae7`), preserving the canonical profile, moving exact source/playlist references, retaining the merged alias record, and emitting a merge event. Browser persistence smoke page corrected to IndexedDB schema version 2. Browser verification remains outstanding.
 - 2026-12-30: Milestone 3 lifecycle state machine added (commits `f2dcf27f60379116e11ac5d02b0aa7418148461f`, `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`). Approval requires non-synthetic candidate and verified regression proof; activation requires prior approval; rollback/retirement are audited. This does not register executable runtime adapters.
 - 2026-12-30: Milestone 4 investigation summary added to the provider profile (commit `89556c559b2c6cd1764720f66923b48a438a6be7`), connecting identity, linked record counts, playlist scope and existing evidence/validation panels.
+- 2026-12-30: Final preview deployed successfully from `b3248f2fa1a839733300f1ecee838aaa3e6c20e5` at `https://3a29b9af.yozora-engine-pr-preview.pages.dev`. CI runs 52726970704 (STX) and 52726970644 (Playback Engine) remain queued; browser smoke test could not be run because the connected browser context is unavailable. Vercel build-rate-limit failure remains separate from Cloudflare Pages success.
 
 - 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
