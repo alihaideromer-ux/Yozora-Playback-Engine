@@ -21,7 +21,7 @@ function pipeline(repository,workspaceId,providerId,modules){
  var chain=Promise.resolve(),results={};
  names.forEach(function(name){chain=chain.then(function(){
   var module=modules[name];if(!module||typeof module.build!=='function')throw new Error('Provider refresh stage unavailable: '+name);
-  return module.build(repository,workspaceId,providerId).then(function(result){results[name]=result;return result;});
+  return module.build(repository,workspaceId,providerId).then(function(result){results[name]=result;return result;},function(error){if(error&&!error.refreshStage)error.refreshStage=name;throw error;});
  });});
  return chain.then(function(){return results;});
 }
@@ -88,7 +88,7 @@ function runLeased(repository,workspaceId,providerId,modules){
      });
     }).catch(function(error){
      var failure=appendLifecycle(repository,'provider.knowledge-refresh-failed',{
-      attemptId:attemptId,attemptNumber:attemptNumber,stageError:String(error&&error.message||error).slice(0,500),
+      attemptId:attemptId,attemptNumber:attemptNumber,failedStage:error&&error.refreshStage||'unknown',
       pendingEventCount:sourceEventIds.length,sourceEventIds:sourceEventIds,
       message:'Knowledge refresh failed. Dirty evidence remains pending and can be retried.'
      },workspaceId,providerId,attemptId);
