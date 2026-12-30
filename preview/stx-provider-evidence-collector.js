@@ -7,7 +7,8 @@ else root.STXProviderEvidenceCollector=factory(root.STXContracts,root.STXProvide
 'use strict';
 function arr(v){return Array.isArray(v)?v:[];}
 function unique(v){var seen={};return v.filter(function(x){if(!x||seen[x])return false;seen[x]=true;return true;});}
-function successStatus(v){var n=Number(v);return n>=200&&n<300;}\nfunction endpoint(value){try{var u=new URL(String(value||''));return u.origin.toLowerCase()+u.pathname;}catch(ignore){return String(value||'').split('?')[0].replace(/#.*$/,'');}}
+function successStatus(v){var n=Number(v);return n>=200&&n<300;
+function endpoint(value){try{var u=new URL(String(value||''));return u.origin.toLowerCase()+u.pathname;}catch(ignore){return String(value||'').split('?')[0].replace(/#.*$/,'');}}
 function safeRecord(r){return !!r&&r.data&&r.data.synthetic!==true;}
 function host(value){try{return new URL(String(value||'').indexOf('://')<0?'https://'+value:value).hostname.toLowerCase().replace(/^www\\./,'');}catch(ignore){return String(value||'').toLowerCase().replace(/^www\\./,'').split('/')[0];}}
 function providerMatch(r,provider){
@@ -37,9 +38,11 @@ function collect(records,plan,candidate,blueprint){
  var sessions=records.filter(function(r){return r.kind==='playback-session'&&r.data&&(!playlistId||r.data.playlistId===playlistId)&&r.data.providerId===providerId&&safeRecord(r);});
  var resolution=requests.filter(function(r){return r.data.evidenceType==='provider-source-resolution'&&r.data.ok===true;});
  var playlistResources=resources.filter(parsedPlaylist);
- var segmentRequests=requests.filter(function(r){return classify(r)==='media-segment'&&successStatus(r.data.status);});
- var keyRequests=requests.filter(function(r){return classify(r)==='encryption-key'&&successStatus(r.data.status);});
- var subtitleRequests=requests.filter(function(r){return classify(r)==='subtitle'&&successStatus(r.data.status);});
+ var declared={segments:[],keys:[],subtitles:[]};
+ playlistResources.forEach(function(resource){var base=resource.data.location||resource.data.url||'https://evidence.invalid/playlist.m3u8',parsed;try{parsed=Inspector.parse(resource.data.body,base);}catch(ignore){return;}arr(parsed.segments).forEach(function(x){declared.segments.push(endpoint(x.uri));});arr(parsed.keys).forEach(function(x){if(x.uri)declared.keys.push(endpoint(x.uri));});arr(parsed.renditions).forEach(function(x){if(x.uri&&String(x.type).toUpperCase()==='SUBTITLES')declared.subtitles.push(endpoint(x.uri));});});
+ var segmentRequests=requests.filter(function(r){return classify(r)==='media-segment'&&successStatus(r.data.status)&&declared.segments.indexOf(endpoint(r.data.url||r.data.location))!==-1;});
+ var keyRequests=requests.filter(function(r){return classify(r)==='encryption-key'&&successStatus(r.data.status)&&declared.keys.indexOf(endpoint(r.data.url||r.data.location))!==-1;});
+ var subtitleRequests=requests.filter(function(r){return classify(r)==='subtitle'&&successStatus(r.data.status)&&declared.subtitles.indexOf(endpoint(r.data.url||r.data.location))!==-1;});
  var declaredSegments=arr(candidate.spec&&candidate.spec.deliverySignals&&candidate.spec.deliverySignals.segmentPatterns).length>0;
  var declaredKeys=arr(candidate.spec&&candidate.spec.deliverySignals&&candidate.spec.deliverySignals.keyPatterns).length>0;
  var declaredSubs=arr(candidate.spec&&candidate.spec.sourceShape&&candidate.spec.sourceShape.subtitles).length>0;
