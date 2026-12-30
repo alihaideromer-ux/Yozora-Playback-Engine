@@ -57,9 +57,9 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 
 ## Current milestone
 
-**M1 — Clean browser foundation and capture integrity**
+**M2 — Contextual investigation workspace**
 
-**Implementation complete; validation intentionally deferred until after M2.** The durable outbox, clean browser foundation, and contextual Inspect workspace are implemented. Remaining device, emulator, and export regression checks are tracked as a post-M2 validation backlog.
+**M1 implementation complete; combined validation deferred until after M2. M2 implementation is active.** The five-view Inspect workspace, live evidence refresh, Network summaries, and selectable HLS playlist/body inspection are implemented. M2 is not closed until the remaining bounded refinements and agreed combined regression pass are completed.
 
 Current commits:
 - Android outbox and sender: `22aefd54f379a149d08ff239971832a945bdbb55`
@@ -93,6 +93,16 @@ Next actions:
 - Preserve redaction; never commit live tokens, credentials, cookies, authorization headers, or unredacted signed URLs.
 - Do not bypass authentication, DRM, paywalls, or access controls.
 - Keep milestones bounded and stop for review at completion boundaries.
+
+## Latest M2 validation checkpoint — 2026-12-31
+
+- Latest Android UI implementation commit: `1222db0f8291dee23c34c3eac4094144df1f8f03`.
+- Playback Engine Tests run `52848538694`: passed.
+- Android Probe APK run `52848538579`: passed; artifact ID `18280214155`, [download artifact](https://api.github.com/repos/alihaideromer-ux/Yozora-Playback-Engine/actions/artifacts/18280214155/zip).
+- Android WebView Bridge run `52848538690`: APK build step passed; durable-outbox emulator instrumentation is still in progress; no pass claim.
+- PR #36 head is `3344e7ab6b29d2aa20b5913dac4d7ba222913a8b`; it remains open, draft, unmerged, and not mergeable due to branch divergence.
+- PR #37 remains open, draft, and unmerged. No production deployment or merge.
+- Next: let the emulator instrumentation finish and inspect its result; then finish only remaining M2 refinements. After M2 implementation, run the combined M1/M2 regression backlog (including emulator result, real-device restart/reconnect, compact/full-HLS export, navigation/Inspect/no-autoplay). Stop at M2 boundary; do not start M3.
 
 ## Session handoff
 
