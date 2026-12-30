@@ -78,6 +78,14 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   var d=result.data||result.report&&result.report.data||{},l=d.learning||{},r=d.reliability||{},m=r.metrics||{},diag=d.diagnostics||{},rec=d.recovery||{},candidate=d.candidate||{};
   panel.innerHTML='';
   node(panel,'Knowledge status',String(result.status||'ready').toUpperCase()+' · '+String(d.providerName||providerId)+' · '+(d.evidenceRefs||[]).length+' linked evidence references');
+  repo.listEvents().then(function(events){
+   var scoped=(events||[]).filter(function(event){return event.workspaceId===workspaceId&&event.providerId===providerId;});
+   var dirty=scoped.filter(function(event){return event.kind==='provider.knowledge-refresh-needed';}).sort(function(a,b){return String(b.occurredAt).localeCompare(String(a.occurredAt));})[0];
+   var refreshed=scoped.filter(function(event){return event.kind==='provider.knowledge-updated';}).sort(function(a,b){return String(b.occurredAt).localeCompare(String(a.occurredAt));})[0];
+   var pending=!!dirty&&(!refreshed||String(dirty.occurredAt)>String(refreshed.occurredAt));
+   node(panel,pending?'Refresh needed':'Knowledge freshness',pending?'NEW CAPTURE · '+String(dirty.payload&&dirty.payload.captureId||'capture')+' · '+String(dirty.occurredAt||'')+' · Opened capture evidence is newer than the last successful knowledge build.':(refreshed?'UP TO DATE · last successful build '+String(refreshed.occurredAt||''):'NO REFRESH EVENT · no linked capture refresh signal has been recorded yet.'));
+  }).catch(function(error){node(panel,'Refresh state unavailable',error.message||String(error));});
+
   var freshness=d.freshness||{};node(panel,'Automatic refresh',String(freshness.status||'unknown').toUpperCase()+' · '+(freshness.changedSources||[]).length+' changed source layer(s) · '+(freshness.sourceCount||0)+' tracked layers'+((freshness.changedSources||[]).length?' · '+freshness.changedSources.join(', '):''));
   node(panel,'Learned provider shape',l.requestCount+' requests · '+l.captureCount+' captures · '+l.episodeCount+' episodes · '+l.endpointPatternCount+' endpoint patterns · '+l.repeatablePatternCount+' repeatable · hosts '+(l.hosts||[]).join(', '));
   node(panel,'Reliability snapshot',String(r.label||r.rating).toUpperCase()+' · '+(r.score===null?'not scored':r.score+'/100')+' · '+String(r.confidence||'low')+' confidence · '+(m.passed||0)+' passed / '+(m.failed||0)+' failed · '+(m.validationCoverage===null?'coverage unavailable':m.validationCoverage+'% coverage'));
