@@ -49,7 +49,12 @@ function build(repository,workspaceId,providerId){
   var keys=['learning','reliability','diagnostics','recovery','candidate'],inputs={};
   types.forEach(function(type,index){var found=latest(records,type,providerId);inputs[keys[index]]=found&&found.data||{};});
   var data=derive(records,provider,inputs);data.workspaceId=workspaceId;data.analysisType='stx-provider-knowledge-v1';
-  var prior=latest(records,data.analysisType,providerId);
+  var sourceTypes=[['learning','stx-provider-learning-v1'],['reliability','stx-provider-reliability-v1'],['diagnostics','stx-provider-diagnostics-v1'],['recovery','stx-provider-recovery-intelligence-v1'],['candidate','stx-provider-adapter-candidate-v1'],['regressionPlan','stx-provider-regression-plan-v1']];
+  data.sourceState=sourceTypes.map(function(pair){var source=latest(records,pair[1],providerId);return {name:pair[0],recordId:source&&source.id||null,fingerprint:source&&source.data&&source.data.fingerprint||null,updatedAt:source&&source.data&&(source.data.updatedAt||source.data.generatedAt)||source&&source.updatedAt||null};});
+  var prior=latest(records,data.analysisType,providerId),previousSources=prior&&prior.data.sourceState||[];
+  var changedSources=data.sourceState.filter(function(source){var oldSource=previousSources.filter(function(x){return x.name===source.name;})[0];return !oldSource||oldSource.recordId!==source.recordId||oldSource.fingerprint!==source.fingerprint;}).map(function(source){return source.name;});
+  data.freshness={status:!prior?'initialized':changedSources.length?'refreshed':'current',changedSources:changedSources,sourceCount:data.sourceState.length,previousKnowledgeId:prior&&prior.id||null};
+  data.fingerprint=JSON.stringify([data.fingerprint,data.sourceState,data.candidate.stage]);
   if(prior&&prior.data.fingerprint===data.fingerprint)return {status:'unchanged',provider:provider,report:prior,data:prior.data};
   var record=Contracts.createRecord('analysis',data,{id:prior&&prior.id,createdAt:prior&&prior.createdAt});
   return repository.saveRecord(record).then(function(saved){
