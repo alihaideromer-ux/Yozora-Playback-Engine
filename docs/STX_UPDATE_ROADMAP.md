@@ -168,3 +168,26 @@ Purpose: finish the already-implemented STX update in a controlled sequence, res
 - The lifecycle audit-event expectation and provider-profile inline-script syntax defect have been corrected.
 - The authoritative validation run `52852640428` is currently in progress. Its proxy-worker job and Node 22 STX Probe syntax/relay-smoke steps have passed; the Node 13.14.0 and Node 22 full `npm test` jobs are still running at this checkpoint.
 - Next action: wait for run `52852640428` to complete. If it fails, diagnose the exact failing test from logs and apply step 3. If it passes, proceed to step 4. Do not close the update yet.
+
+
+## Actions cancellation audit and prevention strategy
+
+### Observed history
+
+- 2026-12-31 audit of the latest 100 branch workflow-run records returned by GitHub Actions (314 total records existed for the branch at query time): 51 Playback Engine Tests records contained 26 cancellations, 24 failures, and 1 in-progress run; 49 STX regression records contained 15 cancellations and 34 failures.
+- The same commit SHAs repeatedly appeared in both workflow families. This confirms duplicate validation was materially multiplying runs during the update.
+- The history also shows many successive commits arriving seconds apart. With push-triggered validation, each new commit could supersede an earlier run. The new concurrency policy intentionally cancels an older in-progress run when a newer commit arrives on the same branch/ref.
+- A run's `cancelled` conclusion alone does not identify whether it was manually cancelled or cancelled by concurrency. The historical list does not expose a reliable per-run cancellation actor/reason, so this audit does not attribute every cancellation to a person or a specific mechanism.
+- These counts describe the latest 100 returned branch records at audit time, not all 314 records and not a claim that all cancellations were caused by one mechanism.
+
+### Prevention during the remaining update
+
+1. **No commit-per-edit loop:** make related implementation fixes locally/in the working branch, then commit a coherent, focused batch with tests.
+2. **One push per validation checkpoint:** do not push every intermediate edit. Push when a batch is ready for its intended CI run.
+3. **One authoritative workflow:** keep the duplicate STX workflow removed on this branch; the consolidated workflow runs the full suite once and the proxy-worker suite separately.
+4. **Supersede only when intentional:** concurrency cancellation is a safety net for genuinely newer commits, not a routine workflow-control button. Avoid pushing another commit while a decisive run is active unless a real fix is required.
+5. **No manual cancellation as a progress shortcut:** allow a useful validation run to finish. Cancel only a demonstrably obsolete or stuck run, and record the reason.
+6. **Retry narrowly:** if code is unchanged and a job failed transiently, rerun failed jobs only; if code changes, make one diagnosed fix batch and start one new authoritative run.
+7. **Track outcomes, not cancellation count alone:** the goal is one completed, evidence-backed validation result for each meaningful code batch, with no duplicate suite execution and no avoidable superseded runs.
+
+The cancellation history is therefore treated as an execution-process defect as well as a CI configuration issue. The workflow consolidation addresses duplicate execution; batching and push discipline address avoidable superseding of runs. This remains part of milestone 5 and must be reviewed before closure.
