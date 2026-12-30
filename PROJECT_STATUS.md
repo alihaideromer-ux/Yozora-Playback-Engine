@@ -44,7 +44,7 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 - Events now carry stable event IDs, capture timestamps, and browsing-session IDs.
 - The client assigns persistent batch IDs and retains a batch until the receiver confirms the full accepted count.
 - The client requires receiver idempotency version 1 before enabling STX synchronization.
-- The STX preview branch now accepts stable client batch IDs and returns workspace-scoped receipts. Pending inbox batches and receipts expire after 30 days; Lab acknowledgement promotes the receipt to a permanent deduplication marker. Re-pairing does not reset deduplication, and changed content under a reused batch ID is rejected.
+- The STX preview branch now accepts stable client batch IDs and returns workspace-scoped receipts. Pending inbox batches and receipts expire after 30 days; pending receipts retain event payload so an inbox item can be restored if expiry races a delayed retry. Lab acknowledgement removes the payload and promotes the receipt to a permanent deduplication marker. Re-pairing does not reset deduplication, and changed content under a reused batch ID is rejected.
 - The Android client and STX preview receiver changes are committed. CI and real-device restart/reconnect verification remain pending.
 
 ## Branch and CI status
@@ -69,6 +69,7 @@ Current commits:
 - STX retry/re-pair/mismatch regression checks: `75a4ea0d02e68a58bd7fd6f69366a008a8d2c7d6`
 - STX 30-day inbox retention: `14a5667d9c327868e970f46e04ffc5d76fb44a95`
 - STX acknowledged-receipt retention and scaled inbox limits: `b40f570094653799bdfbe4030ec13ac4264c57e9`
+- STX pending-receipt payload recovery: `ff73d1735c2621edc389da8edf3997858a1fe40f`
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
