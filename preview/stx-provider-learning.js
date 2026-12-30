@@ -43,7 +43,7 @@ function derive(records,provider,previous){
   if(capture)batches[capture]=true;if(episode)episodes[episode]=true;
  });
  var patterns=Object.keys(groups).map(function(k){
-  var g=groups[k];g.captureCount=unique(g.captureKeys).length;g.episodeCount=unique(g.episodeKeys).length;g.evidenceRefs=unique(g.evidenceRefs);delete g.captureKeys;delete g.episodeKeys;return g;
+  var g=groups[k];g.captureCount=unique(g.captureKeys).length;g.episodeCount=unique(g.episodeKeys).length;g.evidenceRefs=unique(g.evidenceRefs);g.repeatability=g.captureCount>1?'cross-capture':g.occurrences>1?'recurring':'single-observation';delete g.captureKeys;delete g.episodeKeys;return g;
  }).sort(function(a,b){return b.occurrences-a.occurrences||a.key.localeCompare(b.key);});
  resources.forEach(function(resource){
   var d=resource.data||{},body=String(d.body||'');if(!/^#EXTM3U/.test(body)||!Inspector)return;
@@ -59,9 +59,11 @@ function derive(records,provider,previous){
  });
  var playlistPatterns=Object.keys(playlistGroups).map(function(k){var x=playlistGroups[k];x.evidenceRefs=unique(x.evidenceRefs);x.episodeCount=unique(x.episodeKeys).length;x.captureCount=unique(x.captureKeys).length;delete x.episodeKeys;delete x.captureKeys;return x;});
  var statusTotal=0;requests.forEach(function(r){var s=Number(r.data.status)||0;if(s)statusCounts[s]=(statusCounts[s]||0)+1;var m=String(r.data.method||'GET').toUpperCase();methods[m]=(methods[m]||0)+1;});
- var prior=previous&&previous.data||{},priorKeys=arr(prior.patterns).map(function(x){return x.key;}),currentKeys=patterns.map(function(x){return x.key;}),newPatterns=currentKeys.filter(function(k){return priorKeys.indexOf(k)===-1;}),removedPatterns=priorKeys.filter(function(k){return currentKeys.indexOf(k)===-1;});
- var changed=!!previous&& (newPatterns.length>0||removedPatterns.length>0||JSON.stringify(arr(prior.playlistPatterns))!==JSON.stringify(playlistPatterns));
- var payload={workspaceId:provider.data.workspaceId,providerId:provider.id,providerKey:provider.data.providerKey,analysisType:'stx-provider-learning-v1',learningVersion:1,requestCount:requests.length,resourceCount:resources.length,captureCount:Object.keys(batches).length,episodeCount:Object.keys(episodes).length,methods:methods,statusCounts:statusCounts,patterns:patterns,playlistPatterns:playlistPatterns,evidenceRefs:unique(evidence.concat(resources.map(function(r){return r.id;}))),changeSummary:{newPatterns:newPatterns,removedPatterns:removedPatterns,changed:changed},updatedAt:new Date().toISOString()};
+ var prior=previous&&previous.data||{},priorPatterns=arr(prior.patterns),priorKeys=priorPatterns.map(function(x){return x.key;}),currentKeys=patterns.map(function(x){return x.key;}),newPatterns=currentKeys.filter(function(k){return priorKeys.indexOf(k)===-1;}),removedPatterns=priorKeys.filter(function(k){return currentKeys.indexOf(k)===-1;});
+ var statusChanges=[],newPlaylistPatterns=playlistPatterns.map(function(x){return x.key;}).filter(function(k){return arr(prior.playlistPatterns).map(function(p){return p.key;}).indexOf(k)===-1;});
+ patterns.forEach(function(pattern){var old=priorPatterns.filter(function(p){return p.key===pattern.key;})[0],oldStatuses=old&&old.statuses||{},newStatuses=Object.keys(pattern.statuses||{}).filter(function(status){return !oldStatuses[status];});if(old&&newStatuses.length)statusChanges.push({key:pattern.key,statuses:newStatuses});});
+ var changed=!!previous&&(newPatterns.length>0||removedPatterns.length>0||statusChanges.length>0||newPlaylistPatterns.length>0||JSON.stringify(arr(prior.playlistPatterns))!==JSON.stringify(playlistPatterns));
+ var payload={workspaceId:provider.data.workspaceId,providerId:provider.id,providerKey:provider.data.providerKey,analysisType:'stx-provider-learning-v1',learningVersion:1,requestCount:requests.length,resourceCount:resources.length,captureCount:Object.keys(batches).length,episodeCount:Object.keys(episodes).length,methods:methods,statusCounts:statusCounts,patterns:patterns,playlistPatterns:playlistPatterns,evidenceRefs:unique(evidence.concat(resources.map(function(r){return r.id;}))),changeSummary:{newPatterns:newPatterns,removedPatterns:removedPatterns,statusChanges:statusChanges,newPlaylistPatterns:newPlaylistPatterns,changed:changed},updatedAt:new Date().toISOString()};
  payload.fingerprint=JSON.stringify({patterns:patterns.map(function(x){return [x.key,x.occurrences,x.captureCount,x.episodeCount,x.statuses];}),playlistPatterns:playlistPatterns.map(function(x){return [x.key,x.observations,x.captureCount,x.episodeCount];})});
  return payload;
 }
