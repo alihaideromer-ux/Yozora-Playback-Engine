@@ -32,12 +32,59 @@ function deriveBehaviour(learning){
   playlistShapeChanges:newPlaylist
  },topEndpoints:endpointRows.slice(0,20),endpointPatternCount:endpointRows.length,evidenceRefs:unique(refs)};
 }
+function deriveCapabilities(records,providerId,sessions){
+ var defs=[
+  {id:'source-resolution',label:'Source resolution',checkId:'fresh-resolution'},
+  {id:'authentication-context',label:'Authentication context',checkId:'auth-context'},
+  {id:'hls',label:'HLS playlist parsing',checkId:'playlist-retrieval'},
+  {id:'dash',label:'DASH manifest support',checkId:null},
+  {id:'media-delivery',label:'Media segment delivery',checkId:'media-delivery'},
+  {id:'encryption',label:'Encryption and key delivery',checkId:null},
+  {id:'subtitles',label:'Subtitle discovery and delivery',checkId:'subtitle-delivery'},
+  {id:'quality-switching',label:'Quality switching',checkId:null},
+  {id:'seeking',label:'Seeking',checkId:null},
+  {id:'recovery',label:'Playback recovery',checkId:null}
+ ];
+ var scoped=arr(sessions).map(function(session){
+  var d=session.data||{},steps=arr(d.steps),events=[];
+  arr(records).forEach(function(record){
+   if(record.kind!=='playback-session'||!record.data||record.data.providerId!==providerId||record.data.playlistId!==d.playlistId||record.data.synthetic===true)return;
+   events=events.concat(arr(record.data.events).map(function(event){return {event:event,record:record};}));
+  });
+  function eventEvidence(name){return events.filter(function(x){return x.event.name===name;});}
+  return {playlistId:d.playlistId,sessionId:session.id,updatedAt:d.updatedAt||d.startedAt||session.updatedAt||session.createdAt,steps:steps,events:events,eventEvidence:eventEvidence};
+ });
+ var capabilities=defs.map(function(def){
+  var scopes=scoped.map(function(scope){
+   var step=def.checkId&&scope.steps.filter(function(x){return x.checkId===def.checkId;})[0],ev=[],state='unknown',refs=[];
+   if(def.checkId){
+    if(!step){state='untested';}
+    else {state=step.status==='passed'?'verified':step.status==='failed'?'failed':step.status==='not-applicable'?'unknown':'untested';refs=arr(step.evidenceRefs);}
+   } else if(def.id==='quality-switching'||def.id==='seeking'||def.id==='recovery'){
+    var name=def.id==='quality-switching'?'quality-switched':def.id==='seeking'?'seeked':'playback-recovered';
+    ev=scope.eventEvidence(name);
+    if(ev.length){state='verified';refs=ev.map(function(x){return x.record.id;});}
+    else if(scope.steps.some(function(x){return x.checkId==='playback-resilience';})){state='untested';}
+   }
+   return {playlistId:scope.playlistId,sessionId:scope.sessionId,status:state,lastObservedAt:scope.updatedAt||null,evidenceRefs:unique(refs)};
+  });
+  var states=scopes.map(function(x){return x.status;}),status='unknown';
+  if(states.indexOf('failed')!==-1&&states.indexOf('verified')===-1)status='failed';
+  else if(states.length&&states.every(function(x){return x==='verified';}))status='verified';
+  else if(states.length&&(states.indexOf('verified')!==-1||states.indexOf('failed')!==-1))status='untested';
+  else if(states.length&&states.indexOf('untested')!==-1)status='untested';
+  return {id:def.id,label:def.label,status:status,confidence:status==='verified'||status==='failed'?'evidence-backed':status==='untested'?'limited':'none',evidenceRefs:unique(scopes.reduce(function(a,x){return a.concat(x.evidenceRefs);},[])),lastObservedAt:scopes.map(function(x){return x.lastObservedAt;}).filter(Boolean).sort().slice(-1)[0]||null,playlistScopes:scopes};
+ });
+ var counts={verified:0,failed:0,untested:0,unknown:0};
+ capabilities.forEach(function(c){counts[c.status]=(counts[c.status]||0)+1;});
+ return {version:1,capabilities:capabilities,summary:counts,scope:'Provider summary is derived from the latest validation session for each playlist. Playlist-level results remain visible; absent evidence is never treated as failure.',evidenceRefs:unique(capabilities.reduce(function(a,c){return a.concat(c.evidenceRefs);},[]))};
+}
 function derive(records,provider,inputs){
  records=arr(records);inputs=inputs||{};
  if(!provider||provider.kind!=='provider')throw new TypeError('A provider record is required.');
  var learning=inputs.learning||{},reliability=inputs.reliability||{},diagnostics=inputs.diagnostics||{},recovery=inputs.recovery||{},candidate=inputs.candidate||{};
  var patterns=arr(learning.patterns),playlistPatterns=arr(learning.playlistPatterns),findings=arr(diagnostics.findings),attempts=arr(recovery.attempts),playbook=arr(recovery.playbook),sessions=latestSessions(records,provider.id);
- var behaviour=deriveBehaviour(learning);
+ var behaviour=deriveBehaviour(learning);\n var capabilities=deriveCapabilities(records,provider.id,sessions);
  var recommendations=[],unresolved=[],confirmed=findings.filter(function(f){return f.confidence==='confirmed';}),likely=findings.filter(function(f){return f.confidence!=='confirmed';});
  confirmed.forEach(function(f){var checkId=Recovery&&Recovery.checkByDiagnosis[f.type];if(!checkId)return;addRecommendation(recommendations,{type:'confirmed-failure-retest',priority:'critical',score:100,playlistId:f.playlistId,sessionId:f.sessionId,checkId:checkId,title:'Retest: '+f.title,reason:'A confirmed, evidence-linked regression failure remains the strongest actionable signal.',nextTest:f.nextTest,evidenceRefs:unique(f.evidenceRefs)});unresolved.push({type:f.type,severity:f.severity,confidence:f.confidence,playlistId:f.playlistId,title:f.title,evidenceRefs:unique(f.evidenceRefs),nextTest:f.nextTest});});
  likely.forEach(function(f){var checkId=Recovery&&Recovery.checkByDiagnosis[f.type];if(!checkId)return;addRecommendation(recommendations,{type:'likely-signal-validation',priority:'high',score:75,playlistId:f.playlistId,sessionId:f.sessionId,checkId:checkId,title:'Validate signal: '+f.title,reason:'This is a likely signal, not a confirmed root cause. Run a scoped check before changing provider knowledge.',nextTest:f.nextTest,evidenceRefs:unique(f.evidenceRefs)});unresolved.push({type:f.type,severity:f.severity,confidence:f.confidence,playlistId:f.playlistId,title:f.title,evidenceRefs:unique(f.evidenceRefs),nextTest:f.nextTest});});
@@ -63,7 +110,7 @@ function derive(records,provider,inputs){
   unresolved:unresolved,recommendations:recommendations,evidenceRefs:unique([].concat(arr(learning.evidenceRefs),arr(reliability.evidenceRefs),arr(diagnostics.evidenceRefs),arr(candidate.evidenceRefs),attempts.reduce(function(a,x){return a.concat(arr(x.evidenceRefs));},[]))),
   freshness:{status:'current',changedSources:[],sourceCount:0},operatingRules:{providerAndPlaylistScopesPreserved:true,rawEvidenceDuplicated:false,recommendationsExecuteAutomatically:false,adapterActivated:false,networkRequestsIssued:false}
  };
- result.fingerprint=JSON.stringify({providerId:result.providerId,behaviour:result.behaviour,learning:[result.learning.requestCount,result.learning.captureCount,result.learning.episodeCount,result.learning.patterns.map(function(p){return [p.key,p.occurrences,p.captureCount,p.statuses];})],reliability:result.reliability,diagnostics:result.diagnostics.findings,recovery:result.recovery.attempts.map(function(a){return [a.id,a.status,a.afterSessionId];}),candidate:[result.candidate.status,result.candidate.promotionStatus,result.candidate.unknowns],validation:result.validation,recommendations:result.recommendations});
+ result.fingerprint=JSON.stringify({providerId:result.providerId,behaviour:result.behaviour,capabilities:result.capabilities,learning:[result.learning.requestCount,result.learning.captureCount,result.learning.episodeCount,result.learning.patterns.map(function(p){return [p.key,p.occurrences,p.captureCount,p.statuses];})],reliability:result.reliability,diagnostics:result.diagnostics.findings,recovery:result.recovery.attempts.map(function(a){return [a.id,a.status,a.afterSessionId];}),candidate:[result.candidate.status,result.candidate.promotionStatus,result.candidate.unknowns],validation:result.validation,recommendations:result.recommendations});
  return result;
 }
 function build(repository,workspaceId,providerId){
@@ -88,5 +135,5 @@ function build(repository,workspaceId,providerId){
   });
  });
 }
-return {derive:derive,build:build,latestSessions:latestSessions};
+return {derive:derive,deriveCapabilities:deriveCapabilities,build:build,latestSessions:latestSessions};
 });
