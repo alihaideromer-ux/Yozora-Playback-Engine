@@ -587,7 +587,7 @@ function stxStartPlaybackSession(detail){
    return stxRepository().saveRecord(record).then(function(saved){
     stxActivePlaybackSession=saved;
     var event=STXContracts.createEvent('playback.session-started',{sessionId:saved.id,source:saved.data.source,synthetic:saved.data.synthetic},{workspaceId:selected.workspace.id,playlistId:playlistId,playbackSessionId:saved.id,providerId:playlistProviderId||undefined,correlationId:correlationId,causationId:causationId,producer:{runtime:'browser',module:'yozora-playback',version:'1'}});
-    return stxRepository().appendEvent(event).then(function(){
+    return stxRepository().appendEvent(event).then(function(){return window.STXAdapterLifecycle&&typeof window.STXAdapterLifecycle.observeRuntimeEvent==='function'?window.STXAdapterLifecycle.observeRuntimeEvent(stxRepository(),event):null;}).then(function(){
      var linked=Object.assign({},saved,{revision:saved.revision+1,updatedAt:new Date().toISOString(),data:Object.assign({},saved.data,{lastEventId:event.eventId})});
      return stxRepository().saveRecord(linked).then(function(updated){stxActivePlaybackSession=updated;stxRefreshTimeline();stxStatus('Actual playback session recorded · '+saved.id,'good');return updated;});
     });
