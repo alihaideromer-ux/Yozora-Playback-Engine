@@ -112,5 +112,5 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - Current Android branch head: `f7445ed48e29fa6aeb114b3432baa501a108502c`.
 - PR #36 remains draft and targets `feat/android-webview-bridge-poc`.
 - The branch and its PR base have diverged; the branch is 36 commits ahead and 2 commits behind its base. PR mergeability currently reports false. Do not merge or silently retarget it.
-- The Android build workflow exists, but no pull-request workflow run was returned for the inspected head commit. The combined status currently reports a Vercel build-rate-limit failure, which is not an Android build result.
-- No implementation changes are included in this planning document. M1 implementation begins only after this plan is committed and the branch/build baseline is resolved.
+- Baseline CI verified on the unchanged Android source at f7445ed: Android Probe APK run 52598909937 passed; Android WebView Bridge POC run 52598910010 passed; Playback Engine Tests run 52598909993 passed. The combined status also reports a Vercel build-rate-limit failure, which is separate from the passing Android workflows.
+- No implementation changes are included in this planning document. M1 implementation may continue on the existing active branch after the baseline build passes. Keep PR #36 draft and unmerged; resolve its base divergence before review or merge, or establish a clean integration branch if required.
