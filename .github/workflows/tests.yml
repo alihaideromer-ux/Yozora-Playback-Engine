@@ -3,8 +3,19 @@ name: Playback Engine Tests
 on:
   push:
     branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
     branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+
+# Keep only the newest validation run for a branch/PR.
+concurrency:
+  group: playback-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -40,7 +51,7 @@ jobs:
           node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("/tmp/stx-inbox.json","utf8"));if(!d.batches.length||d.batches[0].events[0].details.body.includes("should-not-leak")||!d.batches[0].events[0].details.body.includes("[REDACTED]"))process.exit(1);fs.writeFileSync("/tmp/stx-batch-id",d.batches[0].id);'
           BATCH_ID="$(cat /tmp/stx-batch-id)"
           curl -fsS -X POST "$BASE/ack" -H "X-STX-Probe-Key: $KEY" -H "Content-Type: application/json" --data "{\"ids\":[\"$BATCH_ID\"]}" >/tmp/stx-ack.json
-      - run: node tests/stx-contracts.test.js && node tests/stx-playlist-fixture.test.js && node tests/stx-workspace-repository.test.js && node tests/stx-playlist-ingestion.test.js && node tests/stx-playlist-inspector-integration.test.js && node tests/stx-provider-registry.test.js && node tests/stx-test-data.test.js && node tests/stx-guided-workflow.test.js
+      # npm test is the single authoritative suite; it already includes STX regression coverage.
       - run: npm test
 
   worker-test:

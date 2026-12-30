@@ -1,6 +1,6 @@
 # STX Update Roadmap
 
-Updated: 2026-12-30
+Updated: 2026-12-31
 Branch: `feat/provider-knowledge-promotion-v1`
 Roadmap owner: this file is the source of truth for this update.
 
@@ -14,10 +14,7 @@ Complete the current STX / Yozora HLS Lab integration update without scope drift
 
 The repository already contains provider discovery and architecture mapping, provider learning, candidate specifications, regression plans and sessions, evidence collection, reliability, diagnostics, recovery, knowledge aggregation and refresh coordination, provider comparison and request recommendations, observed source-resolution/playback outcomes, and historical performance timelines with provider/playlist filters.
 
-Latest confirmed feature-branch baseline: `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
-Latest confirmed preview: https://6d9ce381.yozora-engine-pr-preview.pages.dev/provider-profile.html
-
-These existing features are the starting point, not a reason to reopen completed work unless validation finds a concrete defect.
+Latest confirmed feature-branch baseline before Actions stabilization: `51033e1f519d0666fc51837e81001e306937d41b`.
 
 ## Milestones
 
@@ -62,9 +59,9 @@ These existing features are the starting point, not a reason to reopen completed
 **Complete when:** a user can open a provider/playlist investigation and navigate its evidence, findings, validation, and history without manually stitching together separate pages.
 
 ### 5. Stabilization and release closure
-**Status:** in progress; CI and browser validation pending
+**Status:** in progress; Actions architecture corrected; validation pending
 
-- Run the relevant unit/regression suites and resolve known failures, including the previously observed provider-delivery-diagnostics assertion mismatch (`3 !== 2`) if it remains reproducible.
+- Run the authoritative playback/STX unit and regression suite and resolve all reproducible failures.
 - Verify browser workflows and cross-tab refresh coordination where applicable.
 - Check for syntax errors, stale preview assets, and persistence regressions.
 - Verify the final Cloudflare deployment URL and its source commit; report CI/test results accurately.
@@ -81,29 +78,30 @@ These existing features are the starting point, not a reason to reopen completed
 5. After each milestone, update its status, commit SHA, test results, and preview/deployment evidence in this file.
 6. Stop at each milestone boundary and report what is complete, what remains, and any blocker. Continue only when the user asks.
 7. New feature ideas are recorded separately for a future update. They do not change this roadmap or its five-step finish line.
+8. GitHub Actions must have bounded concurrency, one authoritative test workflow, and no duplicate workflow execution of the same suite. Documentation-only changes should not consume full validation runs.
 
 ## Progress log
 
 | Milestone | Status | Commit / validation evidence |
 |---|---|---|
-| 1. Performance change intelligence | Implementation deployed; validation pending | Deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; CI has not produced a passing result yet. |
+| 1. Performance change intelligence | Implementation deployed; validation pending | Deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html`; CI validation pending. |
 | 2. Persistent workspace and provider identity | Implementation complete; browser verification pending | Canonical merge + IndexedDB v2 persistence smoke page; commit `f3f65e716a5bf06952171f9c3c9a886896d2d14a`. Reload/export-import still needs real-browser confirmation. |
-| 3. Evidence bridge and candidate-adapter lifecycle | Implementation complete; validation pending | SHA-256-verified evidence bridge preserves raw parts by reference. Lifecycle transitions are audited; explicit activation now starts exact provider + playlist runtime observation for playback-start, delivery-finished, and provider-health events. Rollback/retirement pause observation. Candidate code remains non-executable; runtime observation does not install or replace a resolver. Commits `99d6b5fd9b63d317d6b318304670863736c653f6`, `5d2f53b1ceef3f4d1ee849c5bdc3a2d8a8939f81`, `04d587a904fc37544969b496bee5fe77755ff004`, and `9bedf3c078a701a04a279db40bc141e7199f8381`. Playback-start events now enter the monitor directly; runtime event provider identity resolves from the exact playlist/provider link before any provider-key fallback. Added lifecycle-monitor and playlist-linked identity assertions; tests deferred to final validation pass. |
-| 4. Unified investigation experience | Implementation complete; browser verification pending | Provider profile now presents an at-a-glance workspace/provider/playlist evidence summary alongside existing learning, evidence, diagnostics, reliability, performance, comparison, regression and candidate panels. Commit `89556c559b2c6cd1764720f66923b48a438a6be7`. |
-| 5. Stabilization and release closure | In progress; external validation pending | Latest implementation preview `https://a642087a.yozora-engine-pr-preview.pages.dev` deployed successfully from `9bedf3c078a701a04a279db40bc141e7199f8381`; latest test-only branch update is deploying separately. STX run 52726970704 and playback run 52726970644 remain queued on commit `89556c559b2c6cd1764720f66923b48a438a6be7`. Browser extension unavailable in this session, so workspace reload/export-import checks remain unverified. Vercel status reports build-rate-limit failure; Cloudflare deployment succeeded. |
+| 3. Evidence bridge and candidate-adapter lifecycle | Implementation complete; validation pending | SHA-256-verified evidence bridge preserves raw parts by reference. Lifecycle transitions are audited; explicit activation starts exact provider + playlist runtime observation for playback-start, delivery-finished, and provider-health events. Rollback/retirement pause observation. Candidate code remains non-executable; runtime observation does not install or replace a resolver. Commits `99d6b5fd9b63d317d6b318304670863736c653f6`, `5d2f53b1ceef3f4d1ee849c5bdc3a2d8a8939f81`, `04d587a904fc37544969b496bee5fe77755ff004`, and `9bedf3c078a701a04a279db40bc141e7199f8381`. |
+| 4. Unified investigation experience | Implementation complete; browser verification pending | Provider profile presents an at-a-glance workspace/provider/playlist evidence summary alongside existing investigation panels. Commit `89556c559b2c6cd1764720f66923b48a438a6be7`. |
+| 5. Stabilization and release closure | Actions architecture corrected; validation pending | See Actions incident record below. Final tests and browser verification remain outstanding. |
+
+## Actions incident and correction
+
+- 2026-12-31: Investigated repeated/queued GitHub Actions runs after the user had to cancel many runs manually. The repository had two push/PR workflows executing overlapping test suites: `.github/workflows/tests.yml` ran the complete `npm test` suite and a separate STX subset; `.github/workflows/stx-regression-tests.yml` independently ran `npm test` again. The primary workflow also had no concurrency cancellation policy and ran on documentation-only changes.
+- Corrected the workflow architecture: `tests.yml` is now the single authoritative playback/STX validation workflow; the duplicate `stx-regression-tests.yml` workflow is removed; branch/PR runs use a concurrency group with `cancel-in-progress: true`; documentation-only changes are excluded; the redundant standalone STX subset command is removed because the authoritative `npm test` already includes those tests. Node 13.14 and Node 22 compatibility coverage remains, as does the separate proxy-worker test.
+- Inspected failed run logs `52729596960` and `52729596999`. This was not only queue congestion: the lifecycle test failed at `tests/stx-adapter-lifecycle.test.js` because it expected four audit events while the implemented lifecycle correctly emits five, including the runtime-observation audit event. Updated the assertion to expect five and explicitly assert exactly one `provider.adapter-runtime-observed` audit event. This is a test expectation correction, not a runtime behavior change.
+- These changes are configuration/test updates only. No application runtime code was changed in this Actions stabilization step.
+- Validation of the revised workflow and corrected test is pending the next single authoritative Actions run. Do not mark the update closed until it passes and browser validation is recorded.
 
 ## Change log
 
-- 2026-12-30: Milestone 1 comparison implementation and provider-profile UI deployed at `https://6ec03be2.yozora-engine-pr-preview.pages.dev/provider-profile.html` (commit `63359f9e4f8e9f13dc8bbbd2154a82d50768f665`). GitHub regression and playback workflows remain queued; milestone is not yet marked complete.
-- 2026-12-30: Milestone 2 canonical provider merge added (commit `27dbe718fcb3d9e5747d97158eefd563eb14aae7`), preserving the canonical profile, moving exact source/playlist references, retaining the merged alias record, and emitting a merge event. Browser persistence smoke page corrected to IndexedDB schema version 2. Browser verification remains outstanding.
-- 2026-12-30: Milestone 3 lifecycle state machine added (commits `f2dcf27f60379116e11ac5d02b0aa7418148461f`, `440be5fb8cc21f7e3529e1d739968cd0b4fb0fc4`). Approval requires non-synthetic candidate and verified regression proof; activation requires prior approval; rollback/retirement are audited. This does not register executable runtime adapters.
-- 2026-12-30: Milestone 4 investigation summary added to the provider profile (commit `89556c559b2c6cd1764720f66923b48a438a6be7`), connecting identity, linked record counts, playlist scope and existing evidence/validation panels.
-- 2026-12-30: Final preview deployed successfully from `b3248f2fa1a839733300f1ecee838aaa3e6c20e5` at `https://3a29b9af.yozora-engine-pr-preview.pages.dev`. CI runs 52726970704 (STX) and 52726970644 (Playback Engine) remain queued; browser smoke test could not be run because the connected browser context is unavailable. Vercel build-rate-limit failure remains separate from Cloudflare Pages success.
-
-- 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
-
-- 2026-12-30: Added exact-scope post-activation lifecycle monitoring in the HLS Lab runtime bridge. Only playback-start, delivery-finished, and provider-health events matching the active lifecycle provider + playlist are counted; candidate fingerprint drift disables observation. Rollback and retirement pause monitoring. Tests and browser validation intentionally deferred to the final validation pass.
-
-- 2026-12-30: Runtime bridge integration committed as `5d2f53b1ceef3f4d1ee849c5bdc3a2d8a8939f81` and deployed successfully at `https://efd9c39f.yozora-engine-pr-preview.pages.dev`. Playback-session events now carry the exact provider ID (including source-linked fallback), enabling lifecycle observation to match provider + playlist. Added monitor test assertions; no tests run by request.
-
-- 2026-12-30: Added a regression assertion for exact playlist-linked provider resolution in the runtime bridge (`83acab8e27da034b6dfb03aa159341722b24bb9f`). Tests remain intentionally unexecuted until the final validation pass.
+- 2026-12-31: Removed duplicate STX regression workflow, added bounded Actions concurrency and documentation-only path exclusions, removed redundant STX subset invocation, corrected the lifecycle audit-event count assertion, and recorded the incident and remaining validation here. Commit: pending branch update verification.
+- 2026-12-30: Added exact-scope post-activation lifecycle monitoring in the HLS Lab runtime bridge. Only playback-start, delivery-finished, and provider-health events matching the active lifecycle provider + playlist are counted; candidate fingerprint drift disables observation. Rollback and retirement pause monitoring. Tests and browser validation deferred to final validation.
+- 2026-12-30: Runtime bridge integration committed as `5d2f53b1ceef3f4d1ee849c5bdc3a2d8a8939f81` and deployed successfully at `https://efd9c39f.yozora-engine-pr-preview.pages.dev`.
+- 2026-12-30: Added a regression assertion for exact playlist-linked provider resolution in the runtime bridge (`83acab8e27da034b6dfb03aa159341722b24bb9f`). Tests deferred to final validation.
+- 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
