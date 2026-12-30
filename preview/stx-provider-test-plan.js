@@ -16,6 +16,7 @@ var CHECKS=[
  {id:'playback-resilience',title:'Playback, seek, reload, and quality recovery',goal:'Validate real browser playback behavior beyond successful source resolution.',requires:['Playback-started session event','Seeking and seeked events','Reload/recovery evidence (waiting then canplay or equivalent)','Confirmed quality-switched event when multiple variants exist'],pass:'Playback starts, seeks, recovers after reload/buffering, and switches quality when supported.'}
 ];
 function derive(candidate){
+ var candidateRecord=candidate&&candidate.data?candidate:null;
  candidate=candidate&&candidate.data||candidate||{};
  var spec=candidate.spec||{},resolver=spec.resolver||{},playlist=spec.playlist||{},delivery=spec.deliverySignals||{};
  var refs=unique(arr(candidate.evidenceRefs).concat(arr(resolver.evidenceRefs),arr(playlist.evidenceRefs)));
@@ -27,7 +28,7 @@ function derive(candidate){
   if(def.id==='subtitle-delivery')linked=unique(arr(spec.sourceShape&&spec.sourceShape.subtitles).reduce(function(a,p){return a.concat(arr(p.evidenceRefs));},[]));
   return {id:def.id,title:def.title,goal:def.goal,status:'planned',evidenceRefs:linked,requirements:def.requires.slice(),passCriteria:def.pass,execution:'manual-evidence-required'};
  });
- return {planType:'stx-provider-regression-plan-v1',planVersion:1,providerId:candidate.providerId||null,providerKey:candidate.providerKey||spec.providerKey||null,candidateId:candidate.id||null,candidateStatus:candidate.status||'unknown',promotionStatus:candidate.promotionStatus||'blocked-unverified',status:'planned-not-executed',checks:checks,summary:{total:checks.length,planned:checks.length,passed:0,failed:0,pending:checks.length},evidenceRefs:refs,safety:{executable:false,networkRequestsIssued:false,adapterActivated:false,rawEvidenceModified:false},notice:'This plan is a validation specification only. Planned checks are not passes; evidence must be collected and reviewed before any adapter promotion.'};
+ return {planType:'stx-provider-regression-plan-v1',planVersion:1,providerId:candidate.providerId||null,providerKey:candidate.providerKey||spec.providerKey||null,candidateId:candidateRecord&&candidateRecord.id||candidate.id||null,candidateStatus:candidate.status||'unknown',promotionStatus:candidate.promotionStatus||'blocked-unverified',status:'planned-not-executed',checks:checks,summary:{total:checks.length,planned:checks.length,passed:0,failed:0,pending:checks.length},evidenceRefs:refs,safety:{executable:false,networkRequestsIssued:false,adapterActivated:false,rawEvidenceModified:false},notice:'This plan is a validation specification only. Planned checks are not passes; evidence must be collected and reviewed before any adapter promotion.'};
 }
 function build(repository,workspaceId,providerId){
  if(!repository||typeof repository.openWorkspace!=='function'||typeof repository.saveRecord!=='function')return Promise.reject(new TypeError('A compatible STX repository is required.'));
