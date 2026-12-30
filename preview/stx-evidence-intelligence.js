@@ -43,7 +43,7 @@ function analyzePlaylist(resource){
  }catch(error){return {status:'invalid',reason:String(error.message||error).slice(0,240)};}
 }
 function reportFromRecords(opened,analysis){
- var strategy=opened.records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
+ var strategy=records.filter(function(r){return r.kind==='strategy'&&r.data&&r.data.analysisId===analysis.id;})[0]||null;
  var findings=arr(analysis.data.diagnoses).map(function(item){return opened.records.filter(function(r){return r.id===item.findingId;})[0];}).filter(Boolean);
  var obs=analysis.data.observations||{};
  var profilesById={};
