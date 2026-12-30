@@ -8,7 +8,7 @@ var current=session('s-current','pl-1','failed',['fail-ref'],'2026-12-01T00:00:0
 var stale=session('s-stale','pl-1','passed',['old-ref'],'2026-11-01T00:00:00.000Z');
 var records=[provider,current,stale];
 var inputs={
- learning:{requestCount:12,captureCount:3,episodeCount:2,patterns:[{key:'api|GET|resolver|/resolve',host:'api.example',category:'resolver',pathPattern:'/resolve',occurrences:8,captureCount:3,evidenceRefs:['req1']},{key:'cdn|GET|media|/v/{id}',host:'cdn.example',category:'media-segment',pathPattern:'/v/{id}',occurrences:5,captureCount:2,evidenceRefs:['req2']}],playlistPatterns:[{key:'hls',playlistKind:'master',captureCount:2,evidenceRefs:['res1']}],evidenceRefs:['req1','res1']},
+ learning:{requestCount:12,captureCount:3,episodeCount:2,patterns:[{key:'api|GET|resolver|/resolve',host:'api.example',category:'resolver',pathPattern:'/resolve',occurrences:8,captureCount:3,statuses:{200:7,403:1},evidenceRefs:['req1']},{key:'cdn|GET|media|/v/{id}',host:'cdn.example',category:'media-segment',pathPattern:'/v/{id}',occurrences:5,captureCount:2,statuses:{200:5},evidenceRefs:['req2']}],playlistPatterns:[{key:'hls',playlistKind:'master',captureCount:2,evidenceRefs:['res1']}],evidenceRefs:['req1','res1'],changeSummary:{changed:true,newPatterns:['api|GET|resolver|/v2/resolve'],removedPatterns:['old|GET|api|/legacy'],statusChanges:[{key:'api|GET|resolver|/resolve',statuses:['403']}],newPlaylistPatterns:['hls-new']}},
  reliability:{rating:'developing',label:'developing',confidence:'medium',score:82,metrics:{passed:4,failed:1,validationCoverage:80},playlistScopes:[{playlistId:'pl-1',sessionId:'s-current',status:'in-progress'}],evidenceRefs:['fail-ref']},
  diagnostics:{status:'diagnoses-available',findings:[{type:'playlist-retrieval-failure',confidence:'confirmed',severity:'high',title:'Playlist retrieval failed',playlistId:'pl-1',sessionId:'s-current',evidenceRefs:['fail-ref'],nextTest:'Capture the exact playlist response.'},{type:'request-context-suspected',confidence:'likely',severity:'medium',title:'HTTP 403 observed',playlistId:'pl-1',sessionId:'s-current',evidenceRefs:['req403'],nextTest:'Compare redacted request context.'}],evidenceRefs:['fail-ref','req403']},
  recovery:{summary:{totalAttempts:1,open:0,verifiedImprovements:1,notRecovered:0,needsFollowUp:0},playbook:[{diagnosisType:'playlist-retrieval-failure',verifiedImprovements:1}],attempts:[{id:'ra1',status:'verified-improvement',playlistId:'pl-2',evidenceRefs:['before','after']}]},
@@ -17,6 +17,15 @@ var inputs={
 var result=Knowledge.derive(records,provider,inputs);
 assert.strictEqual(result.providerId,provider.id);
 assert.strictEqual(result.learning.endpointPatternCount,2);
+assert.strictEqual(result.behaviour.httpOutcomes.observedRequests,13,'HTTP response outcomes are aggregated from observed endpoint statuses');
+assert.strictEqual(result.behaviour.httpOutcomes.successRate,92,'HTTP success rate is explicitly limited to captured 2xx responses');
+assert.strictEqual(result.behaviour.changeSummary.newPatterns,1);
+assert.strictEqual(result.behaviour.changeSummary.notObservedPatterns,1);
+assert.strictEqual(result.behaviour.changeSummary.riskyStatusChanges,1,'newly observed 4xx/5xx status changes are surfaced');
+assert.ok(result.recommendations.some(function(x){return x.type==='new-http-error-pattern'&&x.priority==='high';}));
+assert.strictEqual(result.behaviour.topEndpoints[0].clientErrors,1);
+assert.strictEqual(result.behaviour.httpOutcomes.interpretation.indexOf('not establish')!==-1,true,'HTTP success is not presented as playback success');
+
 assert.strictEqual(result.reliability.score,82);
 assert.strictEqual(result.diagnostics.confirmed,1);
 assert.strictEqual(result.recovery.summary.verifiedImprovements,1);
