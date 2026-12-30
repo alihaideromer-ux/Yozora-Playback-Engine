@@ -190,3 +190,18 @@ Keep M1 implementation scope closed. Proceed to M2. Do not expand M1 scope; carr
 - Android WebView Bridge workflow `52846855714` built the APK successfully; durable-outbox instrumentation is still running.
 - The newer HLS playlist-selection change (`1222db0`) is awaiting its own APK build.
 - Next: resolve the APK build result, correct any compile issues, then continue reviewing view content and interaction boundaries before closing M2.
+
+
+## Latest M2 execution update — 2026-12-31
+
+This checkpoint supersedes earlier pending-build notes above.
+
+- Latest Android branch head at this checkpoint: `3344e7ab6b29d2aa20b5913dac4d7ba222913a8b` (documentation/PR evidence update after the M2 UI implementation commits).
+- Five-view Inspect workspace is implemented: Network, Provider, HLS, Playback, and Evidence.
+- Live evidence refresh and richer Network host/status/body-size summaries are implemented.
+- HLS view now supports selecting one of the captured playlists and expanding that playlist's captured body. This is inspection of stored evidence only; it does not independently fetch playlists or segments.
+- Playback Engine Tests passed on the HLS implementation commit `1222db0f8291dee23c34c3eac4094144df1f8f03`, run `52848538694`.
+- Latest Android Probe APK build passed on that same implementation commit, run `52848538579`. Artifact: [yozora-response-probe-debug-apk](https://api.github.com/repos/alihaideromer-ux/Yozora-Playback-Engine/actions/artifacts/18280214155/zip), artifact ID `18280214155`.
+- Android WebView Bridge workflow `52848538690` built the APK successfully, but its emulator durable-outbox instrumentation step is still running. The artifact-upload step has not yet started. Do not mark emulator instrumentation passed.
+- Combined M1 + M2 regression remains intentionally deferred until M2 implementation is complete, per the user's decision. The backlog remains: emulator durable-outbox result, real-device restart/reconnect reconciliation, compact/full-HLS export regression, and browser/navigation/Inspect/no-autoplay verification.
+- M2 remains in implementation/verification; do not start M3. PR #36 remains draft and unmerged because GitHub reports base/head divergence.
