@@ -13,6 +13,7 @@ assert.strictEqual(compared.findings.filter(function(f){return f.change==='regre
 assert.strictEqual(compared.findings.filter(function(f){return f.change==='recovered';})[0].checkId,'media');
 var first=Report.compare(current,null);
 assert.strictEqual(first.status,'first-session');
+assert.strictEqual(first.providerId,'p1');
 assert.strictEqual(first.comparable,false);
 var mismatch=Report.compare(current,session('s0','different-playlist',[]));
 assert.strictEqual(mismatch.status,'not-comparable');
