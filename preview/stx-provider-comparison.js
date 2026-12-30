@@ -13,7 +13,13 @@ var DEFAULT_REQUIRED=['source-resolution','hls','media-delivery'];
 var PROFILES={
  any:{label:'Any stream',requiredCapabilities:['source-resolution','media-delivery']},
  hls:{label:'HLS',requiredCapabilities:['source-resolution','hls','media-delivery']},
- dash:{label:'DASH',requiredCapabilities:['source-resolution','dash','media-delivery']}
+ 'hls-subtitles':{label:'HLS + subtitles',requiredCapabilities:['source-resolution','hls','media-delivery','subtitles']},
+ 'hls-adaptive':{label:'HLS + quality switching and seeking',requiredCapabilities:['source-resolution','hls','media-delivery','quality-switching','seeking']},
+ 'hls-authenticated':{label:'HLS + authentication context',requiredCapabilities:['source-resolution','authentication-context','hls','media-delivery']},
+ 'hls-encrypted':{label:'HLS + encryption',requiredCapabilities:['source-resolution','hls','media-delivery','encryption']},
+ 'hls-complete':{label:'HLS + full playback checks',requiredCapabilities:['source-resolution','authentication-context','hls','media-delivery','subtitles','encryption','quality-switching','seeking','recovery']},
+ dash:{label:'DASH',requiredCapabilities:['source-resolution','dash','media-delivery']},
+ 'dash-subtitles':{label:'DASH + subtitles',requiredCapabilities:['source-resolution','dash','media-delivery','subtitles']}
 };
 function scoreRows(requiredRows){
  var assessed=requiredRows.filter(function(c){return c.status==='verified'||c.status==='failed';}).length;
