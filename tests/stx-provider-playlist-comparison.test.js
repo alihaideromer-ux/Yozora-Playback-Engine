@@ -61,4 +61,14 @@ assert.strictEqual(deltaComplete.requiredCapabilities.filter(function(x){return 
 var encrypted=Comparison.compareForRequirement(records,'hls-encrypted');
 assert.strictEqual(encrypted.providers.filter(function(x){return x.providerId===delta.id;})[0].eligibility,'insufficient-evidence','encryption remains unknown without explicit key-delivery evidence');
 
+var basicRequest=Comparison.recommendForRequest(records,{format:'hls'});
+var basicDelta=basicRequest.providers.filter(function(x){return x.providerId===delta.id;})[0];
+assert.strictEqual(basicDelta.recommendation,'recommended','all requested capabilities verified on one playlist produces a recommendation');
+var strictRequest=Comparison.recommendForRequest(records,{format:'hls',subtitles:true,adaptive:true,authentication:true,encryption:true,recovery:true});
+var strictDelta=strictRequest.providers.filter(function(x){return x.providerId===delta.id;})[0];
+assert.strictEqual(strictDelta.recommendation,'needs-validation','unknown requested capabilities prevent a recommendation');
+assert.strictEqual(strictDelta.playlistId,'delta-hls-3','request recommendation retains exact playlist identity');
+assert.strictEqual(strictRequest.request.encryption,true);
+var dashRequest=Comparison.recommendForRequest(records,{format:'dash'});
+assert.strictEqual(dashRequest.providers[0].providerId,beta.id,'DASH playback request recommends only explicit DASH evidence');
 console.log('STX playlist-specific provider comparison tests passed.');
