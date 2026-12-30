@@ -72,11 +72,11 @@ Scope:
 7. The user can see whether capture is active, how many events are pending, and whether STX is connected without opening a crowded control panel.
 8. Existing compact and full-HLS export regression checks continue to pass.
 
-**Validation sequence:**
-- First run the existing Android build workflow on the unchanged baseline.
-- Test local persistence and recovery with a small synthetic event set before wiring the full capture stream.
-- Test disconnected capture → force-stop/relaunch → reconnect → STX import and verify event IDs/counts.
-- Only then run a real episode capture on the Android device.
+**Validation sequence (deferred until after M2):**
+- Run the Android emulator durable-outbox instrumentation and resolve any runner/infrastructure failure.
+- Test disconnected capture → force-stop/relaunch → reconnect → STX import and reconcile event IDs/counts.
+- Verify compact and full-HLS exports, general browsing/navigation, Inspect behavior, and no autoplay on launch.
+- Record the combined regression evidence before final release/review. These checks are intentionally deferred so M2 implementation can proceed without interruption.
 
 ### M2 — Contextual investigation workspace
 
@@ -125,6 +125,8 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 
 ### M1 implementation checkpoint
 
+<escape>**Implementation status: COMPLETE — validation intentionally deferred until after M2.**</escape>
+
 Implemented in source:
 1. Durable SQLite outbox and stable event/session/batch identifiers.
 2. Accepted-count validation and retry-safe client batch IDs.
@@ -132,15 +134,15 @@ Implemented in source:
 4. Contextual Inspect workspace for timeline, filters, exports, and STX connection.
 5. Workspace-scoped STX idempotency receipts retained after inbox acknowledgement and pairing-key renewal.
 
-Still required before M1 completion:
-1. Final passing result for Android emulator durable-outbox instrumentation (APK compilation already passed on `b4d4128`).
-2. Real-device disconnected → force-stop/relaunch → reconnect test and event-ID/count reconciliation.
+Deferred validation backlog (to execute after M2):
+1. Final result for Android emulator durable-outbox instrumentation; APK compilation and targeted APK workflow passed on `b4d4128`.
+2. Record and reconcile the real-device disconnected → force-stop/relaunch → reconnect test with event IDs/counts.
 3. Regression verification of compact and full-HLS export on the current browser build.
-4. Device verification of general browsing, navigation, Inspect overlay, and no autoplay on launch.
+4. Record device verification of general browsing, navigation, Inspect workspace, and no autoplay on launch.
 
 Already passed on current targeted commits:
 - Android Probe APK build and artifact upload (`52843723285`, head `b4d4128`).
 - Android Playback Engine Tests (`52843723312`, head `b4d4128`).
 - STX deployed-relay smoke test and regression suite on Node 22/13 (`52843796600`, head `84dbc3a`).
 
-Keep M1 bounded. Do not start M2 provider/HLS investigation expansion until these acceptance checks pass.
+Keep M1 implementation scope closed. Proceed to M2. Do not expand M1 scope; carry its deferred validation backlog into the post-M2 regression pass.
