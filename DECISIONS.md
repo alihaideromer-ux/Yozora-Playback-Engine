@@ -87,3 +87,14 @@ Reason: These modes serve different tasks. Compact export prevents oversized cli
 Decision: Test the riskiest unknown with a small, time-boxed experiment before spending significant time implementing around an assumption.
 
 Reason: Prefer evidence-led progress and explicit go / change approach / park decisions.
+
+
+## 2026-12-31 — M2 contextual investigation workspace
+
+Decision:
+- Evolve the existing Inspect panel into five focused views: Network, Provider, HLS, Playback, and Evidence.
+- Build each view from the existing captured event model; clearly distinguish observed evidence from inferred or unknown classifications.
+- Keep capture, SQLite persistence, STX delivery, and export semantics unchanged during the workspace refactor.
+- Keep the browser surface minimal and defer combined device/export regression testing until after M2 implementation, as agreed for this workstream.
+
+Reason: The existing flat Inspect panel exposes the right foundational capabilities but mixes unrelated tasks in one long screen. Task-oriented views improve investigation flow without expanding capture scope or risking the known-good browser and delivery pipeline.
