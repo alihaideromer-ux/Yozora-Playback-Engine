@@ -19,7 +19,7 @@ The investigation workspace is intentionally separate from the everyday browsing
 - Captured events are written to a local SQLite outbox before they are considered queued for delivery.
 - Upload batches receive stable IDs and remain in the outbox until the receiver confirms the complete accepted count.
 - The client requires STX receiver idempotency version 1 before enabling synchronization.
-- The STX preview receiver stores workspace-scoped idempotency receipts separately from the Lab inbox. Pending inbox batches and their receipts are retained for 30 days. Lab acknowledgement promotes the small receipt to a permanent deduplication marker, so a retry after import or pairing-key renewal cannot recreate the batch. Reusing a batch ID with different event content is rejected.
+- The STX preview receiver stores workspace-scoped idempotency receipts separately from the Lab inbox. Pending inbox batches and their receipts are retained for 30 days. Pending receipts retain enough event payload to restore an inbox item if expiry races a delayed retry. Lab acknowledgement removes the payload and promotes the small receipt to a permanent deduplication marker, so a retry after import or pairing-key renewal cannot recreate the batch. Reusing a batch ID with different event content is rejected.
 - STX remains optional. Evidence captured while disconnected stays on the device.
 - Sensitive query values and credential-like body fields continue to be redacted before transmission.
 - Compact filtered export and full HLS export remain available in the Investigation workspace.
