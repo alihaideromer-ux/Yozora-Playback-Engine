@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest implementation commit: `22aefd54f379a149d08ff239971832a945bdbb55` (durable outbox and acknowledgement-aware sender). Latest plan checkpoint commit: `9050a87a822784624667a192528eb861960a52c4`.
+- Latest Android branch head: `978b64551844cf05842d85ce0c37dc744b820fd1` (clean browser surface, contextual inspector, and app label).
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
@@ -40,14 +40,12 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 
 ## Known capture-integrity gaps
 
-- Events and pending STX uploads are held in memory; the pending queue is capped at 300.
-- The visible event history is capped at 400.
-- The in-memory queue has been replaced in source with a SQLite-backed durable outbox.
+- The original in-memory implementation capped pending uploads at 300 and visible history at 400. Pending upload storage is now SQLite-backed; the visible in-memory timeline remains capped at 400.
 - Events now carry stable event IDs, capture timestamps, and browsing-session IDs.
 - The client assigns persistent batch IDs and retains a batch until the receiver confirms the full accepted count.
 - The client requires receiver idempotency version 1 before enabling STX synchronization.
 - The STX preview branch now accepts stable client batch IDs and returns the original receipt for retries; its smoke test checks duplicate upload behavior and redaction.
-- These changes are committed but the new Android build, STX regression run, and real-device restart/reconnect test are still pending.
+- The Android client and STX preview receiver changes are committed. CI and real-device restart/reconnect verification remain pending.
 
 ## Branch and CI status
 
@@ -61,25 +59,26 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 
 **M1 — Clean browser foundation and capture integrity**
 
-Planning is committed. The first durable-outbox implementation slice is now in source.
+Planning is committed. The durable outbox and first clean browser/Inspect UI slice are now in source. Device and CI validation are still open.
 
 Current commits:
 - Android outbox and sender: `22aefd54f379a149d08ff239971832a945bdbb55`
-- Android documentation: `6e4ec33b039a14a2eab27e562c28b9f7d4d24313`
-- STX receiver idempotency: `a7ac7e5a0a3d6b3a175ae9d3cdeafe93d34f4260`
-- STX duplicate-upload smoke test: `e2ddc23876361a4d07bd159b7f840e7c38671288`
+- Android browser UI and general navigation: `0e8660c188fcb4c3b96f22488b8673108e589894`
+- Android app label: `667485f5d8abad72ff6a8a4e794c719eac7df258`
+- STX workspace-scoped idempotency and persistent receipts: `5b8afcb26b450f90a694818d27c54f585cd968a7`
+- STX retry/re-pair/mismatch regression checks: `75a4ea0d02e68a58bd7fd6f69366a008a8d2c7d6`
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
-- New Android APK build runs 52745698275 and 52745698332 are queued.
-- New playback test run 52745698309 is queued.
-- STX regression run 52745935003 is queued.
+- Latest Android runs 52748110956 (APK), 52748110995 (WebView bridge), and 52748111174 (playback tests) are queued.
+- Latest STX run 52748097944 is queued.
+- Earlier queued runs have not started; no pass/fail result is available for the new changes.
 - No real-device process-restart/reconnect test has been performed for the new outbox.
 
 Next actions:
 1. Verify the queued CI runs.
 2. Test a small synthetic event set across app force-stop/relaunch and STX reconnection.
-3. Once capture integrity is verified, implement the clean browser start surface and move investigation controls into a dedicated workspace.
+3. Validate the browser shell and durable outbox on Android; fix any CI/device failures before declaring M1 complete.
 
 ## Working constraints
 
