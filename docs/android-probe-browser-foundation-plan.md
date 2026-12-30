@@ -109,11 +109,28 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 
 ## 7. Current execution checkpoint
 
-- Current Android branch head: `f7445ed48e29fa6aeb114b3432baa501a108502c`.
-- PR #36 remains draft and targets `feat/android-webview-bridge-poc`.
-- The branch and its PR base have diverged; the branch is 36 commits ahead and 2 commits behind its base. PR mergeability currently reports false. Do not merge or silently retarget it.
-- Baseline CI verified on the unchanged Android source at f7445ed: Android Probe APK run 52598909937 passed; Android WebView Bridge POC run 52598910010 passed; Playback Engine Tests run 52598909993 passed. The combined status also reports a Vercel build-rate-limit failure, which is separate from the passing Android workflows.
-- M1 planning is committed. The first implementation slice adds a SQLite-backed outbox, event/session IDs, stable batch IDs, accepted-count validation, and a receiver capability check.
-- The STX preview branch adds idempotent batch receipt storage and a duplicate-upload smoke test.
-- Baseline Android build and playback tests passed at `f7445ed`; new Android and STX CI runs are queued. Real-device restart/reconnect validation remains outstanding.
-- Continue on the existing active branch while PR #36 stays draft. Resolve its base divergence before review or merge; do not silently retarget it.
+- Android branch: `feat/android-webview-response-probe`; latest inspected PR #36 head: `978b64551844cf05842d85ce0c37dc744b820fd1`.
+- PR #36 remains draft and unmerged, targeting `feat/android-webview-bridge-poc`. GitHub reports it as not mergeable because its branch lineage is divergent; do not merge or silently retarget it.
+- Baseline Android build and playback tests passed on the unchanged POC source at `f7445ed`.
+- Android source now contains a SQLite-backed local outbox, stable event/session/batch IDs, accepted-count validation, and a receiver capability check.
+- The Android app now launches to a clean start surface, supports general HTTP/HTTPS navigation and search, and groups investigation controls in a separate Inspect workspace. The hard-coded episode launch and always-visible probe controls have been removed.
+- STX preview receiver changes are on `feat/lab-investigation-workspace-v1`, PR #37, still draft and unmerged. Idempotency receipts are workspace-scoped, survive Lab inbox acknowledgement and pairing-key renewal, and reject reuse of a batch ID with changed content.
+- Latest Android CI runs: APK build `52748110956`, WebView bridge build `52748110995`, playback tests `52748111174`. Latest STX workflow run: `52748097944`. All were still queued at the last inspection; no result is claimed.
+- Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and exactly-once delivery remains outstanding.
+
+### M1 implementation checkpoint
+
+Implemented in source:
+1. Durable SQLite outbox and stable event/session/batch identifiers.
+2. Accepted-count validation and retry-safe client batch IDs.
+3. Minimal browser start surface and ordinary HTTP/HTTPS navigation/search.
+4. Contextual Inspect workspace for timeline, filters, exports, and STX connection.
+5. Workspace-scoped STX idempotency receipts retained after inbox acknowledgement and pairing-key renewal.
+
+Still required before M1 completion:
+1. Passing Android and STX CI.
+2. Synthetic persistence/restart verification and real-device disconnected → restart → reconnect test.
+3. Regression verification of compact and full-HLS export.
+4. Device verification of general browsing, navigation, Inspect overlay, and no autoplay on launch.
+
+Keep M1 bounded. Do not start M2 provider/HLS investigation expansion until these acceptance checks pass.
