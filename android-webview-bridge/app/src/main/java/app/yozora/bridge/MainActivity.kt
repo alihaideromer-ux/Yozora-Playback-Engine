@@ -9,6 +9,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.view.View
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -36,6 +39,9 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var address: EditText
+    private lateinit var startPage: TextView
+    private lateinit var captureStatus: TextView
+    private lateinit var investigationPanel: View
     private lateinit var logView: TextView
     private val events = mutableListOf<JSONObject>()
     private lateinit var eventStore: ProbeEventStore
@@ -66,78 +72,102 @@ class MainActivity : Activity() {
     private lateinit var filterButton: Button
     private lateinit var trackFilterButton: Button
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-    private val defaultUrl = "https://anixo.buzz/e/180136/1/sub?autoPlay=1&autoNext=1"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         eventStore = ProbeEventStore(this)
         window.statusBarColor = Color.rgb(18, 18, 18)
         window.navigationBarColor = Color.rgb(18, 18, 18)
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(18, 18, 18)) }
+        val browserRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(18, 18, 18))
-            setPadding(10, 10, 10, 8)
         }
-        root.addView(TextView(this).apply {
-            text = "YOZORA  /  MOBILE BRIDGE  0.3"
-            textSize = 15f
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(6), dp(10), dp(6))
+        }
+        topBar.addView(TextView(this).apply {
+            text = "YOZORA"
+            textSize = 17f
             setTextColor(Color.WHITE)
-            setPadding(4, 5, 4, 10)
-        })
+            letterSpacing = 0.12f
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        topBar.addView(makeButton("INSPECT") { showInvestigation() }.apply {
+            textSize = 10f
+            setTextColor(Color.rgb(120, 210, 180))
+        }, LinearLayout.LayoutParams(dp(86), dp(38)))
+        browserRoot.addView(topBar)
+
+        val addressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(3), dp(8), dp(6))
+        }
+        val backButton = makeButton("‹") { if (web.canGoBack()) web.goBack() }.apply { textSize = 22f }
+        val forwardButton = makeButton("›") { if (web.canGoForward()) web.goForward() }.apply { textSize = 22f }
+        val reloadButton = makeButton("↻") { if (web.visibility == View.VISIBLE) web.reload() }.apply { textSize = 19f }
+        addressRow.addView(backButton, LinearLayout.LayoutParams(dp(38), dp(42)))
+        addressRow.addView(forwardButton, LinearLayout.LayoutParams(dp(38), dp(42)))
+        addressRow.addView(reloadButton, LinearLayout.LayoutParams(dp(38), dp(42)))
         address = EditText(this).apply {
             setSingleLine(true)
-            textSize = 12f
+            textSize = 13f
             setTextColor(Color.WHITE)
             setHintTextColor(Color.LTGRAY)
-            hint = "https://…"
-            setText(defaultUrl)
+            hint = "Search or enter address"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
             setSelectAllOnFocus(true)
+            setPadding(dp(10), 0, dp(10), 0)
+            setBackgroundColor(Color.rgb(38, 38, 38))
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
+                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    loadAddress()
+                    true
+                } else false
+            }
         }
-        root.addView(address, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        controls.addView(makeButton("LOAD EPISODE") { loadAddress() }, weightParams())
-        controls.addView(makeButton("ARM PROBE") { injectProbe() }, weightParams())
-        controls.addView(makeButton("CLEAR") { synchronized(events) { events.clear() }; refreshLog() }, weightParams())
-        controls.addView(makeButton("COPY JSON") { copyDiagnostics() }, weightParams())
-        root.addView(controls)
-        val logControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pauseButton = makeButton("PAUSE LOG") { togglePause() }
-        compactButton = makeButton("COMPACT: ON") { compactMode = !compactMode; compactButton.text = if (compactMode) "COMPACT: ON" else "COMPACT: OFF"; refreshLog() }
-        filterButton = makeButton("EVENT: ALL") { cycleFilter() }
-        trackFilterButton = makeButton("TRACK: ALL") { cycleTrackFilter() }
-        logControls.addView(pauseButton, weightParams())
-        logControls.addView(compactButton, weightParams())
-        logControls.addView(filterButton, weightParams())
-        logControls.addView(trackFilterButton, weightParams())
-        root.addView(logControls)
-        val exportControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
-        exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
-        exportControls.addView(makeButton("COPY FILTER") { prepareChunkedExport(false, true) }, weightParams())
-        exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
-        root.addView(exportControls)
-        exportStatus = TextView(this).apply {
-            text = "EXPORT: idle · Choose COPY HLS, COPY LOG, or COPY FILTER"
-            textSize = 11f
+        addressRow.addView(address, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            setMargins(dp(3), 0, dp(4), 0)
+        })
+        addressRow.addView(makeButton("GO") { loadAddress() }.apply {
+            textSize = 10f
             setTextColor(Color.rgb(120, 210, 180))
-            setPadding(5, 2, 5, 7)
-        }
-        root.addView(exportStatus)
-        probeKeyInput = EditText(this).apply {
-            setSingleLine(true); textSize = 11f; setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
-            hint = "Paste STX pairing key"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        root.addView(probeKeyInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
-        val probeControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        probeConnectButton = makeButton("CONNECT STX") { connectStxProbe() }
-        probeControls.addView(probeConnectButton, weightParams())
-        probeControls.addView(makeButton("SYNC NOW") { scheduleProbeSync(true) }, weightParams())
-        root.addView(probeControls)
-        probeSyncStatus = TextView(this).apply { text = "STX LINK: disconnected"; textSize = 10f; setTextColor(Color.LTGRAY); setPadding(5, 2, 5, 6) }
-        root.addView(probeSyncStatus)
+        }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        browserRoot.addView(addressRow)
 
+        val contentFrame = FrameLayout(this)
+        browserRoot.addView(contentFrame, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        startPage = TextView(this).apply {
+            text = "YOZORA PROBE BROWSER\\n\\nBrowse normally. Capture runs quietly in the background.\\n\\nOpen INSPECT whenever you need streaming evidence, network details, or STX sync."
+            textSize = 15f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+            setLineSpacing(dp(5).toFloat(), 1f)
+        }
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(4), dp(14), dp(6))
+        }
+        captureStatus = TextView(this).apply {
+            text = "● CAPTURE ACTIVE  ·  STX DISCONNECTED"
+            textSize = 10f
+            setTextColor(Color.rgb(120, 210, 180))
+        }
+        bottomBar.addView(captureStatus, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(30)
+        ))
+        browserRoot.addView(bottomBar)
+        root.addView(browserRoot, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -185,29 +215,121 @@ class MainActivity : Activity() {
         if (documentStartSupported) {
             WebViewCompat.addDocumentStartJavaScript(web, probeScript(), setOf("https://anixo.buzz"))
         }
-        root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(TextView(this).apply {
-            text = "REQUEST / RESPONSE TIMELINE"
-            setTextColor(Color.rgb(120, 210, 180))
-            textSize = 11f
-            setPadding(3, 8, 3, 4)
-        })
-        logView = TextView(this).apply {
-            textSize = 10f
-            setTextColor(Color.LTGRAY)
-            setPadding(5, 5, 5, 5)
-            setBackgroundColor(Color.rgb(29, 29, 29))
+        contentFrame.addView(web, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        web.visibility = View.GONE
+        contentFrame.addView(startPage, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+
+        investigationPanel = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(18, 18, 18))
+            visibility = View.GONE
+            isFillViewport = true
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(18))
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(TextView(this@MainActivity).apply {
+                        text = "INVESTIGATION"
+                        textSize = 15f
+                        setTextColor(Color.WHITE)
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                    addView(makeButton("CLOSE") { hideInvestigation() }.apply {
+                        textSize = 10f
+                        setTextColor(Color.rgb(120, 210, 180))
+                    }, LinearLayout.LayoutParams(dp(76), dp(38)))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Capture runs locally even when STX is disconnected."
+                    textSize = 11f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(3, 0, 3, dp(8))
+                })
+                val captureControls = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                pauseButton = makeButton("PAUSE CAPTURE") { togglePause() }
+                compactButton = makeButton("COMPACT: ON") {
+                    compactMode = !compactMode
+                    compactButton.text = if (compactMode) "COMPACT: ON" else "COMPACT: OFF"
+                    refreshLog()
+                }
+                filterButton = makeButton("EVENT: ALL") { cycleFilter() }
+                trackFilterButton = makeButton("TRACK: ALL") { cycleTrackFilter() }
+                captureControls.addView(pauseButton, weightParams())
+                captureControls.addView(compactButton, weightParams())
+                captureControls.addView(filterButton, weightParams())
+                captureControls.addView(trackFilterButton, weightParams())
+                addView(captureControls)
+
+                val exportControls = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                exportControls.addView(makeButton("COPY HLS") { prepareChunkedExport(true) }, weightParams())
+                exportControls.addView(makeButton("COPY LOG") { prepareChunkedExport(false) }, weightParams())
+                exportControls.addView(makeButton("COPY FILTER") { prepareChunkedExport(false, true) }, weightParams())
+                exportControls.addView(makeButton("NEXT PART") { copyNextChunk() }, weightParams())
+                addView(exportControls)
+                exportStatus = TextView(this@MainActivity).apply {
+                    text = "EXPORT: idle"
+                    textSize = 11f
+                    setTextColor(Color.rgb(120, 210, 180))
+                    setPadding(5, 2, 5, 7)
+                }
+                addView(exportStatus)
+
+                probeKeyInput = EditText(this@MainActivity).apply {
+                    setSingleLine(true)
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    setHintTextColor(Color.LTGRAY)
+                    hint = "STX pairing key"
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                }
+                addView(probeKeyInput, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+                ))
+                val probeControls = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                probeConnectButton = makeButton("CONNECT STX") { connectStxProbe() }
+                probeControls.addView(probeConnectButton, weightParams())
+                probeControls.addView(makeButton("SYNC NOW") { scheduleProbeSync(true) }, weightParams())
+                addView(probeControls)
+                probeSyncStatus = TextView(this@MainActivity).apply {
+                    text = "STX LINK: disconnected · queued " + eventStore.pendingCount()
+                    textSize = 11f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(5, 2, 5, 7)
+                }
+                addView(probeSyncStatus)
+                addView(TextView(this@MainActivity).apply {
+                    text = "REQUEST / RESPONSE TIMELINE"
+                    setTextColor(Color.rgb(120, 210, 180))
+                    textSize = 11f
+                    setPadding(3, 8, 3, 4)
+                })
+                logView = TextView(this@MainActivity).apply {
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(5, 5, 5, 5)
+                    setBackgroundColor(Color.rgb(29, 29, 29))
+                }
+                addView(ScrollView(this@MainActivity).apply {
+                    addView(logView)
+                }, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(260)
+                ))
+            })
         }
-        root.addView(ScrollView(this).apply { addView(logView) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)))
+        root.addView(investigationPanel, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
         setContentView(root)
         // Initialize the UI before recording: record() updates logView.
         if (documentStartSupported) {
             record("PROBE_READY", "https://anixo.buzz", details = JSONObject().put("mode", "document-start"))
         } else {
-            record("PROBE_LIMITED", "https://anixo.buzz", details = JSONObject().put("reason", "DOCUMENT_START_SCRIPT unsupported; use ARM PROBE after page load"))
+            record("PROBE_LIMITED", "https://anixo.buzz", details = JSONObject().put("reason", "DOCUMENT_START_SCRIPT unsupported; manual inspection is available"))
         }
-        loadAddress()
     }
 
     private inner class ProbeBridge {
