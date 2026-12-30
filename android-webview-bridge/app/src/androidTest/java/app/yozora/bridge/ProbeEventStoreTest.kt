@@ -6,7 +6,6 @@ import android.content.Context
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -31,26 +30,23 @@ class ProbeEventStoreTest {
             }
 
             assertEquals(8, store.pendingCount())
-            val originalBatch = store.nextBatch(6)
-            assertNotNull(originalBatch)
-            assertEquals(6, originalBatch!!.events.size)
+            val originalBatch = requireNotNull(store.nextBatch(6))
+            assertEquals(6, originalBatch.events.size)
             val originalIds = originalBatch.events.map { it.getString("eventId") }
 
             // Reopening the database simulates process teardown/recreation.
             store.close()
             store = ProbeEventStore(context, databaseName)
-            val recoveredBatch = store.nextBatch(6)
-            assertNotNull(recoveredBatch)
-            assertEquals(originalBatch.id, recoveredBatch!!.id)
+            val recoveredBatch = requireNotNull(store.nextBatch(6))
+            assertEquals(originalBatch.id, recoveredBatch.id)
             assertEquals(originalIds, recoveredBatch.events.map { it.getString("eventId") })
             assertEquals(8, store.pendingCount())
 
             assertEquals(6, store.acknowledgeBatch(recoveredBatch.id))
             assertEquals(2, store.pendingCount())
 
-            val remainingBatch = store.nextBatch(6)
-            assertNotNull(remainingBatch)
-            assertEquals(2, remainingBatch!!.events.size)
+            val remainingBatch = requireNotNull(store.nextBatch(6))
+            assertEquals(2, remainingBatch.events.size)
             assertNotEquals(recoveredBatch.id, remainingBatch.id)
         } finally {
             store.close()
