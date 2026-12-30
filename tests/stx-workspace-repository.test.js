@@ -110,6 +110,38 @@ async function run(){
   parts:[Object.assign({},externalParts[0],{digest:'c'.repeat(64)}),externalParts[1]]
  }),/does not match source part|different evidence-part count/);
 
+ var request=Contracts.createRecord('request',{
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,providerId:provider.id,
+  method:'GET',url:'https://provider.example/master.m3u8',status:200,synthetic:false
+ });
+ await repository.saveRecord(request);
+ var requestEvents=(await repository.listEvents()).filter(function(item){return item.kind==='provider.knowledge-refresh-needed'&&item.payload.sourceRecordId===request.id;});
+ assert.strictEqual(requestEvents.length,1,'new provider request evidence marks knowledge dirty');
+ assert.strictEqual(requestEvents[0].providerId,provider.id,'request event stays within the exact provider scope');
+ assert.strictEqual(requestEvents[0].payload.sourceRecordKind,'request');
+ var updatedRequest=Object.assign({},request,{data:Object.assign({},request.data,{status:206})});
+ await repository.saveRecord(updatedRequest);
+ requestEvents=(await repository.listEvents()).filter(function(item){return item.kind==='provider.knowledge-refresh-needed'&&item.payload.sourceRecordId===request.id;});
+ assert.strictEqual(requestEvents.length,2,'a new request revision creates a new refresh signal');
+
+ var resource=Contracts.createRecord('resource',{
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,requestId:request.id,
+  location:'https://provider.example/master.m3u8',body:'#EXTM3U\\n#EXT-X-ENDLIST',synthetic:false
+ });
+ await repository.saveRecord(resource);
+ var resourceEvent=(await repository.listEvents()).filter(function(item){return item.kind==='provider.knowledge-refresh-needed'&&item.payload.sourceRecordId===resource.id;})[0];
+ assert.ok(resourceEvent,'new playlist/resource response evidence marks knowledge dirty');
+ assert.strictEqual(resourceEvent.providerId,provider.id,'resource provider is resolved through its originating request');
+
+ var session=Contracts.createRecord('analysis',{
+  workspaceId:created.workspace.id,playlistId:created.playlist.id,providerId:provider.id,
+  analysisType:'stx-provider-regression-session-v1',status:'in-progress',steps:[]
+ });
+ await repository.saveRecord(session);
+ var sessionEvent=(await repository.listEvents()).filter(function(item){return item.kind==='provider.knowledge-refresh-needed'&&item.payload.sourceRecordId===session.id;})[0];
+ assert.ok(sessionEvent,'a regression session result marks provider knowledge dirty');
+ assert.strictEqual(sessionEvent.payload.reason,'provider-regression-result-added');
+
  var event=Contracts.createEvent('workspace.opened',{source:'test'},{
   correlationId:'cor_repository_test',
   workspaceId:created.workspace.id,
