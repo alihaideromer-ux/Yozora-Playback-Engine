@@ -9,9 +9,12 @@ function arr(v){return Array.isArray(v)?v:[];}
 function unique(v){var seen={};return v.filter(function(x){if(!x||seen[x])return false;seen[x]=true;return true;});}
 function successStatus(v){var n=Number(v);return n>=200&&n<300;}
 function safeRecord(r){return !!r&&r.data&&r.data.synthetic!==true;}
+function host(value){try{return new URL(String(value||'').indexOf('://')<0?'https://'+value:value).hostname.toLowerCase().replace(/^www\\./,'');}catch(ignore){return String(value||'').toLowerCase().replace(/^www\\./,'').split('/')[0];}}
 function providerMatch(r,provider){
- var d=r&&r.data||{},key=String(provider.data.providerKey||'').toLowerCase();
- return d.providerId===provider.id||!!key&&String(d.providerKey||'').toLowerCase()===key;
+ var d=r&&r.data||{},p=provider.data||{},key=String(p.providerKey||'').toLowerCase();
+ if(d.providerId===provider.id||!!key&&String(d.providerKey||'').toLowerCase()===key)return true;
+ var aliases=arr(p.hostAliases).concat([p.name,p.providerKey]).filter(Boolean).map(host);
+ return aliases.indexOf(host(d.url||d.providerKey||''))!==-1;
 }
 function classify(r){
  var d=r.data||{},url=String(d.url||d.location||'');
@@ -67,6 +70,7 @@ function build(repository,workspaceId,providerId){
   var plan=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-regression-plan-v1'&&r.data.providerId===providerId;}).sort(function(a,b){return String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt));})[0]||null;
   if(!plan)return {status:'needs-plan',candidate:candidate,message:'Generate a regression plan first.'};
   var blueprint=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-blueprint-v1'&&r.id===candidate.data.blueprintId;})[0]||null;
+  if(!blueprint||!blueprint.data||!blueprint.data.playlistId)return {status:'needs-blueprint',candidate:candidate,plan:plan,message:'A provider blueprint with a playlist identity is required to scope evidence safely.'};
   var result=collect(records,plan,candidate,blueprint),data=Object.assign({},plan.data,{checks:plan.data.checks.map(function(old){var fresh=result.checks.filter(function(c){return c.id===old.id;})[0];return Object.assign({},old,fresh||{});}),summary:result.summary,evidenceRefs:unique(arr(plan.data.evidenceRefs).concat(result.evidenceRefs)),collection:{collectedAt:result.collectedAt,rulesVersion:result.rulesVersion,scope:result.scope},status:result.summary.pending===0&&result.summary.failed===0?'evidence-complete':result.summary.failed?'validation-failed':'evidence-incomplete'});
   data.fingerprint=JSON.stringify({candidateId:candidate.id,candidateFingerprint:candidate.data.fingerprint,checks:data.checks.map(function(c){return [c.id,c.status,c.evidenceRefs];}),summary:data.summary});
   var prior=plan;
