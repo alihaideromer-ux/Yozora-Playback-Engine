@@ -186,5 +186,7 @@ Keep M1 implementation scope closed. Proceed to M2. Do not expand M1 scope; carr
 - Live evidence refresh and richer Network status/host summaries committed at `223a59431f8bb13325b8d6631b7f8e56ef1ff6ec`.
 - Current event model provides request/resource events, API response classifications, HLS metadata/body, episode navigation, audio-track observations, and HTTP/load errors. The UI labels these as captured evidence and avoids asserting that playlist entries played.
 - Playback Engine Tests run `52846855717` passed on the latest M2 source commit.
-- Android Probe APK run `52846855867` and Android WebView Bridge workflow `52846855714` are running on the latest M2 source commit; build/instrumentation results are pending.
+- Android Probe APK run `52846855867` passed on source commit `223a594`.
+- Android WebView Bridge workflow `52846855714` built the APK successfully; durable-outbox instrumentation is still running.
+- The newer HLS playlist-selection change (`1222db0`) is awaiting its own APK build.
 - Next: resolve the APK build result, correct any compile issues, then continue reviewing view content and interaction boundaries before closing M2.
