@@ -13,7 +13,7 @@ var records=[
  request('playlist-1','https://cdn.xanime.test/master.m3u8'),
  request('segment-1','https://cdn.xanime.test/segment-001.ts'),
  request('subtitle-1','https://cdn.xanime.test/en.vtt'),
- {kind:'resource',id:'resource-playlist',data:{requestId:'playlist-1',body:'#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nsegment-001.ts\n#EXT-X-ENDLIST',location:'https://cdn.xanime.test/master.m3u8'}},
+ {kind:'resource',id:'resource-playlist',data:{requestId:'playlist-1',body:'#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="en.vtt"\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nsegment-001.ts\n#EXT-X-ENDLIST',location:'https://cdn.xanime.test/master.m3u8'}},
  {kind:'playback-session',id:'session-1',data:{providerId:'provider-1',playlistId:'playlist-1',events:[{name:'playback-started'},{name:'seeked'},{name:'canplay'},{name:'quality-switched'}]}}
 ];
 var result=Collector.collect(records,plan,candidate,blueprint);
@@ -24,7 +24,7 @@ assert.strictEqual(status('playlist-retrieval'),'passed');
 assert.strictEqual(status('media-delivery'),'passed');
 assert.strictEqual(status('subtitle-delivery'),'passed');
 assert.strictEqual(status('playback-resilience'),'passed');
-assert.strictEqual(result.summary.passed,6);
+assert.strictEqual(result.summary.passed,6);\nvar unrelated=records.map(function(r){if(r.id==='segment-1')return Object.assign({},r,{data:Object.assign({},r.data,{url:'https://cdn.xanime.test/unrelated.ts'})});return r;});\nvar mismatch=Collector.collect(unrelated,plan,candidate,blueprint);\nassert.strictEqual(mismatch.checks.filter(function(c){return c.id==='media-delivery';})[0].status,'needs-evidence','Unrelated segment requests must not satisfy playlist delivery evidence');
 var empty=Collector.collect([],plan,candidate,blueprint);
 assert.strictEqual(empty.summary.passed,0);
 assert.ok(empty.checks.every(function(c){return c.status==='needs-evidence'||c.status==='not-applicable';}));
