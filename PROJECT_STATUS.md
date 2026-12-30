@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest Android source commit: `c8cf0db569e686048ec589dba499f7c1e252700a` (clean browser surface, general navigation, and probe bridge scoping). Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; latest Android workflow commit: `48eee9b58fa614c02dba5de7454ab7000dbab726`.
+- Latest Android source commit: `ea72d5bf0eb670e8f766ea30195d2f62b573ec1e` (compact capture/queue status and persistent local-error indication). Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; emulator test workflow is configured in `.github/workflows/android-webview-bridge.yml`.
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
@@ -71,7 +71,7 @@ Current commits:
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
-- Latest Android WebView build + emulator instrumentation run 52749153318 is queued; Playback Engine Tests run 52749153278 is queued.
+- Latest Android WebView build + emulator instrumentation run 52749346358, APK build 52749346554, and Playback Engine Tests run 52749346414 are queued.
 - Earlier APK-only run 52748496878 and STX regression run 52748511817 remain queued.
 - Earlier queued runs have not started; no pass/fail result is available for the new changes.
 - No real-device process-restart/reconnect test has been performed for the new outbox.
