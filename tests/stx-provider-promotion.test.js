@@ -13,7 +13,7 @@ assert.strictEqual(candidate.status,'candidate-ready');
 assert.strictEqual(candidate.promotionStatus,'blocked-unverified');
 assert.strictEqual(candidate.readiness.passed,5);
 assert.ok(candidate.spec.resolver.pathPattern.indexOf('?')===-1);
-assert.ok(candidate.unknowns.some(function(x){return /authentication/.test(x);}));
+assert.ok(candidate.unknowns.some(function(x){return /authentication/i.test(x);}));
 var weak=Promotion.derive(provider,{captureCount:1,episodeCount:1,patterns:[],playlistPatterns:[],evidenceRefs:[]},null);
 assert.strictEqual(weak.status,'insufficient-evidence');
 assert.strictEqual(weak.readiness.passed,0);
