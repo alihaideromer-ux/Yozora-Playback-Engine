@@ -182,7 +182,9 @@ Keep M1 implementation scope closed. Proceed to M2. Do not expand M1 scope; carr
 ### M2 execution checkpoint
 
 - Status: implementation in progress.
-- First implementation slice committed at `29d056c9bd00283d1a54ba6886773fb74f00a8fa`: five task-oriented Inspect views (Network, Provider, HLS, Playback, Evidence) with existing capture, persistence, sync, and export operations moved into the relevant views.
+- Workspace shell and five views committed at `29d056c9bd00283d1a54ba6886773fb74f00a8fa`.
+- Live evidence refresh and richer Network status/host summaries committed at `223a59431f8bb13325b8d6631b7f8e56ef1ff6ec`.
 - Current event model provides request/resource events, API response classifications, HLS metadata/body, episode navigation, audio-track observations, and HTTP/load errors. The UI labels these as captured evidence and avoids asserting that playlist entries played.
-- APK build run `52846672139` and Android WebView Bridge workflow `52846671885` were triggered on the M2 UI commit; results are pending at this checkpoint.
-- Next: resolve the first APK build result, correct any compile issues, then inspect the views for missing or stale evidence updates before extending the workspace.
+- Playback Engine Tests run `52846855717` passed on the latest M2 source commit.
+- Android Probe APK run `52846855867` and Android WebView Bridge workflow `52846855714` are running on the latest M2 source commit; build/instrumentation results are pending.
+- Next: resolve the APK build result, correct any compile issues, then continue reviewing view content and interaction boundaries before closing M2.
