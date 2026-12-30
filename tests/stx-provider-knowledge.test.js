@@ -22,7 +22,7 @@ assert.strictEqual(result.behaviour.httpOutcomes.successRate,92,'HTTP success ra
 assert.strictEqual(result.behaviour.changeSummary.newPatterns,1);
 assert.strictEqual(result.behaviour.changeSummary.notObservedPatterns,1);
 assert.strictEqual(result.behaviour.changeSummary.riskyStatusChanges,1,'newly observed 4xx/5xx status changes are surfaced');
-assert.ok(result.recommendations.some(function(x){return x.type==='new-http-error-pattern'&&x.priority==='high';}));
+assert.ok(result.recommendations.some(function(x){return x.type==='new-http-error-pattern'&&x.priority==='high'&&x.evidenceRefs.indexOf('req1')!==-1;}),'behaviour alerts link back to the endpoint request evidence');
 assert.strictEqual(result.behaviour.topEndpoints[0].clientErrors,1);
 assert.strictEqual(result.behaviour.httpOutcomes.interpretation.indexOf('not establish')!==-1,true,'HTTP success is not presented as playback success');
 
