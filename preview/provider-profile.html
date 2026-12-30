@@ -81,7 +81,7 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   if(!result)return repo.openWorkspace(workspaceId).then(function(opened){var saved=(opened.records||[]).filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-knowledge-v1'&&r.data.providerId===providerId;})[0];return {data:saved&&saved.data||{},status:refreshResult.status};});
   return result;
  }).then(function(result){
-  var d=result.data||result.report&&result.report.data||{},l=d.learning||{},r=d.reliability||{},m=r.metrics||{},diag=d.diagnostics||{},rec=d.recovery||{},candidate=d.candidate||{};
+  var d=result.data||result.report&&result.report.data||{},l=d.learning||{},behaviour=d.behaviour||{},r=d.reliability||{},m=r.metrics||{},diag=d.diagnostics||{},rec=d.recovery||{},candidate=d.candidate||{};
   panel.innerHTML='';
   node(panel,'Knowledge status',String(result.status||'ready').toUpperCase()+' · '+String(d.providerName||providerId)+' · '+(d.evidenceRefs||[]).length+' linked evidence references');
   var refreshLabel=refreshResultLabel();
@@ -99,6 +99,15 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   }).catch(function(){node(panel,'Refresh history','Refresh event history could not be loaded.');});
   var freshness=d.freshness||{};node(panel,'Source freshness',String(freshness.status||'unknown').toUpperCase()+' · '+(freshness.changedSources||[]).length+' changed source layer(s) · '+(freshness.sourceCount||0)+' tracked layers'+((freshness.changedSources||[]).length?' · '+freshness.changedSources.join(', '):''));
   node(panel,'Learned provider shape',l.requestCount+' requests · '+l.captureCount+' captures · '+l.episodeCount+' episodes · '+l.endpointPatternCount+' endpoint patterns · '+l.repeatablePatternCount+' repeatable · hosts '+(l.hosts||[]).join(', '));
+  var changes=behaviour.changeSummary||{},http=behaviour.httpOutcomes||{},signals=behaviour.signals||{};
+  node(panel,'Provider behaviour changes',String(behaviour.status||'unknown').toUpperCase()+' · '+(changes.newPatterns||0)+' new endpoint pattern(s) · '+(changes.notObservedPatterns||0)+' not observed in current evidence · '+(changes.statusChanges||0)+' status changes · '+(changes.newPlaylistPatterns||0)+' playlist shape change(s)');
+  node(panel,'Observed HTTP outcomes',(http.successRate===null||http.successRate===undefined?'No HTTP status baseline':http.successRate+'% captured 2xx responses')+' · '+(http.observedRequests||0)+' responses with status codes · '+(http.successful2xx||0)+' successful 2xx · '+(signals.elevatedHttpErrors||0)+' endpoint pattern(s) with observed 4xx/5xx. HTTP outcomes do not prove successful playback.');
+  (behaviour.topEndpoints||[]).slice(0,6).forEach(function(endpoint){
+   node(panel,'Endpoint · '+endpoint.category+' · '+endpoint.host,endpoint.method+' '+endpoint.pathPattern+' · '+endpoint.observations+' observation(s) · '+(endpoint.httpSuccessRate===null?'no status rate':endpoint.httpSuccessRate+'% 2xx')+' · '+endpoint.clientErrors+' client error(s) · '+endpoint.serverErrors+' server error(s) · refs '+endpoint.evidenceRefs.join(', '));
+  });
+  (signals.newErrorStatusPatterns||[]).forEach(function(signal){node(panel,'New HTTP error status observed',signal.key+' · '+signal.statuses.join(', ')+' · investigate with a repeat capture; not a confirmed cause.');});
+  (signals.notObservedInCurrentEvidence||[]).slice(0,5).forEach(function(key){node(panel,'Previously observed pattern not seen now',key+' · may reflect capture coverage or a traffic-shape change; absence is not proof of provider removal.');});
+
   node(panel,'Reliability snapshot',String(r.label||r.rating).toUpperCase()+' · '+(r.score===null?'not scored':r.score+'/100')+' · '+String(r.confidence||'low')+' confidence · '+(m.passed||0)+' passed / '+(m.failed||0)+' failed · '+(m.validationCoverage===null?'coverage unavailable':m.validationCoverage+'% coverage'));
   node(panel,'Diagnosis snapshot',(diag.confirmed||0)+' confirmed failure(s) · '+(diag.likely||0)+' likely signal(s) · '+String(diag.status||'not built'));
   node(panel,'Recovery memory',(rec.summary&&rec.summary.verifiedImprovements||0)+' verified improvement(s) · '+(rec.summary&&rec.summary.open||0)+' open attempt(s) · '+(rec.playbook||[]).length+' reusable recovery pattern(s)');
