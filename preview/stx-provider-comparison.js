@@ -92,7 +92,8 @@ function recommendForRequest(records,request){
  result.request={format:format,subtitles:request.subtitles===true,adaptive:request.adaptive===true,authentication:request.authentication===true,encryption:request.encryption===true,recovery:request.recovery===true};
  result.providers.forEach(function(row){
   row.recommendation=row.eligibility==='requirements-verified'?'recommended':row.eligibility==='blocked'?'exclude-for-this-request':'needs-validation';
-  row.observedOutcomes=observedOutcomes(records,row.providerId,row.playlistId);\n  row.matchReasons=row.requiredCapabilities.map(function(cap){return {capability:cap.id,status:cap.status,reason:cap.status==='verified'?'Verified for this playlist':cap.status==='failed'?'Explicit failure for this playlist':'Evidence is missing or incomplete'};});
+  row.observedOutcomes=observedOutcomes(records,row.providerId,row.playlistId);
+  row.matchReasons=row.requiredCapabilities.map(function(cap){return {capability:cap.id,status:cap.status,reason:cap.status==='verified'?'Verified for this playlist':cap.status==='failed'?'Explicit failure for this playlist':'Evidence is missing or incomplete'};});
  });
  result.method='A provider is recommended only when every requested capability is verified on the same exact playlist. Explicit failures are excluded; unknown or untested requirements need validation. This is evidence-based suitability, not a live availability check.';
  return result;
