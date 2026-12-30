@@ -49,7 +49,7 @@ function compare(records,options){
  return {version:1,requiredCapabilities:required,providers:rows,summary:{providers:rows.length,verifiedCore:rows.filter(function(x){return x.eligibility==='core-capabilities-verified';}).length,blocked:rows.filter(function(x){return x.eligibility==='blocked';}).length,insufficientEvidence:rows.filter(function(x){return x.eligibility==='insufficient-evidence';}).length},method:'Core capability gate first; within each eligibility group, weighted evidence score uses 60% required-capability results, 30% validation reliability, and 10% captured HTTP 2xx rate. Missing inputs are excluded, not scored as zero. HTTP rate is not playback success.'};
 }
 function compareForRequirement(records,profileId){
- var profile=PROFILES[profileId]||PROFILES.any,required=profile.requiredCapabilities,providers=arr(records).filter(function(r){return r.kind==='provider'&&r.data&&r.data.identityStatus!=='merged';});
+ var profile=profileId&&typeof profileId==='object'?profileId:(PROFILES[profileId]||PROFILES.any),required=profile.requiredCapabilities,providers=arr(records).filter(function(r){return r.kind==='provider'&&r.data&&r.data.identityStatus!=='merged';});
  var rows=providers.map(function(provider){
   var knowledge=latestKnowledge(records,provider.id),data=knowledge&&knowledge.data||{},caps=arr(data.capabilities&&data.capabilities.capabilities);
   var playlistIds=[];caps.forEach(function(cap){arr(cap.playlistScopes).forEach(function(scope){if(scope.playlistId&&playlistIds.indexOf(scope.playlistId)===-1)playlistIds.push(scope.playlistId);});});
@@ -66,7 +66,7 @@ function compareForRequirement(records,profileId){
  });
  rows.sort(function(a,b){var rank={'requirements-verified':0,'insufficient-evidence':1,'blocked':2};return rank[a.eligibility]-rank[b.eligibility]||(b.capabilityScore===null?-1:a.capabilityScore===null?1:b.capabilityScore-a.capabilityScore)||a.name.localeCompare(b.name);});
  rows.forEach(function(row,index){row.position=index+1;});
- return {version:1,profileId:profileId in PROFILES?profileId:'any',profileLabel:profile.label,requiredCapabilities:required,providers:rows,summary:{providers:rows.length,verified:rows.filter(function(r){return r.eligibility==='requirements-verified';}).length,blocked:rows.filter(function(r){return r.eligibility==='blocked';}).length,insufficientEvidence:rows.filter(function(r){return r.eligibility==='insufficient-evidence';}).length},method:'Each provider is evaluated against its own exact playlist IDs. Capability evidence from different playlists is never combined. A provider-wide pass cannot substitute for playlist-scoped proof.'};
+ return {version:1,profileId:typeof profileId==='string'&&profileId in PROFILES?profileId:'request',profileLabel:profile.label,requiredCapabilities:required,providers:rows,summary:{providers:rows.length,verified:rows.filter(function(r){return r.eligibility==='requirements-verified';}).length,blocked:rows.filter(function(r){return r.eligibility==='blocked';}).length,insufficientEvidence:rows.filter(function(r){return r.eligibility==='insufficient-evidence';}).length},method:'Each provider is evaluated against its own exact playlist IDs. Capability evidence from different playlists is never combined. A provider-wide pass cannot substitute for playlist-scoped proof.'};
 }
 function recommendForRequest(records,request){
  request=request||{};
