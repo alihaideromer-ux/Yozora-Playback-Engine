@@ -102,6 +102,13 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   var changes=behaviour.changeSummary||{},http=behaviour.httpOutcomes||{},signals=behaviour.signals||{};
   node(panel,'Provider behaviour changes',String(behaviour.status||'unknown').toUpperCase()+' · '+(changes.newPatterns||0)+' new endpoint pattern(s) · '+(changes.notObservedPatterns||0)+' not observed in current evidence · '+(changes.statusChanges||0)+' status changes · '+(changes.newPlaylistPatterns||0)+' playlist shape change(s)');
   node(panel,'Observed HTTP outcomes',(http.successRate===null||http.successRate===undefined?'No HTTP status baseline':http.successRate+'% captured 2xx responses')+' · '+(http.observedRequests||0)+' responses with status codes · '+(http.successful2xx||0)+' successful 2xx · '+(signals.elevatedHttpErrors||0)+' endpoint pattern(s) with observed 4xx/5xx. HTTP outcomes do not prove successful playback.');
+  var capabilityData=d.capabilities||{},capSummary=capabilityData.summary||{};
+  node(panel,'Provider capability matrix',(capSummary.verified||0)+' verified · '+(capSummary.failed||0)+' failed · '+(capSummary.untested||0)+' untested · '+(capSummary.unknown||0)+' unknown. Statuses are evidence-based; no evidence is not a failure.');
+  (capabilityData.capabilities||[]).forEach(function(capability){
+   node(panel,'Capability · '+capability.label,String(capability.status||'unknown').toUpperCase()+' · '+String(capability.confidence||'none')+' confidence · '+(capability.lastObservedAt||'no observation timestamp')+' · refs '+(capability.evidenceRefs||[]).join(', '));
+   (capability.playlistScopes||[]).forEach(function(scope){node(panel,'  Playlist '+scope.playlistId,String(scope.status||'unknown').toUpperCase()+' · session '+scope.sessionId+' · '+(scope.lastObservedAt||'no timestamp')+' · refs '+(scope.evidenceRefs||[]).join(', '));});
+  });
+  node(panel,'Capability interpretation',capabilityData.scope||'Capability evidence has not been collected yet.');
   (behaviour.topEndpoints||[]).slice(0,6).forEach(function(endpoint){
    node(panel,'Endpoint · '+endpoint.category+' · '+endpoint.host,endpoint.method+' '+endpoint.pathPattern+' · '+endpoint.observations+' observation(s) · '+(endpoint.httpSuccessRate===null?'no status rate':endpoint.httpSuccessRate+'% 2xx')+' · '+endpoint.clientErrors+' client error(s) · '+endpoint.serverErrors+' server error(s) · refs '+endpoint.evidenceRefs.join(', '));
   });
