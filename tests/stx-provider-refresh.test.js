@@ -9,9 +9,11 @@ function fixture(sharedLeases){
   listEvents:function(){return Promise.resolve(events.slice());},
   appendEvent:function(event){events.push(event);return Promise.resolve(event);},
   acquireKnowledgeRefreshLease:function(workspaceId,providerId,ownerId,ttlMs){
-   var key='provider-knowledge|'+workspaceId+'|'+providerId,now=Date.now(),current=leases[key];
-   if(!current||current.expiresAt<=now||current.ownerId===ownerId)leases[key]={ownerId:ownerId,expiresAt:now+ttlMs};
-   return Promise.resolve({acquired:!!(leases[key]&&leases[key].ownerId===ownerId),leaseKey:key,ownerId:ownerId,expiresAt:leases[key]&&leases[key].expiresAt});
+   var key='provider-knowledge|'+workspaceId+'|'+providerId,now=Date.now(),current=leases[key],result={acquired:false,expired:false,previousOwnerId:null,previousExpiresAt:null};
+   if(current){result.previousOwnerId=current.ownerId;result.previousExpiresAt=current.expiresAt;result.expired=current.expiresAt<=now;}
+   if(!current||result.expired||current.ownerId===ownerId)leases[key]={ownerId:ownerId,expiresAt:now+ttlMs};
+   result.acquired=!!(leases[key]&&leases[key].ownerId===ownerId);
+   return Promise.resolve(Object.assign(result,{leaseKey:key,ownerId:ownerId,expiresAt:leases[key]&&leases[key].expiresAt}));
   },
   renewKnowledgeRefreshLease:function(lease,ttlMs){
    var current=leases[lease.leaseKey];
@@ -56,6 +58,10 @@ async function run(){
  await assert.rejects(Refresh.refresh(failureRepo,'w2','p2',modules([], 'diagnostics')),/stage failed/);
  assert.strictEqual(failureRepo._events.filter(function(x){return x.kind==='provider.knowledge-refresh-completed';}).length,0,'failed builds never emit completion');
  assert.strictEqual((await Refresh.eventsFor(failureRepo,'w2','p2')).pending.length,1,'failed builds leave the dirty event pending');
+ var failedLifecycle=failureRepo._events.filter(function(e){return e.kind==='provider.knowledge-refresh-failed';});
+ assert.strictEqual(failedLifecycle.length,1,'failed attempt is persisted for diagnostics');
+ assert.ok(failedLifecycle[0].payload.stageError.indexOf('stage failed: diagnostics')!==-1);
+
  assert.strictEqual(failedEvent.providerId,'p2');
 
  var lockRepo=fixture(),lockEvent=dirty(lockRepo,'w3','p3','request-2'),release;
@@ -78,6 +84,25 @@ async function run(){
  tabRelease();
  assert.strictEqual((await tabRunA).status,'refreshed');
  assert.strictEqual(tabEvent.providerId,'p5');
+
+ var recoveryLeases={'provider-knowledge|w6|p6':{ownerId:'crashed-browser-tab',expiresAt:Date.now()-5000}};
+ var recoveryRepo=fixture(recoveryLeases),recoveryEvent=dirty(recoveryRepo,'w6','p6','request-recovery'),recoveryCalls=[];
+ var abandonedStart=Contracts.createEvent('provider.knowledge-refresh-started',{attemptId:'old-attempt',attemptNumber:1,pendingEventCount:1},{workspaceId:'w6',providerId:'p6',correlationId:'old-attempt'});
+ recoveryRepo._events.push(abandonedStart);
+ var recoveryResult=await Refresh.createCoordinator().refresh(recoveryRepo,'w6','p6',modules(recoveryCalls));
+ assert.strictEqual(recoveryResult.status,'refreshed');
+ assert.strictEqual(recoveryResult.recoveredLease,true,'expired lease is surfaced as a recovered refresh');
+ var recoveryKinds=recoveryRepo._events.map(function(e){return e.kind;});
+ assert.ok(recoveryKinds.indexOf('provider.knowledge-refresh-recovered')!==-1,'expired lease creates an explicit recovery event');
+ assert.ok(recoveryKinds.indexOf('provider.knowledge-refresh-retried')!==-1,'abandoned attempt creates a retry event');
+ var recoveredEvent=recoveryRepo._events.filter(function(e){return e.kind==='provider.knowledge-refresh-recovered';})[0];
+ assert.strictEqual(recoveredEvent.payload.previousOwnerId,'crashed-browser-tab');
+ assert.strictEqual(recoveredEvent.payload.abandonedAttemptId,'old-attempt');
+ var startedEvents=recoveryRepo._events.filter(function(e){return e.kind==='provider.knowledge-refresh-started';});
+ assert.strictEqual(startedEvents.length,2,'recovery preserves the old attempt and records the new attempt');
+ var failureKinds=repo._events.filter(function(e){return e.kind==='provider.knowledge-refresh-failed';});
+ assert.strictEqual(failureKinds.length,0);
+ assert.strictEqual(recoveryEvent.providerId,'p6');
 
  var isolatedRepo=fixture(),p1=dirty(isolatedRepo,'w4','p1','r1'),p2=dirty(isolatedRepo,'w4','p2','r2'),isolatedCalls=[];
  await Refresh.refresh(isolatedRepo,'w4','p1',modules(isolatedCalls));
