@@ -107,3 +107,64 @@ Latest confirmed feature-branch baseline before Actions stabilization: `51033e1f
 - 2026-12-30: Runtime bridge integration committed as `5d2f53b1ceef3f4d1ee849c5bdc3a2d8a8939f81` and deployed successfully at `https://efd9c39f.yozora-engine-pr-preview.pages.dev`.
 - 2026-12-30: Added a regression assertion for exact playlist-linked provider resolution in the runtime bridge (`83acab8e27da034b6dfb03aa159341722b24bb9f`). Tests deferred to final validation.
 - 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.
+
+
+## Recovery execution strategy
+
+Purpose: finish the already-implemented STX update in a controlled sequence, resolve the incomplete validation state, and close the update with verifiable evidence. This strategy does not expand the five-milestone scope or authorize new features.
+
+### Execution sequence
+
+1. **Freeze scope and establish the baseline**
+   - Keep work on `feat/provider-knowledge-promotion-v1`.
+   - Treat this roadmap and the current branch head as authoritative.
+   - Do not add new product capabilities while closing this update.
+   - Group related fixes into a small number of commits; avoid pushing every exploratory edit.
+
+2. **Stabilize the validation pipeline**
+   - Use one authoritative playback/STX workflow, with the proxy-worker suite as its separate job.
+   - Retain the Node 13.14.0 compatibility run and the Node 22 validation run.
+   - Prevent overlapping runs on the same branch/ref and skip documentation-only changes.
+   - Run the current validation once after the workflow/test corrections. Do not start another full run unless code or workflow changes require it.
+   - If a run is superseded by a newer commit, allow concurrency policy to cancel it; do not manually cancel runs merely because they are taking time.
+
+3. **Resolve failures by evidence, not by broad rewrites**
+   - For each failed job, capture the failing test name, assertion/error, runtime version, and relevant log.
+   - Classify it as an implementation defect, stale test expectation, environment/deployment dependency, or unrelated pre-existing failure.
+   - Reproduce with the narrowest relevant test first; make the smallest root-cause correction.
+   - Run the focused test locally/within the available environment before committing.
+   - Batch fixes that share one root cause, update this roadmap in the same commit, then allow one authoritative CI run to validate the batch.
+   - Do not weaken or remove meaningful assertions merely to obtain a green run.
+
+4. **Complete browser-level integration checks**
+   - Use the deployed preview for the exact candidate commit, not a stale deployment.
+   - Verify workspace create/save/reload/reopen and export/import identity preservation.
+   - Verify evidence references and raw-part integrity (including hashes where applicable).
+   - Verify candidate review, explicit activation, exact provider + playlist event observation, fingerprint-drift stop behavior, and rollback/retirement pause behavior.
+   - Verify the unified provider/playlist investigation navigation and summary.
+   - Record each workflow as pass/fail/not-run with the tested URL, commit, and observable evidence. Do not infer browser success from unit tests or deployment success.
+
+5. **Release verification and closure**
+   - Wait for the authoritative CI run to finish and record each matrix/job result.
+   - Confirm the final preview deployment serves the exact recorded branch commit.
+   - Resolve every reproducible in-scope failure. If an external dependency prevents a check, document the precise blocker and obtain explicit acceptance before treating it as waived.
+   - Mark each milestone complete only when its own completion criteria have evidence.
+   - Mark the update **CLOSED** only after the definition of done at the top of this roadmap is satisfied.
+
+### Run-control policy during recovery
+
+- One intentional source-change batch should produce one validation run per branch/ref.
+- Documentation-only roadmap edits must not trigger full CI.
+- Do not make speculative code changes while a decisive validation run is still executing.
+- Do not create repeated "retry" commits without a new diagnosis or a changed test input.
+- Prefer rerunning only failed jobs when the failure is transient and the code has not changed.
+- Every code-fix commit must state the diagnosed root cause and the focused test performed; the roadmap must record the resulting CI run.
+- A cancellation is not a successful validation. Track the final completed run for the latest tested commit.
+
+### Current recovery checkpoint (2026-12-31)
+
+- Scope remains the five existing milestones; implementation is substantially present, while automated and browser verification remain open.
+- Actions duplication/concurrency and documentation-trigger issues have been corrected in commits `e99e40908c2d5611fc1234f79436b8aae5784292` and `3131605d6642cbe93f9a8c122943a3462c7ff0ea`.
+- The lifecycle audit-event expectation and provider-profile inline-script syntax defect have been corrected.
+- The authoritative validation run `52852640428` is currently in progress. Its proxy-worker job and Node 22 STX Probe syntax/relay-smoke steps have passed; the Node 13.14.0 and Node 22 full `npm test` jobs are still running at this checkpoint.
+- Next action: wait for run `52852640428` to complete. If it fails, diagnose the exact failing test from logs and apply step 3. If it passes, proceed to step 4. Do not close the update yet.
