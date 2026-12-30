@@ -156,6 +156,20 @@ function createRepository(options){
    return driver.putMany([next]).then(function(){return next;});
   });
  }
+ function markCaptureKnowledgeDirty(workspaceId,playlistId,providerId,captureId){
+  if(!providerId)return Promise.resolve(null);
+  return driver.getEvents().then(function(events){
+   events=events||[];
+   var existing=events.filter(function(event){return event.kind==='provider.knowledge-refresh-needed'&&event.providerId===providerId&&event.payload&&event.payload.captureId===captureId;})[0];
+   if(existing)return existing;
+   var event=Contracts.createEvent('provider.knowledge-refresh-needed',{
+    reason:'new-investigation-capture-linked',captureId:captureId,playlistId:playlistId,
+    message:'New capture evidence is available; rebuild provider knowledge.'
+   },{workspaceId:workspaceId,playlistId:playlistId,providerId:providerId,
+    producer:{runtime:'lab',module:'stx-workspace-repository',version:'1'}});
+   return driver.appendEvents([event]).then(function(){return event;});
+  });
+ }
  function linkInvestigationCapture(input){
   input=input||{};
   var workspaceId=input.workspaceId,playlistId=input.playlistId,investigationId=input.investigationId;
@@ -188,7 +202,7 @@ function createRepository(options){
      var match=linked.filter(function(record){return record.data.externalPartId===part.id;})[0];
      if(!match||match.data.digest!==part.digest||match.data.byteLength!==part.byteLength)throw makeError('Existing evidence link does not match source part '+part.id+'; refusing to overwrite it.');
     });
-    return {capture:prior,evidenceParts:linked,alreadyLinked:true};
+    return markCaptureKnowledgeDirty(workspaceId,playlistId,playlist.data.providerId||null,prior.id).then(function(refreshEvent){return {capture:prior,evidenceParts:linked,alreadyLinked:true,refreshEvent:refreshEvent};});
    }
    var timestamp=new Date().toISOString(),captureId=Contracts.createId('cap');
    var capture=Contracts.createRecord('capture',{
@@ -221,7 +235,9 @@ function createRepository(options){
    requireValid(nextWorkspace);requireValid(nextPlaylist);requireValid(capture);
    evidenceParts.forEach(requireValid);
    return driver.putMany([nextWorkspace,nextPlaylist,capture].concat(evidenceParts)).then(function(){
-    return {capture:capture,evidenceParts:evidenceParts,alreadyLinked:false};
+    return markCaptureKnowledgeDirty(workspaceId,playlistId,playlist.data.providerId||null,capture.id).then(function(refreshEvent){
+     return {capture:capture,evidenceParts:evidenceParts,alreadyLinked:false,refreshEvent:refreshEvent};
+    });
    });
   });
  }
