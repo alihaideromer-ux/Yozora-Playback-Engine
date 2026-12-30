@@ -68,5 +68,26 @@ function compareForRequirement(records,profileId){
  rows.forEach(function(row,index){row.position=index+1;});
  return {version:1,profileId:profileId in PROFILES?profileId:'any',profileLabel:profile.label,requiredCapabilities:required,providers:rows,summary:{providers:rows.length,verified:rows.filter(function(r){return r.eligibility==='requirements-verified';}).length,blocked:rows.filter(function(r){return r.eligibility==='blocked';}).length,insufficientEvidence:rows.filter(function(r){return r.eligibility==='insufficient-evidence';}).length},method:'Each provider is evaluated against its own exact playlist IDs. Capability evidence from different playlists is never combined. A provider-wide pass cannot substitute for playlist-scoped proof.'};
 }
-return {compare:compare,compareForRequirement:compareForRequirement,latestKnowledge:latestKnowledge,defaultRequiredCapabilities:DEFAULT_REQUIRED.slice(),requirementProfiles:PROFILES};
+function recommendForRequest(records,request){
+ request=request||{};
+ var format=['hls','dash','any'].indexOf(String(request.format||'hls').toLowerCase())!==-1?String(request.format||'hls').toLowerCase():'hls';
+ var required=['source-resolution','media-delivery'];
+ if(format==='hls')required.splice(1,0,'hls');
+ if(format==='dash')required.splice(1,0,'dash');
+ if(request.subtitles===true)required.push('subtitles');
+ if(request.adaptive===true){required.push('quality-switching');required.push('seeking');}
+ if(request.authentication===true)required.push('authentication-context');
+ if(request.encryption===true)required.push('encryption');
+ if(request.recovery===true)required.push('recovery');
+ var labels={hls:'HLS',dash:'DASH',any:'Any stream'};
+ var result=compareForRequirement(records,{label:labels[format]+' playback request',requiredCapabilities:required});
+ result.request={format:format,subtitles:request.subtitles===true,adaptive:request.adaptive===true,authentication:request.authentication===true,encryption:request.encryption===true,recovery:request.recovery===true};
+ result.providers.forEach(function(row){
+  row.recommendation=row.eligibility==='requirements-verified'?'recommended':row.eligibility==='blocked'?'exclude-for-this-request':'needs-validation';
+  row.matchReasons=row.requiredCapabilities.map(function(cap){return {capability:cap.id,status:cap.status,reason:cap.status==='verified'?'Verified for this playlist':cap.status==='failed'?'Explicit failure for this playlist':'Evidence is missing or incomplete'};});
+ });
+ result.method='A provider is recommended only when every requested capability is verified on the same exact playlist. Explicit failures are excluded; unknown or untested requirements need validation. This is evidence-based suitability, not a live availability check.';
+ return result;
+}
+return {compare:compare,recommendForRequest:recommendForRequest,compareForRequirement:compareForRequirement,latestKnowledge:latestKnowledge,defaultRequiredCapabilities:DEFAULT_REQUIRED.slice(),requirementProfiles:PROFILES};
 });
