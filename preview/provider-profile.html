@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Provider Profile · Yozora STX Lab</title>
 <script src="../src/stx-contracts.js"></script><script src="../src/stx-workspace-repository.js"></script><!-- Provider registry is included in the Pages preview asset build. -->
-<script src="../src/stx-provider-registry.js"></script><script src="./playlist-inspector.js"></script><script src="./stx-architecture-map.js"></script>
+<script src="../src/stx-provider-registry.js"></script><script src="./playlist-inspector.js"></script><script src="./stx-architecture-map.js"></script><script src="./stx-provider-learning.js"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#090a0c;color:#eceef2;--panel:#12151b;--line:#2b303a;--muted:#929aa7}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#222630,transparent 48%),#090a0c}.shell{width:min(1120px,100% - 28px);margin:0 auto;padding:24px 0 48px}.back{color:#cbd1da;text-decoration:none;font-size:12px}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:25px 0 18px;border-bottom:1px solid var(--line)}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:5px 0 7px}.eyebrow{font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}.muted{color:var(--muted);font-size:12px;line-height:1.6}.pill{border:1px solid #444b58;border-radius:99px;padding:7px 10px;font-size:10px;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.panel{min-width:0;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.panel.wide{grid-column:1/-1}h2{font-size:13px;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.stat{padding:10px;border:1px solid #2b303a;border-radius:9px;background:#0d1015}.stat span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase}.stat strong{display:block;font:600 17px ui-monospace,monospace;margin-top:5px;overflow-wrap:anywhere}.item{padding:10px 0;border-top:1px solid #282d36;font-size:11px;line-height:1.55;overflow-wrap:anywhere}.item:first-of-type{border-top:0}.item strong{display:block;color:#e4e8ef;margin-bottom:3px}.tag{display:inline-block;margin:3px 4px 0 0;padding:3px 6px;border:1px solid #343b47;border-radius:6px;color:#c0c7d2;font:9px ui-monospace,monospace}.empty{color:var(--muted);font-size:11px;padding:8px 0}.error{color:#ffaaaa}.mono{font:10px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}@media(max-width:650px){.grid{grid-template-columns:1fr}.panel.wide{grid-column:auto}.head{display:block}.pill{display:inline-block;margin-top:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><script src="./stx-build-identity.js" defer></script>
@@ -16,6 +16,7 @@
 <section class="panel wide"><h2>Identity reconciliation</h2><div id="identityCandidates"></div></section>
 <section class="panel"><h2>Linked sources & playlists</h2><div id="sources"></div></section>
 <section class="panel wide"><h2>Endpoint inventory</h2><div id="endpoints"></div></section>
+<section class="panel wide"><h2>Provider learning · cross-capture memory</h2><div class="muted">Patterns are grouped across captured episodes. Repeated endpoints strengthen observations; new endpoint patterns are recorded separately. Signed query values are never included.</div><div id="providerLearning"></div></section>
 <section class="panel wide"><h2>Provider architecture map</h2><div class="muted">Only relationships supported by captured playlist bodies and matching request records are shown. Unmatched playlist URIs remain declared dependencies, not confirmed network requests.</div><div id="architecture"></div></section>
 <section class="panel"><h2>Evidence & findings</h2><div id="evidence"></div></section>
 <section class="panel"><h2>Mechanisms & strategies</h2><div id="strategies"></div></section>
@@ -49,6 +50,20 @@ function run(){
   node(el('classification'),'Observed methods',(observed.methods||[]).join(', ')||'None recorded');node(el('classification'),'HTTP status counts',Object.keys(observed.statuses||{}).map(function(k){return k+' × '+observed.statuses[k]}).join(' · ')||'None recorded');node(el('classification'),'Authentication signals',(observed.authSignals||[]).join('; ')||'None recorded');
   var related=records.filter(function(r){var d=r.data||{};return d.providerId===provider.id||d.providerKey===data.providerKey||(d.providerIds||[]).indexOf(provider.id)>=0});
   var requestIds=related.filter(function(r){return r.kind==='request'}).map(function(r){return r.id});
+
+  var learningPanel=el('providerLearning');
+  if(window.STXProviderLearning){
+   node(learningPanel,'Learning engine','Analyzing '+related.filter(function(r){return r.kind==='request'}).length+' linked request record(s) across saved captures…');
+   window.STXProviderLearning.build(repo,workspaceId,provider.id).then(function(result){
+    learningPanel.innerHTML='';
+    var learning=result.data||result.learning&&result.learning.data||{},patterns=learning.patterns||[],playlistPatterns=learning.playlistPatterns||[],change=learning.changeSummary||{};
+    node(learningPanel,'Learning status',String(result.status||'ready').toUpperCase()+' · '+Number(learning.requestCount||0)+' requests · '+Number(learning.captureCount||0)+' capture groups · '+Number(learning.episodeCount||0)+' episodes');
+    node(learningPanel,'New patterns detected',String((change.newPatterns||[]).length)+' new · '+String((change.removedPatterns||[]).length)+' no longer observed');
+    patterns.slice(0,40).forEach(function(pattern){var statuses=Object.keys(pattern.statuses||{}).map(function(k){return 'HTTP '+k+' × '+pattern.statuses[k]}).join(', ');node(learningPanel,pattern.category.toUpperCase()+' · '+pattern.method+' '+pattern.pathPattern,pattern.host+' · '+pattern.occurrences+' observations · '+pattern.captureCount+' captures · '+pattern.episodeCount+' episodes'+(statuses?' · '+statuses:'')+' · confidence '+pattern.confidence);});
+    if(!patterns.length)empty(learningPanel,'No provider request patterns found yet. Capture an episode with the probe.');
+    playlistPatterns.forEach(function(pattern){node(learningPanel,'Playlist pattern · '+pattern.playlistKind,pattern.variantMode+' · '+pattern.variantCount+' variant(s) · encryption '+(pattern.encryptionMethods.join(', ')||'none observed')+' · '+pattern.observations+' observation(s) across '+pattern.captureCount+' captures');});
+   }).catch(function(error){learningPanel.innerHTML='';empty(learningPanel,'Provider learning could not be built: '+(error.message||String(error)));});
+  }else empty(learningPanel,'Provider learning module is unavailable.');
   var architecture=window.STXArchitectureMap?window.STXArchitectureMap.build(records,provider):null,architecturePanel=el('architecture');
   if(architecture){
    var stats=architecture.summary||{};
