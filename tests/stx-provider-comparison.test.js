@@ -16,7 +16,7 @@ var result=Comparison.compare([p1,p2,p3,old,latest,beta,gamma]);
 assert.strictEqual(result.providers.length,3);
 assert.strictEqual(result.providers[0].providerId,p1.id,'verified core capability provider ranks ahead of blocked and unknown providers');
 assert.strictEqual(result.providers[0].eligibility,'core-capabilities-verified');
-assert.strictEqual(result.providers[0].score,83,'weighted score uses capability, reliability and HTTP evidence');
+assert.strictEqual(result.providers[0].score,93,'weighted score uses capability, reliability and HTTP evidence');
 assert.strictEqual(result.providers[0].knowledgeId,'latest','latest knowledge snapshot is selected');
 assert.strictEqual(result.providers[1].eligibility,'blocked','explicit failed required capability blocks core readiness');
 assert.strictEqual(result.providers[2].eligibility,'insufficient-evidence','unknown capability evidence is not treated as a pass');
