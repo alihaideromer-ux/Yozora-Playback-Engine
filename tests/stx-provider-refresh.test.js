@@ -19,7 +19,7 @@ function modules(calls,failAt,gate){
    calls.push({name:name,workspaceId:workspaceId,providerId:providerId});
    if(failAt===name)return Promise.reject(new Error('stage failed: '+name));
    if(gate&&name==='learning')return gate.then(function(){return {status:'built'};});
-   if(name==='knowledge')return Promise.resolve({status:'built',report:{id:'knowledge-1',data:{fingerprint:'fp-1'}}});
+   if(name==='knowledge'){var saved=Contracts.createRecord('analysis',{workspaceId:workspaceId,providerId:providerId,analysisType:'stx-provider-knowledge-v1',fingerprint:'fp-1'},{id:'knowledge-1'});repository._records.push(saved);return Promise.resolve({status:'built',report:saved,data:saved.data});}
    return Promise.resolve({status:'built'});
   }};
  });
