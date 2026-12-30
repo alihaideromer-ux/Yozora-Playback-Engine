@@ -34,14 +34,14 @@ function derive(records,provider,learning){
    }else if(step.status==='attempted-needs-evidence')attempted++;
   });
  });
- var coverage=applicable+notApplicable?verified/(applicable+notApplicable):0;
+ var coverage=applicable?verified/applicable:0;
  var passRate=verified?passed/verified:null;
  var statusCounts=learning.statusCounts||{},knownRequests=0,successfulRequests=0,authFailures=0,serverErrors=0;
  Object.keys(statusCounts).forEach(function(code){var count=Number(statusCounts[code])||0,status=Number(code);knownRequests+=count;if(status>=200&&status<300)successfulRequests+=count;if(status===401||status===403)authFailures+=count;if(status>=500)serverErrors+=count;});
  var requestSuccessRate=knownRequests?successfulRequests/knownRequests:null;
  var weighted=0,weight=0;
  if(passRate!==null){weighted+=passRate*.7;weight+=.7;}
- if(applicable+notApplicable>0){weighted+=coverage*.2;weight+=.2;}
+ if(applicable>0){weighted+=coverage*.2;weight+=.2;}
  if(requestSuccessRate!==null){weighted+=requestSuccessRate*.1;weight+=.1;}
  var score=weight?Math.round(weighted/weight*100):null;
  var playlistCount=latest.length,confidence=verified>=12&&playlistCount>=3&&Number(learning.captureCount||0)>=3?'high':verified>=6&&playlistCount>=2?'medium':'low';
@@ -54,7 +54,7 @@ function derive(records,provider,learning){
  var result={
   reliabilityVersion:1,providerId:provider.id,providerKey:provider.data.providerKey||null,
   rating:rating,label:label,confidence:confidence,score:score,
-  metrics:{latestPlaylistSessions:playlistCount,totalSessions:sessions.length,passed:passed,failed:failed,verifiedChecks:verified,attemptedChecks:attempted,notApplicable:notApplicable,validationCoverage:applicable+notApplicable?Math.round(coverage*100):null,verifiedPassRate:passRate===null?null:Math.round(passRate*100),requestSuccessRate:requestSuccessRate===null?null:Math.round(requestSuccessRate*100),knownStatusRequests:knownRequests,observedRequests:Number(learning.requestCount)||0,captures:Number(learning.captureCount)||0,episodes:Number(learning.episodeCount)||0,endpointPatterns:patterns.length,observedHosts:hosts.length,repeatablePatterns:repeatable,authFailures:authFailures,serverErrors:serverErrors,regressionSignals:regressions,recoverySignals:recoveries},
+  metrics:{latestPlaylistSessions:playlistCount,totalSessions:sessions.length,passed:passed,failed:failed,verifiedChecks:verified,attemptedChecks:attempted,notApplicable:notApplicable,validationCoverage:applicable?Math.round(coverage*100):null,verifiedPassRate:passRate===null?null:Math.round(passRate*100),requestSuccessRate:requestSuccessRate===null?null:Math.round(requestSuccessRate*100),knownStatusRequests:knownRequests,observedRequests:Number(learning.requestCount)||0,captures:Number(learning.captureCount)||0,episodes:Number(learning.episodeCount)||0,endpointPatterns:patterns.length,observedHosts:hosts.length,repeatablePatterns:repeatable,authFailures:authFailures,serverErrors:serverErrors,regressionSignals:regressions,recoverySignals:recoveries},
   playlistScopes:latest.map(function(s){var steps=arr(s.data.steps),done=steps.filter(function(x){return (x.status==='passed'||x.status==='failed')&&arr(x.evidenceRefs).length;});return {playlistId:s.data.playlistId,sessionId:s.id,status:s.data.status,startedAt:timestamp(s),passed:done.filter(function(x){return x.status==='passed';}).length,failed:done.filter(function(x){return x.status==='failed';}).length,verifiedChecks:done.length};}),
   evidenceRefs:unique(refs.concat(arr(learning.evidenceRefs))),generatedAt:new Date().toISOString(),
   interpretation:'Score reflects evidence-backed validation outcomes, coverage and observed HTTP success. It is not a guarantee of future availability. Only the newest session per playlist contributes to the current score; historical regression signals remain visible separately.',
