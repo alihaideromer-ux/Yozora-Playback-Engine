@@ -35,6 +35,9 @@ function cleanEvent(event) {
     safeDetails[key] = typeof value === "string" ? cleanText(value, key === "body" ? 48000 : 2000) : value;
   }
   return {
+    eventId: cleanText(event.eventId, 80),
+    capturedAt: Number.isFinite(Number(event.capturedAt)) ? Number(event.capturedAt) : null,
+    sessionId: cleanText(event.sessionId, 80),
     time: cleanText(event.time, 40),
     type: cleanText(event.type, 60),
     url: cleanText(event.url, 2000),
@@ -79,7 +82,7 @@ export async function onRequest(context) {
   if (!pairRaw) return json({ error: "Pairing expired or revoked" }, 401, cors);
   const pair = JSON.parse(pairRaw);
   if (action === "status" && request.method === "GET")
-    return json({ ok: true, workspaceId: pair.workspaceId, expiresInSeconds: 3600 }, 200, cors);
+    return json({ ok: true, workspaceId: pair.workspaceId, expiresInSeconds: 3600, idempotencyVersion: 1 }, 200, cors);
   if (action === "events" && request.method === "POST") {
     const raw = await request.text();
     if (raw.length > 600000) return json({ error: "Batch too large" }, 413, cors);
@@ -87,12 +90,25 @@ export async function onRequest(context) {
     try { body = JSON.parse(raw); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
     if (!Array.isArray(body.events) || body.events.length < 1 || body.events.length > 40)
       return json({ error: "Send between 1 and 40 events per batch" }, 400, cors);
-    const events = body.events.map(cleanEvent).filter(Boolean);
-    if (!events.length) return json({ error: "No valid events" }, 400, cors);
-    const id = Date.now().toString(36) + "-" + crypto.randomUUID();
+    const events = body.events.map(cleanEvent);
+    if (events.some(event => !event)) return json({ error: "Every batch item must be a valid event object" }, 400, cors);
+    const suppliedBatchId = String(body.batchId || "");
+    const id = /^[A-Za-z0-9_-]{8,80}$/.test(suppliedBatchId)
+      ? suppliedBatchId
+      : Date.now().toString(36) + "-" + crypto.randomUUID();
     const storageKey = "inbox:" + keyHash + ":" + id;
-    await kv.put(storageKey, JSON.stringify({ id, workspaceId: pair.workspaceId, receivedAt: new Date().toISOString(), events }), { expirationTtl: 3600 });
-    return json({ ok: true, batchId: id, accepted: events.length }, 202, cors);
+    const existing = await kv.get(storageKey);
+    if (existing) {
+      const saved = JSON.parse(existing);
+      return json({ ok: true, batchId: id, accepted: saved.events.length, duplicate: true }, 202, cors);
+    }
+    await kv.put(storageKey, JSON.stringify({
+      id,
+      workspaceId: pair.workspaceId,
+      receivedAt: new Date().toISOString(),
+      events
+    }), { expirationTtl: 3600 });
+    return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
   }
   if (action === "inbox" && request.method === "GET") {
     const listed = await kv.list({ prefix: "inbox:" + keyHash + ":", limit: 40 });
