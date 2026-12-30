@@ -60,7 +60,7 @@ async function run(){
  assert.strictEqual((await Refresh.eventsFor(failureRepo,'w2','p2')).pending.length,1,'failed builds leave the dirty event pending');
  var failedLifecycle=failureRepo._events.filter(function(e){return e.kind==='provider.knowledge-refresh-failed';});
  assert.strictEqual(failedLifecycle.length,1,'failed attempt is persisted for diagnostics');
- assert.ok(failedLifecycle[0].payload.stageError.indexOf('stage failed: diagnostics')!==-1);
+ assert.strictEqual(failedLifecycle[0].payload.failedStage,'diagnostics','failure telemetry identifies the failed stage without persisting raw error details');
 
  assert.strictEqual(failedEvent.providerId,'p2');
 
