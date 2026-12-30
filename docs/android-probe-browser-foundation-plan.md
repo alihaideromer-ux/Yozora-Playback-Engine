@@ -123,6 +123,37 @@ Candidate areas include tabs, history, bookmarks, downloads, and session restora
 - The old Actions backlog was cancelled; only targeted validation workflows were restarted.
 - Real-device validation of disconnected capture, force-stop/relaunch, re-pairing, and event-ID/count reconciliation remains outstanding.
 
+### M2 — Contextual investigation workspace
+
+**Goal:** turn the existing flat Inspect panel into a focused investigation workspace with clear task-oriented views, using the evidence already captured by the current adapter.
+
+**Implementation scope (bounded):**
+1. **Workspace navigation:** add a compact, horizontally scrollable view selector for Network, Provider, HLS, Playback, and Evidence. Keep one view visible at a time; preserve the browser surface and its single Inspect entry point.
+2. **Network:** show the existing request/response timeline with event and track filters, readable status/method/host/path summaries, and a clear empty state.
+3. **Provider:** show current episode path, selected SUB/DUB classification and confidence/source, plus a chronological provider/episode event summary. Do not add provider resolvers or change provider behavior.
+4. **HLS:** summarize captured master/media playlist responses using existing metadata (HTTP status, variant/segment count, duration, host, fingerprint); expose the captured playlist body only as a detail/expand action when present. Do not fetch playlists or segments independently.
+5. **Playback:** show observed player audio tracks and track-change events, episode navigation, HTTP/load errors, and the latest observed playback-related state. Label observations as captured evidence; do not infer playback success when no event proves it.
+6. **Evidence:** group capture pause/resume, compact mode, export actions/chunk progress, and STX pairing/sync status here. Preserve current export and delivery behavior.
+
+**Acceptance criteria:**
+- The five views are reachable inside Inspect and only one view is shown at a time.
+- Opening/closing Inspect does not navigate, reload, pause, or otherwise disrupt the browser page.
+- Network filters remain functional and do not mutate captured evidence.
+- Provider and Playback views distinguish explicit signals from inferred/unknown track classification.
+- HLS summaries use captured event metadata and never claim that a segment played merely because it appeared in a playlist.
+- Full playlist bodies remain available in the HLS detail view and existing export paths remain unchanged.
+- Evidence actions retain their current semantics; STX remains optional and capture remains local.
+- No diagnostic controls are added to the persistent browser surface.
+- No production playback engine, provider order, production Worker, or production storage changes.
+
+**Execution sequence:**
+- First, implement the view shell and move existing controls into their correct views without changing capture/sync/export logic.
+- Build the APK immediately as the first feasibility gate.
+- Then add data-backed summaries one view at a time, using only fields already present in captured events.
+- Keep the milestone bounded; visual/device regression is part of the post-M2 validation pass agreed for M1/M2.
+
+**Out of scope:** tabs/history/bookmarks/downloads; new provider adapters or network fetches; independent HLS segment probing; playback control; live player instrumentation beyond the existing capture adapter; STX protocol changes; redesign of the browser home/navigation surface.
+
 ### M1 implementation checkpoint
 
 <escape>**Implementation status: COMPLETE — validation intentionally deferred until after M2.**</escape>
@@ -146,3 +177,11 @@ Already passed on current targeted commits:
 - STX deployed-relay smoke test and regression suite on Node 22/13 (`52843796600`, head `84dbc3a`).
 
 Keep M1 implementation scope closed. Proceed to M2. Do not expand M1 scope; carry its deferred validation backlog into the post-M2 regression pass.
+
+
+### M2 execution checkpoint
+
+- Status: planned; implementation not yet started.
+- Existing Inspect implementation is a single vertically stacked panel. M2 will reorganize it into five task-oriented views without changing capture, persistence, sync, or export behavior.
+- Current event model already provides request/resource events, API response classifications, HLS metadata/body, episode navigation, audio-track observations, and HTTP/load errors. M2 must present these as captured evidence and avoid unsupported playback/provider conclusions.
+- First implementation gate: Android APK build immediately after the view-shell refactor.
