@@ -1,20 +1,39 @@
-# Yozora Response Probe
+# Yozora Probe Browser
 
-Android WebView capture bridge for provider playback investigation.
+A purpose-built Android browser foundation for Yozora streaming investigation.
+
+## Product direction
+
+The default experience is a clean browser surface. Detailed Network, Provider, HLS, Playback, and Evidence tools belong in a contextual investigation workspace rather than permanently surrounding the web page.
+
+Capture is local-first and independent of STX connectivity. The app opens to a browser start surface; it must not autoplay a hard-coded episode.
+
+See [Android Probe Browser Foundation Plan](../docs/android-probe-browser-foundation-plan.md) for the bounded roadmap and acceptance criteria.
+
+## Current capture behavior
+
+- The existing Anixio capture adapter continues to observe the supported playback endpoints and browser resource activity.
+- Events are assigned stable event IDs, capture timestamps, and a browsing-session ID.
+- Captured events are written to a local SQLite outbox before they are considered queued.
+- Upload batches receive a persistent batch ID. A batch remains in the outbox until the receiver confirms the full accepted count.
+- The sender requires STX receiver idempotency version 1 before enabling synchronization. Retries reuse the same batch ID.
+- STX remains optional. Events captured while disconnected remain locally queued.
+- Sensitive query values and credential-like body fields continue to be redacted before transmission.
+- Compact filtered export and full HLS export remain available during the transition.
+
+The Android client and STX preview receiver must both support idempotent batch delivery before synchronization is considered complete. The receiver-side implementation is tracked in the separate STX investigation workstream.
 
 ## Connect to STX Lab
 
-1. Open the stable Yozora preview and create or open an STX workspace.
+1. Open the STX Lab preview and create or open a workspace.
 2. In STX Lab, choose **Pair probe with this workspace**.
 3. Copy the temporary pairing key.
-4. Paste it into this app and tap **CONNECT STX**.
-5. Load an Anixio episode and allow the player to run. Captured events are uploaded in small batches automatically.
-6. Return to STX Lab; incoming requests, API responses, HLS playlists and HTTP failures are imported into the selected workspace.
+4. Paste it into the app and tap **CONNECT STX**.
+5. Capture continues locally whether or not the connection is available. Once connected to a receiver advertising idempotency version 1, pending batches upload automatically.
+6. Return to STX Lab to import and inspect the evidence.
 
-Pairing keys expire after one hour. The probe queues events locally in memory while disconnected and retries uploads when the network returns. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
-
-The current capture adapter is scoped to Anixio's stream resolve and M3U8 API endpoints. Other provider adapters can be added after this first end-to-end capture is verified.
+Pairing keys expire after one hour. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
 
 ## Build
 
-The GitHub Actions workflow **Android Probe APK** builds app-debug.apk and publishes it as the artifact yozora-response-probe-debug-apk.
+The GitHub Actions workflow **Android Probe APK** builds `app-debug.apk` and publishes it as the artifact `yozora-response-probe-debug-apk`.
