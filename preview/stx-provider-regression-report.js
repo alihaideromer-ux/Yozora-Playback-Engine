@@ -10,7 +10,7 @@ function unique(v){var seen={};return arr(v).filter(function(x){if(!x||seen[x])r
 function statusMap(session){var map={};arr(session&&session.data&&session.data.steps).forEach(function(s){map[s.checkId]=s;});return map;}
 function compare(current,previous){
  if(!current||!current.data)return {status:'invalid-current',message:'A current regression session is required.'};
- if(!previous)return {status:'first-session',comparable:false,message:'No earlier provider session is available for comparison.',currentSessionId:current.id,playlistId:current.data.playlistId,findings:[],newEvidenceRefs:[]};
+ if(!previous)return {status:'first-session',comparable:false,message:'No earlier provider session is available for comparison.',currentSessionId:current.id,providerId:current.data.providerId,playlistId:current.data.playlistId,findings:[],newEvidenceRefs:[]};
  if(previous.data.providerId!==current.data.providerId)return {status:'not-comparable',comparable:false,reason:'provider-mismatch',message:'Sessions belong to different providers.',currentSessionId:current.id,previousSessionId:previous.id,findings:[],newEvidenceRefs:[]};
  if(!current.data.playlistId||previous.data.playlistId!==current.data.playlistId)return {status:'not-comparable',comparable:false,reason:'playlist-mismatch',message:'Sessions use different playlist identities; cross-playlist comparison is blocked.',currentSessionId:current.id,previousSessionId:previous.id,playlistId:current.data.playlistId,previousPlaylistId:previous.data.playlistId,findings:[],newEvidenceRefs:[]};
  var now=statusMap(current),before=statusMap(previous),ids=unique(Object.keys(now).concat(Object.keys(before))),findings=[];
@@ -39,7 +39,7 @@ function build(repository,workspaceId,sessionId){
  return repository.openWorkspace(workspaceId).then(function(opened){
   var records=arr(opened.records),current=records.filter(function(r){return r.kind==='analysis'&&r.id===sessionId&&r.data&&r.data.analysisType==='stx-provider-regression-session-v1';})[0];
   if(!current)return {status:'not-found',message:'Current regression session was not found.'};
-  var sessions=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-regression-session-v1'&&r.data.providerId===current.data.providerId&&r.id!==current.id;}).sort(function(a,b){return String(b.data.startedAt||b.createdAt).localeCompare(String(a.data.startedAt||a.createdAt));});
+  var sessions=records.filter(function(r){return r.kind==='analysis'&&r.data&&r.data.analysisType==='stx-provider-regression-session-v1'&&r.data.providerId===current.data.providerId&&r.data.playlistId===current.data.playlistId&&r.id!==current.id&&String(r.data.startedAt||r.createdAt)<String(current.data.startedAt||current.createdAt);}).sort(function(a,b){return String(b.data.startedAt||b.createdAt).localeCompare(String(a.data.startedAt||a.createdAt));});
   var previous=sessions[0]||null,result=compare(current,previous);
   var data=Object.assign({analysisType:'stx-provider-regression-report-v1',reportVersion:1,workspaceId:workspaceId,createdAt:new Date().toISOString()},result);
   data.fingerprint=JSON.stringify({currentSessionId:data.currentSessionId,previousSessionId:data.previousSessionId||null,status:data.status,findings:data.findings.map(function(f){return [f.checkId,f.previousStatus,f.currentStatus,f.change,f.newEvidenceRefs];}),newEvidenceRefs:data.newEvidenceRefs});
