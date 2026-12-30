@@ -181,7 +181,8 @@ Keep M1 implementation scope closed. Proceed to M2. Do not expand M1 scope; carr
 
 ### M2 execution checkpoint
 
-- Status: planned; implementation not yet started.
-- Existing Inspect implementation is a single vertically stacked panel. M2 will reorganize it into five task-oriented views without changing capture, persistence, sync, or export behavior.
-- Current event model already provides request/resource events, API response classifications, HLS metadata/body, episode navigation, audio-track observations, and HTTP/load errors. M2 must present these as captured evidence and avoid unsupported playback/provider conclusions.
-- First implementation gate: Android APK build immediately after the view-shell refactor.
+- Status: implementation in progress.
+- First implementation slice committed at `29d056c9bd00283d1a54ba6886773fb74f00a8fa`: five task-oriented Inspect views (Network, Provider, HLS, Playback, Evidence) with existing capture, persistence, sync, and export operations moved into the relevant views.
+- Current event model provides request/resource events, API response classifications, HLS metadata/body, episode navigation, audio-track observations, and HTTP/load errors. The UI labels these as captured evidence and avoids asserting that playlist entries played.
+- APK build run `52846672139` and Android WebView Bridge workflow `52846671885` were triggered on the M2 UI commit; results are pending at this checkpoint.
+- Next: resolve the first APK build result, correct any compile issues, then inspect the views for missing or stale evidence updates before extending the workspace.
