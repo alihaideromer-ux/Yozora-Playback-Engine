@@ -6,7 +6,7 @@ var w='workspace-a',p='playlist-a';
 var provider=Contracts.createRecord('provider',{workspaceId:w,providerKey:'cdn.example.test',name:'cdn.example.test',hostAliases:['cdn.example.test'],observed:{}});
 var request=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn.example.test',method:'GET',url:'https://cdn.example.test/master.m3u8?token=secret',status:200});
 var mediaRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn.example.test',method:'GET',url:'https://cdn.example.test/720/index.m3u8',status:200});
-var resource=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:request.id,resourceType:'hls-playlist',classification:'HLS_MASTER',location:'https://cdn.example.test/master.m3u8',body:'#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1280x720\\n720/index.m3u8\\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="sub/en.m3u8"\\n#EXT-X-KEY:METHOD=AES-128,URI="../keys/key.bin"\\n',bodyLength:200});
+var resource=Contracts.createRecord('resource',{workspaceId:w,playlistId:p,requestId:request.id,resourceType:'hls-playlist',classification:'HLS_MASTER',location:'https://cdn.example.test/master.m3u8',body:'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1280x720\n720/index.m3u8\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="sub/en.m3u8"\n#EXT-X-KEY:METHOD=AES-128,URI="../keys/key.bin"\n',bodyLength:200});
 var graph=Architecture.build([provider,request,mediaRequest,resource],provider);
 assert.strictEqual(graph.summary.playlists,1);
 assert.ok(graph.edges.some(function(e){return e.kind==='response-contains-playlist'&&e.confidence==='high';}));
