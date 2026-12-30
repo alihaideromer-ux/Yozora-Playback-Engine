@@ -2,37 +2,40 @@
 
 A purpose-built Android browser foundation for Yozora streaming investigation.
 
-## Product direction
+## Browser experience
 
-The default experience is a clean browser surface. Detailed Network, Provider, HLS, Playback, and Evidence tools belong in a contextual investigation workspace rather than permanently surrounding the web page.
+- Launches to a clean start surface; no episode is automatically opened.
+- The main screen contains an address/search field, back, forward, reload, a small capture/sync indicator, and one **Inspect** entry point.
+- Accepts ordinary HTTP and HTTPS URLs. Text that is not an address is sent to web search.
+- The detailed capture timeline, filters, export actions, and STX pairing/sync controls are grouped in the contextual Investigation workspace.
+- Capture starts automatically and remains independent of STX connectivity.
 
-Capture is local-first and independent of STX connectivity. The app opens to a browser start surface; it must not autoplay a hard-coded episode.
+The investigation workspace is intentionally separate from the everyday browsing surface. Do not add diagnostic buttons, request logs, pairing inputs, or export controls permanently around the page.
 
-See [Android Probe Browser Foundation Plan](../docs/android-probe-browser-foundation-plan.md) for the bounded roadmap and acceptance criteria.
+## Capture and delivery
 
-## Current capture behavior
-
-- The existing Anixio capture adapter continues to observe the supported playback endpoints and browser resource activity.
-- Events are assigned stable event IDs, capture timestamps, and a browsing-session ID.
-- Captured events are written to a local SQLite outbox before they are considered queued.
-- Upload batches receive a persistent batch ID. A batch remains in the outbox until the receiver confirms the full accepted count.
-- The sender requires STX receiver idempotency version 1 before enabling synchronization. Retries reuse the same batch ID.
-- STX remains optional. Events captured while disconnected remain locally queued.
+- The existing Anixio adapter continues to observe supported playback API responses and browser resource activity.
+- Each event receives a stable event ID, capture timestamp, and browsing-session ID.
+- Captured events are written to a local SQLite outbox before they are considered queued for delivery.
+- Upload batches receive stable IDs and remain in the outbox until the receiver confirms the complete accepted count.
+- The client requires STX receiver idempotency version 1 before enabling synchronization.
+- The STX preview receiver stores workspace-scoped idempotency receipts separately from the Lab inbox. Receipts survive inbox acknowledgement and pairing-key renewal; reusing a batch ID with different event content is rejected.
+- STX remains optional. Evidence captured while disconnected stays on the device.
 - Sensitive query values and credential-like body fields continue to be redacted before transmission.
-- Compact filtered export and full HLS export remain available during the transition.
+- Compact filtered export and full HLS export remain available in the Investigation workspace.
 
-The Android client and STX preview receiver must both support idempotent batch delivery before synchronization is considered complete. The receiver-side implementation is tracked in the separate STX investigation workstream.
+The Android client and STX preview receiver must both support idempotent batch delivery before synchronization is considered complete. Real-device restart/reconnect verification remains part of M1 acceptance.
 
 ## Connect to STX Lab
 
 1. Open the STX Lab preview and create or open a workspace.
 2. In STX Lab, choose **Pair probe with this workspace**.
 3. Copy the temporary pairing key.
-4. Paste it into the app and tap **CONNECT STX**.
+4. Open **Inspect**, paste the key, and tap **Connect STX**.
 5. Capture continues locally whether or not the connection is available. Once connected to a receiver advertising idempotency version 1, pending batches upload automatically.
 6. Return to STX Lab to import and inspect the evidence.
 
-Pairing keys expire after one hour. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
+Pairing keys expire after one hour. A new key can be issued for the same workspace; stable batch receipts are scoped to the workspace so retries remain deduplicated across re-pairing. Session cookies and authorization headers are not uploaded. Query credentials and common signed-URL fields are redacted before transmission.
 
 ## Build
 
