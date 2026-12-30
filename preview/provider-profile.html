@@ -103,7 +103,7 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
  }).catch(function(error){panel.innerHTML='';empty(panel,'Automatic provider refresh failed; dirty evidence remains pending: '+(error.message||String(error)));});
  function refreshResultLabel(){
   var state=window.__stxProviderRefreshState||{};
-  var label=state.status==='refreshed'?'UP TO DATE · refresh completed':state.status==='initialized'?'INITIAL BUILD COMPLETE':state.status==='current'?'UP TO DATE · no pending evidence':'REFRESH STATE UNKNOWN';
+  var label=state.status==='refreshed'?'UP TO DATE · refresh completed':state.status==='initialized'?'INITIAL BUILD COMPLETE':state.status==='current'?'UP TO DATE · no pending evidence':state.status==='busy'?'ANOTHER TAB IS REFRESHING · waiting for its lease to finish':'REFRESH STATE UNKNOWN';
   return {label:label+(state.sourceEventIds&&state.sourceEventIds.length?' · '+state.sourceEventIds.length+' source event(s) acknowledged':''),count:state.sourceEventIds&&state.sourceEventIds.length||0};
  }
 }
