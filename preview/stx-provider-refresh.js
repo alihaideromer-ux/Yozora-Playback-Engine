@@ -52,7 +52,9 @@ function runLeased(repository,workspaceId,providerId,modules){
    }
    return recoveryPromise.then(function(){
     var sourceEventIds=state.pending.map(function(event){return event.eventId;});
-    var retry=starts.length>0&&(state.all.some(function(e){return e.kind==='provider.knowledge-refresh-failed';})||!!abandoned);
+    var latestStart=starts.slice().sort(function(a,b){return String(b.occurredAt).localeCompare(String(a.occurredAt));})[0]||null;
+    var latestFailed=latestStart&&state.all.some(function(e){return e.kind==='provider.knowledge-refresh-failed'&&e.payload&&e.payload.attemptId===latestStart.payload.attemptId;});
+    var retry=!!(latestFailed||abandoned);
     var retryPromise=retry?appendLifecycle(repository,'provider.knowledge-refresh-retried',{
      attemptId:attemptId,attemptNumber:attemptNumber,previousAttemptId:abandoned&&abandoned.payload.attemptId||null,
      reason:lease.expired?'expired-lease-recovered':'previous-attempt-incomplete-or-failed',
@@ -66,7 +68,10 @@ function runLeased(repository,workspaceId,providerId,modules){
     }).then(function(){
      return repository.openWorkspace(workspaceId).then(function(opened){
       var knowledge=arr(opened.records).filter(function(record){return record.kind==='analysis'&&record.data&&record.data.analysisType==='stx-provider-knowledge-v1'&&record.data.providerId===providerId;})[0]||null;
-      if(!sourceEventIds.length&&knowledge)return {status:'current',pendingCount:0,knowledge:knowledge,sourceEventIds:[],attemptId:attemptId,attemptNumber:attemptNumber};
+      if(!sourceEventIds.length&&knowledge){
+       var noWorkEvent=Contracts.createEvent('provider.knowledge-refresh-completed',{attemptId:attemptId,attemptNumber:attemptNumber,sourceEventIds:[],knowledgeId:knowledge.id,fingerprint:knowledge.data&&knowledge.data.fingerprint||null,consumedCount:0,reason:'no-pending-evidence'},{workspaceId:workspaceId,providerId:providerId,correlationId:attemptId,producer:{runtime:'lab',module:'stx-provider-refresh',version:'3'}});
+       return repository.appendEvent(noWorkEvent).then(function(){return {status:'current',pendingCount:0,knowledge:knowledge,sourceEventIds:[],attemptId:attemptId,attemptNumber:attemptNumber};});
+      }
       return pipeline(repository,workspaceId,providerId,modules).then(function(results){
        return repository.renewKnowledgeRefreshLease(lease,ttl).then(function(stillOwner){
         if(!stillOwner||lost)throw new Error('Provider refresh lease was lost before completion; dirty evidence remains pending.');
