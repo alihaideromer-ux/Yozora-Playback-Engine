@@ -44,6 +44,14 @@ Decision:
 
 Reason: Pairing keys expire and can be renewed, while local pending batches can outlive a pairing session. Deduplication must survive both Lab acknowledgement and re-pairing.
 
+## 2026-12-30 — Retain accepted probe evidence for Lab import
+
+Decision:
+- Keep unacknowledged STX Lab inbox batches for 30 days.
+- Retain the smaller workspace-scoped idempotency receipt beyond inbox acknowledgement so a late client retry cannot recreate an already imported batch.
+
+Reason: The mobile client can safely delete its local batch after the receiver accepts it only if the Lab inbox remains available long enough for import. A one-hour inbox expiry left a loss window between upload and Lab review.
+
 ## 2026-12-30 — Keep browser evolution bounded and isolated
 
 Decision:
