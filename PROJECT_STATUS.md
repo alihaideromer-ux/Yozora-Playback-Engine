@@ -45,7 +45,7 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 - The client assigns persistent batch IDs and retains a batch until the receiver confirms the full accepted count.
 - The client requires receiver idempotency version 1 before enabling STX synchronization.
 - The STX preview branch now accepts stable client batch IDs and returns workspace-scoped receipts. Pending inbox batches and receipts expire after 30 days; pending receipts retain event payload so an inbox item can be restored if expiry races a delayed retry. Lab acknowledgement removes the payload and promotes the receipt to a permanent deduplication marker. Re-pairing does not reset deduplication, and changed content under a reused batch ID is rejected.
-- The Android client and STX preview receiver changes are committed. CI and real-device restart/reconnect verification remain pending.
+- The Android client and STX preview receiver changes are committed. Targeted Android APK and playback CI passed on the latest Android head; STX regression CI passed on the latest STX head. Emulator durable-outbox instrumentation and real-device restart/reconnect verification remain open.
 
 ## Branch and CI status
 
@@ -74,10 +74,10 @@ Current commits:
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
-- Latest Android WebView build + emulator instrumentation run 52749611780, APK build 52749611781, and Playback Engine Tests run 52749611723 are queued.
-- Earlier APK-only run 52748496878 and STX regression run 52748511817 remain queued.
-- Earlier queued runs have not started; no pass/fail result is available for the new changes.
-- No real-device process-restart/reconnect test has been performed for the new outbox.
+- Android head `b4d4128`: Playback Engine Tests run `52843723312` passed; Android Probe APK run `52843723285` passed and uploaded the debug APK; Android WebView Bridge POC run `52843723342` built the APK successfully and was still running emulator outbox instrumentation at last inspection.
+- STX head `84dbc3a`: Playback Engine Tests run `52843796600` passed, including deployed relay smoke coverage on Node 22 and the regression suite on Node 13.
+- The previous Actions backlog was cancelled; targeted validation workflows were restarted.
+- Real-device process-restart/reconnect test remains outstanding.
 
 Next actions:
 1. Obtain the final result of Android WebView Bridge POC run `52843723342` and record the emulator instrumentation outcome.
