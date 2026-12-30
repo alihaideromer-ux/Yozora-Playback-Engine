@@ -72,5 +72,20 @@ function filterPerformance(result,providerId,playlistId){
  scopes.forEach(function(row){arr(row.trend).forEach(function(item){var d=days[item.date];if(!d)d=days[item.date]={date:item.date,resolutionAttempts:0,resolutionResolved:0,resolutionFailed:0,playbackSessions:0,playbackStarted:0,mediaReady:0,recovery:0,errors:0};['resolutionAttempts','resolutionResolved','resolutionFailed','playbackSessions','playbackStarted','mediaReady','recovery','errors'].forEach(function(key){d[key]+=Number(item[key]||0);});});});
  return {scopes:scopes,trend:Object.keys(days).sort().map(function(k){return days[k];}),empty:scopes.length===0};
 }
-return {historicalPerformance:historicalPerformance,filterPerformance:filterPerformance};
+function comparePerformancePeriods(result,options){
+ options=options||{};var windowDays=Math.max(2,Number(options.windowDays)||7),minSamples=Math.max(1,Number(options.minSamples)||3),threshold=Math.max(0,Number(options.thresholdPoints)||10),scopes=arr(result&&result.scopes),out=[];
+ scopes.forEach(function(scope){
+  var days=arr(scope.trend).filter(function(x){return x&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date);}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  if(!days.length)return;var latest=Date.parse(days[days.length-1].date+'T00:00:00Z'),dayMs=86400000,currentStart=latest-(windowDays-1)*dayMs,previousStart=currentStart-windowDays*dayMs;
+  function aggregate(start,end){var x={resolutionResolved:0,resolutionFailed:0,playbackSessions:0,playbackStarted:0,errors:0,dates:[],evidenceRefs:[]};days.forEach(function(d){var t=Date.parse(d.date+'T00:00:00Z');if(t>=start&&t<=end){x.dates.push(d.date);x.resolutionResolved+=Number(d.resolutionResolved||0);x.resolutionFailed+=Number(d.resolutionFailed||0);x.playbackSessions+=Number(d.playbackSessions||0);x.playbackStarted+=Number(d.playbackStarted||0);x.errors+=Number(d.errors||0);}});return x;}
+  var prev=aggregate(previousStart,currentStart-dayMs),curr=aggregate(currentStart,latest),metrics=[];
+  function metric(name,a,b,denA,denB){var enough=denA>=minSamples&&denB>=minSamples,delta=enough?Math.round((b-a)*10)/10:null;metrics.push({name:name,previous:a,current:b,previousSample:denA,currentSample:denB,delta:delta,status:!enough?'insufficient-evidence':delta>=threshold?'improvement':delta<=-threshold?'deterioration':'stable'});}
+  var prevKnown=prev.resolutionResolved+prev.resolutionFailed,currKnown=curr.resolutionResolved+curr.resolutionFailed;
+  if(prevKnown||currKnown)metric('Resolution success rate',prevKnown?prev.resolutionResolved/prevKnown*100:null,currKnown?curr.resolutionResolved/currKnown*100:null,prevKnown,currKnown);
+  if(prev.playbackSessions||curr.playbackSessions)metric('Playback-start rate',prev.playbackSessions?prev.playbackStarted/prev.playbackSessions*100:null,curr.playbackSessions?curr.playbackStarted/curr.playbackSessions*100:null,prev.playbackSessions,curr.playbackSessions);
+  metrics.forEach(function(m){if(m.previous===null||m.current===null)m.status='insufficient-evidence';});
+  out.push({providerId:scope.providerId,providerName:scope.providerName,playlistId:scope.playlistId,previousWindow:{start:new Date(previousStart).toISOString().slice(0,10),end:new Date(currentStart-dayMs).toISOString().slice(0,10)},currentWindow:{start:new Date(currentStart).toISOString().slice(0,10),end:new Date(latest).toISOString().slice(0,10)},metrics:metrics,evidenceRefs:arr(scope.evidenceRefs),lastObservedAt:scope.lastObservedAt||null,method:'Consecutive calendar windows anchored to this exact scope’s latest observed day. Rates use explicit denominators; synthetic records were excluded upstream. Temporal change does not establish causality.'});
+ });return {scopes:out,windowDays:windowDays,minSamples:minSamples,thresholdPoints:threshold};
+}
+return {historicalPerformance:historicalPerformance,filterPerformance:filterPerformance,comparePerformancePeriods:comparePerformancePeriods};
 });

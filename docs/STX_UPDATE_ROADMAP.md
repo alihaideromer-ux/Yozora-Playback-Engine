@@ -22,7 +22,7 @@ These existing features are the starting point, not a reason to reopen completed
 ## Milestones
 
 ### 1. Performance change intelligence
-**Status:** pending
+**Status:** implementation in progress
 
 - Compare consecutive evidence-backed observation windows for the same exact provider and playlist.
 - Detect improvement, deterioration, stability, new observations, or insufficient evidence.
@@ -86,12 +86,14 @@ These existing features are the starting point, not a reason to reopen completed
 
 | Milestone | Status | Commit / validation evidence |
 |---|---|---|
-| 1. Performance change intelligence | Pending | Not started |
+| 1. Performance change intelligence | In progress | Comparison helper, tests, and provider-profile UI staged; validation and deployment pending |
 | 2. Persistent workspace and provider identity | Pending | Not started |
 | 3. Evidence bridge and candidate-adapter lifecycle | Pending | Not started |
 | 4. Unified investigation experience | Pending | Not started |
 | 5. Stabilization and release closure | Pending | Not started |
 
 ## Change log
+
+- 2026-12-30: Began milestone 1 with exact-scope consecutive-window comparison, minimum-sample gating, synthetic exclusion inherited from the historical aggregator, and descriptive-only interpretation. Validation and deployment pending.
 
 - 2026-12-30: Initial bounded five-milestone roadmap committed for this update. Baseline recorded at `6640cb2c20e4593e6b99957b7db090fb0cd7f454`.

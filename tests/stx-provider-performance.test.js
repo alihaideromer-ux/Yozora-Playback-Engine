@@ -53,3 +53,28 @@ var onePlaylist=Performance.filterPerformance(result,alpha.id,'pl-1');
 assert.strictEqual(onePlaylist.scopes.length,1,'playlist filter narrows to exact provider-playlist pair');
 assert.strictEqual(onePlaylist.trend.reduce(function(n,x){return n+x.playbackSessions;},0),1);
 assert.strictEqual(Performance.filterPerformance(result,'missing-provider','').empty,true);
+
+var periodRecords=[alpha,
+ resolution(alpha,'period-1',false,'2026-11-28T10:00:00.000Z'),
+ resolution(alpha,'period-1',false,'2026-11-29T10:00:00.000Z'),
+ resolution(alpha,'period-1',false,'2026-11-30T10:00:00.000Z'),
+ resolution(alpha,'period-1',true,'2026-12-08T10:00:00.000Z'),
+ resolution(alpha,'period-1',true,'2026-12-09T10:00:00.000Z'),
+ resolution(alpha,'period-1',true,'2026-12-10T10:00:00.000Z'),
+ resolution(alpha,'period-1',false,'2026-12-10T11:00:00.000Z',true),
+ resolution(beta,'period-1',false,'2026-11-28T10:00:00.000Z'),
+ resolution(beta,'period-1',false,'2026-11-29T10:00:00.000Z'),
+ resolution(beta,'period-1',false,'2026-11-30T10:00:00.000Z')];
+var periodResult=Performance.historicalPerformance(periodRecords);
+var periodChanges=Performance.comparePerformancePeriods(periodResult,{windowDays:7,minSamples:3,thresholdPoints:10});
+var alphaPeriod=periodChanges.scopes.filter(function(x){return x.providerId===alpha.id&&x.playlistId==='period-1';})[0];
+assert.ok(alphaPeriod,'comparison retains exact provider + playlist scope');
+assert.strictEqual(alphaPeriod.metrics[0].status,'improvement','explicit resolution rate improvement crosses configured threshold');
+assert.strictEqual(alphaPeriod.metrics[0].previousSample,3);
+assert.strictEqual(alphaPeriod.metrics[0].currentSample,3,'synthetic record is excluded from the current denominator');
+assert.strictEqual(alphaPeriod.metrics[0].delta,100);
+var betaPeriod=periodChanges.scopes.filter(function(x){return x.providerId===beta.id&&x.playlistId==='period-1';})[0];
+assert.strictEqual(betaPeriod.metrics[0].status,'insufficient-evidence','missing current-window sample is not treated as deterioration');
+var small=Performance.comparePerformancePeriods(Performance.historicalPerformance([alpha,resolution(alpha,'small',false,'2026-12-09T10:00:00.000Z'),resolution(alpha,'small',true,'2026-12-10T10:00:00.000Z')]),{minSamples:3});
+assert.strictEqual(small.scopes[0].metrics[0].status,'insufficient-evidence','small samples remain unclassified');
+console.log('STX performance period comparison tests passed.');

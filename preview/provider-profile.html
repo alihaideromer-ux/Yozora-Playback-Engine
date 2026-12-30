@@ -116,6 +116,14 @@ function renderHistoricalPerformance(records){
  addSelect('Timeline metric',[{value:'resolution',label:'Resolution success rate'},{value:'sessions',label:'Playback sessions'},{value:'errors',label:'Playback errors'},{value:'recovery',label:'Recovery events'}],metricValue,'data-metric-filter');
  var filtered=window.STXProviderPerformance.filterPerformance(full,providerValue,playlistValue);
  node(panel,'Historical scope',filtered.scopes.length+' exact provider + playlist pair(s) · '+filtered.trend.length+' observed day bucket(s)');
+ var periodComparison=window.STXProviderPerformance.comparePerformancePeriods(full,{windowDays:7,minSamples:3,thresholdPoints:10}).scopes.filter(function(x){return (!providerValue||x.providerId===providerValue)&&(!playlistValue||x.playlistId===playlistValue);});
+ node(panel,'Performance change intelligence','Consecutive 7-day windows · minimum 3 explicit observations per window · material rate change threshold 10 percentage points. Comparison is descriptive, not causal.');
+ periodComparison.forEach(function(scope){
+  node(panel,'Change · '+scope.providerName+' · '+scope.playlistId,'Previous '+scope.previousWindow.start+' to '+scope.previousWindow.end+' · current '+scope.currentWindow.start+' to '+scope.currentWindow.end+' · last observed '+(scope.lastObservedAt||'unknown'));
+  scope.metrics.forEach(function(metric){var before=metric.previous===null?'unavailable':metric.previous.toFixed(1)+'% ('+metric.previousSample+')',after=metric.current===null?'unavailable':metric.current.toFixed(1)+'% ('+metric.currentSample+')',change=metric.delta===null?'—':(metric.delta>0?'+':'')+metric.delta.toFixed(1)+' pp';node(panel,metric.name+' · '+metric.status.toUpperCase(),'Previous '+before+' · current '+after+' · change '+change);});
+  if(scope.evidenceRefs.length)node(panel,'Comparison evidence',scope.evidenceRefs.join(', '));
+ });
+ if(!periodComparison.length)empty(panel,'Choose one provider and playlist to compare exact-scope observation windows.');
  if(filtered.empty){empty(panel,'No observations match this provider and playlist selection.');return;}
  var chart=document.createElement('div');chart.setAttribute('role','img');chart.setAttribute('aria-label','Daily historical performance timeline');chart.style.cssText='display:flex;flex-direction:column;gap:9px;margin:12px 0 18px;padding:12px;border:1px solid #303b49;border-radius:10px;background:#10151c';
  var heading=document.createElement('div');heading.textContent=metricValue==='resolution'?'Daily resolution success rate':metricValue==='sessions'?'Daily playback sessions':metricValue==='errors'?'Daily playback errors':'Daily recovery events';heading.style.cssText='font-weight:600;color:#e7edf5;font-size:12px';chart.appendChild(heading);
