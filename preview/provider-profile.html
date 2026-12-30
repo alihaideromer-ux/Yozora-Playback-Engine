@@ -87,6 +87,16 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
   var refreshLabel=refreshResultLabel();
   node(panel,'Event-driven refresh',refreshLabel.label);
   node(panel,'Refresh scope','Workspace '+workspaceId+' · Provider '+providerId+' · '+refreshLabel.count+' dirty event(s) consumed in the last successful build');
+  repo.listEvents().then(function(events){
+   var kinds=['provider.knowledge-refresh-started','provider.knowledge-refresh-completed','provider.knowledge-refresh-failed','provider.knowledge-refresh-recovered','provider.knowledge-refresh-retried'];
+   var history=(events||[]).filter(function(event){return event.workspaceId===workspaceId&&event.providerId===providerId&&kinds.indexOf(event.kind)!==-1;}).slice(-8).reverse();
+   if(!history.length){node(panel,'Refresh history','No refresh attempts recorded yet.');return;}
+   history.forEach(function(event){
+    var p=event.payload||{},label=event.kind.replace('provider.knowledge-refresh-','').replace(/-/g,' ').toUpperCase();
+    var detail=String(event.occurredAt||'')+' · attempt '+String(p.attemptNumber||'—')+(p.failedStage?' · failed stage: '+p.failedStage:'')+(p.abandonedAttemptId?' · recovered abandoned attempt '+p.abandonedAttemptId:'')+(p.pendingEventCount!==undefined?' · '+p.pendingEventCount+' pending evidence event(s)':'');
+    node(panel,'Refresh activity · '+label,detail);
+   });
+  }).catch(function(){node(panel,'Refresh history','Refresh event history could not be loaded.');});
   var freshness=d.freshness||{};node(panel,'Source freshness',String(freshness.status||'unknown').toUpperCase()+' · '+(freshness.changedSources||[]).length+' changed source layer(s) · '+(freshness.sourceCount||0)+' tracked layers'+((freshness.changedSources||[]).length?' · '+freshness.changedSources.join(', '):''));
   node(panel,'Learned provider shape',l.requestCount+' requests · '+l.captureCount+' captures · '+l.episodeCount+' episodes · '+l.endpointPatternCount+' endpoint patterns · '+l.repeatablePatternCount+' repeatable · hosts '+(l.hosts||[]).join(', '));
   node(panel,'Reliability snapshot',String(r.label||r.rating).toUpperCase()+' · '+(r.score===null?'not scored':r.score+'/100')+' · '+String(r.confidence||'low')+' confidence · '+(m.passed||0)+' passed / '+(m.failed||0)+' failed · '+(m.validationCoverage===null?'coverage unavailable':m.validationCoverage+'% coverage'));
@@ -103,7 +113,7 @@ function renderProviderKnowledge(repo,workspaceId,providerId){
  }).catch(function(error){panel.innerHTML='';empty(panel,'Automatic provider refresh failed; dirty evidence remains pending: '+(error.message||String(error)));});
  function refreshResultLabel(){
   var state=window.__stxProviderRefreshState||{};
-  var label=state.status==='refreshed'?'UP TO DATE · refresh completed':state.status==='initialized'?'INITIAL BUILD COMPLETE':state.status==='current'?'UP TO DATE · no pending evidence':state.status==='busy'?'ANOTHER TAB IS REFRESHING · waiting for its lease to finish':'REFRESH STATE UNKNOWN';
+  var label=state.recoveredLease?'RECOVERED · expired refresh lease reclaimed':state.status==='refreshed'?'UP TO DATE · refresh completed':state.status==='initialized'?'INITIAL BUILD COMPLETE':state.status==='current'?'UP TO DATE · no pending evidence':state.status==='busy'?'ANOTHER TAB IS REFRESHING · waiting for its lease to finish':'REFRESH STATE UNKNOWN';
   return {label:label+(state.sourceEventIds&&state.sourceEventIds.length?' · '+state.sourceEventIds.length+' source event(s) acknowledged':''),count:state.sourceEventIds&&state.sourceEventIds.length||0};
  }
 }
@@ -223,7 +233,7 @@ function run(){
   if(!blueprint.some(function(r){return r.kind==='mechanism'||r.kind==='strategy'}))empty(el('strategies'),'No generated mechanisms or strategies yet.');
   blueprint.filter(function(r){return r.kind==='regression-test'}).forEach(function(r){node(el('regression'),r.data.title||r.id,r.data.status||'draft');(r.data.checks||[]).forEach(function(c){node(el('regression'),c.label||c.id,c.status||'pending')})});
   if(!blueprint.some(function(r){return r.kind==='regression-test'}))empty(el('regression'),'No regression suite is linked yet.');
-  return repo.listEvents().then(function(events){var matches=events.filter(function(e){return e.workspaceId===workspaceId&&e.providerId===provider.id}).sort(function(a,b){return String(b.occurredAt).localeCompare(String(a.occurredAt))}).slice(0,50);matches.forEach(function(e){node(el('timeline'),e.type||e.eventType||'Provider event',String(e.occurredAt||'')+' · '+e.eventId)});if(!matches.length)empty(el('timeline'),'No provider-scoped events found.');});
+  return repo.listEvents().then(function(events){var matches=events.filter(function(e){return e.workspaceId===workspaceId&&e.providerId===provider.id}).sort(function(a,b){return String(b.occurredAt).localeCompare(String(a.occurredAt))}).slice(0,50);matches.forEach(function(e){node(el('timeline'),e.kind||e.type||e.eventType||'Provider event',String(e.occurredAt||'')+' · '+e.eventId)});if(!matches.length)empty(el('timeline'),'No provider-scoped events found.');});
  });
 }
 run().catch(function(error){el('name').textContent='Unable to open provider';el('identity').textContent=error.message||String(error);el('identity').className='muted error';el('confidence').textContent='ERROR'});
