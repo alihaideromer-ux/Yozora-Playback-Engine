@@ -225,3 +225,13 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - The durable-outbox instrumentation step is currently running; upload is pending until it completes.
 - This is the first run that actually exercises the pinned runner. Await its final result before deciding whether to change emulator setup further.
 - Do not describe the runner adjustment as untriggered or instrumentation as passed until the run concludes.
+
+
+## Emulator fallback diagnosis and correction — 2026-12-31
+
+- Pinned-runner workflow run `52850683418` completed: APK compilation passed, but durable-outbox instrumentation did not start because the emulator process exited during launch.
+- The emulator log identified the cause explicitly: `Software CPU emulation (-accel off) is not supported` unless `ANDROID_I_WANT_MY_TCG=yes` is set. The runner had selected software CPU emulation because Linux hardware acceleration was unavailable.
+- Updated `.github/workflows/android-webview-bridge.yml` in commit `966b6bb6a0ecebfd7f6292c58b90cc3dfbd6d947` to pass `ANDROID_I_WANT_MY_TCG=yes` to the emulator-runner action. This enables the emulator's documented TCG software CPU fallback instead of failing immediately at launch.
+- The workflow change should trigger a fresh run. Treat it as a targeted infrastructure fix, not as proof that instrumentation now passes. Verify the new run's emulator boot, instrumentation result, and artifact upload.
+- If TCG startup exceeds the existing 600-second boot timeout or proves too slow, stop and reassess the runner strategy rather than repeatedly retrying unchanged settings.
+- M2 remains open; M1+M2 combined regression remains deferred until implementation closes. Do not start M3.
