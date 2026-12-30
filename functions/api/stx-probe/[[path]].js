@@ -155,6 +155,7 @@ export async function onRequest(context) {
       const value = await kv.get(item.name);
       if (value) batches.push(JSON.parse(value));
     }
+    batches.sort((a, b) => String(a.receivedAt || "").localeCompare(String(b.receivedAt || "")));
     return json({ ok: true, workspaceId: pair.workspaceId, batches }, 200, cors);
   }
   if (action === "ack" && request.method === "POST") {
