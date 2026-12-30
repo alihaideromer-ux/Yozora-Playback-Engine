@@ -11,7 +11,7 @@ Yozora Playback Engine is the reusable playback and provider integration foundat
 - Android branch: `feat/android-webview-response-probe`
 - Android draft PR: [#36 — Probe Anixio resolve and HLS responses in Android WebView](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/36)
 - PR state: open draft; base branch `feat/android-webview-bridge-poc`
-- Latest Android source commit: `1304954a714a81e628524deaa3ba5387e9774081` (compact capture/queue status with synchronized pending-count cache). Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; emulator test workflow is configured in `.github/workflows/android-webview-bridge.yml`.
+- Latest Android source commit: `4de6f71255c825eceaf932f7ccab804996569f2d` (compact capture/queue status with synchronized pending-count cache). Latest Android documentation commit: `73dd6a547b0b48c84784d6a3dd2d09f86021c24f`. Added SQLite outbox instrumentation coverage in `a531e44d273515a8ec72ba11c0f9a6d057a47614`; emulator test workflow is configured in `.github/workflows/android-webview-bridge.yml`.
 - Current plan: [Android Probe Browser Foundation Plan](docs/android-probe-browser-foundation-plan.md)
 - Latest POC evidence: [Anixio WebView POC checkpoint](docs/anixio-webview-poc-checkpoint.md)
 - Separate STX workstream: [PR #37](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/37), draft and unmerged.
@@ -44,7 +44,7 @@ Build a clean, purpose-built browser with a specialized investigation workspace.
 - Events now carry stable event IDs, capture timestamps, and browsing-session IDs.
 - The client assigns persistent batch IDs and retains a batch until the receiver confirms the full accepted count.
 - The client requires receiver idempotency version 1 before enabling STX synchronization.
-- The STX preview branch now accepts stable client batch IDs and returns workspace-scoped receipts that survive inbox acknowledgement and pairing-key renewal; it rejects changed content under a reused batch ID. Unacknowledged inbox evidence is retained for 30 days.
+- The STX preview branch now accepts stable client batch IDs and returns workspace-scoped receipts. Pending inbox batches and receipts expire after 30 days; Lab acknowledgement promotes the receipt to a permanent deduplication marker. Re-pairing does not reset deduplication, and changed content under a reused batch ID is rejected.
 - The Android client and STX preview receiver changes are committed. CI and real-device restart/reconnect verification remain pending.
 
 ## Branch and CI status
@@ -68,6 +68,7 @@ Current commits:
 - STX workspace-scoped idempotency and persistent receipts: `5b8afcb26b450f90a694818d27c54f585cd968a7`
 - STX retry/re-pair/mismatch regression checks: `75a4ea0d02e68a58bd7fd6f69366a008a8d2c7d6`
 - STX 30-day inbox retention: `14a5667d9c327868e970f46e04ffc5d76fb44a95`
+- STX acknowledged-receipt retention and scaled inbox limits: `b40f570094653799bdfbe4030ec13ac4264c57e9`
 
 Validation status:
 - Baseline Android APK build and playback tests passed at `f7445ed`.
