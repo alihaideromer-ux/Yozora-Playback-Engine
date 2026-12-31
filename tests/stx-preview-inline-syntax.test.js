@@ -7,5 +7,7 @@ var matches=[],pattern=/<script>([\s\S]*?)<\/script>/gi,match;
 while((match=pattern.exec(html)))matches.push(match[1]);
 assert.ok(matches.length,'preview index contains an inline application script');
 matches.forEach(function(source,index){new vm.Script(source,{filename:'preview/index.html:inline-script-'+index});});
+assert.ok(html.indexOf('providerData')===-1,'provider evidence renderer does not reference an undefined providerData variable');
+assert.ok(html.indexOf('report.workspaceId')!==-1,'provider evidence renderer reads workspace identity from the report');
 ['stxRefreshTimeline','STXWorkspaceTimeline.selectEvents','STXWorkspaceTimeline.safeEvent','stxTimelineList'].forEach(function(token){assert.ok(html.indexOf(token)!==-1,'preview includes '+token);});
 console.log('STX preview inline script syntax tests passed.');
