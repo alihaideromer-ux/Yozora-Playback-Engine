@@ -203,3 +203,17 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - This confirms the hotfix's first real-device acceptance criterion. It does not, by itself, establish a new event-delivery result; retain the previously verified durable-outbox delivery evidence as a separate test.
 - Root-cause attribution remains qualified: endpoint alignment is now validated by successful connection, while the earlier hostname mismatch was a leading diagnosis rather than isolated proof of the original rejection mechanism.
 - PR #39 remains draft and unmerged. No deployment or merge was performed.
+
+## Android Probe CPU load reduction — 2027-01-01
+
+- Dedicated branch: `fix/android-probe-cpu-load`, based on PR #39 head `34ae2f5167c6ff8aa19cabb54b4ceb63f88d89ab`. This keeps the performance work separate from the STX endpoint hotfix and preserves that hotfix as an upstream dependency.
+- Plan: `docs/ANDROID_PROBE_CPU_LOAD_PLAN.md`.
+- Source-level cause: the previous `record()` path performed SQLite outbox insertion on the UI thread and rebuilt the Network log plus Provider/HLS/Playback summaries for every event, even when Inspect was hidden. WebView resource capture remains lossless and unchanged.
+- Implemented: a single-thread capture executor serializes event creation and durable outbox writes away from WebView/UI callback threads. STX sync is scheduled from the main thread only after the persistence attempt completes; events with a local persistence failure are not scheduled for upload.
+- Implemented: Inspect refresh is gated by panel visibility and coalesced at a 750 ms cadence. Opening Inspect still refreshes current evidence.
+- Implemented: Activity pause/resume now pauses/resumes the existing WebView and its page timers without reloading the current page.
+- Added instrumentation coverage for a 100-event serial writer burst, asserting no event loss and stable chronological ordering; the existing durable-outbox recreation/acknowledgement test remains unchanged.
+- Added the CPU performance branch to the Android Probe APK workflow so a debug APK and instrumentation APK are produced for this branch.
+- Commits: `0b514f6` plan; `680218d` asynchronous ordered capture + Inspect coalescing + lifecycle; `0d5ab48` burst persistence test; `c8769a7` APK workflow branch trigger.
+- Validation: pending GitHub Actions build and instrumentation results. No device CPU/temperature measurement has been made; do not claim measured thermal improvement until the same workload is checked on the physical device.
+- PR #39 remains draft/unmerged. This performance branch is intended to stack on PR #39 and must remain draft/unmerged. No merge or deployment.
