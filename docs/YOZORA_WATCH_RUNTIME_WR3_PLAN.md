@@ -1,6 +1,6 @@
 # WR-3 Implementation Plan — Independent Runtime Releases
 
-**Status:** Build tooling, loader, channel promotion, isolated Worker configuration and manual publish workflow implemented; CI verification pending; account deployment intentionally not performed  
+**Status:** Implementation complete for code/CI acceptance; account deployment intentionally not performed  
 **Date:** 2027-01-01  
 **Parent:** WR-1/WR-2 draft PR #43  
 **Branch:** `feat/yozora-runtime-release-pipeline-v1`
@@ -100,6 +100,14 @@ The host does not choose Runtime versions, providers, vendor URLs, asset paths o
 - Staging and production distribution Worker configurations are independent of the HLS Proxy Worker.
 - Full CI passes on Node 13.14.0 and Node 22; Worker/static distribution tests pass.
 - No Tsukiro or existing proxy deployment changes.
+
+## Verification
+
+- GitHub Actions run [53048866785](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53048866785) passed on Node 13.14.0 and Node 22.
+- The same run downloaded the real pinned hls.js 1.5.15 and ArtPlayer 5.2.5 packages, retained their license notices, built the immutable Runtime artifact and validated its generated integrity manifest.
+- Release-loader tests passed for SRI asset loading, deterministic script/style ordering, active-to-fallback recovery, cached channel-pointer recovery, cross-origin rejection and host-contract incompatibility.
+- Distribution Worker tests passed for CORS, cache policies, static asset pass-through and method restrictions.
+- No distribution Worker was deployed, no channel was promoted in Cloudflare, and no stable release was created. The manual publication workflow is present but has not been run.
 
 ## Stop boundary
 
