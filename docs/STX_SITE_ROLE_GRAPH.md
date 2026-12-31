@@ -17,6 +17,7 @@ The investigation report distinguishes the website where an episode was opened, 
 
 - `source-website`: observed top-level page/document navigation or explicit page/document context.
 - `player`: explicit frame/iframe/player/embed URL, or a player-like path observed on a frame/document navigation.
+- `player-runtime`: player-library/runtime assets, identified by known player runtime CDN hosts or player JavaScript asset paths. This does not imply that an iframe/player document was captured.
 - `streaming-provider`: media, HLS/DASH playlist, subtitle, or encryption-key evidence.
 - `provider-api`: resolver, authentication, API, or configuration endpoint evidence.
 - `supporting-service`: advertising/tracking or page-infrastructure evidence.
@@ -29,7 +30,7 @@ A host may have multiple roles. Confidence is attached to each role, not treated
 - `embeds-player` requires page/document and frame/player URLs captured together.
 - `initiated-provider-request` requires request metadata identifying a different initiator, document, page, or frame host for a provider-like request.
 - Host co-occurrence or chronological adjacency alone never establishes a dependency.
-- If the probe does not capture frame/initiator metadata, the report lists the observed hosts independently and says that the direct relationship is not known.
+- If the probe does not capture frame/initiator metadata, the report lists the observed hosts independently and says that the direct relationship is not known. A `Referer` can still link the source page context to a player-runtime asset or media request without asserting that the player directly initiated the stream.
 
 ## Provider profile discovery
 
