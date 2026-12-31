@@ -18,6 +18,7 @@ on:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: android-webview-bridge
@@ -50,7 +51,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
+          script: timeout 12m gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
       - name: Capture Android test diagnostics
         if: failure()
         run: |
