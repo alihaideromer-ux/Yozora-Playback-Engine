@@ -51,7 +51,22 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
+      - name: Capture Android test diagnostics
+        if: failure()
+        run: adb logcat -d -v threadtime > android-test-logcat.txt || true
+      - name: Upload Android test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yozora-android-test-diagnostics
+          path: |
+            android-webview-bridge/app/build/reports/androidTests/connected/debug/**
+            android-webview-bridge/app/build/outputs/androidTest-results/connected/**
+            android-webview-bridge/android-test-logcat.txt
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload debug APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: yozora-webview-bridge-debug
