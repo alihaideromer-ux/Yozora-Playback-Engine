@@ -1,0 +1,96 @@
+# WR-3 Implementation Plan — Independent Runtime Releases
+
+**Status:** Design and implementation in progress  
+**Date:** 2027-01-01  
+**Parent:** WR-1/WR-2 draft PR #43  
+**Branch:** `feat/yozora-runtime-release-pipeline-v1`
+
+## Objective
+
+Publish Yozora Watch Runtime independently of Tsukiro. A host pins one small bootstrap loader; the loader resolves a channel manifest and loads a compatible immutable Runtime release with Subresource Integrity (SRI). Runtime updates, staging tests, stable promotion and rollback must not require editing Tsukiro's watch page.
+
+## Distribution architecture
+
+- A separate Cloudflare Worker Static Assets deployment serves Runtime distribution files. It is independent of `yozora-hls-proxy-staging`; it does not extract or proxy media.
+- Staging and production use separate Worker environments/origins.
+- The static distribution contains:
+  - `/bootstrap/yozora-watch-loader.js` — small stable bootstrap, pinned by the host with SRI.
+  - `/channels/staging.json` and `/channels/stable.json` — short-cache channel pointers.
+  - `/releases/<version>/manifest.json` — immutable version manifest.
+  - `/releases/<version>/assets/*` — versioned Runtime, UI, Engine/SDK scripts, CSS and pinned vendor scripts.
+- Vendor dependencies (hls.js and ArtPlayer) are pinned to exact versions and copied into the release; their SRI is generated from the exact downloaded bytes. Runtime scripts and styles receive SHA-384 SRI during packaging.
+- Release assets are immutable and cacheable for one year. Channel pointers are mutable and must be revalidated / short-cache.
+- Loader accepts only HTTPS manifests and assets from the same origin as the channel manifest. It never evaluates downloaded text; it loads scripts with `integrity`, `crossOrigin=anonymous` and deterministic order.
+- Channel pointer identifies active release and optional last-known-good fallback. If active manifest, compatibility checks, integrity loading or mount fails, loader attempts fallback; otherwise it presents a controlled failure.
+- Rollback is a channel-pointer update to an already-published version. It does not require a Tsukiro edit or rebuilding the old Runtime.
+
+## Contract
+
+Channel pointer:
+```json
+{
+  "manifestVersion": 1,
+  "channel": "staging",
+  "active": { "version": "0.1.0", "manifest": "/releases/0.1.0/manifest.json" },
+  "fallback": { "version": "0.0.9", "manifest": "/releases/0.0.9/manifest.json" }
+}
+```
+
+Release manifest includes manifest version, Runtime version, host contract min/max, Engine version compatibility, ordered assets, content type and SHA-384 SRI. No illustrative integrity values may be used in a real manifest.
+
+## Host bootstrap contract
+
+The host includes the stable loader script once with its generated SRI and calls:
+```js
+YozoraWatchRuntimeLoader.mount({
+  target: document.getElementById('yozora-watch-root'),
+  channel: 'stable',
+  manifestUrl: 'https://<runtime-origin>/channels/stable.json',
+  workerBase: 'https://<yozora-proxy-worker>',
+  context: hostContext,
+  onEvent: hostEventAdapter
+});
+```
+
+The host does not choose Runtime versions, providers, vendor URLs, asset paths or integrity strings. Channel and manifest origin are deployment configuration, not per-feature page edits.
+
+## Release lifecycle
+
+1. A semver Runtime tag creates immutable version assets and a release manifest.
+2. Automated tests validate manifest schema, asset hashes, script order, loader behavior and compatibility boundaries.
+3. Staging promotion updates only the staging channel pointer and deploys the staging distribution Worker.
+4. Browser acceptance runs against the unchanged host fixture and staging proxy.
+5. Stable promotion is a separate manual action; the previous stable release becomes fallback.
+6. Rollback republishes the stable pointer to the selected known-good version.
+
+## Security and operational requirements
+
+- SRI uses SHA-384 over the exact bytes served.
+- Manifest, release and asset URLs must resolve to same-origin HTTPS URLs; no arbitrary third-party script origins.
+- CORS permits anonymous cross-origin script/style fetches from host apps; responses set `X-Content-Type-Options: nosniff` and appropriate cache headers.
+- Channel pointers are mutable with short TTL; release assets and manifests are immutable.
+- No secrets, provider URLs, cookies, signed stream URLs or upstream response data are packaged.
+- Runtime release Worker is a separate service and does not alter the HLS Proxy Worker.
+- Production deployment and stable promotion remain manual and require a successful staging acceptance.
+
+## Explicit non-goals
+
+- No Tsukiro edits (WR-4).
+- No HLS Proxy Worker behavior or provider adapter changes.
+- No Lab or Android changes.
+- No production release, stable promotion, DNS/custom-domain changes or PR merge in this implementation milestone.
+
+## Acceptance criteria
+
+- Deterministic release packaging creates versioned assets and a release manifest.
+- SRI values are computed from final bytes and verified by tests.
+- Loader validates channel/release schemas, same-origin HTTPS URLs, host contract and Engine compatibility.
+- Loader loads scripts in strict order with SRI and attempts the last-known-good fallback on active release failure.
+- Channel promotion and rollback update only pointer JSON.
+- Staging and production distribution Worker configurations are independent of the HLS Proxy Worker.
+- Full CI passes on Node 13.14.0 and Node 22; Worker/static distribution tests pass.
+- No Tsukiro or existing proxy deployment changes.
+
+## Stop boundary
+
+Stop after build/loader/manifest/Worker tests and CI. Do not deploy the distribution Worker or promote a channel until the user reviews the implementation and explicitly approves the account deployment.
