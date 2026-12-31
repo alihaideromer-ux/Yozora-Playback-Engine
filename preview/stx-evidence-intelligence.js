@@ -95,7 +95,8 @@ function process(repository,workspaceId,playlistId,imported){
   var requests=classified.filter(function(item){return item.classification.trafficClass==='playback';}).map(function(item){return item.record;});
   var siteGraph=SiteGraph&&typeof SiteGraph.build==='function'?SiteGraph.build(opened.records,{workspaceId:workspaceId,playlistId:playlistId,classifyTraffic:classifyTraffic,classifyEndpoint:endpointClassification}):{version:1,nodes:[],relationships:[],counts:{},sourceHosts:[]};
   function isProviderCandidate(record){
-   var data=record.data||{},traffic=classifyTraffic(Object.assign({},data,{classification:data.classification||data.probeDetails&&data.probeDetails.classification})),endpoint=endpointClassification(data.url||'',{contentType:data.contentType||data.responseContentType||''});
+   var data=record.data||{},event=String(data.eventType||'').toUpperCase(),traffic=classifyTraffic(Object.assign({},data,{classification:data.classification||data.probeDetails&&data.probeDetails.classification})),endpoint=endpointClassification(data.url||'',{contentType:data.contentType||data.responseContentType||''});
+   if(/^(PAGE_START|DOCUMENT_START|DOCUMENT|DOCUMENT_REQUEST|MAIN_FRAME_NAVIGATION|NAVIGATION)$/.test(event))return false;
    return traffic.trafficClass==='playback'||['resolver','authentication','playlist','subtitle','encryption-key','media-segment','configuration','api'].indexOf(endpoint.category)!==-1;
   }
   var requestIds=allRequests.map(function(r){return r.id;}),playbackRequestIds=requests.map(function(r){return r.id;}),episodeKeys=unique(requests.map(function(r){return String(r.data.episodeKey||'');}));
