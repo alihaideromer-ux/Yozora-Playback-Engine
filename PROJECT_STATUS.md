@@ -232,3 +232,10 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Removed individual light-green text overrides from INSPECT, GO, and CLOSE. Selected Inspect tabs and selected HLS playlist rows now retain white text and use a distinct darker teal background to communicate selection without sacrificing contrast.
 - This is included in the existing draft CPU-load PR #40; no separate PR or deployment. Commit: `f894c28`.
 - Android APK build/visual verification for this latest contrast change remains pending. Do not claim physical-device visual confirmation until installed and checked.
+
+### Button-contrast APK build — 2027-01-01
+
+- Android Probe debug APK and instrumentation APK both compiled successfully on the button-style source commit `f894c289a28537da25c9ac8976e940c8fb76e94c` (the only later branch commit was documentation).
+- Successful workflow: `53032359619` — https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53032359619
+- Artifact: `yozora-response-probe-debug-apk`, ID `18356428744`, not expired. It contains `app-debug.apk` and the instrumentation APK.
+- Build success is confirmed; visual contrast on the physical phone still needs the user-side check. PR #40 remains draft/unmerged.
