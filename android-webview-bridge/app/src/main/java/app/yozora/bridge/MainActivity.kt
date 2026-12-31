@@ -1017,6 +1017,7 @@ class MainActivity : Activity() {
             }
 
             mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
                 if (persistenceError != null) {
                     if (::probeSyncStatus.isInitialized) {
                         probeSyncStatus.text = "LOCAL CAPTURE ERROR: $persistenceError"
@@ -1093,7 +1094,7 @@ class MainActivity : Activity() {
         return parsed
     }
     private fun scheduleProbeSync(force: Boolean) {
-        if (!syncEnabled || (syncScheduled && !force)) return
+        if (isFinishing || isDestroyed || !syncEnabled || (syncScheduled && !force)) return
         syncScheduled = true
         mainHandler.removeCallbacksAndMessages("stx-probe-sync")
         mainHandler.postAtTime({ syncScheduled = false; syncExecutor.execute { flushProbeEvents() } }, "stx-probe-sync", android.os.SystemClock.uptimeMillis() + if (force) 50L else 1200L)
