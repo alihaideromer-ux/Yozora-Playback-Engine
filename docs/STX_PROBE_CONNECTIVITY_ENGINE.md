@@ -1,7 +1,7 @@
 # STX Probe Connectivity & Data Transfer Engine
 
 Updated: 2026-12-31  
-Status: Architecture baseline accepted; implementation not started  
+Status: C2 Lab adapter implementation in progress  
 Work branch: `feat/stx-probe-connectivity-engine`  
 Baseline commit: `7ce483863b13a151b3fe8da8efa98ed49270d354`
 
@@ -168,15 +168,20 @@ Exit: a versioned contract that JS and Kotlin implementations can follow without
 Exit: **C1 complete.** The independent engine and 15-scenario harness pass without launching STX Lab or Android UI; the same engine client passes the real preview relay contract; current V1 source compatibility and endpoint mismatch are documented. This does not certify a physical APK or rendered Lab integration.
 
 ### C2 — Thin STX Lab adapter
-**Status: Not started**
+**Status: In progress (2026-12-31).**
 
-- [ ] Replace Lab-owned transport/retry decisions with the engine adapter.
-- [ ] Keep workspace import/evidence persistence in the Lab domain.
-- [ ] ACK only after successful durable workspace import.
-- [ ] Verify hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and import failure.
+- [x] Expose the dependency-free connectivity core as a browser global while preserving its CommonJS export for Node tests.
+- [x] Add `preview/stx-probe-connectivity-adapter.js` as the Lab transport/client boundary; endpoint path, authentication header, response parsing, workspace identity, and diagnostics are handled outside the Lab evidence domain.
+- [x] Load the core and adapter before `preview/stx-probe-connector.js` in the Lab page.
+- [x] Route Lab inbox receive and ACK through `ConnectivityEngine.receive()`; keep `importBatch`, workspace selection, evidence persistence, and evidence-intelligence processing in the Lab domain.
+- [x] Preserve all-or-nothing ACK semantics: if any batch import/analysis callback fails, the engine sends no ACK for that receive pass; already persisted batches are safe to encounter again through the Lab's existing batch-idempotency check.
+- [x] Add a focused browser-global/adapter contract test for workspace identity, import failure retention, successful import-before-ACK, and retry.
+- [ ] Verify Node 13/22 CI and Worker suite on the C2 branch commit.
+- [ ] Verify deployed Lab page script loading, hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and real workspace import failure in a browser.
+- [ ] Confirm configuration/endpoint identity is visible in safe diagnostics without exposing pairing credentials.
 - [ ] Preserve current Lab UX and workspace schema unless a contract requires a documented change.
 
-Exit: Lab is a thin receiver/import adapter and passes C1 contract tests plus browser lifecycle tests.
+Exit: Lab is a thin receiver/import adapter and passes C1 contract tests plus browser lifecycle and real workspace persistence tests.
 
 ### C3 — Thin Android Probe adapter and full integration
 **Status: Not started**
@@ -202,4 +207,4 @@ Exit: both applications operate as clients of the independently verified engine;
 
 ## 9. Current next action
 
-C0 is complete. Start C1 by implementing the isolated protocol/core module, deterministic in-memory relay, headless sender/receiver clients, and fault-injection suite. Run the same contract suite against the preview Pages Function/D1 relay. Do not start by changing the Lab UI or APK.
+C1 is complete. C2 adapter code is now in place on the dedicated connectivity branch. Complete CI and deployed-browser verification before declaring C2 complete. Keep Android source/APK, production configuration, PR merges, and production deployment untouched until separately authorized.
