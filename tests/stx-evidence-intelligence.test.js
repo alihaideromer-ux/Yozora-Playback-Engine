@@ -22,11 +22,12 @@ async function run(){
  var adRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'ads.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://ads.example.test/vast/impression',status:204,observedAt:'2026-12-30T00:00:00.500Z',probeBatchId:'batch-a',synthetic:false});
  var assetRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'cdn.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://cdn.example.test/assets/player.css',status:200,contentType:'text/css',observedAt:'2026-12-30T00:00:00.750Z',probeBatchId:'batch-a',synthetic:false});
  var unknownRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'misc.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://misc.example.test/x/collect',status:200,observedAt:'2026-12-30T00:00:00.900Z',probeBatchId:'batch-a',synthetic:false});
- await repo.saveRecords([request1,request2,adRequest,assetRequest,unknownRequest,resource]);
+ var providerApiRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'provider-api.example.test',eventType:'RESOURCE_REQUEST',method:'GET',url:'https://provider-api.example.test/api/v2/session',status:200,observedAt:'2026-12-30T00:00:00.950Z',probeBatchId:'batch-a',synthetic:false});
+ await repo.saveRecords([request1,request2,adRequest,assetRequest,unknownRequest,providerApiRequest,resource]);
  var report=await Intelligence.process(repo,w,p,{batchId:'batch-a'});
  assert.strictEqual(report.requestCount,2,'only playback requests contribute to provider analysis');
- assert.strictEqual(report.totalObservedRequestCount,5);
- assert.deepStrictEqual(report.trafficCounts,{playback:2,advertising:1,'page-infrastructure':1,unknown:1});
+ assert.strictEqual(report.totalObservedRequestCount,6);
+ assert.deepStrictEqual(report.trafficCounts,{playback:2,advertising:1,'page-infrastructure':1,unknown:2});
  assert.strictEqual(report.playlistCount,1);
  assert.strictEqual(report.parsedPlaylistCount,1);
  assert.strictEqual(report.requestFlow.length,2);
@@ -36,9 +37,11 @@ async function run(){
  assert.ok(report.analysis.data.observations.playlistAnalyses[0].result.subtitleRenditionCount===1);
  assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='response-contains-playlist'&&edge.confidence==='high'&&edge.evidenceRefs.indexOf(resource.id)!==-1;}));
  assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='observed-next'&&edge.confidence==='low';}));
- assert.strictEqual(report.profiles.length,2,'one reusable provider profile is created per observed host');
+ assert.strictEqual(report.profiles.length,3,'playback hosts and endpoint-confirmed provider APIs receive profiles');
+ assert.ok(report.profiles.some(function(profile){return profile.host==='provider-api.example.test'&&profile.record.data.roles.indexOf('provider-api')!==-1;}),'an unfamiliar API endpoint is retained as a low-confidence provider candidate');
+ assert.strictEqual(report.siteGraph.counts.providerApis,1,'the site map exposes provider API roles');
  var savedProfiles=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider';});
- assert.strictEqual(savedProfiles.length,2);
+ assert.strictEqual(savedProfiles.length,3);
  assert.ok(!savedProfiles.some(function(r){return r.data.providerKey==='ads-example-test';}),'advertising host is excluded from provider profiles');
  var cdnProfile=savedProfiles.filter(function(r){return r.data.providerKey==='cdn-example-test';})[0];
  assert.ok(cdnProfile.data.observed.endpoints.some(function(endpoint){return endpoint.path.indexOf('/master.m3u8')!==-1;}));
@@ -51,7 +54,7 @@ async function run(){
  var cumulative=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider'&&r.data.providerKey==='cdn-example-test';})[0];
  assert.strictEqual(secondBatch.requestCount,3,'latest report accumulates playback requests across capture batches');
  assert.strictEqual(secondBatch.totalObservedRequestCount,6,'latest report accumulates all traffic across capture batches');
- assert.deepStrictEqual(secondBatch.trafficCounts,{playback:3,advertising:1,'page-infrastructure':1,unknown:1},'traffic totals accumulate across batches');
+ assert.deepStrictEqual(secondBatch.trafficCounts,{playback:3,advertising:1,'page-infrastructure':1,unknown:2},'traffic totals accumulate across batches');
  assert.strictEqual(cumulative.data.observed.requestCount,2,'provider profiles accumulate observations across captures');
  assert.strictEqual(cumulative.data.observed.endpoints.length,2,'new endpoints are added to the stored inventory');
  assert.ok(cumulative.data.hostAliases.indexOf('www.cdn.example.test')!==-1,'www and apex host aliases share one canonical provider profile');
