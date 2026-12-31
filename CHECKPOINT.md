@@ -12,7 +12,7 @@ Updated: 2026-12-31
 - **M2:** HLS Lab workspace integration — complete
 - **Active milestone:** M3 synthetic validation complete; real Anixio playlist validation pending
 - **Branch:** `feat/lab-investigation-workspace-v1`
-- **Latest verified code commit:** `6ece44f8a3dbf43ba8f7fc1b1e1664952202f890`
+- **Latest verified code commit:** `79d896ee3104203959763ca7e72e2edce0dcfa7b`
 - **Latest milestone evidence:** On 2026-12-29, user verified synthetic analysis reload persistence, unchanged raw-part SHA-256, full workspace export/import in a fresh Incognito profile (19 records accepted), expected variant display, and invalid-text rejection with `playlist-parse-failed` while raw evidence remained unchanged.
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
@@ -72,7 +72,8 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 
 - Implemented `preview/stx-site-graph.js` and loaded it before Evidence Intelligence in the Lab.
 - The report now separates observed source websites, player/frame hosts, streaming hosts, provider APIs, and supporting services. Hosts can carry multiple evidence-backed roles.
-- Direct relationships are recorded only when captured metadata supplies page/frame or initiator/document context. Host co-occurrence and chronological order are not treated as proof of a dependency.
+- Direct relationships are recorded only when captured metadata supplies page/frame or initiator/document context. HTTP `Referer` is represented as a page-context request edge, not proof of a player-to-stream dependency. Host co-occurrence and chronological order are not treated as proof of a dependency.
+- The earlier Anixio capture shape is supported: `PAGE_START`/`DOCUMENT_REQUEST` identify `anixo.buzz`, `RESOURCE_REQUEST.details.Referer` links JW Player runtime assets on `ssl.p.jwpcdn.com` and media requests on `media2.anix.re` to the page context. The captured sample did not contain a separate iframe/player document, so no player iframe is fabricated.
 - Provider profile discovery now includes endpoint-confirmed API, resolver, authentication, configuration, playlist, subtitle, media-segment, and key endpoints even when generic traffic classification is unknown. Generic unknown endpoints, ads, and page assets are not promoted automatically.
 - The report shows the site/provider map, role confidence and evidence reasons, observed relationship edges, and provider role labels. Provider detail pages show stored roles and any direct captured relationships. Probe sync status now reports provider-profile, source-site, player, and streaming-host counts.
 - Analysis evidence references now include all captured request records, not only requests classified as playback.
