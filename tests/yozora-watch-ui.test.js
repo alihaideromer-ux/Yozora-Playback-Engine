@@ -67,7 +67,7 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
   assert.ok(h.calls.includes('resolve'));
   await ui.changeMode('dub');
   assert.ok(h.calls.some(function(item){return Array.isArray(item)&&item[0]==='mode'&&item[1]==='dub';}));
-  ui.providerSelect.value='MegaPlay';ui.chooseProvider();
+  ui.providerSelect.value='MegaPlay';await ui.chooseProvider();
   ui.navigate(-1);
   assert.ok(h.calls.some(function(item){return Array.isArray(item)&&item[0]==='navigate'&&item[1]===-1;}));
   ui.updateContext({media:{title:'Next Anime',episode:3,episodeTitle:'Next'},playback:{mode:'sub'}});
