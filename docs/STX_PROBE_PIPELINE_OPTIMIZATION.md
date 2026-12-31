@@ -70,9 +70,13 @@ Completion criteria:
 
 ## M3 — Improve delivery method
 
-**Status: Not started.**
+**Status: In progress (implementation committed; CI and preview verification pending).**
 
-Keep the existing HTTP endpoints and sender protocol compatible while replacing constant polling with a lower-cost delivery strategy. Evaluate adaptive/long polling first; consider push notifications only if the feasibility test shows a concrete benefit.
+Keep the existing HTTP endpoints and sender protocol compatible while replacing constant polling with a lower-cost delivery strategy. The first feasibility choice is adaptive foreground polling: immediate check on start/reconnect, 1-second follow-up while batches are being drained, idle backoff through 2.5/5/10/15 seconds, and pause while the Lab tab is hidden. Resume immediately when the tab becomes visible or network connectivity returns. This avoids a new push service, Worker-held long requests, or Android sender changes.
+
+Expected idle request reduction: from 34,560 requests/day per continuously active tab at 2.5 seconds to approximately 5,760/day at the 15-second cap (about 83.3% fewer). A new batch arriving while the Lab is foregrounded is discovered within at most 15 seconds plus request/import time. A hidden tab makes no inbox requests; D1 retains pending batches until Lab resumes and ACKs them.
+
+Implementation: `preview/stx-probe-connector.js` now uses one-shot timers rather than `setInterval`, backs off when empty, checks quickly after receiving batches, pauses on `document.hidden`, and resumes on `visibilitychange` and browser `online`. Existing `/inbox` and `/ack` contracts are unchanged. `tests/stx-probe-adaptive-delivery.test.js` verifies the interval policy, idle cap, visibility/network hooks, and preserved API contract; it is included in `npm test`.
 
 Completion criteria:
 
