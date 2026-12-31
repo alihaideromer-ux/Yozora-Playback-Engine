@@ -19,7 +19,7 @@ function run(script,args,expectFailure){
  return result;
 }
 function digest(bytes){return 'sha384-'+crypto.createHash('sha384').update(bytes).digest('base64');}
-var pending=[];\nfunction test(name,fn){pending.push(Promise.resolve().then(fn).then(function(){process.stdout.write('✓ '+name+'\\n');},function(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}));}
+var pending=[];\nfunction test(name,fn){pending.push(Promise.resolve().then(fn).then(function(){process.stdout.write('✓ '+name+'\n');},function(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}));}
 function node(tag){return {tagName:tag,children:[],parentNode:null,attributes:{},setAttribute:function(k,v){this.attributes[k]=v;},appendChild:function(n){this.children.push(n);n.parentNode=this;return n;},removeChild:function(n){this.children=this.children.filter(function(x){return x!==n;});n.parentNode=null;},get firstChild(){return this.children[0]||null;}};}
 function makeLoaderHarness(failActive){
  var loaded=[],target=node('target'),head=node('head');
@@ -105,7 +105,8 @@ test('loader rejects cross-origin release assets before injecting them',async fu
  var h=makeLoaderHarness(false);
  var response=h.window.fetch;
  h.window.fetch=function(url){
-  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});\n  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},assets:[{name:'evil.js',path:'https://evil.example/evil.js',type:'script',order:1,integrity:'sha384-AAAA='}]});}});
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},assets:[{name:'evil.js',path:'https://evil.example/evil.js',type:'script',order:1,integrity:'sha384-AAAA='}]});}});
   return response(url);
  };
  await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/same origin/);
@@ -114,7 +115,8 @@ test('loader rejects cross-origin release assets before injecting them',async fu
 test('loader rejects incompatible host contracts',async function(){
  var h=makeLoaderHarness(false),response=h.window.fetch;
  h.window.fetch=function(url){
-  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});\n  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:2,max:2},assets:[]});}});
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:2,max:2},assets:[]});}});
   return response(url);
  };
  await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/Host contract/);
