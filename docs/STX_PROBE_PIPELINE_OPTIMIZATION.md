@@ -45,9 +45,9 @@ Feasibility checks:
 
 ## M2 — Optimize the receiving end
 
-**Status: In progress.**
+**Status: Complete (2026-12-31).**
 
-Implementation checkpoint (2026-12-31): the preview D1 database and binding exist, the migration is applied, and the receiver now uses D1 without touching KV. Automated CI and deployed preview verification remain pending.
+Completion evidence (2026-12-31): the preview D1 database and binding exist, the migration is applied, and the receiver uses D1 without touching KV. GitHub Actions run `52947896948` passed Node 13.14.0, Node 22, the Worker suite, and the deployed relay smoke test. The preview deployment `07712c01-01b2-4727-ba0d-f715b0d33609` completed all five stages successfully. The smoke test verified pairing, APK status authentication, first and duplicate batch delivery, re-pairing, inbox retrieval, redaction, ACK, post-ACK deduplication, conflicting batch ID rejection, and retry under the previous pairing key. D1 inspection found two test batch markers, zero pending batches, and both payloads cleared after ACK. `EXPLAIN QUERY PLAN` confirms the pending inbox index is used; an empty inbox query recorded 0 rows read. This is automated relay verification, not a fresh physical Android APK capture.
 
 Scope:
 
