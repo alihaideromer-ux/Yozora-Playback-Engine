@@ -208,3 +208,11 @@ The cancellation history is therefore treated as an execution-process defect as 
 - Moved validation to a new concurrency group (`playback-validation-v2-...`) to isolate the stale legacy group without generating repeated cancellation attempts. New validation can proceed independently; the old run is retained as an unresolved historical run and is not counted as a successful result.
 - The new group protects active runs (`cancel-in-progress: false`) and retains one pending run. The full test job has a 20-minute timeout; worker tests have a 10-minute timeout.
 - The next run on the new group is the decisive validation checkpoint. Do not push further changes while it runs unless a specific failure requires a fix.
+
+
+### Provider refresh CI failure diagnosis (2026-12-31)
+
+- Inspected completed Node 13.14 and Node 22 job logs from run `52863087546`. Both execute the suite through `tests/stx-provider-refresh.test.js` and fail at the cross-tab assertion: `the second tab does not start a competing build` (actual 0, expected 1).
+- Root cause: the test checked the first tab's asynchronous pipeline-call counter immediately after the second tab returned `busy`, before the first tab's queued pipeline had reached its first stage. The assertion could therefore fail even though cross-tab lease exclusion worked. Because that assertion fired before releasing the test's deferred gate, the first refresh retained its heartbeat interval; Node stayed alive until the 20-minute job timeout. This explains both the assertion and the apparent hang.
+- Corrected the test ordering: release and await the first refresh before asserting that exactly one learning build ran. This keeps the cross-tab exclusion assertion meaningful while ensuring the deferred gate and heartbeat are cleaned up before any assertion can terminate the test.
+- Focused test and full CI validation are pending on the fix commit. No production runtime code or product scope changed.
