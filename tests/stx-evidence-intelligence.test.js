@@ -27,6 +27,7 @@ async function run(){
  var pageRequest=Contracts.createRecord('request',{workspaceId:w,playlistId:p,providerKey:'source-site.example.test',eventType:'PAGE_START',method:'GET',url:'https://source-site.example.test/watch/episode-1',status:200,observedAt:'2026-12-30T00:00:00.975Z',probeBatchId:'batch-a',synthetic:false});
  await repo.saveRecords([request1,request2,adRequest,assetRequest,unknownRequest,providerApiRequest,pageRequest,resource]);
  var report=await Intelligence.process(repo,w,p,{batchId:'batch-a'});
+ assert.strictEqual(report.workspaceId,w,'evidence reports expose their owning workspace ID for downstream renderers');
  assert.strictEqual(report.requestCount,2,'only playback requests contribute to provider analysis');
  assert.strictEqual(report.totalObservedRequestCount,7);
  assert.deepStrictEqual(report.trafficCounts,{playback:2,advertising:1,'page-infrastructure':2,unknown:2});
