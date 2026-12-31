@@ -116,12 +116,14 @@ async function run() {
   response = await onRequest({ request: makeRequest('GET', 'inbox', null, key), env: { STX_PROBE_DB: db, STX_PROBE_KV: forbiddenKv } });
   let inbox = await payload(response);
   assert.strictEqual(inbox.deviceAuthenticatedAt, null, 'a generated key alone is not a connected device');
-  assert.ok(db.pairings.values().next().value.expires_at >= initialExpiry, 'authenticated inbox access renews the pairing lifetime');
+  assert.strictEqual(db.pairings.values().next().value.expires_at, initialExpiry, 'Lab polling does not extend an unauthenticated pending key');
 
   response = await onRequest({ request: makeRequest('GET', 'status', null, key), env: { STX_PROBE_DB: db, STX_PROBE_KV: forbiddenKv } });
   const status = await payload(response);
   assert.strictEqual(response.status, 200, 'APK authentication succeeds with the issued key');
   assert.ok(status.deviceAuthenticatedAt, 'successful APK authentication is timestamped');
+  const authenticatedExpiry = db.pairings.values().next().value.expires_at;
+  db.pairings.values().next().value.expires_at = Date.now() + 1000;
 
   const event = { eventId: 'evt-1', capturedAt: 1798651200000, sessionId: 'session-1', time: '12:00:00', type: 'API_RESPONSE', url: 'https://anixo.buzz/api/stream.m3u8?token=should-not-leak', method: 'GET', details: { classification: 'HLS_MEDIA', body: '#EXTM3U\\nhttps://cdn.example/segment.ts?token=should-not-leak', authorization: 'secret' } };
   const batch = { batchId: 'probe-batch-0001', events: [event] };
@@ -141,6 +143,7 @@ async function run() {
   response = await onRequest({ request: makeRequest('GET', 'inbox', null, key), env: { STX_PROBE_DB: db, STX_PROBE_KV: forbiddenKv } });
   inbox = await payload(response);
   assert.strictEqual(inbox.batches.length, 1, 'Lab can retrieve a pending batch');
+  assert.ok(db.pairings.values().next().value.expires_at > authenticatedExpiry, 'authenticated inbox polling renews the active pairing');
   assert.strictEqual(inbox.batches[0].events[0].details.authorization, undefined, 'sensitive event fields are removed');
   assert.ok(inbox.batches[0].events[0].url.includes('[REDACTED]'), 'URL secrets are redacted');
   assert.ok(!inbox.batches[0].events[0].details.body.includes('should-not-leak'), 'response body secrets are redacted');
