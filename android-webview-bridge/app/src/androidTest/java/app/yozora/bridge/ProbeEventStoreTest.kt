@@ -53,4 +53,12 @@ class ProbeEventStoreTest {
             context.deleteDatabase(databaseName)
         }
     }
+
+    @Test
+    fun stxRelayEndpointMatchesActiveLabReceiver() {
+        assertEquals(
+            "https://feat-stx-probe-connectivity.yozora-engine-pr-preview.pages.dev/api/stx-probe/",
+            StxRelayConfig.RELAY_BASE
+        )
+    }
 }
