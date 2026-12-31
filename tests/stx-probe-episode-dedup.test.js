@@ -18,6 +18,7 @@ global.window={
 };
 require('../preview/stx-probe-connector');
 var importBatch=global.window.STXProbeConnector.importBatch;
+var processBatch=global.window.STXProbeConnector.processBatch;
 function MemoryDriver(){this.records={};this.events={};}
 MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
 MemoryDriver.prototype.getAll=function(){var self=this;return Promise.resolve(Object.keys(self.records).map(function(id){return self.records[id];}));};
@@ -73,6 +74,34 @@ async function run(){
  var unknownRequests=afterUnknown.records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId&&record.data.probeBatchId.indexOf('unknown-capture-')===0;});
  assert.strictEqual(unknownRequests.length,4,'both unknown-episode captures remain available as separate evidence batches');
  assert.ok(unknownRequests.every(function(record){return record.data.episodeKey===null;}));
+
+ var savedIntelligence=window.STXEvidenceIntelligence;
+ window.STXEvidenceIntelligence=Object.assign({},savedIntelligence,{
+  process:function(){return Promise.reject(new Error('synthetic analysis failure'));}
+ });
+ var beforeAnalysisEvents=(await repo.listEvents()).length;
+ var analysisFailure=await processBatch(repo,created.workspace.id,{id:'analysis-failure-batch',events:episodeEvents(3)});
+ assert.strictEqual(analysisFailure.persisted,true,'durable import succeeds independently of analysis');
+ assert.strictEqual(analysisFailure.analysisError.stage,'analysis','analysis failure is reported as a separate stage');
+ assert.match(analysisFailure.analysisError.message,/synthetic analysis failure/);
+ assert.strictEqual((await repo.listEvents()).length,beforeAnalysisEvents+2,'events remain durably stored when analysis fails');
+
+ window.STXEvidenceIntelligence=Object.assign({},savedIntelligence,{
+  process:function(){return Promise.resolve({requestCount:4});}
+ });
+ window.stxRenderEvidenceIntelligence=function(){throw new Error('synthetic renderer failure');};
+ var renderFailure=await processBatch(repo,created.workspace.id,{id:'render-failure-batch',events:episodeEvents(4)});
+ assert.strictEqual(renderFailure.persisted,true,'durable import succeeds independently of UI rendering');
+ assert.strictEqual(renderFailure.analysisError.stage,'render','renderer failure is reported separately');
+ assert.match(renderFailure.analysisError.message,/synthetic renderer failure/);
+ delete window.stxRenderEvidenceIntelligence;
+ window.STXEvidenceIntelligence=savedIntelligence;
+
+ await assert.rejects(
+  processBatch({openWorkspace:function(){return Promise.reject(new Error('workspace persistence unavailable'));}},created.workspace.id,{id:'import-failure-batch',events:episodeEvents(5)}),
+  /workspace persistence unavailable/,
+  'a durable import failure remains a failed batch and cannot become ACK-eligible'
+ );
  console.log('STX episode-scoped probe deduplication tests passed.');
 }
 run().catch(function(error){console.error(error);process.exitCode=1;});
