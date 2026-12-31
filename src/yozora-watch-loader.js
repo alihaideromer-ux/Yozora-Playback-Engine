@@ -115,7 +115,11 @@ function mount(options){
     if(!cached)throw networkError;
     return cached;
   }).then(function(pointer){
-    validPointer(pointer,channel);
+    try{validPointer(pointer,channel);}catch(pointerError){
+      var cached=readCachedPointer(channel,pointerUrl.origin);
+      if(!cached)throw pointerError;
+      validPointer(cached,channel);pointer=cached;
+    }
     var activeUrl=sameOrigin(absolute(pointer.active.manifest,pointerUrl.href),pointerUrl.origin);
     attempted.push(pointer.active.version);
     return loadRelease(options,activeUrl,pointer.active.version).then(function(runtime){
