@@ -166,8 +166,9 @@ Purpose: finish the already-implemented STX update in a controlled sequence, res
 - Scope remains the five existing milestones; implementation is substantially present, while automated and browser verification remain open.
 - Actions duplication/concurrency and documentation-trigger issues have been corrected in commits `e99e40908c2d5611fc1234f79436b8aae5784292` and `3131605d6642cbe93f9a8c122943a3462c7ff0ea`.
 - The lifecycle audit-event expectation and provider-profile inline-script syntax defect have been corrected.
-- The authoritative validation run `52852640428` is currently in progress. Its proxy-worker job and Node 22 STX Probe syntax/relay-smoke steps have passed; the Node 13.14.0 and Node 22 full `npm test` jobs are still running at this checkpoint.
-- Next action: wait for run `52852640428` to complete. If it fails, diagnose the exact failing test from logs and apply step 3. If it passes, proceed to step 4. Do not close the update yet.
+- The latest authoritative validation run `52869101579` completed successfully for code commit `2b14e0c1fa0dd87e550eeed36846b9ff0a67d96f`: Node 13.14.0 full `npm test` passed, Node 22 full `npm test` passed, and the proxy-worker test passed.
+- The provider-refresh race fix, provider-comparison ranking fix, and playlist-comparison test identity correction are now covered by this passing run. The two preceding runs exposed and documented those separate failures; neither was hidden or waived.
+- Next action: verify the current Cloudflare Pages preview deployment against the latest branch commit, then complete the remaining real-browser workflows. Do not close the update until those checks are evidenced.
 
 
 ## Actions cancellation audit and prevention strategy
@@ -239,3 +240,5 @@ The cancellation history is therefore treated as an execution-process defect as 
 - Test-only correction commit: `2b14e0c1fa0dd87e550eeed36846b9ff0a67d96f`. No production comparison logic was changed for this failure.
 - A new authoritative Actions run is required; validation remains pending.
 
+
+- 2026-12-31: Authoritative Actions run `52869101579` passed all three jobs: Node 13.14.0 full suite, Node 22 full suite, and proxy-worker suite. This validates code commit `2b14e0c1fa0dd87e550eeed36846b9ff0a67d96f`. Browser integration and final deployment verification remain open.
