@@ -24,6 +24,7 @@ MemoryDriver.prototype.getAll=function(){var self=this;return Promise.resolve(Ob
 MemoryDriver.prototype.getEvents=function(){var self=this;return Promise.resolve(Object.keys(self.events).map(function(id){return self.events[id];}));};
 MemoryDriver.prototype.putMany=function(records){var self=this;records.forEach(function(record){self.records[record.id]=JSON.parse(JSON.stringify(record));});return Promise.resolve();};
 MemoryDriver.prototype.appendEvents=function(events){var self=this;events.forEach(function(event){self.events[event.eventId]=JSON.parse(JSON.stringify(event));});return Promise.resolve();};
+MemoryDriver.prototype.putManyAndAppendEvents=function(records,events){var nextRecords=Object.assign({},this.records),nextEvents=Object.assign({},this.events);(records||[]).forEach(function(record){nextRecords[record.id]=JSON.parse(JSON.stringify(record));});(events||[]).forEach(function(event){nextEvents[event.eventId]=JSON.parse(JSON.stringify(event));});this.records=nextRecords;this.events=nextEvents;return Promise.resolve();};
 function episodeEvents(number){
  var page='https://anixo.buzz/e/180136/'+number+'/sub?autoPlay=1';
  return [
