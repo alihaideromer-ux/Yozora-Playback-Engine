@@ -65,7 +65,7 @@ The Runtime must not expose signed source URLs, provider extraction details, coo
 - GitHub Actions run [53047378671](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53047378671) passed the full `npm test` suite on Node 13.14.0 and Node 22, including the Runtime facade/UI tests and existing Engine/Lab regression tests.
 - The Yozora Proxy Worker test job passed in the same run.
 - The earlier failed run was caused by test harness setup (the runtime mock was overwritten by the real DOM UI); the harness was corrected and the final run passed.
-- The host fixture is committed at `examples/watch-runtime-host-fixture.html`. It requires a real Yozora Worker URL before live discovery/playback can be exercised. A live browser playback acceptance run has not yet been performed.
+- The host fixture is committed at `examples/watch-runtime-host-fixture.html` and configured against the dedicated staging Worker. A live browser playback acceptance run has not yet been performed.
 
 ## Stop boundary
 
