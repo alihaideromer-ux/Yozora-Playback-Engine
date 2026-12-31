@@ -204,3 +204,15 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - M1/M2 regression checklist remains deferred to final verification; it does not block M3 discovery.
 
 Next action: implement only the focused two-WebView feasibility harness and run its smallest practical validation.
+
+
+## M3 feasibility CI failure — diagnostics follow-up — 2026-12-31
+
+- Run `52873956964` confirmed that the debug APK compilation **passed**.
+- Emulator boot also completed. The failure occurred in `connectedDebugAndroidTest`, not in APK compilation or emulator startup.
+- The first reported failed test was the existing `ProbeEventStoreTest.pendingBatchSurvivesStoreRecreationAndOnlyAcknowledgedBatchIsRemoved`; the instrumentation runner then reported that the instrumentation process crashed.
+- The new `ProbeTabFeasibilityTest` did not produce a trustworthy result in this run. Do not interpret this as a pass or a failure of the two-WebView hypothesis.
+- The failing run did not preserve the test report or logcat as artifacts, so the exact assertion/crash cause is not yet established. No blind code fix is authorized.
+- CI workflow correction committed as `d0934826820c5fd37c67ced4a6e2b718d55aa0e8`: always upload the debug APK, and preserve Android test reports/results plus logcat on failure.
+- Next bounded action: rerun the diagnostic-enabled workflow, inspect the exact report/logcat, then isolate and repair only the proven failure. Do not repeatedly rerun unchanged CI or expand tab implementation before the feasibility result is reliable.
+- PR #38 remains draft/unmerged. Current M3 state: feasibility test blocked pending diagnosis; no GO / CHANGE / PARK decision yet.
