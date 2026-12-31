@@ -17,7 +17,7 @@ function WatchUI(runtime,options){
   this.target=null;this.root=null;this.playerTarget=null;this.searchInput=null;
   this.resultsNode=null;this.providerSelect=null;this.statusNode=null;
   this.errorNode=null;this.resolveButton=null;this.busy=false;this.results=[];
-  this.destroyed=false;this.listeners=[];this.operationSequence=0;this.contextGeneration=0;
+  this.destroyed=false;this.listeners=[];this.actionControls=[];this.operationSequence=0;this.contextGeneration=0;
 }
 WatchUI.prototype.listen=function(node,name,handler){
   node.addEventListener(name,handler);this.listeners.push({node:node,name:name,handler:handler});
@@ -34,8 +34,8 @@ WatchUI.prototype.mount=function(target){
   this.episodeNode=element(doc,'p','yz-watch__episode',episodeLabel);
   heading.appendChild(title);heading.appendChild(this.episodeNode);
   var nav=element(doc,'div','yz-watch__episode-nav');
-  nav.appendChild(button(doc,'Previous','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,-1)));
-  nav.appendChild(button(doc,'Next','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,1)));
+  var previousButton=button(doc,'Previous','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,-1));this.actionControls.push(previousButton);nav.appendChild(previousButton);
+  var episodeNextButton=button(doc,'Next','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,1));this.actionControls.push(episodeNextButton);nav.appendChild(episodeNextButton);
   header.appendChild(heading);header.appendChild(nav);rootNode.appendChild(header);
 
   var player=element(doc,'div','yz-watch__player');
@@ -45,17 +45,17 @@ WatchUI.prototype.mount=function(target){
   var toolbar=element(doc,'div','yz-watch__toolbar');
   var mode=element(doc,'div','yz-watch__mode');
   mode.setAttribute('role','group');mode.setAttribute('aria-label','Audio mode');
-  this.subButton=button(doc,'Sub','yz-watch__button',this.changeMode.bind(this,'sub'));
-  this.dubButton=button(doc,'Dub','yz-watch__button',this.changeMode.bind(this,'dub'));
+  this.subButton=button(doc,'Sub','yz-watch__button',this.changeMode.bind(this,'sub'));this.actionControls.push(this.subButton);
+  this.dubButton=button(doc,'Dub','yz-watch__button',this.changeMode.bind(this,'dub'));this.actionControls.push(this.dubButton);
   mode.appendChild(this.subButton);mode.appendChild(this.dubButton);
   this.providerSelect=element(doc,'select','yz-watch__select');
   this.providerSelect.setAttribute('aria-label','Playback provider');
   var all=element(doc,'option','', 'Automatic provider');
   all.value='';this.providerSelect.appendChild(all);
-  this.listen(this.providerSelect,'change',this.chooseProvider.bind(this));
+  this.listen(this.providerSelect,'change',this.chooseProvider.bind(this));this.actionControls.push(this.providerSelect);
   toolbar.appendChild(mode);toolbar.appendChild(this.providerSelect);
-  toolbar.appendChild(button(doc,'Try next source','yz-watch__button',this.nextProvider.bind(this)));
-  toolbar.appendChild(button(doc,'Retry','yz-watch__button yz-watch__button--quiet',this.retry.bind(this)));
+  var nextButton=button(doc,'Try next source','yz-watch__button',this.nextProvider.bind(this));this.actionControls.push(nextButton);toolbar.appendChild(nextButton);
+  var retryButton=button(doc,'Retry','yz-watch__button yz-watch__button--quiet',this.retry.bind(this));this.actionControls.push(retryButton);toolbar.appendChild(retryButton);
   rootNode.appendChild(toolbar);
 
   var discovery=element(doc,'section','yz-watch__discovery');
@@ -65,7 +65,7 @@ WatchUI.prototype.mount=function(target){
   this.searchInput.type='search';this.searchInput.value=this.runtime.context.media.title;
   this.searchInput.placeholder='Search anime title';this.searchInput.setAttribute('aria-label','Search anime title');
   this.searchButton=element(doc,'button','yz-watch__button','Search');
-  this.searchButton.type='submit';
+  this.searchButton.type='submit';this.actionControls.push(this.searchButton);
   searchRow.appendChild(this.searchInput);searchRow.appendChild(this.searchButton);
   this.resultsNode=element(doc,'div','yz-watch__results');
   this.resultsNode.setAttribute('aria-live','polite');
@@ -119,7 +119,7 @@ WatchUI.prototype.renderResults=function(items){
     var details=element(this.doc,'span','',item.title);
     var meta=[item.provider,item.year,item.format].filter(Boolean).join(' · ');
     var info=element(this.doc,'small','',meta||'Title match');
-    var select=button(this.doc,'Use title','yz-watch__button',function(){this.selectResult(index);}.bind(this));
+    var select=button(this.doc,'Use title','yz-watch__button',function(){this.selectResult(index);}.bind(this));this.actionControls.push(select);select.disabled=this.busy;
     row.appendChild(details);row.appendChild(info);row.appendChild(select);this.resultsNode.appendChild(row);
   },this);
 };
@@ -129,8 +129,8 @@ WatchUI.prototype.setStatus=function(message,kind){
 WatchUI.prototype.setError=function(message){if(this.errorNode)this.errorNode.textContent=message||'';};
 WatchUI.prototype.setBusy=function(value){
   this.busy=!!value;
-  if(this.searchButton)this.searchButton.disabled=this.busy;
-  if(this.resolveButton)this.resolveButton.disabled=this.busy;
+  this.actionControls.forEach(function(control){control.disabled=this.busy;},this);
+  if(this.searchInput)this.searchInput.disabled=this.busy;
 };
 WatchUI.prototype.run=function(action){
   var self=this,operation=++this.operationSequence,contextGeneration=this.contextGeneration;
@@ -197,7 +197,7 @@ WatchUI.prototype.updateContext=function(context){
 WatchUI.prototype.destroy=function(){
   if(this.destroyed)return;this.destroyed=true;this.contextGeneration++;this.operationSequence++;
   this.listeners.forEach(function(item){item.node.removeEventListener(item.name,item.handler);});
-  this.listeners=[];if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
+  this.listeners=[];this.actionControls=[];if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
   this.root=null;this.target=null;this.playerTarget=null;
 };
 root.YozoraWatchUI=WatchUI;
