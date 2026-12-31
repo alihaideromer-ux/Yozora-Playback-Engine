@@ -1,9 +1,10 @@
 (function(){
 'use strict';
 var API='/api/stx-probe/';
-var pollTimer=null,importing=false,pairing=false,paired=false;
+var pollTimer=null,importing=false,pairing=false,pairingReady=false,deviceAuthenticated=false;
 function $(id){return document.getElementById(id);}
-function setStatus(message,good){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=good?'good':'bad';}}
+function setStatus(message,state){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=typeof state==='string'?state:(state?'good':'bad');}}
+function syncPairButton(){var pair=$('stxProbePair');if(!pair)return;pair.disabled=pairing||pairingReady;pair.textContent=pairing?'Preparing investigation…':deviceAuthenticated?'Probe Authenticated':pairingReady?'Waiting for APK…':'Connect Android Probe';}
 function key(){return sessionStorage.getItem('stxProbeKey')||'';}
 function makeKey(){var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return btoa(String.fromCharCode.apply(null,bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function api(path,method,body,secret){
@@ -106,6 +107,8 @@ async function poll(){
  importing=true;
  try{
   var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[];
+  if(inbox.deviceAuthenticatedAt)deviceAuthenticated=true;
+  syncPairButton();
   var repo=window.stxRepository();
   var batches=Array.isArray(inbox.batches)?inbox.batches:[];
   for(var i=0;i<batches.length;i++){
@@ -131,7 +134,9 @@ async function poll(){
    }
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
-  if(count)setStatus('Connected · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' unique playback request(s) analyzed.',true);
+  if(count)setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' unique playback request(s) analyzed.',true);
+  else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
+  else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
  finally{importing=false;}
 }
@@ -139,9 +144,8 @@ function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=setInter
 function init(){
  var pair=$('stxProbePair'),copy=$('stxProbeCopy'),disconnect=$('stxProbeDisconnect'),keyDisplay=$('stxProbeKeyDisplay');
  if(!pair)return;
- function syncPairButton(){pair.disabled=pairing||paired;pair.textContent=pairing?'Preparing investigation…':paired?'Probe Connected':'Connect Android Probe';}
- pair.onclick=async function(){
-  if(pairing||paired)return;
+  pair.onclick=async function(){
+  if(pairing||pairingReady)return;
   pairing=true;syncPairButton();
   try{
    if(typeof window.stxEnsureWorkspaceForProbe!=='function')throw new Error('STX workspace setup is unavailable. Refresh STX Lab and retry.');
@@ -150,14 +154,14 @@ function init(){
    var secret=makeKey();await api('pair','POST',{workspaceId:workspaceId,key:secret});
    sessionStorage.setItem('stxProbeKey',secret);sessionStorage.setItem('stxProbeWorkspace',workspaceId);
    keyDisplay.value=secret;keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();
-   paired=true;
-   setStatus('Connected to '+(ready.created?'a new investigation':'the current investigation')+' · enter the pairing key in Yozora Response Probe APK. STX is listening. Disconnect before creating a new pairing.',true);startPolling();
+   pairingReady=true;deviceAuthenticated=false;syncPairButton();
+   setStatus('Pairing key ready · paste it into Yozora Response Probe APK and tap CONNECT STX. Waiting for device authentication.','pending');startPolling();
   }catch(error){setStatus(error.message||String(error),false);}
   finally{pairing=false;syncPairButton();}
  };
- copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied. Paste it into the APK.',true);});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied.',true);}};
- disconnect.onclick=function(){if(pairing)return;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;paired=false;syncPairButton();setStatus('Probe disconnected from this STX session.',false);};
- if(key()){paired=true;syncPairButton();keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();setStatus('Paired · waiting for probe events.',true);startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
+ copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied · paste it into the APK and tap CONNECT STX.','pending');});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied · paste it into the APK and tap CONNECT STX.','pending');}};
+ disconnect.onclick=function(){if(pairing)return;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;pairingReady=false;deviceAuthenticated=false;syncPairButton();setStatus('Probe pairing cleared from this STX session.',false);};
+ if(key()){pairingReady=true;deviceAuthenticated=false;syncPairButton();keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();setStatus('Pairing key restored · waiting for APK authentication.','pending');startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

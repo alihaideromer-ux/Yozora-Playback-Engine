@@ -72,7 +72,7 @@ export async function onRequest(context) {
     if (!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId) || !/^[A-Za-z0-9_-]{32,96}$/.test(key))
       return json({ error: "Workspace ID or pairing key is invalid" }, 400, cors);
     const keyHash = await digest(key);
-    await kv.put("pair:" + keyHash, JSON.stringify({ workspaceId, createdAt: new Date().toISOString() }), { expirationTtl: 3600 });
+    await kv.put("pair:" + keyHash, JSON.stringify({ workspaceId, createdAt: new Date().toISOString(), deviceAuthenticatedAt: null }), { expirationTtl: 3600 });
     return json({ ok: true, expiresInSeconds: 3600 }, 200, cors);
   }
   const key = request.headers.get("X-STX-Probe-Key") || "";
@@ -81,8 +81,13 @@ export async function onRequest(context) {
   const pairRaw = await kv.get("pair:" + keyHash);
   if (!pairRaw) return json({ error: "Pairing expired or revoked" }, 401, cors);
   const pair = JSON.parse(pairRaw);
-  if (action === "status" && request.method === "GET")
-    return json({ ok: true, workspaceId: pair.workspaceId, expiresInSeconds: 3600, idempotencyVersion: 1 }, 200, cors);
+  if (action === "status" && request.method === "GET") {
+    // The APK calls this only after the user pastes the Lab key and taps CONNECT STX.
+    // Persist successful authentication so the Lab can distinguish a prepared key from an authenticated probe.
+    const deviceAuthenticatedAt = new Date().toISOString();
+    await kv.put("pair:" + keyHash, JSON.stringify({ ...pair, deviceAuthenticatedAt }), { expirationTtl: 3600 });
+    return json({ ok: true, workspaceId: pair.workspaceId, deviceAuthenticatedAt, expiresInSeconds: 3600, idempotencyVersion: 1 }, 200, cors);
+  }
   if (action === "events" && request.method === "POST") {
     const raw = await request.text();
     if (raw.length > 600000) return json({ error: "Batch too large" }, 413, cors);
@@ -156,7 +161,7 @@ export async function onRequest(context) {
       if (value) batches.push(JSON.parse(value));
     }
     batches.sort((a, b) => String(a.receivedAt || "").localeCompare(String(b.receivedAt || "")));
-    return json({ ok: true, workspaceId: pair.workspaceId, batches }, 200, cors);
+    return json({ ok: true, workspaceId: pair.workspaceId, deviceAuthenticatedAt: pair.deviceAuthenticatedAt || null, batches }, 200, cors);
   }
   if (action === "ack" && request.method === "POST") {
     let body;

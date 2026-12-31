@@ -56,3 +56,11 @@ Do not open/retarget PRs, merge, or deploy without explicit authorization.
 ## Fast workflow rule
 
 Test the riskiest assumption first, use the smallest useful browser check, record the result, and move forward. Do not block the core workflow on UI polish.
+
+
+## STX probe pairing handshake correction (2026-12-31)
+
+- Root cause confirmed in the Lab connector: creating the pairing record immediately set the UI to `Connected`, before the Android APK had used the key.
+- The APK's existing `GET /status` request is the actual authentication handshake; the receiver now records its successful timestamp and exposes it through the Lab inbox response.
+- The Lab now distinguishes **pairing key ready / waiting for APK authentication**, **probe authenticated / awaiting first capture**, and **capture received**. It no longer reports a connected device just because the Lab generated a key.
+- Added an automated receiver handshake regression test. CI validation and preview/browser verification are pending; no deployment or merge is authorized by this checkpoint.
