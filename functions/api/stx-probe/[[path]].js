@@ -95,9 +95,9 @@ export async function onRequest(context) {
 
     if (action === "status" && request.method === "GET") {
       const deviceAuthenticatedAt = new Date().toISOString();
-      await db.prepare("UPDATE stx_probe_pairings SET device_authenticated_at = ? WHERE key_hash = ?")
-        .bind(deviceAuthenticatedAt, keyHash).run();
-      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt, expiresInSeconds: Math.max(0, Math.floor((Number(pair.expires_at) - Date.now()) / 1000)), idempotencyVersion: 1 }, 200, cors);
+      await db.prepare("UPDATE stx_probe_pairings SET device_authenticated_at = ?, expires_at = ? WHERE key_hash = ?")
+        .bind(deviceAuthenticatedAt, Date.now() + PAIRING_TTL_MS, keyHash).run();
+      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt, expiresInSeconds: 3600, idempotencyVersion: 1 }, 200, cors);
     }
 
     if (action === "events" && request.method === "POST") {
