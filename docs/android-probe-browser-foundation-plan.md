@@ -251,3 +251,14 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Corrected the dependency coordinate to `androidx.test.ext:junit:1.2.1` in `android-webview-bridge/app/build.gradle.kts`, commit `b626f1265b5154e6b0028d465c181ee0a6d8ed6f`.
 - Validation reruns triggered for the corrected commit: Android WebView Bridge `52856319007`, Android Probe APK `52856319029`, and Playback Engine Tests `52856319033`. At this checkpoint the Android 13.14 and Node 22 test jobs both passed; APK builds were still running, and the emulator instrumentation result was pending.
 - The previous failure is a build-dependency configuration issue, not an emulator failure or a test assertion. Keep M2 open until the corrected instrumentation run completes and the remaining M1/M2 regression evidence is collected.
+
+
+## Real-device durable-outbox lifecycle verified — 2026-12-31
+
+- User-confirmed on a physical Android device: streamed content while STX was disconnected, closed the stream, and observed a non-zero pending count.
+- Force-stopped Android Probe Browser and relaunched it; the pending count remained, confirming queued events survived process termination and app recreation.
+- Reconnected STX; the queued events began sending and synchronization completed.
+- User confirmed the pending count returned to zero after synchronization.
+- Record this as a passed real-device disconnected-capture → process-restart persistence → reconnect delivery → acknowledgement/queue-clear lifecycle check.
+- This is manual real-device evidence, not a substitute for the separate automated emulator instrumentation job. The latest emulator workflow run 52856319007 failed at emulator boot timeout before instrumentation executed; investigate/fix the CI runner path separately.
+- Remaining combined regression items: compact/full-HLS export, browser navigation/Inspect/no-autoplay, and automated durable-outbox instrumentation. M2 remains open until the remaining checks and evidence are complete; do not start M3.
