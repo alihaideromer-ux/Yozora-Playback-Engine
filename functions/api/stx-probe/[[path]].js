@@ -78,6 +78,7 @@ export async function onRequest(context) {
       const now = Date.now();
       const createdAt = new Date(now).toISOString();
       await db.batch([
+        db.prepare("DELETE FROM stx_probe_pairings WHERE expires_at <= ?").bind(now - 30 * 24 * 60 * 60 * 1000),
         db.prepare("DELETE FROM stx_probe_batches WHERE acknowledged_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?").bind(now),
         db.prepare("INSERT INTO stx_probe_pairings (key_hash, workspace_id, created_at, device_authenticated_at, expires_at) VALUES (?, ?, ?, NULL, ?) ON CONFLICT(key_hash) DO UPDATE SET workspace_id = excluded.workspace_id, created_at = excluded.created_at, device_authenticated_at = NULL, expires_at = excluded.expires_at")
           .bind(keyHash, workspaceId, createdAt, now + PAIRING_TTL_MS)
