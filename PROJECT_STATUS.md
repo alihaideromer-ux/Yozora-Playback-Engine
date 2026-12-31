@@ -151,3 +151,15 @@ Do not use the Episode 2 SUB and Episode 1 DUB pair to infer track-specific diff
 - [M3 plan](M3_PLAN.md)
 - [Existing provider workflow](docs/provider-lab-workflow.md)
 - [Existing provider checkpoint](docs/provider-platform-checkpoint.md)
+
+## STX Probe ordered partial acknowledgement — 2027-01-01
+
+- Dedicated branch `fix/stx-probe-ordered-partial-ack`, based on the active connectivity-engine branch `feat/stx-probe-connectivity-engine` at `38417d8246b0919540bc80b9f1847a65bde6498f`. This branch is aligned with the Cloudflare Pages build assets, including `connectivity/core.js`.
+- The active connectivity branch already contains the fix for the previously reported `providerData is not defined` analysis/render error: evidence analysis and rendering are isolated from durable import, and the provider renderer derives workspace identity from the analysis report. The new change preserves that behavior.
+- Root cause addressed here: the receiver previously ACKed only after the entire inbox loop succeeded. If a later batch failed, earlier successfully imported batches remained unacknowledged too, even though their records were already durable. This inflated the pending queue and caused repeated imports.
+- The shared ConnectivityEngine now processes batches in order, stops at the first import failure, ACKs the successful prefix, and returns failed-batch metadata plus the remaining pending count. It does not skip ahead, preserving episode-context ordering. Failed and later batches remain pending for the next retry.
+- Lab connector now displays `PARTIAL SYNC`, acknowledged batch count, remaining pending count, and the blocking batch/error. A later successful status cannot misrepresent a partial receive as full success.
+- Regression tests cover first-batch failure, second-batch failure after a successful first batch, preservation of later pending batches, retry/resumption, Lab adapter behavior, and UI status presence.
+- Plan: `docs/STX_PROBE_ORDERED_PARTIAL_ACK_PLAN.md`.
+- Implementation commits: `5bd9576` plan; `2e90db3` ordered-prefix acknowledgement; `9350503` remaining pending count; `d479fe0` Lab partial status; `0a2cc42` engine regression; `c99d5ce` Lab adapter regression; `63b8a83` UI status regression; `69b8487` initial inbox fixture acknowledgement.
+- Validation: latest full Node test run pending. No preview deployment, merge, or production deployment performed.
