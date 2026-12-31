@@ -15,4 +15,6 @@ scripts.forEach(function(source,index){new vm.Script(source,{filename:'provider-
  'Why surfaced:','request-failed','request-detail'
 ].forEach(function(token){assert.ok(page.indexOf(token)!==-1,'Provider Profile includes '+token);});
 assert.ok(page.indexOf("requestPanel.innerHTML='';")!==-1,'request list is cleared before empty-state rendering');
+assert.ok(page.indexOf("extraFields=['classification','contentType','reason','description','bodyLength','segmentCount','totalDurationSeconds','playlistFingerprint']")!==-1,'request details use a safe diagnostic field allowlist');
+assert.ok(page.indexOf('JSON.stringify(d.probeDetails')===-1,'request details never dump arbitrary probe payloads');
 console.log('Provider Profile request intelligence tests passed.');
