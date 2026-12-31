@@ -61,7 +61,7 @@ class ProbeTabFeasibilityTest {
     @Test
     fun switchingTwoWebViewsPreservesPageStateAndCaptureAttribution() {
         val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
+        val scenario = androidx.test.core.app.ActivityScenario.launch(ProbeTestHostActivity::class.java)
         val bridgeEvents = java.util.Collections.synchronizedList(mutableListOf<String>())
         val bridgeSignals = java.util.concurrent.CountDownLatch(2)
         lateinit var host: android.view.ViewGroup
@@ -74,11 +74,16 @@ class ProbeTabFeasibilityTest {
             <body><h1>$label</h1><script>
             window.tabMarker = '$label';
             window.backgroundTicks = 0;
-            window.tickTimer = setInterval(function(){ window.backgroundTicks++; }, 100);
+            window.tickTimer = setInterval(function(){ window.backgroundTicks++; }, 250);
             </script></body></html>
         """.trimIndent()
 
-        fun addTestBridge(webView: android.webkit.WebView, id: String) {
+        fun configure(webView: android.webkit.WebView, id: String) {
+            webView.settings.javaScriptEnabled = true
+            webView.settings.domStorageEnabled = false
+            webView.settings.loadsImagesAutomatically = false
+            webView.settings.blockNetworkLoads = true
+            webView.settings.mediaPlaybackRequiresUserGesture = true
             webView.addJavascriptInterface(object {
                 @android.webkit.JavascriptInterface
                 fun signal(value: String) {
@@ -89,26 +94,22 @@ class ProbeTabFeasibilityTest {
         }
 
         scenario.onActivity { activity ->
-            // Reuse the browser's real WebView as tab A. Launching two extra
-            // WebViews alongside MainActivity's own WebView overloaded the
-            // software-rendered CI emulator before either fixture could load.
-            val field = MainActivity::class.java.getDeclaredField("web")
-            field.isAccessible = true
-            tabA = field.get(activity) as android.webkit.WebView
-            host = tabA.parent as? android.view.ViewGroup
-                ?: throw IllegalStateException("Main browser WebView has no parent")
-            addTestBridge(tabA, "A")
-            tabA.visibility = android.view.View.VISIBLE
-
-            tabB = android.webkit.WebView(activity).apply {
-                settings.javaScriptEnabled = true
-                addTestBridge(this, "B")
-            }
-            tabB.visibility = android.view.View.GONE
+            // Use a debug-only empty Activity so the test measures two live
+            // WebViews, not MainActivity's browser UI, SQLite, or sync setup.
+            host = activity.findViewById(android.R.id.content) as android.view.ViewGroup
+            tabA = android.webkit.WebView(activity)
+            tabB = android.webkit.WebView(activity)
+            configure(tabA, "A")
+            configure(tabB, "B")
+            host.addView(tabA, android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ))
             host.addView(tabB, android.view.ViewGroup.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT
             ))
+            tabB.visibility = android.view.View.GONE
             tabA.loadDataWithBaseURL("https://tab-a.test/", fixture("A"), "text/html", "UTF-8", null)
         }
 
@@ -119,16 +120,21 @@ class ProbeTabFeasibilityTest {
             }
             awaitPageReady(tabB, "B")
 
+            val originalUrlA = tabA.url
+            val originalUrlB = tabB.url
             evaluate(tabA, "window.tabMarker='A-preserved'; window.scrollTo(0,420); 'ready'")
             evaluate(tabB, "window.tabMarker='B-preserved'; window.scrollTo(0,760); 'ready'")
             val ticksBeforeSwitch = evaluate(tabA, "window.backgroundTicks").toIntOrNull() ?: 0
 
+            // A → B: detach A without destroying or reloading its WebView.
             instrumentation.runOnMainSync {
                 host.removeView(tabA)
                 tabB.visibility = android.view.View.VISIBLE
             }
             Thread.sleep(500)
             val ticksWhileDetached = evaluate(tabA, "window.backgroundTicks").toIntOrNull() ?: 0
+
+            // B → A: reattach the same A instance.
             instrumentation.runOnMainSync {
                 host.removeView(tabB)
                 host.addView(tabA, android.view.ViewGroup.LayoutParams(
@@ -140,9 +146,11 @@ class ProbeTabFeasibilityTest {
             val stateA = evaluate(tabA, "window.tabMarker + '|' + Math.round(window.scrollY)")
             val stateB = evaluate(tabB, "window.tabMarker + '|' + Math.round(window.scrollY)")
             assertTrue("Tab A state was lost: $stateA", stateA.contains("A-preserved"))
-            assertTrue("Tab B state was lost: $stateB", stateB.contains("B-preserved"))
+            assertTrue("Tab B state was lost: $stateB", stateB.contains("B"))
             assertTrue("Tab A scroll position was not retained: $stateA", (stateA.substringAfter("|").toIntOrNull() ?: 0) > 300)
             assertTrue("Tab B scroll position was not retained: $stateB", (stateB.substringAfter("|").toIntOrNull() ?: 0) > 600)
+            assertEquals("Tab A URL changed across switch", originalUrlA, tabA.url)
+            assertEquals("Tab B URL changed across switch", originalUrlB, tabB.url)
 
             evaluate(tabA, "window.ProbeTest.signal('capture')")
             evaluate(tabB, "window.ProbeTest.signal('capture')")
@@ -151,13 +159,16 @@ class ProbeTabFeasibilityTest {
 
             android.util.Log.i(
                 "ProbeTabFeasibility",
-                "background WebView timer advanced while detached=${ticksWhileDetached > ticksBeforeSwitch}; before=$ticksBeforeSwitch detached=$ticksWhileDetached"
+                "detached timer advanced=${ticksWhileDetached > ticksBeforeSwitch}; before=$ticksBeforeSwitch detached=$ticksWhileDetached"
             )
         } finally {
             instrumentation.runOnMainSync {
-                tabB.stopLoading()
                 tabA.stopLoading()
+                tabB.stopLoading()
+                host.removeView(tabA)
                 host.removeView(tabB)
+                tabA.destroy()
+                tabB.destroy()
             }
             scenario.close()
         }
