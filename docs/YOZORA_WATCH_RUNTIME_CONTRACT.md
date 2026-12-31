@@ -179,7 +179,7 @@ Node 13.14 compatibility must be retained for the existing Engine test baseline 
 ## 9. Implementation milestones
 
 - **WR-0 — Contract:** formalize API, context/event schemas, manifest, compatibility and security rules. (This document.)
-- **WR-1 — Facade:** implemented on this branch in `src/yozora-watch-runtime.js`; tests cover mount, contract validation, event privacy, progress throttling, context replacement and destroy. Full CI verification is pending.
+- **WR-1 — Facade:** implemented on this branch in `src/yozora-watch-runtime.js`; 10 focused facade cases cover mount, contract validation, event privacy, progress throttling, context replacement and destroy. Full CI passed on Node 13.14.0 and Node 22, including the Worker suite (run 53046445302).
 - **WR-2 — Runtime UI:** move generic watch UI composition into the Runtime and add a stable demo/host fixture.
 - **WR-3 — Release system:** build immutable runtime assets, manifest channels, integrity metadata and rollback.
 - **WR-4 — Tsukiro adapter:** add a minimal bootstrap and context/event adapter; remove duplicated provider/player orchestration from Tsukiro only after staging acceptance.
