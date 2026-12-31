@@ -66,3 +66,16 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Added an automated receiver handshake regression test. Playback Engine Tests run `52871208225` passed the Worker test plus the full Node 13.14.0 and Node 22 suites for commit `fd4807e87b3227fb0ea0a3f06cc9c7ba74eb481b`.
 - Cloudflare Pages preview deployment `3945b4b3-5113-43f1-bd71-42d5294112b6` completed successfully (queued, initialize, clone, build, deploy all successful) from `cb3ad9b73a6da4b8415b8b5eb0b264e98ec1056d`: https://3945b4b3.yozora-engine-pr-preview.pages.dev
 - Automated CI and preview deployment are verified. Interactive browser and real-device APK authentication/capture verification remain pending; no merge is authorized by this checkpoint.
+
+
+## STX site-to-player-to-provider investigation map (2026-12-31)
+
+- Implemented `preview/stx-site-graph.js` and loaded it before Evidence Intelligence in the Lab.
+- The report now separates observed source websites, player/frame hosts, streaming hosts, provider APIs, and supporting services. Hosts can carry multiple evidence-backed roles.
+- Direct relationships are recorded only when captured metadata supplies page/frame or initiator/document context. Host co-occurrence and chronological order are not treated as proof of a dependency.
+- Provider profile discovery now includes endpoint-confirmed API, resolver, authentication, configuration, playlist, subtitle, media-segment, and key endpoints even when generic traffic classification is unknown. Generic unknown endpoints, ads, and page assets are not promoted automatically.
+- The report shows the site/provider map, role confidence and evidence reasons, observed relationship edges, and provider role labels. Provider detail pages show stored roles and any direct captured relationships.
+- Analysis evidence references now include all captured request records, not only requests classified as playback.
+- Added `docs/STX_SITE_ROLE_GRAPH.md`, `tests/stx-site-graph.test.js`, and expanded `tests/stx-evidence-intelligence.test.js`; added the new test to `npm test`.
+- **Verification status:** source and test wiring committed; automated tests have not yet been executed in this session. Real APK validation is still required to confirm whether the probe supplies the page/frame/initiator metadata needed to connect all three layers. Where metadata is absent, the UI deliberately shows separate hosts and an explicit no-relationship state.
+- **Deployment status:** not deployed. Keep this branch isolated pending automated test results and a real capture verification. No merge or production deployment is authorized by this checkpoint.
