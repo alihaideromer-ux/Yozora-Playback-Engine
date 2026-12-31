@@ -65,6 +65,9 @@ async function run(){
  assert.strictEqual((await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider'&&r.data.providerKey==='cdn-example-test';}).length,1,'host aliases do not create a second provider profile');
  var latest=await Intelligence.latest(repo,w,p);
  assert.strictEqual(latest.analysis.id,secondBatch.analysis.id,'latest report points to the newest capture batch');
+ assert.strictEqual(secondBatch.profiles.length,3,'every later report retains the full durable provider inventory, not only hosts seen in the newest batch');
+ assert.ok(secondBatch.profiles.some(function(profile){return profile.host==='api.example.test';}),'a provider profile absent from the newest batch remains visible');
+ assert.strictEqual(latest.profiles.length,3,'reloading the latest report preserves all saved provider profile cards');
  console.log('STX evidence intelligence tests passed');
 }
 run().catch(function(error){console.error(error);process.exitCode=1;});
