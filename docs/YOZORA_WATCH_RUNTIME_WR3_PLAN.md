@@ -1,6 +1,6 @@
 # WR-3 Implementation Plan — Independent Runtime Releases
 
-**Status:** Design and implementation in progress  
+**Status:** Build tooling, loader, channel promotion, isolated Worker configuration and manual publish workflow implemented; CI verification pending; account deployment intentionally not performed  
 **Date:** 2027-01-01  
 **Parent:** WR-1/WR-2 draft PR #43  
 **Branch:** `feat/yozora-runtime-release-pipeline-v1`
@@ -79,6 +79,16 @@ The host does not choose Runtime versions, providers, vendor URLs, asset paths o
 - No HLS Proxy Worker behavior or provider adapter changes.
 - No Lab or Android changes.
 - No production release, stable promotion, DNS/custom-domain changes or PR merge in this implementation milestone.
+
+## Implementation record
+
+- `src/yozora-watch-loader.js`: stable bootstrap; same-origin HTTPS manifest/asset enforcement; host contract and Engine compatibility checks; SHA-384 SRI attributes; strict asset ordering; active-to-fallback recovery; cached last-known-good channel pointer recovery.
+- `scripts/fetch-yozora-watch-runtime-vendor.sh`: fetches exact pinned hls.js 1.5.15 and ArtPlayer 5.2.5 distributions and their license files.
+- `scripts/build-yozora-watch-runtime-release.js`: creates immutable version folders, ordered asset manifests, SHA-384 SRI values, bootstrap integrity metadata and retained vendor licenses.
+- `scripts/promote-yozora-watch-runtime-channel.js`: validates release existence and updates a single channel pointer with optional fallback.
+- `workers/runtime-distribution`: separate static asset Worker with independent staging and production configurations, CORS, short-cache channel pointers and immutable release caching.
+- `.github/workflows/yozora-watch-runtime-release.yml`: manual tag-based staging/stable publication; builds active/fallback tags and deploys only the distribution Worker. No automatic deployment on push.
+- `tests/yozora-watch-release.test.js` and `tests/yozora-runtime-distribution-worker.test.js` are included in `npm test`.
 
 ## Acceptance criteria
 
