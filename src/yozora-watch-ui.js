@@ -99,7 +99,7 @@ WatchUI.prototype.renderMode=function(){
 WatchUI.prototype.refreshProviders=function(){
   if(!this.providerSelect||!this.runtime.stream)return;
   var selected=this.providerSelect.value,providers=[];
-  try{providers=this.runtime.stream.providerOrder||[];}catch(ignore){}
+  try{providers=this.runtime.getProviderOptions();}catch(ignore){}
   while(this.providerSelect.firstChild)this.providerSelect.removeChild(this.providerSelect.firstChild);
   var automatic=element(this.doc,'option','','Automatic provider');automatic.value='';this.providerSelect.appendChild(automatic);
   providers.forEach(function(name){
@@ -172,7 +172,7 @@ WatchUI.prototype.nextProvider=function(){
 };
 WatchUI.prototype.retry=function(){
   var self=this;this.setStatus('Retrying current provider…');
-  return this.run(function(){return self.runtime.stream.retryLookup();});
+  return this.run(function(){return self.runtime.retryLookup();});
 };
 WatchUI.prototype.navigate=function(direction){
   this.runtime.requestEpisodeNavigation(direction);
