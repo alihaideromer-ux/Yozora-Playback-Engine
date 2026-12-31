@@ -58,8 +58,8 @@ function setupProfileViews(){
  var allPanels=Array.prototype.slice.call(grid.children).filter(function(n){return n.classList&&n.classList.contains('panel');});
  allPanels.forEach(function(panel){panel.setAttribute('data-profile-view','endpoints');});
  Object.keys(viewMap).forEach(function(view){viewMap[view].forEach(function(id){var panel=el(id);if(panel)panel.setAttribute('data-profile-view',view);});});
- var overview=grid.querySelector('.panel.wide');if(overview)overview.classList.add('profile-overview');
- function activate(view){allPanels.forEach(function(panel){panel.hidden=panel.getAttribute('data-profile-view')!==view;});Array.prototype.forEach.call(nav.querySelectorAll('button[data-profile-view]'),function(button){button.setAttribute('aria-selected',String(button.getAttribute('data-profile-view')===view));});}
+ var overview=grid.querySelector('.panel.wide');if(overview){overview.classList.add('profile-overview');overview.setAttribute('data-profile-view','overview');}
+ function activate(view){allPanels.forEach(function(panel){panel.hidden=panel.getAttribute('data-profile-view')!=='overview'&&panel.getAttribute('data-profile-view')!==view;});Array.prototype.forEach.call(nav.querySelectorAll('button[data-profile-view]'),function(button){button.setAttribute('aria-selected',String(button.getAttribute('data-profile-view')===view));});}
  nav.addEventListener('click',function(event){var button=event.target.closest('button[data-profile-view]');if(button){activate(button.getAttribute('data-profile-view'));}});
  activate('requests');
 }
