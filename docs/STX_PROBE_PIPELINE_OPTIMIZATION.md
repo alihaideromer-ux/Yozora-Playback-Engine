@@ -148,7 +148,7 @@ This decision evolves the original M1–M5 execution sequence without erasing co
 
 - M1 receiver baseline, M2 D1 receiver optimization, and M3 adaptive delivery remain complete with their original evidence.
 - M4 remains open. Its outstanding real-browser and fresh-device checks are not retroactively marked complete.
-- The next architecture work is tracked separately as C0–C3 in [STX Probe Connectivity & Data Transfer Engine](STX_PROBE_CONNECTIVITY_ENGINE.md).
+- The architecture work is tracked separately as C0–C3 in [STX Probe Connectivity & Data Transfer Engine](STX_PROBE_CONNECTIVITY_ENGINE.md). C0 source audit and protocol contract are complete on branch `feat/stx-probe-connectivity-engine`; the V1 wire contract and acknowledgement/state semantics are recorded in [STX Probe Connectivity Protocol V1](STX_PROBE_CONNECTIVITY_PROTOCOL_V1.md).
 - C1 must pass its standalone harness before either application is migrated.
 - C2 integrates the Lab adapter; C3 integrates the Android adapter and verifies the full real-device pipeline.
 - Existing v1 HTTP endpoints and idempotency behavior are the compatibility baseline. Any protocol evolution must be explicit and versioned.
