@@ -154,3 +154,14 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Corrected it to `androidx.test.ext:junit:1.2.1` in `android-webview-bridge/app/build.gradle.kts`; fix commit `b626f1265b5154e6b0028d465c181ee0a6d8ed6f`.
 - Reruns: Android WebView Bridge `52856319007`, Android Probe APK `52856319029`, Playback Engine Tests `52856319033`. Node 13.14 and Node 22 test jobs passed; APK build and emulator instrumentation were still pending at this checkpoint.
 - The failure was dependency resolution, not emulator boot or an application test assertion. M2 remains open; combined M1/M2 regression remains scheduled after implementation. No M3, merge, or production deploy.
+
+
+## Real-device durable-outbox lifecycle verified — 2026-12-31
+
+- User-confirmed on a physical Android device: streamed content while STX was disconnected, closed the stream, and observed a non-zero pending count.
+- Force-stopped Android Probe Browser and relaunched it; the pending count remained, confirming queued events survived process termination and app recreation.
+- Reconnected STX; the queued events began sending and synchronization completed.
+- User confirmed the pending count returned to zero after synchronization.
+- Record this as a passed real-device disconnected-capture → process-restart persistence → reconnect delivery → acknowledgement/queue-clear lifecycle check.
+- This is manual real-device evidence, not a substitute for the separate automated emulator instrumentation job. The latest emulator workflow run 52856319007 failed at emulator boot timeout before instrumentation executed; investigate/fix the CI runner path separately.
+- Remaining combined regression items: compact/full-HLS export, browser navigation/Inspect/no-autoplay, and automated durable-outbox instrumentation. M2 remains open until the remaining checks and evidence are complete; do not start M3.
