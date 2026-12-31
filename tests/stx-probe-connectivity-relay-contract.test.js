@@ -62,8 +62,12 @@ async function run() {
     environment: baseUrl
   });
 
+  const receiverStatus = await receiver.connect('receiver-status');
+  assert.strictEqual(receiverStatus.workspaceId, workspaceId, 'Lab receiver validation identifies the workspace');
+  assert.strictEqual(receiverStatus.deviceAuthenticatedAt, null, 'Lab validation does not authenticate Android');
   await sender.connect();
-  await receiver.connect();
+  const authenticatedReceiverStatus = await receiver.connect('receiver-status');
+  assert.ok(authenticatedReceiverStatus.deviceAuthenticatedAt, 'Android /status authentication is visible to the Lab');
 
   const batch = {
     batchId: 'c1-live-' + crypto.randomBytes(12).toString('hex'),
