@@ -107,8 +107,8 @@ async function importBatch(repo,workspaceId,batch){
   var nextWorkspace=Object.assign({},opened.workspace,{data:Object.assign({},opened.workspace.data,{probeActiveEpisodePlaylistId:playlist.id,probeActiveEpisodeKey:activeEpisodeKey||null,probeActiveEpisodePath:activeEpisodePath||null})});
   newRecords.unshift(nextWorkspace);
  }
- if(newRecords.length)await repo.saveRecords(newRecords);
- for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
+ if(typeof repo.saveBatch!=='function')throw new Error('STX workspace repository does not support atomic probe-batch persistence. Update the Lab repository module and retry.');
+ await repo.saveBatch(newRecords,events);
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
 function nextPollDelay(hasBatches,idlePolls){if(hasBatches)return 1000;var step=Math.max(0,Math.min(Number(idlePolls)||0,3));return Math.min(2500*Math.pow(2,step),15000);}
