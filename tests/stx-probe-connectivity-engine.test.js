@@ -99,11 +99,33 @@ async function run() {
   const lostResponseBatch = makeBatch('batch-response-lost-0001');
   await sender.enqueue(lostResponseBatch);
   relay.dropNextEventsResponseAfterCommit = true;
-  await assert.rejects(sender.flush(), /committed the batch/);
-  assert.strictEqual(await outbox.count(), 1);
-  await sender.connect();
-  const recovered = await sender.flush();
+  const retryDelays = [];
+  const recovered = await sender.flushWithRetry({
+    maxAttempts: 3,
+    baseDelayMs: 10,
+    maxDelayMs: 15,
+    sleep: async function (delay) { retryDelays.push(delay); }
+  });
   assert.strictEqual(recovered[0].duplicate, true);
+  assert.deepStrictEqual(retryDelays, [10]);
+  assert.strictEqual(await outbox.count(), 0);
+
+  // 6b. Retry policy uses bounded exponential delays and never drops the outbox on exhaustion.
+  const boundedRetryBatch = makeBatch('batch-retry-cap-0001');
+  await sender.enqueue(boundedRetryBatch);
+  relay.offline = true;
+  const cappedDelays = [];
+  await assert.rejects(sender.flushWithRetry({
+    maxAttempts: 4,
+    baseDelayMs: 10,
+    maxDelayMs: 15,
+    sleep: async function (delay) { cappedDelays.push(delay); }
+  }), /unreachable/);
+  assert.deepStrictEqual(cappedDelays, [10, 15, 15]);
+  assert.strictEqual(await outbox.count(), 1);
+  relay.offline = false;
+  await sender.connect();
+  await sender.flush();
   assert.strictEqual(await outbox.count(), 0);
 
   // 7. Receiver is offline: relay retains batch until receiver returns.
@@ -200,7 +222,7 @@ async function run() {
   const stableB = crypto.createHash('sha256').update(JSON.stringify(first.events)).digest('hex');
   assert.strictEqual(stableA, stableB);
 
-  console.log('STX Probe independent connectivity engine tests passed (14 scenarios + contract guards).');
+  console.log('STX Probe independent connectivity engine tests passed (15 scenarios + contract guards).');
 }
 
 run().catch(function (error) {
