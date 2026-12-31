@@ -63,10 +63,8 @@ class ProbeTabFeasibilityTest {
         val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
         val bridgeEvents = java.util.Collections.synchronizedList(mutableListOf<String>())
-        val pageAReady = java.util.concurrent.CountDownLatch(1)
-        val pageBReady = java.util.concurrent.CountDownLatch(1)
         val bridgeSignals = java.util.concurrent.CountDownLatch(2)
-        lateinit var host: android.widget.FrameLayout
+        lateinit var host: android.view.ViewGroup
         lateinit var tabA: android.webkit.WebView
         lateinit var tabB: android.webkit.WebView
 
@@ -80,52 +78,46 @@ class ProbeTabFeasibilityTest {
             </script></body></html>
         """.trimIndent()
 
-        scenario.onActivity { activity ->
-            host = android.widget.FrameLayout(activity)
-            activity.addContentView(
-                host,
-                android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-
-            fun createTab(id: String, ready: java.util.concurrent.CountDownLatch): android.webkit.WebView {
-                return android.webkit.WebView(activity).apply {
-                    settings.javaScriptEnabled = true
-                    addJavascriptInterface(object {
-                        @android.webkit.JavascriptInterface
-                        fun signal(value: String) {
-                            bridgeEvents.add("$id:$value")
-                            bridgeSignals.countDown()
-                        }
-                    }, "ProbeTest")
-                    webViewClient = object : android.webkit.WebViewClient() {
-                        override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
-                            ready.countDown()
-                        }
-                    }
+        fun addTestBridge(webView: android.webkit.WebView, id: String) {
+            webView.addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface
+                fun signal(value: String) {
+                    bridgeEvents.add("$id:$value")
+                    bridgeSignals.countDown()
                 }
-            }
+            }, "ProbeTest")
+        }
 
-            tabA = createTab("A", pageAReady)
-            tabB = createTab("B", pageBReady)
-            host.addView(tabA, android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-            ))
+        scenario.onActivity { activity ->
+            // Reuse the browser's real WebView as tab A. Launching two extra
+            // WebViews alongside MainActivity's own WebView overloaded the
+            // software-rendered CI emulator before either fixture could load.
+            val field = MainActivity::class.java.getDeclaredField("web")
+            field.isAccessible = true
+            tabA = field.get(activity) as android.webkit.WebView
+            host = tabA.parent as? android.view.ViewGroup
+                ?: throw IllegalStateException("Main browser WebView has no parent")
+            addTestBridge(tabA, "A")
+            tabA.visibility = android.view.View.VISIBLE
+
+            tabB = android.webkit.WebView(activity).apply {
+                settings.javaScriptEnabled = true
+                addTestBridge(this, "B")
+            }
             tabB.visibility = android.view.View.GONE
-            host.addView(tabB, android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            host.addView(tabB, android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
             ))
             tabA.loadDataWithBaseURL("https://tab-a.test/", fixture("A"), "text/html", "UTF-8", null)
-            tabB.loadDataWithBaseURL("https://tab-b.test/", fixture("B"), "text/html", "UTF-8", null)
         }
 
         try {
-            assertTrue("Tab A did not finish loading", pageAReady.await(10, java.util.concurrent.TimeUnit.SECONDS))
-            assertTrue("Tab B did not finish loading", pageBReady.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            awaitPageReady(tabA, "A")
+            instrumentation.runOnMainSync {
+                tabB.loadDataWithBaseURL("https://tab-b.test/", fixture("B"), "text/html", "UTF-8", null)
+            }
+            awaitPageReady(tabB, "B")
 
             evaluate(tabA, "window.tabMarker='A-preserved'; window.scrollTo(0,420); 'ready'")
             evaluate(tabB, "window.tabMarker='B-preserved'; window.scrollTo(0,760); 'ready'")
@@ -139,9 +131,9 @@ class ProbeTabFeasibilityTest {
             val ticksWhileDetached = evaluate(tabA, "window.backgroundTicks").toIntOrNull() ?: 0
             instrumentation.runOnMainSync {
                 host.removeView(tabB)
-                host.addView(tabA, android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                host.addView(tabA, android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
                 ))
             }
 
@@ -163,15 +155,23 @@ class ProbeTabFeasibilityTest {
             )
         } finally {
             instrumentation.runOnMainSync {
-                tabA.stopLoading()
                 tabB.stopLoading()
-                host.removeView(tabA)
+                tabA.stopLoading()
                 host.removeView(tabB)
-                tabA.destroy()
-                tabB.destroy()
             }
             scenario.close()
         }
+    }
+
+    private fun awaitPageReady(webView: android.webkit.WebView, label: String) {
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20)
+        var lastState = ""
+        while (System.nanoTime() < deadline) {
+            lastState = evaluate(webView, "document.readyState + '|' + (window.tabMarker || 'missing')")
+            if (lastState == "complete|$label") return
+            Thread.sleep(250)
+        }
+        throw AssertionError("Tab $label did not become ready; last JavaScript state=$lastState")
     }
 
     private fun evaluate(webView: android.webkit.WebView, script: String): String {
@@ -188,4 +188,3 @@ class ProbeTabFeasibilityTest {
         return result.get()
     }
 }
-
