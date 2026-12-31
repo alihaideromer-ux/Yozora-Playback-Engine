@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var API='/api/stx-probe/';
+var API=((window.STXConnectivity&&window.STXConnectivity.API_ROOT)||'/api/stx-probe')+'/';
 var pollTimer=null,idlePollCount=-1,importing=false,pairing=false,pairingReady=false,deviceAuthenticated=false;
 function $(id){return document.getElementById(id);}
 function setStatus(message,state){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=typeof state==='string'?state:(state?'good':'bad');}}
