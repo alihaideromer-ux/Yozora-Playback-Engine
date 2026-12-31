@@ -178,7 +178,8 @@ Exit: **C1 complete.** The independent engine and 15-scenario harness pass witho
 - [x] Add a focused browser-global/adapter contract test for workspace identity, import failure retention, successful import-before-ACK, and retry.
 - [ ] Verify Node 13/22 CI and Worker suite on the C2 branch commit.
 - [ ] Verify deployed Lab page script loading, hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and real workspace import failure in a browser.
-- [ ] Confirm configuration/endpoint identity is visible in safe diagnostics without exposing pairing credentials.
+- [x] Use `connectivity/core.js` as the canonical API-root definition for both pairing and receiver transport; emit endpoint/environment diagnostics through the engine's redaction path without exposing pairing credentials.
+- [x] Update the Pages preview build to publish the shared core at `_site/connectivity/core.js`, matching the Lab page's script URL.
 - [ ] Preserve current Lab UX and workspace schema unless a contract requires a documented change.
 
 Exit: Lab is a thin receiver/import adapter and passes C1 contract tests plus browser lifecycle and real workspace persistence tests.
