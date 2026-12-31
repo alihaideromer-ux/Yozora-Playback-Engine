@@ -280,3 +280,49 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - This is an implementation-scope closure, not a release approval. Keep PR #36 draft/unmerged and PR #37 draft/unmerged; no production deployment. Do not reopen M2 for speculative features—only for a concrete defect discovered during final verification.
 - Current PR #36 head at this checkpoint: c6c6dc645000761f8b5cfe9d2c7e01eff7a7009e. Playback Engine Tests on that head passed in run 52872738638.
 - Next: begin M3 discovery/planning from actual repeated investigation workflows. First select one high-value browser capability and validate its need/feasibility with a small bounded test before implementation. Keep the M3 scope narrow; do not treat the candidate list as a commitment to build every browser feature.
+
+
+## M3 kickoff — tabbed investigation sessions (2026-12-31)
+
+**Milestone state: DISCOVERY / FEASIBILITY GATE — no browser feature implementation authorized yet.**
+
+M2 implementation is complete. Its remaining combined regression checks are carried into the final verification gate and do not block M3. This implementation boundary supersedes earlier M2 status notes in this document. M2 is not a release approval.
+
+### Workflow evidence and candidate
+
+The repeated investigation workflow is: navigate to a page/provider, inspect captured evidence, reproduce an issue, and diagnose it. Prior project discussions also identified the loss of page context while moving between investigation pages as a browser gap. The current Android implementation owns one WebView, so changing the current page replaces the active page context.
+
+**Selected first candidate: multiple live tabs.** Tabs have more direct value for preserving separate provider/page contexts than adding bookmarks or downloads first. This is a candidate for a bounded feasibility test, not a commitment to build a full browser tab manager.
+
+### Smallest risky assumption
+
+Can two WebViews coexist in the current single-Activity browser while switching the visible WebView without losing page state, corrupting capture attribution, or causing hidden-page playback side effects?
+
+### Feasibility spike — bounded
+
+Use a minimal two-WebView test harness; do not build tab UI or a full tab manager yet.
+
+1. Load two deterministic local test pages, each with a distinct page/session marker and changing in-page state.
+2. Switch A → B → A by detaching/attaching the WebView views without reloading them.
+3. Verify each page retains its DOM state, current URL, and scroll position.
+4. Verify bridge events are attributed to the originating tab/session and never mixed between tabs.
+5. Check hidden-WebView lifecycle behavior: timers/media do not create unintended background activity, and returning to a tab does not trigger an unexpected reload or autoplay.
+6. Build the debug APK and run the focused test on an available Android runtime/device. If the CI emulator is blocked, do not burn time on repeated identical runner retries; use the smallest practical device validation and record the limitation.
+
+### Go / change / park criteria
+
+- **GO:** both WebViews preserve state across switching; capture attribution remains isolated; hidden-tab behavior is controllable without destroying the page state.
+- **CHANGE:** state is preserved but capture/lifecycle handling needs a narrower architecture adjustment. Document the adjustment and rerun the same focused test.
+- **PARK:** WebView state or media lifecycle cannot be controlled reliably within a small bounded change. Do not proceed to tab UI; evaluate the next workflow-backed candidate instead.
+
+### Explicit exclusions from this gate
+
+No bookmarks, downloads, history manager, session restore, tab groups, incognito mode, provider changes, HLS probing, playback-engine changes, STX protocol changes, or production deployment. Keep the browser's everyday surface minimal; any eventual tab control must remain compact and separate from Inspect controls.
+
+### M3 sequence
+
+1. Document this feasibility plan before implementation.
+2. Run the two-WebView spike and record test evidence.
+3. Stop at the gate and choose GO / CHANGE / PARK based on evidence.
+4. Only after a GO decision, define the bounded M3 tab implementation and acceptance criteria.
+5. Carry all M1/M2 regression checks into the final verification gate.
