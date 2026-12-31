@@ -24,6 +24,7 @@ function validPointer(pointer,channel){
     if(!item)return;
     if(!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(String(item.version||''))||typeof item.manifest!=='string')fail('Invalid release pointer.');
   });
+  if(pointer.fallback&&pointer.fallback.version===pointer.active.version)fail('Fallback must be a different release.');
 }
 function compare(a,b){
   var aa=String(a).split(/[.-]/),bb=String(b).split(/[.-]/);
@@ -45,14 +46,14 @@ function compatible(manifest,context){
 function appendStyle(doc,asset){
   return new Promise(function(resolve,reject){
     var node=doc.createElement('link');node.rel='stylesheet';node.href=asset.url;node.integrity=asset.integrity;node.crossOrigin='anonymous';node.referrerPolicy='no-referrer';
-    node.onload=function(){resolve(node);};node.onerror=function(){reject(new Error('Runtime stylesheet integrity/load failure.'));};
+    node.onload=function(){resolve(node);};node.onerror=function(){if(node.parentNode)node.parentNode.removeChild(node);reject(new Error('Runtime stylesheet integrity/load failure.'));};
     doc.head.appendChild(node);
   });
 }
 function appendScript(doc,asset){
   return new Promise(function(resolve,reject){
     var node=doc.createElement('script');node.src=asset.url;node.async=false;node.integrity=asset.integrity;node.crossOrigin='anonymous';node.referrerPolicy='no-referrer';
-    node.onload=function(){resolve(node);};node.onerror=function(){reject(new Error('Runtime script integrity/load failure: '+asset.name));};
+    node.onload=function(){resolve(node);};node.onerror=function(){if(node.parentNode)node.parentNode.removeChild(node);reject(new Error('Runtime script integrity/load failure: '+asset.name));};
     doc.head.appendChild(node);
   });
 }
@@ -72,12 +73,17 @@ function loadRelease(options,manifestUrl,expectedVersion){
     if(!scriptAssets.length||assets.length!==styleAssets.length+scriptAssets.length)fail('Release asset types are invalid.');
     assets.forEach(function(asset){
       if(typeof asset.path!=='string'||!/^sha384-[A-Za-z0-9+/=]+$/.test(String(asset.integrity||'')))fail('Release asset integrity metadata is invalid.');
+      if(asset.path.indexOf('/releases/'+manifest.version+'/assets/')!==0)fail('Release asset path is outside its immutable version directory.');
       var url=sameOrigin(absolute(asset.path,manifestUrl.href),origin);
+      if(url.search||url.hash)fail('Release asset URLs cannot include query strings or fragments.');
       asset.url=url.href;
     });
     var chain=Promise.resolve();
     styleAssets.forEach(function(asset){chain=chain.then(function(){return appendStyle(root.document,asset).then(function(node){loaded.push(node);});});});
     scriptAssets.forEach(function(asset){chain=chain.then(function(){return appendScript(root.document,asset).then(function(node){loaded.push(node);});});});
+    var entryFound=assets.some(function(asset){return asset.type==='script'&&asset.path===manifest.runtime.entry;});
+    var styleFound=assets.some(function(asset){return asset.type==='style'&&asset.path===manifest.runtime.style;});
+    if(!entryFound||!styleFound)fail('Release entry/style pointers do not match the integrity-protected asset list.');
     return chain.then(function(){
       if(!root.YozoraWatchRuntime||typeof root.YozoraWatchRuntime.mount!=='function')fail('Runtime entry did not register its public API.');
       return root.YozoraWatchRuntime.mount(options).then(function(runtime){
@@ -86,6 +92,14 @@ function loadRelease(options,manifestUrl,expectedVersion){
       });
     }).catch(function(error){removeNodes(loaded);clearTarget(options.target);throw error;});
   });
+}
+function storageKey(channel,origin){return 'yozora-watch-runtime:'+channel+':'+origin;}
+function readCachedPointer(channel,origin){
+  try{var raw=root.localStorage&&root.localStorage.getItem(storageKey(channel,origin));if(raw)return JSON.parse(raw);}catch(ignore){}
+  return null;
+}
+function writeCachedPointer(channel,origin,pointer){
+  try{if(root.localStorage)root.localStorage.setItem(storageKey(channel,origin),JSON.stringify(pointer));}catch(ignore){}
 }
 function mount(options){
   options=options||{};
@@ -96,14 +110,22 @@ function mount(options){
   var pointerUrl;
   try{pointerUrl=absolute(options.manifestUrl,root.location&&root.location.href||'https://localhost/');}catch(error){return Promise.reject(error);}
   var attempted=[];
-  return fetchJson(pointerUrl).then(function(pointer){
+  return fetchJson(pointerUrl).catch(function(networkError){
+    var cached=readCachedPointer(channel,pointerUrl.origin);
+    if(!cached)throw networkError;
+    return cached;
+  }).then(function(pointer){
     validPointer(pointer,channel);
     var activeUrl=sameOrigin(absolute(pointer.active.manifest,pointerUrl.href),pointerUrl.origin);
     attempted.push(pointer.active.version);
-    return loadRelease(options,activeUrl,pointer.active.version).catch(function(activeError){
+    return loadRelease(options,activeUrl,pointer.active.version).then(function(runtime){
+      writeCachedPointer(channel,pointerUrl.origin,pointer);return runtime;
+    }).catch(function(activeError){
       if(!pointer.fallback||attempted.indexOf(pointer.fallback.version)>=0)throw activeError;
       var fallbackUrl=sameOrigin(absolute(pointer.fallback.manifest,pointerUrl.href),pointerUrl.origin);
-      return loadRelease(options,fallbackUrl,pointer.fallback.version).catch(function(fallbackError){
+      return loadRelease(options,fallbackUrl,pointer.fallback.version).then(function(runtime){
+        writeCachedPointer(channel,pointerUrl.origin,pointer);return runtime;
+      }).catch(function(fallbackError){
         throw new Error('Active Runtime and last-known-good fallback both failed. Active: '+activeError.message+' Fallback: '+fallbackError.message);
       });
     });
