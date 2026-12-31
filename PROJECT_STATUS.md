@@ -182,3 +182,15 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - This closes M2 implementation scope, not release verification. PR #36 and PR #37 remain draft/unmerged; no production deployment or merge.
 - PR #36 head at this checkpoint: c6c6dc645000761f8b5cfe9d2c7e01eff7a7009e. Playback Engine Tests passed on this head in run 52872738638.
 - Next roadmap step: M3 discovery/planning. Choose one capability justified by repeated investigation workflow, validate the riskiest assumption with a small bounded test, then implement only that bounded slice.
+
+
+## STX pairing relay endpoint hotfix — 2026-12-31
+
+- Dedicated hotfix branch: `fix/stx-probe-relay-endpoint`, based on PR #36 head `0cff8757eacab506d2cf0c41c1f1d877b52b0920`. This keeps the fix separate from M3 tab feasibility and PR #37 receiver work.
+- Root cause: Android's `MainActivity` hardcoded the stale `feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev` receiver. The Lab creates pairing records through its own relative `/api/stx-probe/` route, backed by the preview `STX_PROBE_KV`. A different preview receiver does not find that key hash and returns `Pairing expired or revoked`.
+- Cloudflare project inspection confirmed the active successful STX connectivity preview alias is `https://feat-stx-probe-connectivity.yozora-engine-pr-preview.pages.dev`, with the preview `STX_PROBE_KV` binding configured.
+- Added `StxRelayConfig.kt` and changed Android to use the active receiver alias. Existing key validation and `GET /status` handshake are unchanged.
+- Added an Android instrumentation regression assertion that guards the configured relay endpoint.
+- Plan: `docs/STX_PROBE_RELAY_ENDPOINT_HOTFIX_PLAN.md`.
+- Current implementation commits: `30ced5d` (plan), `6f3d9d8` (central relay config), `0d80f58` (Android endpoint update), and `a81e7af` (regression assertion).
+- Validation pending: Android debug APK build and instrumentation-test compilation. Fresh real-device Lab-key → APK authentication remains required before declaring the pairing defect resolved. No merge or deployment has been performed.
