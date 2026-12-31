@@ -2,12 +2,15 @@ const ALLOWED_ORIGINS = new Set([
   "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev",
   "https://yozora-engine-pr-preview.pages.dev"
 ]);
+const PAIRING_TTL_MS = 60 * 60 * 1000;
+const PENDING_BATCH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_INBOX_BATCHES = 1000;
 function isAllowedOrigin(origin) {
   try {
     const parsed = new URL(origin);
     return parsed.protocol === "https:" && (
       ALLOWED_ORIGINS.has(origin) ||
-      /^[a-z0-9-]+\.yozora-engine-pr-preview\.pages\.dev$/i.test(parsed.hostname)
+      /^[a-z0-9-]+\.yozora-engine-pr-preview\.pages.dev$/i.test(parsed.hostname)
     );
   } catch (_) {
     return false;
@@ -60,137 +63,103 @@ export async function onRequest(context) {
     "vary": "Origin"
   } : {};
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-  const kv = context.env.STX_PROBE_KV;
-  if (!kv) return json({ error: "STX probe storage is not configured" }, 503, cors);
+  const db = context.env.STX_PROBE_DB;
+  if (!db) return json({ error: "STX probe database is not configured" }, 503, cors);
   const url = new URL(request.url);
   const action = url.pathname.split("/").filter(Boolean).slice(2).join("/") || "";
-  if (action === "pair" && request.method === "POST") {
-    let body;
-    try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
-    const workspaceId = String(body.workspaceId || "");
-    const key = String(body.key || "");
-    if (!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId) || !/^[A-Za-z0-9_-]{32,96}$/.test(key))
-      return json({ error: "Workspace ID or pairing key is invalid" }, 400, cors);
-    let keyHash;
-    try {
-      keyHash = await digest(key);
-    } catch (_) {
-      return json({ error: "Pairing key hashing failed", stage: "key-hash" }, 500, cors);
+  try {
+    if (action === "pair" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
+      const workspaceId = String(body.workspaceId || "");
+      const key = String(body.key || "");
+      if (!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId) || !/^[A-Za-z0-9_-]{32,96}$/.test(key))
+        return json({ error: "Workspace ID or pairing key is invalid" }, 400, cors);
+      const keyHash = await digest(key);
+      const now = Date.now();
+      const createdAt = new Date(now).toISOString();
+      await db.batch([
+        db.prepare("DELETE FROM stx_probe_pairings WHERE expires_at <= ?").bind(now),
+        db.prepare("DELETE FROM stx_probe_batches WHERE acknowledged_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?").bind(now),
+        db.prepare("INSERT INTO stx_probe_pairings (key_hash, workspace_id, created_at, device_authenticated_at, expires_at) VALUES (?, ?, ?, NULL, ?) ON CONFLICT(key_hash) DO UPDATE SET workspace_id = excluded.workspace_id, created_at = excluded.created_at, device_authenticated_at = NULL, expires_at = excluded.expires_at")
+          .bind(keyHash, workspaceId, createdAt, now + PAIRING_TTL_MS)
+      ]);
+      return json({ ok: true, expiresInSeconds: 3600 }, 200, cors);
     }
-    try {
-      await kv.put("pair:" + keyHash, JSON.stringify({ workspaceId, createdAt: new Date().toISOString(), deviceAuthenticatedAt: null }), { expirationTtl: 3600 });
-    } catch (_) {
-      return json({ error: "Pairing record could not be saved to STX_PROBE_KV", stage: "kv-put" }, 500, cors);
+
+    const key = request.headers.get("X-STX-Probe-Key") || "";
+    if (!/^[A-Za-z0-9_-]{32,96}$/.test(key)) return json({ error: "Probe is not paired" }, 401, cors);
+    const keyHash = await digest(key);
+    const pair = await db.prepare("SELECT workspace_id, device_authenticated_at, expires_at FROM stx_probe_pairings WHERE key_hash = ? LIMIT 1")
+      .bind(keyHash).first();
+    if (!pair || Number(pair.expires_at) <= Date.now()) return json({ error: "Pairing expired or revoked" }, 401, cors);
+
+    if (action === "status" && request.method === "GET") {
+      const deviceAuthenticatedAt = new Date().toISOString();
+      await db.prepare("UPDATE stx_probe_pairings SET device_authenticated_at = ? WHERE key_hash = ?")
+        .bind(deviceAuthenticatedAt, keyHash).run();
+      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt, expiresInSeconds: Math.max(0, Math.floor((Number(pair.expires_at) - Date.now()) / 1000)), idempotencyVersion: 1 }, 200, cors);
     }
-    return json({ ok: true, expiresInSeconds: 3600 }, 200, cors);
-  }
-  const key = request.headers.get("X-STX-Probe-Key") || "";
-  if (!/^[A-Za-z0-9_-]{32,96}$/.test(key)) return json({ error: "Probe is not paired" }, 401, cors);
-  const keyHash = await digest(key);
-  const pairRaw = await kv.get("pair:" + keyHash);
-  if (!pairRaw) return json({ error: "Pairing expired or revoked" }, 401, cors);
-  const pair = JSON.parse(pairRaw);
-  if (action === "status" && request.method === "GET") {
-    // The APK calls this only after the user pastes the Lab key and taps CONNECT STX.
-    // Persist successful authentication so the Lab can distinguish a prepared key from an authenticated probe.
-    const deviceAuthenticatedAt = new Date().toISOString();
-    await kv.put("pair:" + keyHash, JSON.stringify({ ...pair, deviceAuthenticatedAt }), { expirationTtl: 3600 });
-    return json({ ok: true, workspaceId: pair.workspaceId, deviceAuthenticatedAt, expiresInSeconds: 3600, idempotencyVersion: 1 }, 200, cors);
-  }
-  if (action === "events" && request.method === "POST") {
-    const raw = await request.text();
-    if (raw.length > 600000) return json({ error: "Batch too large" }, 413, cors);
-    let body;
-    try { body = JSON.parse(raw); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
-    if (!Array.isArray(body.events) || body.events.length < 1 || body.events.length > 40)
-      return json({ error: "Send between 1 and 40 events per batch" }, 400, cors);
-    const events = body.events.map(cleanEvent);
-    if (events.some(event => !event)) return json({ error: "Every batch item must be a valid event object" }, 400, cors);
-    const suppliedBatchId = String(body.batchId || "");
-    const id = /^[A-Za-z0-9_-]{8,80}$/.test(suppliedBatchId)
-      ? suppliedBatchId
-      : Date.now().toString(36) + "-" + crypto.randomUUID();
-    // Scope delivery receipts to the workspace, not the one-hour pairing key.
-    // This preserves deduplication when a probe reconnects with a newly issued key.
-    const storageKey = "inbox:" + pair.workspaceId + ":" + id;
-    const receiptKey = "receipt:" + pair.workspaceId + ":" + id;
-    const fingerprint = await digest(JSON.stringify(events));
-    const receiptRaw = await kv.get(receiptKey);
-    if (receiptRaw) {
-      const receipt = JSON.parse(receiptRaw);
-      if (receipt.fingerprint !== fingerprint)
+
+    if (action === "events" && request.method === "POST") {
+      const raw = await request.text();
+      if (raw.length > 600000) return json({ error: "Batch too large" }, 413, cors);
+      let body;
+      try { body = JSON.parse(raw); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
+      if (!Array.isArray(body.events) || body.events.length < 1 || body.events.length > 40)
+        return json({ error: "Send between 1 and 40 events per batch" }, 400, cors);
+      const events = body.events.map(cleanEvent);
+      if (events.some(event => !event)) return json({ error: "Every batch item must be a valid event object" }, 400, cors);
+      const suppliedBatchId = String(body.batchId || "");
+      const id = /^[A-Za-z0-9_-]{8,80}$/.test(suppliedBatchId)
+        ? suppliedBatchId
+        : Date.now().toString(36) + "-" + crypto.randomUUID();
+      const fingerprint = await digest(JSON.stringify(events));
+      const receivedAt = new Date().toISOString();
+      const insert = await db.prepare("INSERT INTO stx_probe_batches (workspace_id, batch_id, fingerprint, accepted, received_at, events_json, acknowledged_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?) ON CONFLICT(workspace_id, batch_id) DO NOTHING")
+        .bind(pair.workspace_id, id, fingerprint, events.length, receivedAt, JSON.stringify(events), Date.now() + PENDING_BATCH_TTL_MS)
+        .run();
+      if (Number(insert && insert.meta && insert.meta.changes) === 1)
+        return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
+      const existing = await db.prepare("SELECT fingerprint, accepted FROM stx_probe_batches WHERE workspace_id = ? AND batch_id = ? LIMIT 1")
+        .bind(pair.workspace_id, id).first();
+      if (!existing) return json({ error: "Batch could not be confirmed after insert" }, 503, cors);
+      if (existing.fingerprint !== fingerprint)
         return json({ error: "Batch ID was already used for different event content" }, 409, cors);
-      if (!receipt.acknowledged && Array.isArray(receipt.events) && !(await kv.get(storageKey))) {
-        // If the inbox item expired just before its pending receipt, restore it from the receipt.
-        await kv.put(storageKey, JSON.stringify({
-          id,
-          workspaceId: pair.workspaceId,
-          receivedAt: receipt.receivedAt || new Date().toISOString(),
-          fingerprint,
-          events: receipt.events
-        }), { expirationTtl: 2592000 });
+      return json({ ok: true, batchId: id, accepted: Number(existing.accepted) || 0, duplicate: true }, 202, cors);
+    }
+
+    if (action === "inbox" && request.method === "GET") {
+      const result = await db.prepare("SELECT batch_id AS id, received_at AS receivedAt, events_json FROM stx_probe_batches WHERE workspace_id = ? AND acknowledged_at IS NULL AND events_json IS NOT NULL AND expires_at > ? ORDER BY received_at ASC LIMIT 1000")
+        .bind(pair.workspace_id, Date.now()).all();
+      const batches = (result && Array.isArray(result.results) ? result.results : []).map(row => ({
+        id: row.id,
+        workspaceId: pair.workspace_id,
+        receivedAt: row.receivedAt,
+        events: JSON.parse(row.events_json)
+      }));
+      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt: pair.device_authenticated_at || null, batches }, 200, cors);
+    }
+
+    if (action === "ack" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
+      const ids = Array.isArray(body.ids)
+        ? Array.from(new Set(body.ids.slice(0, 1000).filter(id => typeof id === "string" && /^[a-z0-9_-]{8,80}$/i.test(id))))
+        : [];
+      const acknowledgedAt = new Date().toISOString();
+      for (let i = 0; i < ids.length; i += 100) {
+        const statements = ids.slice(i, i + 100).map(id =>
+          db.prepare("UPDATE stx_probe_batches SET acknowledged_at = ?, events_json = NULL, expires_at = NULL WHERE workspace_id = ? AND batch_id = ? AND acknowledged_at IS NULL")
+            .bind(acknowledgedAt, pair.workspace_id, id)
+        );
+        if (statements.length) await db.batch(statements);
       }
-      return json({ ok: true, batchId: id, accepted: receipt.accepted, duplicate: true }, 202, cors);
+      return json({ ok: true, acknowledged: ids.length }, 200, cors);
     }
-    const existing = await kv.get(storageKey);
-    if (existing) {
-      const saved = JSON.parse(existing);
-      const savedFingerprint = saved.fingerprint || await digest(JSON.stringify(saved.events));
-      if (savedFingerprint !== fingerprint)
-        return json({ error: "Batch ID was already used for different event content" }, 409, cors);
-      await kv.put(receiptKey, JSON.stringify({
-        id, fingerprint, accepted: saved.events.length, workspaceId: pair.workspaceId,
-        receivedAt: saved.receivedAt || new Date().toISOString(),
-        events: saved.events,
-        acknowledged: false
-      }), { expirationTtl: 2592000 });
-      return json({ ok: true, batchId: id, accepted: saved.events.length, duplicate: true }, 202, cors);
-    }
-    const receivedAt = new Date().toISOString();
-    await kv.put(storageKey, JSON.stringify({
-      id,
-      workspaceId: pair.workspaceId,
-      receivedAt,
-      fingerprint,
-      events
-    }), { expirationTtl: 2592000 });
-    // Pending receipts retain the batch so an expiring inbox item can be restored on retry.
-    // Lab ACK removes the payload and promotes the small receipt to a permanent dedupe marker.
-    await kv.put(receiptKey, JSON.stringify({
-      id, fingerprint, accepted: events.length, workspaceId: pair.workspaceId,
-      receivedAt, events, acknowledged: false
-    }), { expirationTtl: 2592000 });
-    return json({ ok: true, batchId: id, accepted: events.length, duplicate: false }, 202, cors);
+
+    return json({ error: "Unknown STX Probe endpoint" }, 404, cors);
+  } catch (_) {
+    return json({ error: "STX Probe storage operation failed", stage: "storage" }, 503, cors);
   }
-  if (action === "inbox" && request.method === "GET") {
-    const listed = await kv.list({ prefix: "inbox:" + pair.workspaceId + ":", limit: 1000 });
-    const batches = [];
-    for (const item of listed.keys) {
-      const value = await kv.get(item.name);
-      if (value) batches.push(JSON.parse(value));
-    }
-    batches.sort((a, b) => String(a.receivedAt || "").localeCompare(String(b.receivedAt || "")));
-    return json({ ok: true, workspaceId: pair.workspaceId, deviceAuthenticatedAt: pair.deviceAuthenticatedAt || null, batches }, 200, cors);
-  }
-  if (action === "ack" && request.method === "POST") {
-    let body;
-    try { body = await request.json(); } catch (_) { return json({ error: "Invalid JSON" }, 400, cors); }
-    const ids = Array.isArray(body.ids) ? body.ids.slice(0, 1000) : [];
-    for (const id of ids) {
-      if (typeof id !== "string" || !/^[a-z0-9-]{8,80}$/i.test(id)) continue;
-      const receiptKey = "receipt:" + pair.workspaceId + ":" + id;
-      const receiptRaw = await kv.get(receiptKey);
-      if (receiptRaw) {
-        const receipt = JSON.parse(receiptRaw);
-        receipt.acknowledged = true;
-        receipt.acknowledgedAt = new Date().toISOString();
-        delete receipt.events;
-        // Rewriting without an expiry keeps the compact dedupe marker after Lab import.
-        await kv.put(receiptKey, JSON.stringify(receipt));
-      }
-      await kv.delete("inbox:" + pair.workspaceId + ":" + id);
-    }
-    return json({ ok: true, acknowledged: ids.length }, 200, cors);
-  }
-  return json({ error: "Unknown STX Probe endpoint" }, 404, cors);
 }
