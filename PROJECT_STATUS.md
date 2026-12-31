@@ -193,4 +193,4 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Added an Android instrumentation regression assertion that guards the configured relay endpoint.
 - Plan: `docs/STX_PROBE_RELAY_ENDPOINT_HOTFIX_PLAN.md`.
 - Current implementation commits: `30ced5d` (plan), `6f3d9d8` (central relay config), `0d80f58` (Android endpoint update), and `a81e7af` (regression assertion).
-- Validation pending: Android debug APK build and instrumentation-test compilation. Fresh real-device Lab-key → APK authentication remains required before declaring the pairing defect resolved. No merge or deployment has been performed.
+- Validation: Playback Engine Tests passed on the latest hotfix head in run `53017941144`. The active receiver branch's CI run `53002181712` passed its deployed-relay pairing/status smoke test and independent connectivity-engine preview verification. Android debug APK plus instrumentation-test compilation is running in `53017847549`. Fresh real-device Lab-key → APK authentication remains required before declaring the pairing defect resolved. No merge or deployment has been performed.
