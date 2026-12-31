@@ -103,8 +103,8 @@ test('loader loads same-origin SRI assets and mounts the selected Runtime',async
   manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
  assert.strictEqual(runtime.mounted,true);
  assert.deepStrictEqual(h.loaded.map(function(x){return x.tag;}),['link','script']);
- assert.strictEqual(h.loaded[0].src,'/releases/0.1.0/assets/style.css');
- assert.strictEqual(h.loaded[1].src,'/releases/0.1.0/assets/one.js');
+ assert.strictEqual(h.loaded[0].src,'https://runtime.example/releases/0.1.0/assets/style.css');
+ assert.strictEqual(h.loaded[1].src,'https://runtime.example/releases/0.1.0/assets/one.js');
 });
 test('loader falls back to the last-known-good release when active asset loading fails',async function(){
  var h=makeLoaderHarness(true);
@@ -125,7 +125,7 @@ test('loader rejects cross-origin release assets before injecting them',async fu
   return response(url);
  };
  await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
-  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/same origin/);
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/manifest origin/);
  assert.strictEqual(h.loaded.length,0);
 });
 test('loader rejects incompatible host contracts',async function(){
