@@ -176,3 +176,18 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Added `tests/stx-probe-adaptive-delivery.test.js` to `npm test` to verify backoff intervals, cap, quick batch-drain interval, visibility/network resume hooks, and preservation of inbox/ACK API contracts.
 - No Android source changes, production configuration, merge, or production deployment.
 
+
+
+## STX Probe delivery optimization — M3 completion (2026-12-31)
+
+- M3 is complete on `feat/stx-probe-receiver-optimization`.
+- Delivery no longer uses a constant 2.5-second interval. The Lab uses adaptive one-shot polling (1 second after a non-empty response; then 2.5, 5, 10, and 15 seconds while idle).
+- Polling pauses while the Lab tab is hidden and resumes immediately when visible. Browser network recovery also triggers an immediate poll.
+- D1 keeps unacknowledged batches available while the Lab is hidden or offline; the existing inbox retrieval and ACK contracts are unchanged.
+- Expected steady-idle foreground request rate is approximately 5,760/day per tab versus 34,560/day previously (83.3% fewer). Foreground detection latency is capped at 15 seconds plus request/import time.
+- GitHub Actions run `52948348256` passed Node 13.14.0, Node 22 (including the new adaptive-delivery test), and Worker test jobs.
+- Cloudflare Pages preview deployment `cfbb0e67-766b-4afb-8b2c-698e1c03e0ac` for commit `020ddff94018d95de2984141aaf922913e5aff01` completed all five stages successfully. Preview alias remains `https://feat-stx-probe-receiver-opti.yozora-engine-pr-preview.pages.dev`.
+- No rendered-browser verification or fresh physical Android capture has been performed. These are part of M4; no claim of device-level delivery is made.
+- No Android source changes, merge, or production deployment.
+- **Next milestone:** M4 — verify the complete pipeline with idle/active batches, duplicates and ACK retry, Lab hidden/reopen, offline/reconnect, pairing expiry, redaction/evidence integrity, and D1 usage accounting. Only after M4 may M5 decide whether sender changes are warranted.
+
