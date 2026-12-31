@@ -68,6 +68,10 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
   assert.ok(h.doc.getElementById('yozora-watch-ui-styles'));
   ui.renderResults([{index:0,title:'Example Anime',provider:'Xanime',year:2026,format:'TV'}]);
   assert.strictEqual(ui.results.length,1);
+  var fixedControlCount=ui.actionControls.length-1;
+  ui.renderResults([{index:0,title:'Replacement Result',provider:'MegaPlay'}]);
+  assert.strictEqual(ui.actionControls.length,fixedControlCount+1,'re-rendering results must not retain detached result controls');
+  assert.strictEqual(ui.resultControls.length,1,'only current result controls should be tracked');
   assert.ok(ui.resultsNode.textContent!=='<script>');
   ui.setStatus('Searching','good');
   assert.strictEqual(ui.statusNode.textContent,'Searching');
