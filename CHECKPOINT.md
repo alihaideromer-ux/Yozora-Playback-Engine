@@ -164,3 +164,15 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - **Next milestone:** M3 — improve delivery method. Keep the existing sender protocol compatible and avoid Android changes. M4 remains the complete pipeline verification gate, including a fresh real-device capture. M5 is the evidence-based decision on any sender refinements.
 - No merge or production deployment was performed. PR #37 remains draft and unchanged.
 
+
+
+## STX Probe delivery optimization — M3 implementation checkpoint (2026-12-31)
+
+- M3 implementation committed on `feat/stx-probe-receiver-optimization`; CI and deployed preview verification are pending.
+- Removed the fixed 2.5-second `setInterval` poller. The Lab now schedules one poll at a time using adaptive backoff: 1 second after a non-empty inbox, then 2.5, 5, 10, and 15 seconds as the inbox remains empty.
+- The poller pauses completely while `document.hidden` is true and resumes with an immediate poll when the tab becomes visible. It also performs an immediate check after the browser emits `online`.
+- The existing HTTP `/inbox` and `/ack` endpoints and Android sender protocol remain unchanged. Pending batches remain stored in D1 while the Lab is hidden/offline and are retrieved on resume.
+- Expected steady-idle request rate per active foreground tab: 5,760/day at the 15-second cap versus 34,560/day at the previous 2.5-second interval, an 83.3% reduction. Foreground batch discovery latency is bounded by the 15-second idle cap plus request/import time.
+- Added `tests/stx-probe-adaptive-delivery.test.js` to `npm test` to verify backoff intervals, cap, quick batch-drain interval, visibility/network resume hooks, and preservation of inbox/ACK API contracts.
+- No Android source changes, production configuration, merge, or production deployment.
+
