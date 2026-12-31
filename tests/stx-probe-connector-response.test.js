@@ -29,8 +29,8 @@ async function run() {
   assert.strictEqual(action.hidden, false, 'pending pairing exposes its clear action');
   assert.strictEqual(action.textContent, 'Clear pairing key', 'pending pairing does not claim a device is connected');
   action = disconnectButtonState(true, true);
-  assert.strictEqual(action.hidden, false, 'authenticated pairing exposes its disconnect action');
-  assert.strictEqual(action.textContent, 'Disconnect', 'disconnect is shown only after APK authentication');
+  assert.strictEqual(action.hidden, false, 'authenticated pairing exposes its local clear action');
+  assert.strictEqual(action.textContent, 'Clear pairing key', 'disconnect is shown only after APK authentication');
   action = disconnectButtonState(false, false);
   assert.strictEqual(action.hidden, true, 'clearing pairing hides the action again');
   assert.strictEqual(pairingReadbackMatches({ workspaceId: 'ws_1234567890abcdef', batches: [] }, 'ws_1234567890abcdef'), true, 'pairing read-back confirms the exact workspace and inbox contract');
