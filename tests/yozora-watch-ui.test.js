@@ -3,6 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-watch-ui.js','utf8');
+var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-fixture.html','utf8');
 function makeNode(tag){
   return {
     tagName:tag,children:[],listeners:{},attributes:{},parentNode:null,textContent:'',className:'',value:'',disabled:false,
@@ -44,14 +45,20 @@ function makeHarness(){
     resolveProvider:function(provider){calls.push(['provider',provider]);return Promise.resolve({provider:provider});},
     resolveNextProvider:function(){calls.push('next');return Promise.resolve({});},
     requestEpisodeNavigation:function(direction){calls.push(['navigate',direction]);},
-    setMode:function(mode){this.context.playback.mode=mode;calls.push(['mode',mode]);return mode;},
-    requestEpisodeNavigation:function(direction){calls.push(['navigate',direction]);}
+    setMode:function(mode){this.context.playback.mode=mode;calls.push(['mode',mode]);return mode;}
   };
   return {UI:win.YozoraWatchUI,doc:doc,target:makeNode('target'),runtime:runtime,calls:calls};
 }
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
 (async function(){
   test('watch UI parses as a classic browser script',function(){new vm.Script(source,{filename:'yozora-watch-ui.js'});});
+  test('host fixture script parses and loads dependencies before the Runtime',function(){
+    var inline=fixture.match(/<script>\\s*([\\s\\S]*?)\\s*<\\/script>/);
+    assert.ok(inline,'fixture bootstrap script must exist');
+    new vm.Script(inline[1],{filename:'watch-runtime-host-fixture.inline.js'});
+    assert.ok(fixture.indexOf('src/yozora-watch-ui.js')<fixture.indexOf('src/yozora-watch-runtime.js'));
+    assert.ok(fixture.indexOf('yozora-hls-proxy-staging.alihaideromer.workers.dev')>=0);
+  });
   var h=makeHarness(),ui=new h.UI(h.runtime);
   ui.mount(h.target);
   assert.strictEqual(h.target.children.length,1);
