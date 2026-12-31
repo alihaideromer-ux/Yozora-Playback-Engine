@@ -182,3 +182,25 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - This closes M2 implementation scope, not release verification. PR #36 and PR #37 remain draft/unmerged; no production deployment or merge.
 - PR #36 head at this checkpoint: c6c6dc645000761f8b5cfe9d2c7e01eff7a7009e. Playback Engine Tests passed on this head in run 52872738638.
 - Next roadmap step: M3 discovery/planning. Choose one capability justified by repeated investigation workflow, validate the riskiest assumption with a small bounded test, then implement only that bounded slice.
+
+
+## M3 kickoff — 2026-12-31
+
+**Current milestone: M3 discovery / feasibility gate.** This update supersedes earlier status statements that said M2 implementation or the combined M1/M2 regression suite must finish before M3 can begin.
+
+- M1 and M2 feature implementation are complete for the agreed scope.
+- User-confirmed physical-device outbox lifecycle passed end to end: disconnected capture, force-stop/relaunch persistence, STX reconnect, successful Lab receipt, and queue clearance.
+- Remaining checks are deferred to the final verification gate: automated emulator durable-outbox instrumentation (last known attempt stopped at emulator boot before test execution), compact/full-HLS export regression, browser navigation/Inspect/no-autoplay regression, concrete defect fixes, branch-lineage review, and release decision.
+- No release approval, merge, or production deployment is implied. PR #36 and PR #37 remain draft and unmerged.
+
+### M3 candidate and first test
+
+- Candidate selected for discovery: **multiple live browser tabs**, to preserve separate page/provider contexts during repeated navigate → inspect → reproduce → diagnose work.
+- Current implementation has one WebView in MainActivity; no tab manager exists.
+- First gate is a minimal two-WebView feasibility test, not tab UI implementation.
+- Required evidence: A → B → A switching preserves DOM/URL/scroll state; bridge events remain attributed to the correct tab/session; hidden-tab lifecycle does not cause unintended media/timer activity, reload, or autoplay.
+- Decision after the test: GO, CHANGE, or PARK. No further browser capability is committed until this gate is reviewed.
+- M3 branch: `feat/android-probe-browser-m3-tabs`, created from PR #36 head `0cff8757eacab506d2cf0c41c1f1d877b52b0920`.
+- M1/M2 regression checklist remains deferred to final verification; it does not block M3 discovery.
+
+Next action: implement only the focused two-WebView feasibility harness and run its smallest practical validation.
