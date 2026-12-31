@@ -15,6 +15,8 @@ var renderer=html.slice(rendererStart,rendererEnd);
 assert.ok(renderer.indexOf('var workspaceId=profile.record&&profile.record.data&&profile.record.data.workspaceId;')!==-1,
  'provider linked-evidence renderer resolves workspace identity from the current profile record');
 assert.ok(renderer.indexOf('providerData')===-1,'provider renderer does not reference an out-of-scope providerData variable');
+assert.ok(renderer.indexOf('window.__STXProviderProfileInventory')!==-1,
+ 'provider cards are retained in a workspace-scoped inventory across report refreshes');
 assert.ok(renderer.indexOf('detailSection(')===-1&&renderer.indexOf('full.appendChild')===-1,
  'provider renderer owns its linked-evidence DOM and does not rely on undeclared page helpers');
 console.log('STX preview inline script syntax tests passed.');
