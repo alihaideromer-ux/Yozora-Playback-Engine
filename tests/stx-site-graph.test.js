@@ -24,6 +24,21 @@ assert.ok(host('anixio.example').roles.indexOf('provider-api')===-1,'a source pa
 assert.strictEqual(graph.counts.providerApis,1,'only the endpoint-backed provider API is counted');
 assert.ok(graph.relationships.some(function(edge){return edge.from==='anixio.example'&&edge.to==='player.example'&&edge.kind==='embeds-player';}),'explicit page and iframe metadata links source to player');
 assert.ok(graph.relationships.some(function(edge){return edge.from==='player.example'&&edge.to==='stream.example'&&edge.kind==='initiated-provider-request';}),'frame context links player to streaming request');
+var anixoCapture=[
+ {id:'anixo-page',kind:'request',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'anixo-batch',providerKey:'anixo.buzz',url:'https://anixo.buzz/e/180136/1/sub?autoPlay=1',eventType:'PAGE_START',method:'GET'}},
+ {id:'anixo-resolve',kind:'request',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'anixo-batch',providerKey:'anixo.buzz',url:'https://anixo.buzz/api/stream/resolve?id=180136',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{Referer:'https://anixo.buzz/e/180136/1/sub'}}},
+ {id:'anixo-m3u8',kind:'request',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'anixo-batch',providerKey:'anixo.buzz',url:'https://anixo.buzz/api/stream/m3u8?t=redacted',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{Referer:'https://anixo.buzz/e/180136/1/sub'}}},
+ {id:'jw-assets',kind:'request',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'anixo-batch',providerKey:'ssl.p.jwpcdn.com',url:'https://ssl.p.jwpcdn.com/player/v/8.36.7/jwplayer.js',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{Referer:'https://anixo.buzz/'}}},
+ {id:'anix-media',kind:'request',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'anixo-batch',providerKey:'media2.anix.re',url:'https://media2.anix.re/stream/segment-001.ts',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{Referer:'https://anixo.buzz/'}}}
+];
+var anixoGraph=Graph.build(anixoCapture,{workspaceId:'ws-test',playlistId:'pl-test',classifyTraffic:Intelligence.classifyTraffic,classifyEndpoint:Discovery.classifyEndpoint});
+var anixo=anixoGraph.nodes.filter(function(node){return node.host==='anixo.buzz';})[0];
+assert.ok(anixo.roles.indexOf('source-website')!==-1&&anixo.roles.indexOf('provider-api')!==-1&&anixo.roles.indexOf('streaming-provider')!==-1,'one source host can also serve its own resolver and playlist API');
+assert.ok(anixoGraph.nodes.some(function(node){return node.host==='ssl.p.jwpcdn.com'&&node.roles.indexOf('player-runtime')!==-1;}),'the observed JW Player CDN is classified as player runtime');
+assert.ok(anixoGraph.nodes.some(function(node){return node.host==='media2.anix.re'&&node.roles.indexOf('streaming-provider')!==-1;}),'the observed media host is classified as a streaming provider');
+assert.strictEqual(anixoGraph.counts.players,0,'the capture does not invent an iframe/player host when no player document was observed');
+assert.strictEqual(anixoGraph.relationships.filter(function(edge){return edge.kind==='page-context-request';}).length,2,'Referer connects the source page context to player assets and media requests');
+assert.ok(!anixoGraph.relationships.some(function(edge){return edge.kind==='initiated-provider-request';}),'Referer alone does not claim a player-to-stream dependency');
 var unlinked=Graph.build(records.map(function(record){var copy=JSON.parse(JSON.stringify(record));if(copy.data)delete copy.data.probeDetails;return copy;}),{workspaceId:'ws-test',playlistId:'pl-test',classifyTraffic:Intelligence.classifyTraffic,classifyEndpoint:Discovery.classifyEndpoint});
 assert.strictEqual(unlinked.relationships.length,0,'co-occurring hosts without explicit context are not linked');
 assert.strictEqual(graph.counts.sourceWebsites,1);
