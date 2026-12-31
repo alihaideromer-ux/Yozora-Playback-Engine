@@ -3,7 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-watch-runtime.js','utf8');
-function testCase(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
+function await testCase(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
 function makeTarget(){
   return {children:[],appendChild:function(node){this.children.push(node);node.parentNode=this;},removeChild:function(node){this.children=this.children.filter(function(item){return item!==node;});node.parentNode=null;}};
 }
@@ -44,10 +44,10 @@ function context(episodeId){
   return {contractVersion:1,media:{title:'Example Anime',seriesId:'series-1',episodeId:episodeId,season:1,episode:Number(episodeId),identities:{anilistId:123}},playback:{resumeAt:12,mode:'sub'}};
 }
 testCase('runtime facade parses as a classic browser script',function(){new vm.Script(source,{filename:'yozora-watch-runtime.js'});});
-testCase('mount validates host contract and required stable media identity',function(){
+testCase('mount validates host contract and required stable media identity',async function(){
   var h=makeHarness();
-  assert.throws(function(){h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:{contractVersion:2,media:{title:'x',seriesId:'s',episodeId:'e'}}});},/Unsupported host contract/);
-  assert.throws(function(){h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:{contractVersion:1,media:{title:'x',episodeId:'e'}}});},/seriesId/);
+  await assert.rejects(h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:{contractVersion:2,media:{title:'x',seriesId:'s',episodeId:'e'}}}),/Unsupported host contract/);
+  await assert.rejects(h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:{contractVersion:1,media:{title:'x',episodeId:'e'}}}),/seriesId/);
 });
 testCase('mount composes existing SDKs and emits a versioned ready event',async function(){
   var h=makeHarness(),events=[];
@@ -137,4 +137,4 @@ testCase('runtime status messages redact URLs and sensitive query values',async 
   assert.ok(!JSON.stringify(event).includes('upstream.example'));
   assert.ok(!JSON.stringify(event).includes('secret'));
 });
-process.on('beforeExit',function(){});
+if(failures)process.exitCode=1;\n})().catch(function(error){process.stderr.write(error.stack+'\\n');process.exitCode=1;});
