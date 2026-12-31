@@ -262,3 +262,10 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Record this as a passed real-device disconnected-capture → process-restart persistence → reconnect delivery → acknowledgement/queue-clear lifecycle check.
 - This is manual real-device evidence, not a substitute for the separate automated emulator instrumentation job. The latest emulator workflow run 52856319007 failed at emulator boot timeout before instrumentation executed; investigate/fix the CI runner path separately.
 - Remaining combined regression items: compact/full-HLS export, browser navigation/Inspect/no-autoplay, and automated durable-outbox instrumentation. M2 remains open until the remaining checks and evidence are complete; do not start M3.
+
+
+## App-to-Lab receipt confirmation — 2026-12-31
+
+- User explicitly confirmed that delivery from Android Probe Browser to the Lab succeeded after reconnecting STX.
+- Combined with the observed pending count returning to zero, record the real-device path as successful end-to-end delivery and queue clearance, not merely a completed send attempt.
+- Automated emulator instrumentation remains a separate CI validation item; the latest attempt failed before test execution due to emulator boot timeout.
