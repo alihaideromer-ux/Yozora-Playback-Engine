@@ -216,3 +216,16 @@ The cancellation history is therefore treated as an execution-process defect as 
 - Root cause: the test checked the first tab's asynchronous pipeline-call counter immediately after the second tab returned `busy`, before the first tab's queued pipeline had reached its first stage. The assertion could therefore fail even though cross-tab lease exclusion worked. Because that assertion fired before releasing the test's deferred gate, the first refresh retained its heartbeat interval; Node stayed alive until the 20-minute job timeout. This explains both the assertion and the apparent hang.
 - Corrected the test ordering: release and await the first refresh before asserting that exactly one learning build ran. This keeps the cross-tab exclusion assertion meaningful while ensuring the deferred gate and heartbeat are cleaned up before any assertion can terminate the test.
 - Focused test and full CI validation are pending on the fix commit. No production runtime code or product scope changed.
+
+
+### Provider comparison CI failure diagnosis (2026-12-31)
+
+- Run `52868412679` completed with both full-suite matrix jobs failing at the same assertion in `tests/stx-provider-comparison.test.js:21`: expected the provider with an explicit failed required capability to rank as `blocked` before the provider with unknown evidence; the returned second row was `insufficient-evidence`. The proxy-worker job passed. Both Node 13.14 and Node 22 reproduced the same failure.
+- The provider capability state itself was computed correctly. The defect was ranking order: `compare()` sorted `insufficient-evidence` ahead of `blocked`; the playlist-scoped comparison used the same inverted priority. This obscured explicit failures behind unknown evidence.
+- Corrected both ordering paths to rank verified first, explicitly blocked second, and insufficient-evidence third. This preserves the eligibility values and evidence calculations while making definitive failures visible before unknowns.
+- Fix commit: `008099872e8fbc18d4ad4e7caf5ff57e7201c2fd`. A new authoritative Actions run is required; no result is claimed yet.
+- The preceding provider-refresh test now passes in both Node versions. The full suite reached the provider-comparison test in both jobs, so the prior timeout/race is resolved for this run.
+- This is an in-scope provider-comparison correctness fix. No feature scope was added.
+
+
+- 2026-12-31: Corrected provider comparison ordering so explicit failed required capabilities rank ahead of insufficient evidence in both provider-wide and playlist-scoped comparisons. CI run `52868412679` exposed the same assertion failure on Node 13.14 and Node 22; worker tests passed. Fix commit `008099872e8fbc18d4ad4e7caf5ff57e7201c2fd`; validation pending.
