@@ -137,3 +137,24 @@ The M4 Lab-side pairing hardening changes the pairing lifecycle without changing
 - This follow-up supersedes the one-hour pairing lifetime noted in the M2 baseline. It does not alter the HTTP path, request headers, or Android sender protocol.
 
 Validation remains pending until branch CI and preview deployment complete. Physical APK endpoint parity and a fresh device capture remain M4 gates.
+
+
+
+## Architecture evolution — independent connectivity engine (2026-12-31)
+
+**Decision:** The Probe-to-Lab connection and data-transfer capability will be developed as an independent, reusable subsystem. STX Lab and Android Probe will become thin application adapters around it. The relay remains an explicit infrastructure component; the engine does not imply direct device-to-device networking.
+
+This decision evolves the original M1–M5 execution sequence without erasing completed work:
+
+- M1 receiver baseline, M2 D1 receiver optimization, and M3 adaptive delivery remain complete with their original evidence.
+- M4 remains open. Its outstanding real-browser and fresh-device checks are not retroactively marked complete.
+- The next architecture work is tracked separately as C0–C3 in [STX Probe Connectivity & Data Transfer Engine](STX_PROBE_CONNECTIVITY_ENGINE.md).
+- C1 must pass its standalone harness before either application is migrated.
+- C2 integrates the Lab adapter; C3 integrates the Android adapter and verifies the full real-device pipeline.
+- Existing v1 HTTP endpoints and idempotency behavior are the compatibility baseline. Any protocol evolution must be explicit and versioned.
+
+The architecture audit found a concrete compatibility item: the inspected Android PR #36 source snapshot hardcodes a preview relay host different from the receiver workstream's current preview deployment/branch host. This is not yet established as the cause of a user-visible failure. Every integration test must record the APK source commit/build artifact, embedded relay origin, Lab deployment URL, and receiver commit so endpoint identity is measurable.
+
+**Acknowledgement rule:** Android's local outbox may clear a batch only after durable relay acceptance is confirmed. The relay inbox payload must remain until STX Lab has successfully imported it into the intended workspace and sends its separate ACK. Relay acceptance and Lab import are distinct states.
+
+**Implementation boundary:** no Android source edits before C0 contract finalization and C1 standalone engine/harness success. No PR merge, production deployment, or production endpoint switch is authorized by this architecture decision.
