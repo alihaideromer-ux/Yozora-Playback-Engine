@@ -89,3 +89,11 @@ The receiver source uses `STX_PROBE_DB`, and the D1 receiver regression test sup
 7. Record before/after D1 usage insight snapshots with clearly stated time windows.
 
 No Android source changes are authorized within M4. M5 remains the evidence-based decision gate for any sender refinements. No merge or production deployment is authorized.
+
+
+## Pairing control state clarification (2026-12-31)
+
+- The Lab no longer presents **Disconnect** immediately after generating a pairing key. Before APK authentication, the available action is **Clear pending key**; the action is hidden when no pairing exists.
+- After the inbox reports `deviceAuthenticatedAt`, the action changes to **Disconnect**. The primary button continues to distinguish **Waiting for APK…** from **Probe Authenticated**.
+- Clearing the pending key removes the key from this Lab browser session; the server-side pairing record remains valid until expiry or replacement. Disconnecting clears the Lab's local link and does not revoke the server-side pairing record.
+- Added state regression assertions to `tests/stx-probe-connector-response.test.js`. Automated execution and rendered-browser verification are pending; this UI change does not modify the APK, receiver routes, or pairing protocol.
