@@ -225,3 +225,10 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Latest source commit `c903b01` has fresh Android Probe APK run `53026102058` and PR Android WebView Bridge run `53026109467`; both are in progress at this checkpoint. PR Android run `53025903328` also compiled the APK and is executing emulator instrumentation against the preceding source revision.
 - Playback Engine Tests passed on the performance branch (`53025851087` push and `53025903482` PR); the latest source revision's Node 13.14 and Node 22 jobs passed (`53026101985` push). PR rerun `53026109519` is finishing.
 - Do not hand off the newest APK as final until the latest source build and instrumentation results are inspected. Device thermal improvement remains unmeasured.
+
+### Android Probe button contrast correction — 2027-01-01
+
+- Updated the shared `makeButton` helper to use explicit white text and a consistent dark background tint instead of inheriting theme-dependent button text colors.
+- Removed individual light-green text overrides from INSPECT, GO, and CLOSE. Selected Inspect tabs and selected HLS playlist rows now retain white text and use a distinct darker teal background to communicate selection without sacrificing contrast.
+- This is included in the existing draft CPU-load PR #40; no separate PR or deployment. Commit: `f894c28`.
+- Android APK build/visual verification for this latest contrast change remains pending. Do not claim physical-device visual confirmation until installed and checked.
