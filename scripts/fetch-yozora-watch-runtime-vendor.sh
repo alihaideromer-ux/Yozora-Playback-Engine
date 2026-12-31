@@ -2,10 +2,22 @@
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 DEST="$ROOT/vendor/watch-runtime"
-mkdir -p "$DEST"
-curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" -o "$DEST/hls.min.js"
-curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/artplayer@5.2.5/dist/artplayer.js" -o "$DEST/artplayer.js"
-mkdir -p "$DEST/licenses"
-curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/LICENSE" -o "$DEST/licenses/hls.js-LICENSE"
-curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/artplayer@5.2.5/LICENSE" -o "$DEST/licenses/artplayer-LICENSE"
+NPM_ROOT="$DEST/npm"
+mkdir -p "$DEST" "$DEST/licenses"
+npm install --prefix "$NPM_ROOT" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund \
+  "hls.js@1.5.15" "artplayer@5.2.5"
+node - "$NPM_ROOT" <<'NODE'
+const path = require('path');
+const root = process.argv[2];
+const expected = { 'hls.js': '1.5.15', artplayer: '5.2.5' };
+Object.keys(expected).forEach(name => {
+  const pkg = require(path.join(root, 'node_modules', name, 'package.json'));
+  if (pkg.version !== expected[name]) throw new Error(name + ' version mismatch: ' + pkg.version);
+});
+NODE
+cp "$NPM_ROOT/node_modules/hls.js/dist/hls.min.js" "$DEST/hls.min.js"
+cp "$NPM_ROOT/node_modules/artplayer/dist/artplayer.js" "$DEST/artplayer.js"
+cp "$NPM_ROOT/node_modules/hls.js/LICENSE" "$DEST/licenses/hls.js-LICENSE"
+cp "$NPM_ROOT/node_modules/artplayer/LICENSE" "$DEST/licenses/artplayer-LICENSE"
+rm -rf "$NPM_ROOT"
 printf '%s\n' "Pinned Runtime vendor assets downloaded (hls.js 1.5.15, ArtPlayer 5.2.5)."
