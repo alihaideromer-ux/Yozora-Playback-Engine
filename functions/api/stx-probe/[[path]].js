@@ -94,6 +94,10 @@ export async function onRequest(context) {
     if (!pair) return json({ error: "Pairing key is not registered on this receiver", code: "pairing_not_found" }, 401, cors);
     if (Number(pair.expires_at) <= Date.now()) return json({ error: "Pairing key has expired; generate a new key in the Lab", code: "pairing_expired" }, 401, cors);
 
+    if (action === "receiver-status" && request.method === "GET") {
+      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt: pair.device_authenticated_at || null, expiresInSeconds: Math.max(0, Math.floor((Number(pair.expires_at) - Date.now()) / 1000)), idempotencyVersion: 1 }, 200, cors);
+    }
+
     if (action === "status" && request.method === "GET") {
       const deviceAuthenticatedAt = new Date().toISOString();
       await db.prepare("UPDATE stx_probe_pairings SET device_authenticated_at = ?, expires_at = ? WHERE key_hash = ?")
