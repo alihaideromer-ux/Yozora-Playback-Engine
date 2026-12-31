@@ -61,7 +61,7 @@ function removeNodes(nodes){nodes.forEach(function(node){try{if(node&&node.paren
 function clearTarget(target){
   while(target&&target.firstChild)target.removeChild(target.firstChild);
 }
-function loadRelease(options,manifestUrl,expectedVersion){
+function loadRelease(options,manifestUrl,expectedVersion,fallbackUsed){
   var origin=manifestUrl.origin,loaded=[];
   return fetchJson(manifestUrl).then(function(manifest){
     compatible(manifest,options.context);
@@ -87,7 +87,11 @@ function loadRelease(options,manifestUrl,expectedVersion){
     return chain.then(function(){
       if(!root.YozoraWatchRuntime||typeof root.YozoraWatchRuntime.mount!=='function')fail('Runtime entry did not register its public API.');
       return root.YozoraWatchRuntime.mount(options).then(function(runtime){
-        runtime.releaseInfo={version:manifest.version,channel:options.channel,manifestUrl:manifestUrl.href,loaderVersion:VERSION};
+        var releaseInfo={version:manifest.version,channel:options.channel,engineVersion:manifest.engineVersion,
+          hostContract:manifest.hostContract,engineCompatibility:manifest.engineCompatibility,
+          fallbackUsed:!!fallbackUsed,loaderVersion:VERSION};
+        if(typeof runtime.setReleaseInfo==='function')runtime.setReleaseInfo(releaseInfo);
+        else runtime.releaseInfo=releaseInfo;
         return runtime;
       });
     }).catch(function(error){removeNodes(loaded);clearTarget(options.target);throw error;});
@@ -122,12 +126,12 @@ function mount(options){
     }
     var activeUrl=sameOrigin(absolute(pointer.active.manifest,pointerUrl.href),pointerUrl.origin);
     attempted.push(pointer.active.version);
-    return loadRelease(options,activeUrl,pointer.active.version).then(function(runtime){
+    return loadRelease(options,activeUrl,pointer.active.version,false).then(function(runtime){
       writeCachedPointer(channel,pointerUrl.origin,pointer);return runtime;
     }).catch(function(activeError){
       if(!pointer.fallback||attempted.indexOf(pointer.fallback.version)>=0)throw activeError;
       var fallbackUrl=sameOrigin(absolute(pointer.fallback.manifest,pointerUrl.href),pointerUrl.origin);
-      return loadRelease(options,fallbackUrl,pointer.fallback.version).then(function(runtime){
+      return loadRelease(options,fallbackUrl,pointer.fallback.version,true).then(function(runtime){
         writeCachedPointer(channel,pointerUrl.origin,pointer);return runtime;
       }).catch(function(fallbackError){
         throw new Error('Active Runtime and last-known-good fallback both failed. Active: '+activeError.message+' Fallback: '+fallbackError.message);
