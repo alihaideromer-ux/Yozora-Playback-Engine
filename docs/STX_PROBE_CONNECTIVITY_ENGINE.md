@@ -176,8 +176,9 @@ Exit: **C1 complete.** The independent engine and 15-scenario harness pass witho
 - [x] Route Lab inbox receive and ACK through `ConnectivityEngine.receive()`; keep `importBatch`, workspace selection, evidence persistence, and evidence-intelligence processing in the Lab domain.
 - [x] Preserve all-or-nothing ACK semantics: if any batch import/analysis callback fails, the engine sends no ACK for that receive pass; already persisted batches are safe to encounter again through the Lab's existing batch-idempotency check.
 - [x] Add a focused browser-global/adapter contract test for workspace identity, import failure retention, successful import-before-ACK, and retry.
-- [ ] Verify Node 13/22 CI and Worker suite on the C2 branch commit.
-- [ ] Verify deployed Lab page script loading, hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and real workspace import failure in a browser.
+- [x] Verify Node 13.14.0 and Node 22 full test suites plus Worker tests on code commit `02edfca52fdc72b1a648b28f93f848593ed9809a` (GitHub Actions run `53000897540`; all jobs passed).
+- [x] Deploy the C2 branch preview with the shared core asset included in the Pages output (deployment `eb0576dd-5c3d-40a1-829c-e269c73ec8bf`, URL `https://eb0576dd.yozora-engine-pr-preview.pages.dev`; build and deploy stages passed).
+- [ ] Verify rendered Lab page script loading, hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and real workspace import failure in a browser.
 - [x] Use `connectivity/core.js` as the canonical API-root definition for both pairing and receiver transport; emit endpoint/environment diagnostics through the engine's redaction path without exposing pairing credentials.
 - [x] Update the Pages preview build to publish the shared core at `_site/connectivity/core.js`, matching the Lab page's script URL.
 - [ ] Preserve current Lab UX and workspace schema unless a contract requires a documented change.
