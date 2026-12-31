@@ -39,7 +39,7 @@ function makeLoaderHarness(failActive){
  }};
  var doc={head:head,createElement:node};
  head.appendChild=function(n){
-   node.prototype.appendChild.call(this,n);
+   this.children.push(n);n.parentNode=this;
    loaded.push({tag:n.tagName,src:n.src||n.href||''});
    Promise.resolve().then(function(){
      if(n.tagName==='script'&&failActive&&n.src.indexOf('/0.1.0/')>=0)n.onerror();
@@ -119,3 +119,4 @@ test('loader rejects incompatible host contracts',async function(){
  };
  await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/Host contract/);
 });
+\nPromise.all(pending).then(function(){if(process.exitCode)process.exitCode=1;});\n
