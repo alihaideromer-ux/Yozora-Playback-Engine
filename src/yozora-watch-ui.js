@@ -17,7 +17,7 @@ function WatchUI(runtime,options){
   this.target=null;this.root=null;this.playerTarget=null;this.searchInput=null;
   this.resultsNode=null;this.providerSelect=null;this.statusNode=null;
   this.errorNode=null;this.resolveButton=null;this.busy=false;this.results=[];
-  this.destroyed=false;this.listeners=[];this.actionControls=[];this.resultControls=[];this.operationSequence=0;this.contextGeneration=0;
+  this.destroyed=false;this.listeners=[];this.actionControls=[];this.resultControls=[];this.operationSequence=0;this.contextGeneration=0;this.releaseInfo=null;this.versionPanel=null;this.versionSummary=null;this.versionDetails=null;
 }
 WatchUI.prototype.listen=function(node,name,handler){
   node.addEventListener(name,handler);this.listeners.push({node:node,name:name,handler:handler});
@@ -37,6 +37,13 @@ WatchUI.prototype.mount=function(target){
   var previousButton=button(doc,'Previous','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,-1));this.actionControls.push(previousButton);nav.appendChild(previousButton);
   var episodeNextButton=button(doc,'Next','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,1));this.actionControls.push(episodeNextButton);nav.appendChild(episodeNextButton);
   header.appendChild(heading);header.appendChild(nav);rootNode.appendChild(header);
+
+  this.versionPanel=element(doc,'details','yz-watch__version');
+  this.versionSummary=element(doc,'summary','yz-watch__version-summary','Runtime v'+this.runtime.getRuntimeInfo().runtimeVersion+' · Direct');
+  this.versionDetails=element(doc,'div','yz-watch__version-details');
+  this.versionPanel.appendChild(this.versionSummary);this.versionPanel.appendChild(this.versionDetails);
+  rootNode.appendChild(this.versionPanel);
+  this.renderVersionInfo();
 
   var player=element(doc,'div','yz-watch__player');
   this.playerTarget=element(doc,'div','yz-watch__player-mount');
@@ -86,8 +93,38 @@ WatchUI.prototype.mount=function(target){
 WatchUI.prototype.injectStyles=function(){
   if(this.doc.getElementById('yozora-watch-ui-styles'))return;
   var style=element(this.doc,'style');style.id='yozora-watch-ui-styles';
-  style.textContent='.yz-watch{--yz-bg:#111214;--yz-panel:#1a1c20;--yz-line:#303238;--yz-text:#f3f3f4;--yz-muted:#a5a7ad;width:100%;color:var(--yz-text);font:inherit;display:grid;gap:14px}.yz-watch *{box-sizing:border-box}.yz-watch__header,.yz-watch__toolbar,.yz-watch__episode-nav,.yz-watch__mode,.yz-watch__search{display:flex;align-items:center;gap:8px}.yz-watch__header{justify-content:space-between;gap:16px}.yz-watch__title{font-size:clamp(18px,2.5vw,24px);line-height:1.25;margin:0}.yz-watch__episode{margin:5px 0 0;color:var(--yz-muted);font-size:13px}.yz-watch__episode-nav{flex-shrink:0}.yz-watch__player{width:100%;overflow:hidden;border-radius:10px;background:#000}.yz-watch__player-mount{width:100%}.yz-watch__toolbar{flex-wrap:wrap}.yz-watch__mode{padding:3px;border:1px solid var(--yz-line);border-radius:8px}.yz-watch__button,.yz-watch__select,.yz-watch__input{min-height:38px;border:1px solid var(--yz-line);border-radius:7px;background:var(--yz-panel);color:var(--yz-text);padding:8px 12px;font:inherit;font-size:13px}.yz-watch__button{cursor:pointer}.yz-watch__button:hover{border-color:#777}.yz-watch__button:disabled{opacity:.5;cursor:wait}.yz-watch__button--active{background:#eee;color:#111;border-color:#eee}.yz-watch__button--quiet{background:transparent}.yz-watch__select{min-width:160px}.yz-watch__discovery{border:1px solid var(--yz-line);background:var(--yz-panel);border-radius:10px;padding:14px}.yz-watch__section-title{font-size:14px;margin:0 0 10px}.yz-watch__search{width:100%}.yz-watch__input{flex:1;min-width:0}.yz-watch__results{display:grid;gap:6px;margin-top:10px}.yz-watch__result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;padding:10px;border:1px solid var(--yz-line);border-radius:7px;background:transparent;color:inherit}.yz-watch__result small{color:var(--yz-muted)}.yz-watch__status,.yz-watch__error{font-size:12px;margin:0;color:var(--yz-muted);min-height:16px}.yz-watch__error{color:#ff9696}.yz-watch [hidden]{display:none!important}@media(max-width:560px){.yz-watch__header{align-items:flex-start;flex-direction:column}.yz-watch__toolbar{align-items:stretch}.yz-watch__select{flex:1}.yz-watch__search{flex-wrap:wrap}.yz-watch__input{flex-basis:100%}}';
+  style.textContent='.yz-watch{--yz-bg:#111214;--yz-panel:#1a1c20;--yz-line:#303238;--yz-text:#f3f3f4;--yz-muted:#a5a7ad;width:100%;color:var(--yz-text);font:inherit;display:grid;gap:14px}.yz-watch *{box-sizing:border-box}.yz-watch__header,.yz-watch__toolbar,.yz-watch__episode-nav,.yz-watch__mode,.yz-watch__search{display:flex;align-items:center;gap:8px}.yz-watch__header{justify-content:space-between;gap:16px}.yz-watch__title{font-size:clamp(18px,2.5vw,24px);line-height:1.25;margin:0}.yz-watch__episode{margin:5px 0 0;color:var(--yz-muted);font-size:13px}.yz-watch__episode-nav{flex-shrink:0}.yz-watch__player{width:100%;overflow:hidden;border-radius:10px;background:#000}.yz-watch__player-mount{width:100%}.yz-watch__toolbar{flex-wrap:wrap}.yz-watch__mode{padding:3px;border:1px solid var(--yz-line);border-radius:8px}.yz-watch__button,.yz-watch__select,.yz-watch__input{min-height:38px;border:1px solid var(--yz-line);border-radius:7px;background:var(--yz-panel);color:var(--yz-text);padding:8px 12px;font:inherit;font-size:13px}.yz-watch__button{cursor:pointer}.yz-watch__button:hover{border-color:#777}.yz-watch__button:disabled{opacity:.5;cursor:wait}.yz-watch__button--active{background:#eee;color:#111;border-color:#eee}.yz-watch__button--quiet{background:transparent}.yz-watch__select{min-width:160px}.yz-watch__discovery{border:1px solid var(--yz-line);background:var(--yz-panel);border-radius:10px;padding:14px}.yz-watch__section-title{font-size:14px;margin:0 0 10px}.yz-watch__search{width:100%}.yz-watch__input{flex:1;min-width:0}.yz-watch__results{display:grid;gap:6px;margin-top:10px}.yz-watch__result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;padding:10px;border:1px solid var(--yz-line);border-radius:7px;background:transparent;color:inherit}.yz-watch__result small{color:var(--yz-muted)}.yz-watch__version{justify-self:start;max-width:100%;border:1px solid var(--yz-line);border-radius:8px;background:var(--yz-panel);font-size:12px;color:var(--yz-muted)}.yz-watch__version-summary{cursor:pointer;padding:7px 10px;color:var(--yz-text);list-style-position:inside}.yz-watch__version-details{display:grid;gap:7px;padding:0 10px 10px;min-width:min(340px,80vw)}.yz-watch__version-row{display:flex;justify-content:space-between;gap:16px}.yz-watch__version-label{color:var(--yz-muted)}.yz-watch__version-value{color:var(--yz-text);text-align:right;overflow-wrap:anywhere}.yz-watch__status,.yz-watch__error{font-size:12px;margin:0;color:var(--yz-muted);min-height:16px}.yz-watch__error{color:#ff9696}.yz-watch [hidden]{display:none!important}@media(max-width:560px){.yz-watch__header{align-items:flex-start;flex-direction:column}.yz-watch__toolbar{align-items:stretch}.yz-watch__select{flex:1}.yz-watch__search{flex-wrap:wrap}.yz-watch__input{flex-basis:100%}}';
   this.doc.head.appendChild(style);
+};
+WatchUI.prototype.setReleaseInfo=function(info){this.releaseInfo=info||null;this.renderVersionInfo();};
+WatchUI.prototype.renderVersionInfo=function(){
+  if(!this.versionSummary||!this.versionDetails)return;
+  var runtime=this.runtime.getRuntimeInfo(),release=this.releaseInfo;
+  var version=release&&release.version||runtime.runtimeVersion;
+  var channel=release&&release.channel||'Direct';
+  this.versionSummary.textContent='Runtime v'+version+' · '+channel;
+  while(this.versionDetails.firstChild)this.versionDetails.removeChild(this.versionDetails.firstChild);
+  var host=runtime.hostContractVersion;
+  var hostRange=release&&release.hostContract;
+  var hostSupported=!hostRange||host>=Number(hostRange.min)&&host<=Number(hostRange.max);
+  var engineVersion=release&&release.engineVersion||'Not reported';
+  var engineRange=release&&release.engineCompatibility||runtime.engineCompatibility;
+  var engineRangeText=engineRange.min+' to <'+engineRange.maxExclusive;
+  var rows=[
+    ['Runtime version',version],
+    ['Release channel',channel],
+    ['Host contract','v'+host+' · '+(hostSupported?'compatible':'incompatible')],
+    ['Engine version',engineVersion],
+    ['Engine compatibility',engineRangeText],
+    ['Release status',release?(release.fallbackUsed?'Last-known-good fallback':'Active release'):'Not release-managed'],
+    ['Loader',release?'v'+release.loaderVersion:'Direct script integration']
+  ];
+  rows.forEach(function(pair){
+    var row=element(this.doc,'div','yz-watch__version-row');
+    row.appendChild(element(this.doc,'span','yz-watch__version-label',pair[0]));
+    row.appendChild(element(this.doc,'span','yz-watch__version-value',pair[1]));
+    this.versionDetails.appendChild(row);
+  },this);
 };
 WatchUI.prototype.renderMode=function(){
   var mode=this.runtime.context.playback.mode;
