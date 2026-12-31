@@ -177,10 +177,11 @@ Exit: **C1 complete.** The independent engine and 15-scenario harness pass witho
 - [x] Preserve import-before-ACK semantics and add atomic Lab persistence: each Probe batch's workspace evidence records and corresponding workspace events now commit in one IndexedDB read/write transaction before the importer resolves.
 - [x] Require the repository's atomic `saveBatch(records, events)` operation for Probe imports; fail closed rather than fall back to two independent writes.
 - [x] Add repository transaction-abort tests proving a failed atomic write leaves neither evidence records nor workspace events, and a successful write persists both.
+- [x] Extend the actual `importBatch()` integration test: inject an atomic transaction abort, verify no partial evidence/events remain, then retry the same batch and verify all records/events persist.
 - [x] Add a focused browser-global/adapter contract test for workspace identity, import failure retention, successful import-before-ACK, and retry.
 - [x] Verify Node 13.14.0 and Node 22 full test suites plus Worker tests on code commit `02edfca52fdc72b1a648b28f93f848593ed9809a` (GitHub Actions run `53000897540`; all jobs passed).
 - [x] Deploy the C2 branch preview with the shared core asset included in the Pages output (deployment `eb0576dd-5c3d-40a1-829c-e269c73ec8bf`, URL `https://eb0576dd.yozora-engine-pr-preview.pages.dev`; build and deploy stages passed).
-- [ ] Verify rendered Lab page script loading, hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and real workspace import failure in a browser.
+- [ ] Verify rendered Lab page script loading, hidden/reopened page, offline/reconnect, multiple batches, repeated ACK, and real workspace import failure in a browser. The connected-browser tool is not available in the current mobile-origin session, so this remains an explicit manual/browser-run acceptance gate.
 - [x] Use `connectivity/core.js` as the canonical API-root definition for both pairing and receiver transport; emit endpoint/environment diagnostics through the engine's redaction path without exposing pairing credentials.
 - [x] Update the Pages preview build to publish the shared core at `_site/connectivity/core.js`, matching the Lab page's script URL.
 - [x] Preserve current Lab UX and workspace schema; atomicity is added at the repository transaction boundary without changing existing record/event shapes.
@@ -211,4 +212,4 @@ Exit: both applications operate as clients of the independently verified engine;
 
 ## 9. Current next action
 
-C1 is complete. C2 adapter and atomic workspace persistence are implemented on the dedicated connectivity branch. Complete CI and deployed-browser verification before declaring C2 complete. Keep Android source/APK, production configuration, PR merges, and production deployment untouched until separately authorized.
+C1 is complete. C2 adapter and atomic workspace persistence are implemented on the dedicated connectivity branch. CI and preview deployment pass; rendered-browser lifecycle and real-device/browser acceptance remain before C2 closure. Keep Android source/APK, production configuration, PR merges, and production deployment untouched until separately authorized.
