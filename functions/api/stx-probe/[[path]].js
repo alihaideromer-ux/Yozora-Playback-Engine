@@ -71,8 +71,17 @@ export async function onRequest(context) {
     const key = String(body.key || "");
     if (!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId) || !/^[A-Za-z0-9_-]{32,96}$/.test(key))
       return json({ error: "Workspace ID or pairing key is invalid" }, 400, cors);
-    const keyHash = await digest(key);
-    await kv.put("pair:" + keyHash, JSON.stringify({ workspaceId, createdAt: new Date().toISOString(), deviceAuthenticatedAt: null }), { expirationTtl: 3600 });
+    let keyHash;
+    try {
+      keyHash = await digest(key);
+    } catch (_) {
+      return json({ error: "Pairing key hashing failed", stage: "key-hash" }, 500, cors);
+    }
+    try {
+      await kv.put("pair:" + keyHash, JSON.stringify({ workspaceId, createdAt: new Date().toISOString(), deviceAuthenticatedAt: null }), { expirationTtl: 3600 });
+    } catch (_) {
+      return json({ error: "Pairing record could not be saved to STX_PROBE_KV", stage: "kv-put" }, 500, cors);
+    }
     return json({ ok: true, expiresInSeconds: 3600 }, 200, cors);
   }
   const key = request.headers.get("X-STX-Probe-Key") || "";
