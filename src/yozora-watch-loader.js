@@ -73,8 +73,8 @@ function loadRelease(options,manifestUrl,expectedVersion){
     if(!scriptAssets.length||assets.length!==styleAssets.length+scriptAssets.length)fail('Release asset types are invalid.');
     assets.forEach(function(asset){
       if(typeof asset.path!=='string'||!/^sha384-[A-Za-z0-9+/=]+$/.test(String(asset.integrity||'')))fail('Release asset integrity metadata is invalid.');
-      if(asset.path.indexOf('/releases/'+manifest.version+'/assets/')!==0)fail('Release asset path is outside its immutable version directory.');
       var url=sameOrigin(absolute(asset.path,manifestUrl.href),origin);
+      if(url.pathname.indexOf('/releases/'+manifest.version+'/assets/')!==0)fail('Release asset path is outside its immutable version directory.');
       if(url.search||url.hash)fail('Release asset URLs cannot include query strings or fragments.');
       asset.url=url.href;
     });
