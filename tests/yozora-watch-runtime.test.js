@@ -44,6 +44,7 @@ function makeHarness(){
   WatchUI.prototype.setStatus=function(value){this.status=value;};
   WatchUI.prototype.setError=function(value){this.error=value;};
   WatchUI.prototype.renderMode=function(){};
+  WatchUI.prototype.setReleaseInfo=function(info){this.releaseInfo=info;};
   WatchUI.prototype.renderResults=function(value){this.rendered=value;};
   WatchUI.prototype.search=function(){return Promise.resolve();};
   WatchUI.prototype.destroy=function(){this.destroyed=true;if(this.target)this.target.children=this.target.children.filter(function(n){return n.kind!=='watch-ui';});};
@@ -133,6 +134,14 @@ testCase('same-target mount reuses the existing runtime instead of creating dupl
   var first=await h.Runtime.mount(opts),second=await h.Runtime.mount(opts);
   assert.strictEqual(first,second);
   assert.strictEqual(h.players.length,1);
+});
+testCase('release metadata is exposed through Runtime info and forwarded to the UI',async function(){
+  var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1')});
+  var info=runtime.setReleaseInfo({version:'0.1.0',channel:'staging',engineVersion:'0.6.0',
+    hostContract:{min:1,max:1},engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},fallbackUsed:true,loaderVersion:'1.0.0'});
+  assert.strictEqual(info.releaseInfo.version,'0.1.0');
+  assert.strictEqual(info.releaseInfo.fallbackUsed,true);
+  assert.strictEqual(runtime.ui.releaseInfo.channel,'staging');
 });
 testCase('destroy is idempotent and releases player and listeners',async function(){
   var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1')});
