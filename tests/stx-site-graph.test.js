@@ -9,7 +9,9 @@ var records=[
  {id:'stream',kind:'request',createdAt:'2026-12-31T00:00:02.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'stream.example',url:'https://stream.example/hls/master.m3u8',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{frameUrl:'https://player.example/embed/abc'}}},
  {id:'api',kind:'request',createdAt:'2026-12-31T00:00:03.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'provider-api.example',url:'https://provider-api.example/api/v2/session',eventType:'RESOURCE_REQUEST',method:'GET'}},
  {id:'ads',kind:'request',createdAt:'2026-12-31T00:00:04.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'ads.example',url:'https://ads.example/vast/impression',eventType:'RESOURCE_REQUEST',method:'GET'}},
- {id:'asset',kind:'request',createdAt:'2026-12-31T00:00:05.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'assets.example',url:'https://assets.example/player.css',eventType:'RESOURCE_REQUEST',method:'GET',contentType:'text/css'}}
+ {id:'asset',kind:'request',createdAt:'2026-12-31T00:00:05.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'assets.example',url:'https://assets.example/player.css',eventType:'RESOURCE_REQUEST',method:'GET',contentType:'text/css'}},
+ {id:'jw-runtime',kind:'request',createdAt:'2026-12-31T00:00:06.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'ssl.p.jwpcdn.com',url:'https://ssl.p.jwpcdn.com/player/v/8.36.7/jwplayer.js',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{Referer:'https://anixio.example/'}}},
+ {id:'media',kind:'request',createdAt:'2026-12-31T00:00:07.000Z',data:{workspaceId:'ws-test',playlistId:'pl-test',probeBatchId:'batch-1',providerKey:'media2.anix.re',url:'https://media2.anix.re/video/segment.ts',eventType:'RESOURCE_REQUEST',method:'GET',probeDetails:{Referer:'https://anixio.example/'}}}
 ];
 var graph=Graph.build(records,{workspaceId:'ws-test',playlistId:'pl-test',classifyTraffic:Intelligence.classifyTraffic,classifyEndpoint:Discovery.classifyEndpoint});
 function host(name){return graph.nodes.filter(function(node){return node.host===name;})[0];}
@@ -26,5 +28,10 @@ var unlinked=Graph.build(records.map(function(record){var copy=JSON.parse(JSON.s
 assert.strictEqual(unlinked.relationships.length,0,'co-occurring hosts without explicit context are not linked');
 assert.strictEqual(graph.counts.sourceWebsites,1);
 assert.strictEqual(graph.counts.players,1);
-assert.strictEqual(graph.counts.streamingProviders,1);
+assert.strictEqual(graph.counts.streamingProviders,2);
+assert.strictEqual(graph.counts.playerRuntimeHosts,1,'JW Player CDN assets are identified as player runtime, not an iframe host');
+assert.ok(host('ssl.p.jwpcdn.com').roles.indexOf('player-runtime')!==-1,'player runtime CDN assets are recognized');
+assert.ok(host('media2.anix.re').roles.indexOf('streaming-provider')!==-1,'media segment host is recognized as a streaming provider');
+assert.ok(graph.relationships.some(function(edge){return edge.from==='anixio.example'&&edge.to==='ssl.p.jwpcdn.com'&&edge.kind==='page-context-request';}),'Referer context links the source page to player runtime assets');
+assert.ok(graph.relationships.some(function(edge){return edge.from==='anixio.example'&&edge.to==='media2.anix.re'&&edge.kind==='page-context-request';}),'Referer context links the source page to media requests');
 console.log('STX site graph tests passed');
