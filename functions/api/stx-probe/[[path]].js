@@ -102,7 +102,7 @@ export async function onRequest(context) {
     }
 
     // Sliding renewal: any valid authenticated activity keeps an active pairing alive.
-    if (action !== "status") {
+    if (action !== "status" && (action !== "inbox" || pair.device_authenticated_at)) {
       await db.prepare("UPDATE stx_probe_pairings SET expires_at = ? WHERE key_hash = ?")
         .bind(Date.now() + PAIRING_TTL_MS, keyHash).run();
     }
