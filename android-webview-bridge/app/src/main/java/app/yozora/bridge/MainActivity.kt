@@ -118,7 +118,6 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         topBar.addView(makeButton("INSPECT") { showInvestigation() }.apply {
             textSize = 10f
-            setTextColor(Color.rgb(120, 210, 180))
         }, LinearLayout.LayoutParams(dp(86), dp(38)))
         browserRoot.addView(topBar)
 
@@ -157,7 +156,6 @@ class MainActivity : Activity() {
         })
         addressRow.addView(makeButton("GO") { loadAddress() }.apply {
             textSize = 10f
-            setTextColor(Color.rgb(120, 210, 180))
         }, LinearLayout.LayoutParams(dp(48), dp(42)))
         browserRoot.addView(addressRow)
 
@@ -273,7 +271,6 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(46), 1f))
         workspaceHeader.addView(makeButton("CLOSE") { hideInvestigation() }.apply {
             textSize = 10f
-            setTextColor(Color.rgb(120, 210, 180))
         }, LinearLayout.LayoutParams(dp(76), dp(38)))
         (investigationPanel as LinearLayout).addView(workspaceHeader)
 
@@ -662,6 +659,8 @@ class MainActivity : Activity() {
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         textSize = 9f
+        setTextColor(Color.WHITE)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(42, 48, 47))
         setOnClickListener { action() }
     }
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
@@ -721,7 +720,10 @@ class MainActivity : Activity() {
             (view as? View)?.visibility = if (index == selected) View.VISIBLE else View.GONE
         }
         investigationTabButtons.forEach { (name, button) ->
-            button.setTextColor(if (name == tab) Color.rgb(120, 210, 180) else Color.LTGRAY)
+            button.setTextColor(Color.WHITE)
+            button.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (name == tab) Color.rgb(34, 92, 72) else Color.rgb(42, 48, 47)
+            )
         }
         refreshInvestigationSummaries()
     }
@@ -778,7 +780,10 @@ class MainActivity : Activity() {
                 refreshInvestigationSummaries()
             }.apply {
                 textSize = 9f
-                setTextColor(if (selected) Color.rgb(120, 210, 180) else Color.LTGRAY)
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    if (selected) Color.rgb(34, 92, 72) else Color.rgb(42, 48, 47)
+                )
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
         }
