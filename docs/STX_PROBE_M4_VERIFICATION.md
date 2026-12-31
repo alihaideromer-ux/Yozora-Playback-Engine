@@ -97,3 +97,12 @@ No Android source changes are authorized within M4. M5 remains the evidence-base
 - After the inbox reports `deviceAuthenticatedAt`, the action changes to **Disconnect**. The primary button continues to distinguish **Waiting for APK…** from **Probe Authenticated**.
 - Clearing the pending key removes the key from this Lab browser session; the server-side pairing record remains valid until expiry or replacement. Disconnecting clears the Lab's local link and does not revoke the server-side pairing record.
 - Added state regression assertions to `tests/stx-probe-connector-response.test.js`. Automated execution and rendered-browser verification are pending; this UI change does not modify the APK, receiver routes, or pairing protocol.
+
+
+## Preview deployment and rendered-page check (2026-12-31)
+
+- Cloudflare Pages preview deployment `77e7b110-f80d-4c3b-aa65-2a2518a7efe2` deployed branch commit `dda3390fa26de3a49bed194435b2149fd8fa531f`; all five stages succeeded. The build log confirms the Functions bundle compiled and assets were published.
+- Headless rendered-page check returned HTTP 200, loaded the Yozora HLS Lab page and `stx-probe-connector.js`, showed **Connect Android Probe**, and confirmed the action button starts hidden with the **Clear pending key** label.
+- A Playwright interaction against the preview used stubbed `/api/stx-probe/pair` and `/inbox` responses to simulate device authentication. Clicking Connect led to **Probe Authenticated**, showed **Disconnect**, and displayed “Probe authenticated · awaiting first capture.” This validates the client-side authenticated-state transition, not a real APK handshake.
+- The browser console also reported four existing missing-script/MIME errors for `src/provider-health.js`, `src/provider-capabilities.js`, `src/source-health.js`, and `src/provider-delivery-diagnostics.js`. They are outside this pairing-control change and have not been modified here.
+- A separate attempt to observe the intermediate unauthenticated state was rate-limited by Browser Rendering; it remains to be confirmed alongside the real APK flow. Automated Node regression execution and physical-device verification also remain pending.
