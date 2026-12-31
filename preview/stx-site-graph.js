@@ -58,7 +58,7 @@ function build(records,options){
   }
   var path='';try{path=new URL(url).pathname.toLowerCase();}catch(ignore){}
   var playerRuntimeHost=['jwpcdn.com','jwplayer.com','videojs.com','plyr.io','clappr.io','flowplayer.com','artplayer.org'].some(function(token){return host.indexOf(token)!==-1;});
-  var playerRuntimePath=/\\/player(?:\\/|$)/i.test(path)&&(/\\.(?:js|mjs)(?:$|\\?)/i.test(url)||/javascript/i.test(String(d.contentType||details.contentType||'')));
+  var playerRuntimePath=/\/player(?:\/|$)/i.test(path)&&(/\.(?:js|mjs)(?:$|\?)/i.test(url)||/javascript/i.test(String(d.contentType||details.contentType||'')));
   if(playerRuntimeHost||playerRuntimePath)addRole(n,'player-runtime','medium',playerRuntimeHost?'Known player-runtime CDN host observed':'Player runtime asset path observed',record.id);
   var explicitPlayer=firstHost(details,['playerUrl','embedUrl','iframeUrl','frameUrl']);
   if(explicitPlayer){
