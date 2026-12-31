@@ -18,6 +18,6 @@ NODE
 cp "$NPM_ROOT/node_modules/hls.js/dist/hls.min.js" "$DEST/hls.min.js"
 cp "$NPM_ROOT/node_modules/artplayer/dist/artplayer.js" "$DEST/artplayer.js"
 cp "$NPM_ROOT/node_modules/hls.js/LICENSE" "$DEST/licenses/hls.js-LICENSE"
-cp "$NPM_ROOT/node_modules/artplayer/LICENSE" "$DEST/licenses/artplayer-LICENSE"
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/zhw2590582/ArtPlayer/f1fcbd7/LICENSE" -o "$DEST/licenses/artplayer-LICENSE"
 rm -rf "$NPM_ROOT"
 printf '%s\n' "Pinned Runtime vendor assets downloaded (hls.js 1.5.15, ArtPlayer 5.2.5)."
