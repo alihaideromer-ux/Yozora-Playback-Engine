@@ -120,8 +120,8 @@ class ProbeTabFeasibilityTest {
             }
             awaitPageReady(tabB, "B")
 
-            val originalUrlA = tabA.url
-            val originalUrlB = tabB.url
+            val originalUrlA = evaluate(tabA, "location.href")
+            val originalUrlB = evaluate(tabB, "location.href")
             evaluate(tabA, "window.tabMarker='A-preserved'; window.scrollTo(0,420); 'ready'")
             evaluate(tabB, "window.tabMarker='B-preserved'; window.scrollTo(0,760); 'ready'")
             val ticksBeforeSwitch = evaluate(tabA, "window.backgroundTicks").toIntOrNull() ?: 0
@@ -146,11 +146,11 @@ class ProbeTabFeasibilityTest {
             val stateA = evaluate(tabA, "window.tabMarker + '|' + Math.round(window.scrollY)")
             val stateB = evaluate(tabB, "window.tabMarker + '|' + Math.round(window.scrollY)")
             assertTrue("Tab A state was lost: $stateA", stateA.contains("A-preserved"))
-            assertTrue("Tab B state was lost: $stateB", stateB.contains("B"))
+            assertTrue("Tab B state was lost: $stateB", stateB.contains("B-preserved"))
             assertTrue("Tab A scroll position was not retained: $stateA", (stateA.substringAfter("|").toIntOrNull() ?: 0) > 300)
             assertTrue("Tab B scroll position was not retained: $stateB", (stateB.substringAfter("|").toIntOrNull() ?: 0) > 600)
-            assertEquals("Tab A URL changed across switch", originalUrlA, tabA.url)
-            assertEquals("Tab B URL changed across switch", originalUrlB, tabB.url)
+            assertEquals("Tab A URL changed across switch", originalUrlA, evaluate(tabA, "location.href"))
+            assertEquals("Tab B URL changed across switch", originalUrlB, evaluate(tabB, "location.href"))
 
             evaluate(tabA, "window.ProbeTest.signal('capture')")
             evaluate(tabB, "window.ProbeTest.signal('capture')")
