@@ -175,7 +175,7 @@ Runtime.prototype._newStream=function(generation){
     }catch(error){self.emitError(error,generation,'source-load');}
   };
   streamOptions.onState=function(message,kind){
-    if(generation===self.generation)self.emit('runtime.status',{message:safeText(message),kind:text(kind)},generation);
+    if(generation===self.generation){self.emit('runtime.status',{message:safeText(message),kind:text(kind)},generation);if(self.ui)self.ui.setStatus(safeText(message),text(kind));}
   };
   streamOptions.onLog=function(message){
     if(generation===self.generation&&typeof self.options.onDiagnostic==='function'){
@@ -198,7 +198,7 @@ Runtime.prototype._initialize=function(){
   this._newStream(generation);
   this.mounted=true;
   this.emit('runtime.ready',{runtimeVersion:RUNTIME_VERSION,hostContractVersion:HOST_CONTRACT_VERSION},generation);
-  if(this.ui)this.ui.setStatus('Ready','good');
+  if(this.ui){this.ui.refreshProviders();this.ui.setStatus('Ready','good');if(this.options.autoSearch!==false)this.ui.search();}
   return this;
 };
 Runtime.prototype.search=async function(query,options){
