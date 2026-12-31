@@ -58,6 +58,9 @@ function main(){
   sourceCommit:commit,
   assets:assets
  };
+ var licenseRoot=path.join(releaseRoot,'licenses');
+ ['hls.js-LICENSE','artplayer-LICENSE'].forEach(function(name){var source=path.join(vendor,'licenses',name);if(!fs.existsSync(source))throw new Error('Missing vendor license: '+source);copy(source,path.join(licenseRoot,name));});
+ manifest.licenses=['/releases/'+version+'/licenses/hls.js-LICENSE','/releases/'+version+'/licenses/artplayer-LICENSE'];
  writeJson(path.join(releaseRoot,'manifest.json'),manifest);
  var loader=read(path.join(root,'src/yozora-watch-loader.js'));
  var loaderPath=path.join(out,'bootstrap','yozora-watch-loader.js');
