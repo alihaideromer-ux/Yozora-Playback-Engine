@@ -1,0 +1,91 @@
+# STX Probe M4 — Complete Pipeline Verification
+
+Updated: 2026-12-31
+
+## Status
+
+**In progress — automated preview relay and D1 accounting verified; rendered-browser and fresh Android-device verification remain pending.**
+
+Branch: `feat/stx-probe-receiver-optimization`
+
+Preview alias: https://feat-stx-probe-receiver-opti.yozora-engine-pr-preview.pages.dev
+
+Latest preview deployment observed during this verification:
+- Deployment: `1919dbc8-e727-4e84-af27-4568e4207079`
+- Commit: `64d75959cd141c0dceca379849ad72bd73d9de40`
+- Result: all deployment stages succeeded.
+- Preview configuration contains `STX_PROBE_DB` bound to the preview D1 database. The legacy `STX_PROBE_KV` binding remains configured but is not called by the current receiver.
+
+## Automated live-relay evidence
+
+GitHub Actions run `52948537993` completed successfully:
+- Node.js 13.14.0 full `npm test`.
+- Node.js 22 full `npm test`.
+- Worker test suite.
+- Node 22 deployed STX relay smoke test.
+
+The deployed relay smoke test exercised:
+1. Create a pairing key against the preview endpoint.
+2. Authenticate using the probe status endpoint.
+3. Submit one event batch and retry the same batch.
+4. Confirm the first submission is new and the retry is marked duplicate.
+5. Re-pair the same workspace with a new key and retrieve the pending batch using that key.
+6. Confirm captured event identity and redaction of a signed token in the response body.
+7. ACK the batch and confirm it disappears from the inbox.
+8. Retry the already acknowledged batch and confirm it remains deduplicated.
+9. Reuse the same batch ID with changed content and confirm HTTP 409.
+10. Retry the original batch using the previous pairing key and confirm the idempotent receipt remains accessible.
+
+This is a real deployed Pages Function + D1 relay smoke test, not an Android APK capture and not an interactive browser-tab lifecycle test.
+
+## D1 state and usage snapshot
+
+Read-only inspection of the preview D1 database after the successful run found:
+- 11 batch markers in total.
+- All 11 were acknowledged and had `events_json` cleared.
+- 0 pending payloads.
+- 0 acknowledged payloads retained.
+- 0 pending records missing their payload.
+- 22 pairing records, all unexpired at inspection time. These are accumulated preview/CI test records, not 22 physical devices.
+- Every batch marker retained a 64-character SHA-256 fingerprint.
+
+Cloudflare D1 usage insight for the 24-hour window `2026-12-30T10:34:45.474Z` through `2026-12-31T10:34:45.474Z` reported:
+- 354 rows read.
+- 139 rows written.
+- 320 queries.
+
+These figures are account-side usage for this preview D1 database during that window, including CI smoke tests and other preview activity; they are not a per-device cost measurement or a steady-state production forecast.
+
+The receiver source uses `STX_PROBE_DB`, and the D1 receiver regression test supplies a forbidden KV binding and asserts that the receiver never calls it. The legacy KV binding is still present in Pages configuration. No separate KV usage telemetry was obtained, so this report does not claim zero KV usage across the entire account.
+
+## Verification matrix
+
+| Scenario | Evidence | Status |
+|---|---|---|
+| Pairing and status authentication | Deployed relay smoke test | Passed |
+| Single batch acceptance | Deployed relay smoke test | Passed |
+| Duplicate batch retry | Deployed relay smoke test + D1 receiver regression test | Passed |
+| Conflicting reuse of batch ID | Deployed relay smoke test + D1 receiver regression test | Passed |
+| Pending inbox retrieval | Deployed relay smoke test | Passed |
+| Redaction | Deployed relay smoke test + D1 receiver regression test | Passed |
+| ACK removes pending delivery | Deployed relay smoke test + D1 receiver regression test | Passed |
+| Retry after ACK remains deduplicated | Deployed relay smoke test + D1 receiver regression test | Passed |
+| ACK request itself retried | Not covered by live smoke test | Pending |
+| Multiple simultaneous pending batches | Not covered by live smoke test | Pending |
+| Lab tab hidden, then reopened | No rendered-browser session available | Pending |
+| Network offline, then reconnect | Source-level adaptive-delivery test only | Pending |
+| Pairing expiry and status-based renewal | Not exercised against elapsed real time | Pending |
+| Fresh Android APK capture | Not performed | Pending |
+| Real evidence import and UI integrity after capture | Requires fresh APK capture | Pending |
+
+## M4 exit criteria still required
+
+1. Open the preview Lab in a rendered browser, pair the APK, and capture a fresh real episode/provider session.
+2. Verify the capture appears in the correct workspace and its event/evidence records remain intact after refresh.
+3. While the Lab is closed or hidden, send additional capture batches; reopen the Lab and verify pending batches arrive and are ACKed.
+4. Repeat with network interruption and recovery; confirm no acknowledged evidence is lost and no duplicate evidence is created.
+5. Verify several pending batches and repeated ACK requests.
+6. Verify pairing expiry and renewal behavior with a controlled elapsed-time test or a dedicated test fixture; do not wait an hour without a bounded plan.
+7. Record before/after D1 usage insight snapshots with clearly stated time windows.
+
+No Android source changes are authorized within M4. M5 remains the evidence-based decision gate for any sender refinements. No merge or production deployment is authorized.
