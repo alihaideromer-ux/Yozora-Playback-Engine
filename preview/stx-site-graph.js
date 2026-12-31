@@ -50,7 +50,7 @@ function build(records,options){
    addRole(n,'streaming-provider','high',traffic.reason||endpoint.reason,record.id);
   if(!pageEvent&&['resolver','authentication','api','configuration'].indexOf(endpoint.category)!==-1)
    addRole(n,'provider-api',endpoint.confidence||'medium',endpoint.reason,record.id);
-  if(traffic.trafficClass==='advertising'||traffic.trafficClass==='page-infrastructure')
+  if(traffic.trafficClass==='advertising'||(traffic.trafficClass==='page-infrastructure'&&!pageEvent))
    addRole(n,'supporting-service',traffic.confidence||'medium',traffic.reason,record.id);
   if(pageEvent){
    addRole(n,'source-website','high','Observed top-level page/document navigation event',record.id);sourceHosts[host]=true;
