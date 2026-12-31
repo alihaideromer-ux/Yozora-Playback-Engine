@@ -3,7 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-watch-runtime.js','utf8');
-function await testCase(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
+var tests=[];\nfunction testCase(name,fn){tests.push({name:name,fn:fn});}
 function makeTarget(){
   return {children:[],appendChild:function(node){this.children.push(node);node.parentNode=this;},removeChild:function(node){this.children=this.children.filter(function(item){return item!==node;});node.parentNode=null;}};
 }
@@ -137,4 +137,4 @@ testCase('runtime status messages redact URLs and sensitive query values',async 
   assert.ok(!JSON.stringify(event).includes('upstream.example'));
   assert.ok(!JSON.stringify(event).includes('secret'));
 });
-if(failures)process.exitCode=1;\n})().catch(function(error){process.stderr.write(error.stack+'\\n');process.exitCode=1;});
+(async function(){\n  var failures=0;\n  for(var i=0;i<tests.length;i++){\n    try{await tests[i].fn();process.stdout.write('✓ '+tests[i].name+'\\n');}\n    catch(error){failures++;process.stderr.write('✗ '+tests[i].name+'\\n'+error.stack+'\\n');}\n  }\n  if(failures)process.exitCode=1;\n})().catch(function(error){process.stderr.write(error.stack+'\\n');process.exitCode=1;});\n
