@@ -125,3 +125,13 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Boundary: preview branch only. No merge, production deployment, APK change, or unrelated receiver modification.
 
 - **Preview deployment:** Cloudflare Pages deployment `1ac9b053-8d57-42cd-b1c2-f8a4f5ef4280` completed all five stages successfully from checkpoint commit `f21c826516cf17741005313a289a816cbfd58127`: https://1ac9b053.yozora-engine-pr-preview.pages.dev. Deployment configuration confirms the `STX_PROBE_KV` binding is present. This confirms configuration presence, not successful KV writes.
+
+
+## STX Probe KV write quota diagnosis (2026-12-31)
+
+- User retested **Connect Android Probe** and received: `Pairing record could not be saved to STX_PROBE_KV`, confirming the receiver's isolated failure stage is `kv-put`.
+- Read-only Cloudflare Pages project inspection confirms the **preview** deployment configuration binds `STX_PROBE_KV` to namespace `a96bc605ec4349adb477852d21ec67d0` (namespace title: `yozora-stx-probe-preview`). This rules out a missing preview binding in the current project configuration.
+- A direct diagnostic KV write against that exact namespace was rejected by Cloudflare with HTTP 429, error code `10048`: **“your account has reached the free usage limit for this operation for today”**. The write did not occur. This independently confirms the account's KV write allowance is exhausted; it explains the Pages Function's failed `put`.
+- Cloudflare's current official Workers KV documentation lists 1,000 writes/day on the Free plan and states daily limits reset at 00:00 UTC. Pages Functions are billed as Workers. Sources: https://developers.cloudflare.com/kv/platform/pricing/ and https://developers.cloudflare.com/workers/platform/pricing/.
+- No application-code change is indicated for this incident. Do not keep retrying pairing today; each attempt will continue to fail while the daily write quota is exhausted. Re-test after the next UTC reset, or consider enabling the Workers Paid plan if uninterrupted KV writes are needed.
+- Verification still pending: successful pairing write after quota reset, APK authentication handshake, and fresh real-device capture. Preview only; no merge or production deployment authorized.
