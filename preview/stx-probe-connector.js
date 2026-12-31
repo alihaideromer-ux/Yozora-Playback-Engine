@@ -109,42 +109,82 @@ async function importBatch(repo,workspaceId,batch){
  for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
-if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse};
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,processBatch:processBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse};
+async function processBatch(repo,workspaceId,batch){
+ var imported=await importBatch(repo,workspaceId,batch),analysisError=null,analysisStage='',report=null,analyzedCount=0;
+ if(window.STXEvidenceIntelligence){
+  try{
+   if(imported.newEvents>0){
+    imported.batchId=batch.id;
+    analysisStage='analysis';
+    report=await window.STXEvidenceIntelligence.process(repo,workspaceId,imported.playlistId,imported);
+   }else{
+    analysisStage='load-existing-analysis';
+    report=await window.STXEvidenceIntelligence.latest(repo,workspaceId,imported.playlistId);
+   }
+   if(report){
+    analyzedCount=Number(report.requestCount)||0;
+    if(typeof window.stxRenderEvidenceIntelligence==='function'){
+     analysisStage='render';
+     window.stxRenderEvidenceIntelligence(report);
+    }
+   }
+  }catch(error){
+   analysisError={stage:analysisStage||'analysis',message:error&&error.message||String(error)};
+  }
+ }
+ // Returning from this function means the durable workspace records and event
+ // records were saved. Analysis and rendering are optional follow-up work and
+ // must never turn a stored capture back into an unacknowledged inbox batch.
+ return {persisted:true,result:imported,report:report,analysisError:analysisError,analyzedCount:analyzedCount};
+}
 async function poll(){
  if(importing)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
  importing=true;
  try{
   var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[],latestReport=null;
+  var importedBatchCount=0,failedBatchCount=0,analysisFailureCount=0,firstBatchFailure=null,firstAnalysisFailure=null;
   if(inbox.deviceAuthenticatedAt)deviceAuthenticated=true;
   syncPairButton();
   var repo=window.stxRepository();
   var batches=Array.isArray(inbox.batches)?inbox.batches:[];
   for(var i=0;i<batches.length;i++){
-   var batch=batches[i],batchStage='import';
-   if(!batch||!batch.id||!Array.isArray(batch.events)){setStatus('Probe sync received an incomplete batch; waiting for a clean retry.',false);continue;}
+   var batch=batches[i];
+   if(!batch||!batch.id||!Array.isArray(batch.events)){
+    failedBatchCount++;
+    if(!firstBatchFailure)firstBatchFailure={id:batch&&batch.id||'unknown',stage:'validate',message:'incomplete batch payload'};
+    continue;
+   }
    try{
-    batchStage='import';var result=await importBatch(repo,workspaceId,batch);
+    var processed=await processBatch(repo,workspaceId,batch),result=processed.result;
     count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
-    if(window.STXEvidenceIntelligence){
-     if(result.newEvents>0){
-      result.batchId=batch.id;
-      batchStage='analysis';var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
-      if(report){latestReport=report;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}
-      analyzedCount+=Number(report&&report.requestCount)||0;
-     }else{
-      batchStage='load-existing-analysis';var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
-      if(existingReport){latestReport=existingReport;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);}
-     }
-    }
+    importedBatchCount++;
+    // Only durable import success makes the receiver batch ACK-eligible.
     acked.push(batch.id);
+    if(processed.report)latestReport=processed.report;
+    analyzedCount+=processed.analyzedCount;
+    if(processed.analysisError){
+     analysisFailureCount++;
+     if(!firstAnalysisFailure)firstAnalysisFailure={id:batch.id,stage:processed.analysisError.stage,message:processed.analysisError.message};
+    }
    }catch(batchError){
-    var trace=String(batchError&&batchError.stack||'').split('\\n').slice(0,4).join(' ← ');setStatus('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · stage: '+batchStage+' · '+(batchError.message||String(batchError))+(trace?' · '+trace:'')+' · retrying without discarding evidence.',false);
+    failedBatchCount++;
+    if(!firstBatchFailure)firstBatchFailure={id:batch.id,stage:'import',message:batchError&&batchError.message||String(batchError)};
    }
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
-  if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.',true);}
-  else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
+  if(failedBatchCount){
+   var failedLabel=firstBatchFailure?' · last failure '+String(firstBatchFailure.id).slice(0,18)+' at '+firstBatchFailure.stage+': '+firstBatchFailure.message:'';
+   var receivedLabel=count?' · '+count+' event(s) already imported':'';
+   var analysisLabel=analysisFailureCount?' · '+analysisFailureCount+' batch(es) have analysis/render issues':'';
+   setStatus('PARTIAL SYNC · '+importedBatchCount+' batch(es) imported, '+failedBatchCount+' batch(es) still pending retry'+receivedLabel+analysisLabel+failedLabel,'pending');
+  }else if(analysisFailureCount){
+   setStatus('CAPTURE RECEIVED · '+importedBatchCount+' batch(es) durably imported'+(count?' · '+count+' event(s)':'')+' · '+analysisFailureCount+' analysis/render task(s) need attention'+(firstAnalysisFailure?' · '+firstAnalysisFailure.stage+': '+firstAnalysisFailure.message:''),'pending');
+  }else if(count){
+   var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};
+   setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.',true);
+  }else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
   else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
  finally{importing=false;}
