@@ -4,6 +4,7 @@ var Contracts=require('../src/stx-contracts');
 var Workspace=require('../src/stx-workspace-repository');
 var Inspector=require('../preview/playlist-inspector');
 global.YozoraPlaylistInspector=Inspector;
+global.STXProviderDiscovery=require('../preview/stx-provider-discovery');
 var Intelligence=require('../preview/stx-evidence-intelligence');
 function MemoryDriver(){this.records={};this.events={};}
 MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
