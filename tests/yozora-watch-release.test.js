@@ -37,7 +37,8 @@ function makeLoaderHarness(failActive){
    {name:'style.css',path:'/releases/0.1.0/assets/style.css',type:'style',order:2,integrity:'sha384-BBBB='}]};
  var fallback={manifestVersion:1,version:'0.0.9',runtime:{version:'0.0.9',entry:'/releases/0.0.9/assets/fallback.js',style:'/releases/0.0.9/assets/fallback.css'},engineVersion:'0.6.0',
   engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
-  assets:[{name:'fallback.js',path:'/releases/0.0.9/assets/fallback.js',type:'script',order:1,integrity:'sha384-CCCC='}]};
+  assets:[{name:'fallback.js',path:'/releases/0.0.9/assets/fallback.js',type:'script',order:1,integrity:'sha384-CCCC='},
+   {name:'fallback.css',path:'/releases/0.0.9/assets/fallback.css',type:'style',order:2,integrity:'sha384-DDDD='}]};
  var pointer={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
   fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
  var win={location:{href:'https://runtime.example/'},fetch:function(url){
