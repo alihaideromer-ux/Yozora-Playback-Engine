@@ -160,4 +160,14 @@ test('loader rejects incompatible host contracts',async function(){
  await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
   manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/Host contract/);
 });
+test('manual release workflow validates dispatch inputs without embedding them in shell commands',function(){
+ var workflow=fs.readFileSync(path.join(root,'.github/workflows/yozora-watch-runtime-release.yml'),'utf8');
+ assert.ok(workflow.indexOf('RELEASE_VERSION: ${{ inputs.version }}')>=0);
+ assert.ok(workflow.indexOf('RELEASE_CHANNEL: ${{ inputs.channel }}')>=0);
+ assert.ok(workflow.indexOf('FALLBACK_VERSION: ${{ inputs.fallback_version }}')>=0);
+ assert.ok(workflow.indexOf('[[ "$RELEASE_VERSION" =~')>=0);
+ assert.ok(workflow.indexOf('[[ "$FALLBACK_VERSION" =~')>=0);
+ assert.ok(!workflow.includes('"refs/tags/yozora-runtime-v${{ inputs.version }}"'));
+ assert.ok(!workflow.includes('--version "${{ inputs.version }}"'));
+});
 Promise.all(pending).then(function(){if(process.exitCode)process.exitCode=1;});
