@@ -149,8 +149,8 @@ function run(){
    rows.forEach(function(row){counts[row.priority.category]=(counts[row.priority.category]||0)+1;if(row.status>=400)failures++;});
    el('requestSummary').innerHTML='';
    [['Playback',counts.playback+counts.media],['Resolver/API',counts.resolver],['Auth/failures',counts.authentication],['Other',counts.subtitle+counts.advertising+counts['page-infrastructure']+counts.unknown]].forEach(function(pair){var stat=document.createElement('span');stat.className='request-chip';stat.textContent=pair[0]+' · '+pair[1];el('requestSummary').appendChild(stat);});
-   if(!rows.length){empty(requestPanel,requestRecords.length?'No requests match these filters.':'No linked request records were found for this provider.');return;}
    requestPanel.innerHTML='';
+   if(!rows.length){empty(requestPanel,requestRecords.length?'No requests match these filters.':'No linked request records were found for this provider.');return;}
    rows.forEach(function(row,index){
     var d=row.data,priority=row.priority,card=document.createElement('details');card.className='request-card'+(row.status>=400?' request-failed':'');
     var summary=document.createElement('summary'),top=document.createElement('div');top.className='request-card-top';
