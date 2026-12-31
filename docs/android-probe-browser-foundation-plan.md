@@ -345,3 +345,14 @@ No bookmarks, downloads, history manager, session restore, tab groups, incognito
 - Bounded diagnostic capture in `0d094e5d97d4d2645f751cb7fcad58c785cb0518`: 15s device query and 30s logcat query. Artifact upload remains unconditional.
 - Updated-harness Android workflows `52982661214` and `52982667592` are in progress; Playback Engine Tests run `52982661302` passed. Earlier diagnostic-only runs use the old three-WebView harness and are not evidence for the updated test.
 - Continue only with the bounded feasibility test. A pass still requires state preservation and bridge attribution; hidden-media/timer lifecycle remains to be evaluated before GO.
+
+
+## M3 CI resource-pressure diagnosis and isolated harness — 2026-12-31
+
+- Updated-harness run `52982943017` built the debug APK successfully and completed the outbox test successfully: `ProbeEventStoreTest.pendingBatchSurvivesStoreRecreationAndOnlyAcknowledgedBatchIsRemoved` passed in 8.701 seconds.
+- The separate tab test did not produce an assertion result. Its instrumentation process crashed after 87.8 seconds. The per-test logcat shows severe emulator scheduling stalls (hundreds of skipped frames and multi-second frame durations), a Bluetooth stack SIGABRT, and the target app process subsequently exited with signal 9. Device memory was approximately 2.5 GiB. This is consistent with CI emulator resource contention; it is not evidence that two WebViews are inherently infeasible.
+- The paired PR run `52982951830` also crashed before completing instrumentation. APK compilation and artifact upload succeeded in both runs.
+- The harness has now been isolated from MainActivity: a debug-source-only `ProbeTestHostActivity` and debug manifest host the two test WebViews, avoiding MainActivity's full browser/Inspect UI, SQLite initialization, and sync executor. The test still verifies sequential page readiness, A → B → A detach/reattach, DOM markers, scroll position, URL retention, and per-WebView bridge attribution. It also records whether a detached-page timer advances. Both WebViews are explicitly stopped, detached, and destroyed in cleanup.
+- CI emulator configuration now requests 3072 MiB RAM, disables cameras, and disables Bluetooth before instrumentation to reduce unrelated emulator load. No production browser behavior or STX/outbox implementation was changed.
+- Harness commits: `f7def09` (debug host), `7fd091f` (debug manifest), `8ca456c` (isolated two-WebView test), `93986a2` (host cleanup), `11faa0e` (emulator resource configuration), and `0059a1f` (stronger URL/marker assertions).
+- The new CI run is the next evidence gate. Outbox remains a separately passing test; overall Android instrumentation remains open until the isolated tab test completes. No GO / CHANGE / PARK decision, tab UI implementation, merge, or deployment is authorized yet.
