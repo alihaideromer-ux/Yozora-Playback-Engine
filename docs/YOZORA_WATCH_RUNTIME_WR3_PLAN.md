@@ -1,0 +1,114 @@
+# WR-3 Implementation Plan — Independent Runtime Releases
+
+**Status:** Implementation complete for code/CI acceptance; account deployment intentionally not performed  
+**Date:** 2027-01-01  
+**Parent:** WR-1/WR-2 draft PR #43  
+**Branch:** `feat/yozora-runtime-release-pipeline-v1`
+
+## Objective
+
+Publish Yozora Watch Runtime independently of Tsukiro. A host pins one small bootstrap loader; the loader resolves a channel manifest and loads a compatible immutable Runtime release with Subresource Integrity (SRI). Runtime updates, staging tests, stable promotion and rollback must not require editing Tsukiro's watch page.
+
+## Distribution architecture
+
+- A separate Cloudflare Worker Static Assets deployment serves Runtime distribution files. It is independent of `yozora-hls-proxy-staging`; it does not extract or proxy media.
+- Staging and production use separate Worker environments/origins.
+- The static distribution contains:
+  - `/bootstrap/yozora-watch-loader.js` — small stable bootstrap, pinned by the host with SRI.
+  - `/channels/staging.json` and `/channels/stable.json` — short-cache channel pointers.
+  - `/releases/<version>/manifest.json` — immutable version manifest.
+  - `/releases/<version>/assets/*` — versioned Runtime, UI, Engine/SDK scripts, CSS and pinned vendor scripts.
+- Vendor dependencies (hls.js and ArtPlayer) are pinned to exact versions and copied into the release; their SRI is generated from the exact downloaded bytes. Runtime scripts and styles receive SHA-384 SRI during packaging.
+- Release assets are immutable and cacheable for one year. Channel pointers are mutable and must be revalidated / short-cache.
+- Loader accepts only HTTPS manifests and assets from the same origin as the channel manifest. It never evaluates downloaded text; it loads scripts with `integrity`, `crossOrigin=anonymous` and deterministic order.
+- Channel pointer identifies active release and optional last-known-good fallback. If active manifest, compatibility checks, integrity loading or mount fails, loader attempts fallback; otherwise it presents a controlled failure.
+- Rollback is a channel-pointer update to an already-published version. It does not require a Tsukiro edit or rebuilding the old Runtime.
+
+## Contract
+
+Channel pointer:
+```json
+{
+  "manifestVersion": 1,
+  "channel": "staging",
+  "active": { "version": "0.1.0", "manifest": "/releases/0.1.0/manifest.json" },
+  "fallback": { "version": "0.0.9", "manifest": "/releases/0.0.9/manifest.json" }
+}
+```
+
+Release manifest includes manifest version, Runtime version, host contract min/max, Engine version compatibility, ordered assets, content type and SHA-384 SRI. No illustrative integrity values may be used in a real manifest.
+
+## Host bootstrap contract
+
+The host includes the stable loader script once with its generated SRI and calls:
+```js
+YozoraWatchRuntimeLoader.mount({
+  target: document.getElementById('yozora-watch-root'),
+  channel: 'stable',
+  manifestUrl: 'https://<runtime-origin>/channels/stable.json',
+  workerBase: 'https://<yozora-proxy-worker>',
+  context: hostContext,
+  onEvent: hostEventAdapter
+});
+```
+
+The host does not choose Runtime versions, providers, vendor URLs, asset paths or integrity strings. Channel and manifest origin are deployment configuration, not per-feature page edits.
+
+## Release lifecycle
+
+1. A semver Runtime tag creates immutable version assets and a release manifest.
+2. Automated tests validate manifest schema, asset hashes, script order, loader behavior and compatibility boundaries.
+3. Staging promotion updates only the staging channel pointer and deploys the staging distribution Worker.
+4. Browser acceptance runs against the unchanged host fixture and staging proxy.
+5. Stable promotion is a separate manual action; the previous stable release becomes fallback.
+6. Rollback republishes the stable pointer to the selected known-good version.
+
+## Security and operational requirements
+
+- SRI uses SHA-384 over the exact bytes served.
+- Manifest, release and asset URLs must resolve to same-origin HTTPS URLs; no arbitrary third-party script origins.
+- CORS permits anonymous cross-origin script/style fetches from host apps; responses set `X-Content-Type-Options: nosniff` and appropriate cache headers.
+- Channel pointers are mutable with short TTL; release assets and manifests are immutable.
+- No secrets, provider URLs, cookies, signed stream URLs or upstream response data are packaged.
+- Runtime release Worker is a separate service and does not alter the HLS Proxy Worker.
+- Production deployment and stable promotion remain manual and require a successful staging acceptance.
+
+## Explicit non-goals
+
+- No Tsukiro edits (WR-4).
+- No HLS Proxy Worker behavior or provider adapter changes.
+- No Lab or Android changes.
+- No production release, stable promotion, DNS/custom-domain changes or PR merge in this implementation milestone.
+
+## Implementation record
+
+- `src/yozora-watch-loader.js`: stable bootstrap; same-origin HTTPS manifest/asset enforcement; host contract and Engine compatibility checks; SHA-384 SRI attributes; strict asset ordering; active-to-fallback recovery; cached last-known-good channel pointer recovery.
+- `scripts/fetch-yozora-watch-runtime-vendor.sh`: fetches exact pinned hls.js 1.5.15 and ArtPlayer 5.2.5 distributions and their license files.
+- `scripts/build-yozora-watch-runtime-release.js`: creates immutable version folders, ordered asset manifests, SHA-384 SRI values, bootstrap integrity metadata and retained vendor licenses.
+- `scripts/promote-yozora-watch-runtime-channel.js`: validates release existence and updates a single channel pointer with optional fallback.
+- `workers/runtime-distribution`: separate static asset Worker with independent staging and production configurations, CORS, short-cache channel pointers and immutable release caching.
+- `.github/workflows/yozora-watch-runtime-release.yml`: manual tag-based staging/stable publication; builds active/fallback tags and deploys only the distribution Worker. No automatic deployment on push.
+- `tests/yozora-watch-release.test.js` and `tests/yozora-runtime-distribution-worker.test.js` are included in `npm test`.
+
+## Acceptance criteria
+
+- Deterministic release packaging creates versioned assets and a release manifest.
+- SRI values are computed from final bytes and verified by tests.
+- Loader validates channel/release schemas, same-origin HTTPS URLs, host contract and Engine compatibility.
+- Loader loads scripts in strict order with SRI and attempts the last-known-good fallback on active release failure.
+- Channel promotion and rollback update only pointer JSON.
+- Staging and production distribution Worker configurations are independent of the HLS Proxy Worker.
+- Full CI passes on Node 13.14.0 and Node 22; Worker/static distribution tests pass.
+- No Tsukiro or existing proxy deployment changes.
+
+## Verification
+
+- GitHub Actions run [53048866785](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53048866785) passed on Node 13.14.0 and Node 22.
+- The same run downloaded the real pinned hls.js 1.5.15 and ArtPlayer 5.2.5 packages, retained their license notices, built the immutable Runtime artifact and validated its generated integrity manifest.
+- Release-loader tests passed for SRI asset loading, deterministic script/style ordering, active-to-fallback recovery, cached channel-pointer recovery, cross-origin rejection and host-contract incompatibility.
+- Distribution Worker tests passed for CORS, cache policies, static asset pass-through and method restrictions.
+- No distribution Worker was deployed, no channel was promoted in Cloudflare, and no stable release was created. The manual publication workflow is present but has not been run.
+
+## Stop boundary
+
+Stop after build/loader/manifest/Worker tests and CI. Do not deploy the distribution Worker or promote a channel until the user reviews the implementation and explicitly approves the account deployment.

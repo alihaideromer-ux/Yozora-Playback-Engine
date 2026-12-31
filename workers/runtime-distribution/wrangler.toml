@@ -1,0 +1,12 @@
+name = "yozora-watch-runtime-staging"
+account_id = "6af2b17847fbb24ab81173593af0ff85"
+main = "src/index.js"
+compatibility_date = "2026-12-31"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[env.production]
+name = "yozora-watch-runtime"

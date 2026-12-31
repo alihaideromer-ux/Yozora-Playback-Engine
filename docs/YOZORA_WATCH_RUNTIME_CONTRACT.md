@@ -212,7 +212,7 @@ Tsukiro's corresponding host ownership, migration sequence and acceptance criter
 - Progress emits at most once per five seconds during playback, with pause/ended/pagehide checkpoints. Tsukiro remains responsible for durable progress persistence.
 - Repeated mount into the same target reuses the existing runtime. Context changes cancel old orchestration, tear down the old player, and ignore callbacks from the previous generation.
 - Current facade API includes `search`, `selectResult`, `resolve`, `resolveNextProvider`, `resolveProvider`, `setMode`, quality/audio/subtitle controls, recovery, and reload. These are orchestration controls for the forthcoming Runtime-owned UI, not a requirement for Tsukiro to recreate those controls.
-- WR-1 does not include a visual watch UI, runtime release manifest, SRI loader, stable/staging channels, or Tsukiro bootstrap. Those remain WR-2/WR-3/WR-4.
+- WR-1 did not include a visual watch UI or independent release distribution. WR-2 adds the Runtime-owned UI; WR-3 adds immutable versioned assets, manifests, SRI, stable/staging channel pointers and fallback. Tsukiro bootstrap migration remains WR-4.
 
 ## WR-2 concurrency hardening (2027-01-01)
 
@@ -221,3 +221,7 @@ Tsukiro's corresponding host ownership, migration sequence and acceptance criter
 - Regression coverage added for stale discovery responses and busy-state control locking.
 - GitHub Actions run [53051175988](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53051175988) passed on commit `4bb02ebbbe9e5341e543ee4cb72c1ebdb55faa21`.
 - Live browser acceptance remains pending; this source-level CI result does not substitute for playback verification in the host fixture.
+
+## WR-3 release distribution
+
+The independent release loader, immutable versioned assets, SHA-384 integrity manifest, stable/staging channel pointers and last-known-good fallback are implemented in the dependent WR-3 draft PR. The loader validates HTTPS same-origin asset paths, host contract compatibility and Engine compatibility before mounting the Runtime. The dedicated distribution Worker is separate from the HLS Proxy Worker. No Cloudflare deployment, channel promotion, Tsukiro migration or production release is performed by this implementation.

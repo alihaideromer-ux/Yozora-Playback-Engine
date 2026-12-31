@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Validate pinned Runtime vendor packaging
+        if: matrix.node-version == 22
+        run: |
+          sh scripts/fetch-yozora-watch-runtime-vendor.sh
+          node scripts/build-yozora-watch-runtime-release.js --version 0.1.0 --out /tmp/yozora-watch-runtime-release --vendor-dir vendor/watch-runtime
+          node -e 'const fs=require("fs");const p="/tmp/yozora-watch-runtime-release/releases/0.1.0/manifest.json";const m=JSON.parse(fs.readFileSync(p,"utf8"));if(m.assets.length!==11||!m.licenses||m.vendor.hlsJs!=="1.5.15"||m.vendor.artPlayer!=="5.2.5")process.exit(1);'
       - name: Check STX Probe JavaScript
         if: matrix.node-version == 22
         run: |
