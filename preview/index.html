@@ -103,7 +103,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-provider-profile-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .stx-provider-profile-top strong{font-size:12px;overflow-wrap:anywhere}
 .stx-provider-profile-top span{font:9px ui-monospace,monospace;color:#aeb7c5}
-.stx-provider-profile p{margin:6px 0 0;overflow-wrap:anywhere}
+.stx-provider-profile p{margin:6px 0 0;overflow-wrap:anywhere}.stx-provider-profile-open{display:inline-flex;margin-top:10px;padding:7px 9px;border:1px solid #48515f;border-radius:7px;color:#e2e6ed;text-decoration:none;font-size:10px;font-weight:650}.stx-provider-profile-open:hover{border-color:#aeb7c5;background:#171c24}
 .stx-profile-endpoints,.stx-intel-raw{margin-top:9px;border-top:1px solid #29303a;padding-top:8px}
 .stx-profile-endpoints summary,.stx-intel-raw summary{cursor:pointer;color:#cbd2dc;font-size:10px}
 .stx-profile-endpoints div,.stx-intel-raw .stx-intel-stat{font:10px/1.5 ui-monospace,monospace;color:#aeb6c3;overflow-wrap:anywhere;padding:5px 0}
@@ -1156,7 +1156,7 @@ window.stxRenderEvidenceIntelligence=function(report){
   (report.profiles||[]).forEach(function(profile){
    var card=document.createElement('article');card.className='stx-provider-profile';
     var providerId=profile.record&&profile.record.id;
-    if(providerId){card.tabIndex=0;card.setAttribute('role','link');card.setAttribute('aria-label','Open provider profile '+profile.host);var openProfile=function(event){if(event&&event.target&&event.target.closest&&event.target.closest('details'))return;var target=new URL('./provider-profile.html',location.href);target.searchParams.set('workspaceId',profile.record.data.workspaceId);target.searchParams.set('providerId',providerId);target.searchParams.set('returnTo',location.href);location.assign(target.href);};card.addEventListener('click',openProfile);card.addEventListener('keydown',function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile(event);}});}
+    if(providerId){card.tabIndex=0;card.setAttribute('role','link');card.setAttribute('aria-label','Open provider profile '+profile.host);var openProfile=function(event){if(event&&event.target&&event.target.closest&&event.target.closest('details,a,button'))return;var target=new URL('./provider-profile.html',location.href);target.searchParams.set('workspaceId',profile.record.data.workspaceId);target.searchParams.set('providerId',providerId);target.searchParams.set('returnTo',location.href);location.assign(target.href);};card.addEventListener('click',openProfile);card.addEventListener('keydown',function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile(event);}});}
     var top=document.createElement('div');top.className='stx-provider-profile-top';
     var name=document.createElement('strong');name.textContent=profile.host;var badge=document.createElement('span');badge.textContent=String(profile.confidence||'unknown').toUpperCase()+' CONFIDENCE';top.appendChild(name);top.appendChild(badge);card.appendChild(top);
     var meta=document.createElement('p');meta.className='small';meta.textContent=profile.requestCount+' requests · '+profile.endpointCount+' endpoints · '+((profile.record&&profile.record.data&&profile.record.data.roles||[]).map(function(role){return role.replace(/-/g,' ');}).join(', ')||'provider candidate')+' · profile stored';card.appendChild(meta);
@@ -1202,6 +1202,12 @@ window.stxRenderEvidenceIntelligence=function(report){
        }).catch(function(error){addLinkedSection('Provider learning',['Unable to build learning summary: '+(error.message||String(error))]);});
       }
      }).catch(function(error){addLinkedSection('Linked investigation evidence',['Unable to load linked records: '+(error.message||String(error))]);});
+    }
+    if(providerId&&workspaceId){
+     var profileLink=document.createElement('a'),profileUrl=new URL('./provider-profile.html',location.href);
+     profileUrl.searchParams.set('workspaceId',workspaceId);profileUrl.searchParams.set('providerId',providerId);profileUrl.searchParams.set('returnTo',location.href);
+     profileLink.href=profileUrl.href;profileLink.className='stx-provider-profile-open';profileLink.textContent='Open full provider profile →';
+     profileLink.addEventListener('click',function(event){event.stopPropagation();});card.appendChild(profileLink);
     }
     details.appendChild(card);
   });
