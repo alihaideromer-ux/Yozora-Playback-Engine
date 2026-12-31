@@ -3,6 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-watch-runtime.js','utf8');
+var uiSource=fs.readFileSync(__dirname+'/../src/yozora-watch-ui.js','utf8');
 var tests=[];
 function testCase(name,fn){tests.push({name:name,fn:fn});}
 function makeTarget(){
@@ -36,8 +37,19 @@ function makeHarness(){
   Playback.prototype.load=function(sources,opts){this.loaded.push({sources:sources,options:opts});return this;};
   ['setQuality','setAudioTrack','setSubtitleTrack','recover','reload'].forEach(function(method){Playback.prototype[method]=function(value){this.lastAction={method:method,value:value};return this;};});
   Playback.prototype.destroy=function(){this.destroyed=true;if(this.target)this.target.children=this.target.children.filter(function(n){return n.kind!=='player';});};
-  var win={YozoraStreamOrchestrator:Stream,YozoraPlayback:Playback,addEventListener:function(n,f){windowListeners[n]=f;},removeEventListener:function(n){delete windowListeners[n];}};
+  function WatchUI(runtime){this.runtime=runtime;this.playerTarget=makeTarget();this.destroyed=false;this.rendered=[];}
+  WatchUI.prototype.mount=function(target){this.target=target;target.appendChild({kind:'watch-ui'});return this;};
+  WatchUI.prototype.updateContext=function(value){this.context=value;};
+  WatchUI.prototype.refreshProviders=function(){};
+  WatchUI.prototype.setStatus=function(value){this.status=value;};
+  WatchUI.prototype.setError=function(value){this.error=value;};
+  WatchUI.prototype.renderMode=function(){};
+  WatchUI.prototype.renderResults=function(value){this.rendered=value;};
+  WatchUI.prototype.search=function(){return Promise.resolve();};
+  WatchUI.prototype.destroy=function(){this.destroyed=true;if(this.target)this.target.children=this.target.children.filter(function(n){return n.kind!=='watch-ui';});};
+  var win={YozoraStreamOrchestrator:Stream,YozoraPlayback:Playback,YozoraWatchUI:WatchUI,addEventListener:function(n,f){windowListeners[n]=f;},removeEventListener:function(n){delete windowListeners[n];}};
   var context={window:win,document:{querySelector:function(){return null;}},Date:Date,WeakMap:WeakMap,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite};
+  vm.runInNewContext(uiSource,context);
   vm.runInNewContext(source,context);
   return {Runtime:win.YozoraWatchRuntime,target:makeTarget(),streams:streams,players:players,windowListeners:windowListeners};
 }
@@ -55,7 +67,8 @@ testCase('mount composes existing SDKs and emits a versioned ready event',async 
   var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
   assert.strictEqual(h.streams.length,1);
   assert.strictEqual(h.players.length,1);
-  assert.strictEqual(h.players[0].target,h.target);
+  assert.strictEqual(h.players[0].target,runtime.ui.playerTarget);
+  assert.strictEqual(h.target.children[0].kind,'watch-ui');
   assert.strictEqual(runtime.getRuntimeInfo().hostContractVersion,1);
   assert.strictEqual(events[0].type,'runtime.ready');
   assert.strictEqual(events[0].eventVersion,1);
@@ -67,6 +80,7 @@ testCase('discovery exposes normalized result summaries and selection delegates 
   assert.strictEqual(found.count,1);
   assert.strictEqual(found.results[0].title,'Example Anime');
   assert.strictEqual(found.results[0].provider,'Xanime');
+  assert.strictEqual(runtime.ui.rendered.length,1);
   assert.strictEqual(Object.prototype.hasOwnProperty.call(found.results[0],'providerId'),false);
   var selected=runtime.selectResult(0);
   assert.strictEqual(selected.title,'Example Anime');
@@ -107,6 +121,7 @@ testCase('episode context change cancels old work, destroys old player and isola
   assert.strictEqual(oldPlayer.destroyed,true);
   assert.strictEqual(h.streams.length,2);
   assert.strictEqual(h.players.length,2);
+  assert.strictEqual(runtime.ui.context.media.episodeId,'2');
   assert.strictEqual(events[events.length-1].media.episodeId,'2');
   var before=events.length;
   oldStream.options.onSources([{url:'https://old.example/old.m3u8',provider:'Old'}],{provider:'Old'});
@@ -125,6 +140,8 @@ testCase('destroy is idempotent and releases player and listeners',async functio
   var player=h.players[0],video=player.video;
   runtime.destroy();runtime.destroy();
   assert.strictEqual(player.destroyed,true);
+  assert.strictEqual(runtime.ui,null);
+  assert.strictEqual(h.target.children.length,0);
   assert.strictEqual(video.listeners.timeupdate,undefined);
   assert.strictEqual(h.windowListeners.pagehide,undefined);
   assert.strictEqual(runtime.getRuntimeInfo().destroyed,true);
