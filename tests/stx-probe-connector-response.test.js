@@ -27,7 +27,7 @@ async function run() {
   assert.strictEqual(action.hidden, true, 'no action button is shown before pairing starts');
   action = disconnectButtonState(true, false);
   assert.strictEqual(action.hidden, false, 'pending pairing exposes its clear action');
-  assert.strictEqual(action.textContent, 'Clear pending key', 'pending pairing does not claim a device is connected');
+  assert.strictEqual(action.textContent, 'Clear pairing key', 'pending pairing does not claim a device is connected');
   action = disconnectButtonState(true, true);
   assert.strictEqual(action.hidden, false, 'authenticated pairing exposes its disconnect action');
   assert.strictEqual(action.textContent, 'Disconnect', 'disconnect is shown only after APK authentication');
