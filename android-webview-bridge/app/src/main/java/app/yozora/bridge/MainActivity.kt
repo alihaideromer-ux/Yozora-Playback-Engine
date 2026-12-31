@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     private lateinit var probeConnectButton: Button
     private lateinit var probeKeyInput: EditText
     private lateinit var probeSyncStatus: TextView
-    private val relayBase = "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe/"
+    private val relayBase = StxRelayConfig.RELAY_BASE
     @Volatile private var capturePaused = false
     private var compactMode = true
     private var eventFilter = "ALL"
