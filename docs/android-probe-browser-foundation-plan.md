@@ -326,3 +326,12 @@ No bookmarks, downloads, history manager, session restore, tab groups, incognito
 3. Stop at the gate and choose GO / CHANGE / PARK based on evidence.
 4. Only after a GO decision, define the bounded M3 tab implementation and acceptance criteria.
 5. Carry all M1/M2 regression checks into the final verification gate.
+
+
+### CI failure and diagnosis checkpoint — 2026-12-31
+
+- Run `52873956964`: APK compilation passed and emulator booted. `connectedDebugAndroidTest` failed.
+- The first reported failure was the pre-existing durable-outbox instrumentation test `ProbeEventStoreTest.pendingBatchSurvivesStoreRecreationAndOnlyAcknowledgedBatchIsRemoved`, followed by an instrumentation-process crash.
+- The two-WebView test has no valid result from this run; no tab feasibility conclusion is drawn.
+- The run did not upload its HTML/XML test report or logcat, so the precise cause is unknown. Workflow commit `d0934826820c5fd37c67ced4a6e2b718d55aa0e8` now preserves diagnostics and the APK even when instrumentation fails.
+- Resume with one diagnostic-enabled run; inspect the failure evidence before changing test or app code. Keep the feasibility gate bounded.
