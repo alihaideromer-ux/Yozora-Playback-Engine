@@ -36,11 +36,14 @@ function makeHarness(){
     context:{media:{title:'Example Anime',episode:2,episodeTitle:'The Test'},playback:{mode:'sub'}},
     stream:{providerOrder:['Xanime','MegaPlay'],retryLookup:function(){calls.push('retry');return Promise.resolve({});}},
     selected:null,
+    getProviderOptions:function(){return this.stream.providerOrder.slice();},
+    retryLookup:function(){calls.push('retry');return Promise.resolve({});},
     search:function(query){calls.push(['search',query]);return Promise.resolve({count:1,results:[{index:0,title:'Example Anime',provider:'Xanime',score:99}]});},
     selectResult:function(index){calls.push(['select',index]);this.selected={title:'Example Anime'};return {title:'Example Anime'};},
     resolve:function(){calls.push('resolve');return Promise.resolve({provider:'Xanime'});},
     resolveProvider:function(provider){calls.push(['provider',provider]);return Promise.resolve({provider:provider});},
     resolveNextProvider:function(){calls.push('next');return Promise.resolve({});},
+    requestEpisodeNavigation:function(direction){calls.push(['navigate',direction]);},
     setMode:function(mode){this.context.playback.mode=mode;calls.push(['mode',mode]);return mode;},
     requestEpisodeNavigation:function(direction){calls.push(['navigate',direction]);}
   };
