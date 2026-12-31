@@ -217,3 +217,11 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Commits: `0b514f6` plan; `680218d` asynchronous ordered capture + Inspect coalescing + lifecycle; `0d5ab48` burst persistence test; `c8769a7` APK workflow branch trigger.
 - Validation: pending GitHub Actions build and instrumentation results. No device CPU/temperature measurement has been made; do not claim measured thermal improvement until the same workload is checked on the physical device.
 - PR #39 remains draft/unmerged. This performance branch is intended to stack on PR #39 and must remain draft/unmerged. No merge or deployment.
+
+### CPU-load fix validation update — 2027-01-01
+
+- Added teardown guards in `MainActivity.kt` so queued capture callbacks do not update destroyed views or schedule STX work after Activity teardown. Commit: `c903b01cfe7d183571601460a669a11c83544da7`.
+- Android Probe APK workflow run `53025831274` on the same performance implementation before the teardown-only guard passed: debug APK and instrumentation APK compiled and artifact upload succeeded. Artifact ID `18355216911`.
+- Latest source commit `c903b01` has fresh Android Probe APK run `53026102058` and PR Android WebView Bridge run `53026109467`; both are in progress at this checkpoint. PR Android run `53025903328` also compiled the APK and is executing emulator instrumentation against the preceding source revision.
+- Playback Engine Tests passed on the performance branch (`53025851087` push and `53025903482` PR); the latest source revision's Node 13.14 and Node 22 jobs passed (`53026101985` push). PR rerun `53026109519` is finishing.
+- Do not hand off the newest APK as final until the latest source build and instrumentation results are inspected. Device thermal improvement remains unmeasured.
