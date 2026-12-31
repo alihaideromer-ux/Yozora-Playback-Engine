@@ -31,6 +31,11 @@ class MemoryD1Statement {
   }
   async run() {
     const a = this.args;
+    if (this.sql.startsWith('DELETE FROM STX_PROBE_PAIRINGS')) {
+      let changes = 0;
+      for (const [key, row] of this.db.pairings) if (row.expires_at <= a[0]) { this.db.pairings.delete(key); changes++; }
+      return { meta: { changes } };
+    }
     if (this.sql.startsWith('DELETE FROM STX_PROBE_BATCHES')) {
       let changes = 0;
       for (const [key, row] of this.db.batches) if (row.acknowledged_at == null && row.expires_at != null && row.expires_at <= a[0]) { this.db.batches.delete(key); changes++; }
