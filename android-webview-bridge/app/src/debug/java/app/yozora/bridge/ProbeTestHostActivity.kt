@@ -13,12 +13,6 @@ import android.widget.FrameLayout
 class ProbeTestHostActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(FrameLayout(this).apply {
-            id = android.R.id.content
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        })
+        setContentView(FrameLayout(this))
     }
 }
