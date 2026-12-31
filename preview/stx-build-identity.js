@@ -11,7 +11,7 @@ function getLatestBranchUrl(info){
  try{
   var deployedUrl=new URL(info&&info.deploymentUrl);
   var hostParts=deployedUrl.hostname.split('.');
-  if(hostParts.length<4||hostParts.slice(-2).join('.')!=='dev')return null;
+  if(hostParts.length<4||hostParts.slice(-2).join('.')!=='pages.dev')return null;
   var projectHost=hostParts.slice(1).join('.');
   var branch=String(info.branch||'').toLowerCase();
   if(branch==='main')return new URL(deployedUrl.protocol+'//'+projectHost+'/');
