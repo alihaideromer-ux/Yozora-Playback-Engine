@@ -46,8 +46,8 @@ class MemoryD1Statement {
       return { meta: { changes: 1 } };
     }
     if (this.sql.startsWith('UPDATE STX_PROBE_PAIRINGS')) {
-      const row = this.db.pairings.get(a[1]);
-      if (row) row.device_authenticated_at = a[0];
+      const row = this.db.pairings.get(a[2]);
+      if (row) { row.device_authenticated_at = a[0]; row.expires_at = a[1]; }
       return { meta: { changes: row ? 1 : 0 } };
     }
     if (this.sql.startsWith('INSERT INTO STX_PROBE_BATCHES')) {
