@@ -69,10 +69,14 @@ jobs:
       - name: Capture Android test diagnostics
         if: failure()
         run: |
-          timeout 15s adb devices -l > android-device-list.txt 2>&1 || true
-          timeout 30s adb logcat -d -v threadtime > android-test-logcat.txt 2>&1 || {
-            echo "Logcat capture timed out or the emulator was unavailable." >> android-test-logcat.txt
-          }
+          if [ ! -s android-device-list.txt ]; then
+            timeout 15s adb devices -l > android-device-list.txt 2>&1 || true
+          fi
+          if [ ! -s android-test-logcat.txt ]; then
+            timeout 30s adb logcat -d -v threadtime > android-test-logcat.txt 2>&1 || {
+              echo "Logcat capture timed out or the emulator was unavailable." >> android-test-logcat.txt
+            }
+          fi
       - name: Upload Android test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
