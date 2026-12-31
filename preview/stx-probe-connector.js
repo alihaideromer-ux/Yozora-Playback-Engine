@@ -118,16 +118,16 @@ async function poll(){
  if(!secret||!workspaceId)return;
  importing=true;var hasBatches=false;
  try{
-  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[],latestReport=null;
-  if(inbox.deviceAuthenticatedAt)deviceAuthenticated=true;
+  if(!window.STXProbeConnectivityAdapter||typeof window.STXProbeConnectivityAdapter.createReceiver!=='function')throw new Error('STX connectivity adapter is unavailable. Refresh STX Lab and retry.');
+  var client=window.STXProbeConnectivityAdapter.createReceiver({key:secret,workspaceId:workspaceId,clientId:'stx-lab-browser'});
+  var status=await client.connect();
+  if(status.deviceAuthenticatedAt)deviceAuthenticated=true;
   syncPairButton();
-  var repo=window.stxRepository();
-  var batches=Array.isArray(inbox.batches)?inbox.batches:[];hasBatches=batches.length>0;
-  for(var i=0;i<batches.length;i++){
-   var batch=batches[i],batchStage='import';
-   if(!batch||!batch.id||!Array.isArray(batch.events)){setStatus('Probe sync received an incomplete batch; waiting for a clean retry.',false);continue;}
+  var repo=window.stxRepository(),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,latestReport=null;
+  await client.receive(async function(batch){
+   hasBatches=true;var batchStage='import';
    try{
-    batchStage='import';var result=await importBatch(repo,workspaceId,batch);
+    var result=await importBatch(repo,workspaceId,batch);
     count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
     if(window.STXEvidenceIntelligence){
      if(result.newEvents>0){
@@ -140,12 +140,11 @@ async function poll(){
       if(existingReport){latestReport=existingReport;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);}
      }
     }
-    acked.push(batch.id);
    }catch(batchError){
-    var trace=String(batchError&&batchError.stack||'').split('\\n').slice(0,4).join(' ← ');setStatus('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · stage: '+batchStage+' · '+(batchError.message||String(batchError))+(trace?' · '+trace:'')+' · retrying without discarding evidence.',false);
+    var trace=String(batchError&&batchError.stack||'').split('\\n').slice(0,4).join(' ← ');
+    throw new Error('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · stage: '+batchStage+' · '+(batchError.message||String(batchError))+(trace?' · '+trace:'')+' · retrying without acknowledging or discarding evidence.');
    }
-  }
-  if(acked.length)await api('ack','POST',{ids:acked},secret);
+  });
   if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.',true);}
   else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
   else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
