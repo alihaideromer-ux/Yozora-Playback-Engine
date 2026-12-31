@@ -23,14 +23,14 @@ The vendor versions are pinned in the fetch script. The build refuses a release 
 
 ## Deploying
 
-Deployment is intentionally not automated on ordinary pushes. After review, use Wrangler with a Cloudflare API token scoped to the dedicated distribution Worker:
+Deployment is intentionally not automated on ordinary pushes. After review, use Wrangler with a Cloudflare API token that can deploy the dedicated distribution Worker:
 
 ```sh
 npx wrangler deploy --config workers/runtime-distribution/wrangler.toml
 npx wrangler deploy --config workers/runtime-distribution/wrangler.production.toml
 ```
 
-Do not run these commands until the user explicitly approves the Cloudflare account deployment and the environment has been inspected. The repository's CI validates build artifacts and Worker behavior without deploying.
+The account ID is explicitly set to the same account used by the existing Yozora staging Proxy Worker. The manual workflow requires the `CLOUDFLARE_API_TOKEN` secret. Do not run these commands until the user explicitly approves the Cloudflare account deployment and the environment has been inspected. The repository's CI validates build artifacts and Worker behavior without deploying.
 
 ## URL layout
 
