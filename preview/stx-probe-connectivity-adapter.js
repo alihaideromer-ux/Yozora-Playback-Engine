@@ -56,7 +56,7 @@
     });
 
     return {
-      connect: function () { return engine.connect(); },
+      connect: function () { return engine.connect('receiver-status'); },
       receive: function (durableImporter) { return engine.receive(durableImporter); },
       engine: engine
     };
