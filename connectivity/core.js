@@ -238,7 +238,7 @@ class ConnectivityEngine {
       }
       this._record('ack', 'import-confirmed', { batchIds: acknowledged });
     }
-    return { imported: imported, acknowledged: acknowledged, failed: failed };
+    return { imported: imported, acknowledged: acknowledged, failed: failed, pending: Math.max(0, inbox.batches.length - acknowledged.length) };
   }
 }
 
