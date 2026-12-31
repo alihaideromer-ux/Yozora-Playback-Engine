@@ -124,3 +124,16 @@ Only after M4, inspect measured failures and costs. Change the Android sender on
 - Do not modify the Android Probe app during M1–M4.
 - Do not change the delivery method during M2.
 - Do not add unrelated features or broaden the investigation scope.
+
+
+## Pairing reliability follow-up (2026-12-31)
+
+The M4 Lab-side pairing hardening changes the pairing lifecycle without changing the Android sender protocol:
+
+- Pair creation is followed by an authenticated inbox read-back in the Lab; the Lab only displays a ready key when the same receiver confirms the expected workspace.
+- Unknown and expired keys have distinct machine-readable error codes.
+- Pairings have a 24-hour lifetime and use sliding renewal on authenticated status, inbox, event submission, and ACK requests.
+- Expired hash-only records remain available for up to 30 days so diagnostics can distinguish expired credentials from credentials absent on the receiver. They are pruned during a later pairing operation after that retention window.
+- This follow-up supersedes the one-hour pairing lifetime noted in the M2 baseline. It does not alter the HTTP path, request headers, or Android sender protocol.
+
+Validation remains pending until branch CI and preview deployment complete. Physical APK endpoint parity and a fresh device capture remain M4 gates.
