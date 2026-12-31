@@ -1,6 +1,6 @@
 # Yozora Watch Runtime — Public Integration Contract
 
-**Status:** WR-1 facade implemented on this branch; WR-2 UI and WR-3 release delivery remain pending  
+**Status:** WR-1 facade and WR-2 Runtime UI implemented on this branch; WR-2 browser acceptance pending; WR-3 release pipeline implemented on its dependent draft PR  
 **Date:** 2027-01-01  
 **Branch:** `feat/yozora-watch-runtime-contract-v1`  
 **Consumer:** Tsukiro (first host), future consumer applications
@@ -180,8 +180,8 @@ Node 13.14 compatibility must be retained for the existing Engine test baseline 
 
 - **WR-0 — Contract:** formalize API, context/event schemas, manifest, compatibility and security rules. (This document.)
 - **WR-1 — Facade:** implemented on this branch in `src/yozora-watch-runtime.js`; 10 focused facade cases cover mount, contract validation, event privacy, progress throttling, context replacement and destroy. Full CI passed on Node 13.14.0 and Node 22, including the Worker suite (run 53046445302).
-- **WR-2 — Runtime UI:** implemented on this branch in `src/yozora-watch-ui.js`; Runtime owns title/episode display, embedded player region, Sub/Dub, provider selection, title discovery/match selection, retry/alternate provider, status/error states and episode-navigation requests. Host retains route changes and durable progress storage. UI tests are included in `npm test`; browser fixture verification remains a required acceptance step.
-- **WR-3 — Release system:** build immutable runtime assets, manifest channels, integrity metadata and rollback.
+- **WR-2 — Runtime UI:** implemented on this branch in `src/yozora-watch-ui.js`; Runtime owns title/episode display, embedded player region, Sub/Dub, provider selection, title discovery/match selection, retry/alternate provider, status/error states and episode-navigation requests. Host retains route changes and durable progress storage. UI tests are included in `npm test`; stale asynchronous results are invalidated across episode changes, and controls are locked during active operations. Browser fixture verification remains a required acceptance step.
+- **WR-3 — Release system:** implemented in dependent draft PR #44: immutable runtime assets, manifest channels, SRI integrity metadata, staging/stable distribution Worker and controlled promotion/rollback tooling. No release or deployment has been performed.
 - **WR-4 — Tsukiro adapter:** add a minimal bootstrap and context/event adapter; remove duplicated provider/player orchestration from Tsukiro only after staging acceptance.
 - **WR-5 — Compatibility gate:** CI verifies the unchanged Tsukiro host against supported Runtime releases.
 
@@ -213,3 +213,11 @@ Tsukiro's corresponding host ownership, migration sequence and acceptance criter
 - Repeated mount into the same target reuses the existing runtime. Context changes cancel old orchestration, tear down the old player, and ignore callbacks from the previous generation.
 - Current facade API includes `search`, `selectResult`, `resolve`, `resolveNextProvider`, `resolveProvider`, `setMode`, quality/audio/subtitle controls, recovery, and reload. These are orchestration controls for the forthcoming Runtime-owned UI, not a requirement for Tsukiro to recreate those controls.
 - WR-1 does not include a visual watch UI, runtime release manifest, SRI loader, stable/staging channels, or Tsukiro bootstrap. Those remain WR-2/WR-3/WR-4.
+
+## WR-2 concurrency hardening (2027-01-01)
+
+- Pending UI operations are invalidated when the episode/media context changes; late discovery and resolution completions cannot overwrite the new episode's UI state.
+- Runtime UI action controls are disabled during an active operation to prevent overlapping search/provider/mode/navigation actions.
+- Regression coverage added for stale discovery responses and busy-state control locking.
+- GitHub Actions run [53051175988](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53051175988) passed on commit `4bb02ebbbe9e5341e543ee4cb72c1ebdb55faa21`.
+- Live browser acceptance remains pending; this source-level CI result does not substitute for playback verification in the host fixture.
