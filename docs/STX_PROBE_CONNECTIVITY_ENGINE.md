@@ -216,3 +216,17 @@ Exit: both applications operate as clients of the independently verified engine;
 ## 9. Current next action
 
 C1 is complete. C2 adapter and atomic workspace persistence are implemented on the dedicated connectivity branch. CI and preview deployment pass; rendered-browser lifecycle and real-device/browser acceptance remain before C2 closure. Keep Android source/APK, production configuration, PR merges, and production deployment untouched until separately authorized.
+## C2 receiving-path regression — evidence intelligence vs durable import (2026-12-31)
+
+A rendered-browser capture exposed a `ReferenceError: providerData is not defined` inside the inline `stxRenderEvidenceIntelligence()` provider-profile renderer. The renderer referenced a variable outside its scope; its linked-record panel also relied on undeclared presentation helpers. Because the connector awaited the renderer inside the engine receive callback, a presentation exception caused the engine to withhold the Lab ACK even though `importBatch()` had already committed the Probe evidence records and workspace events atomically.
+
+The receive boundary is now explicit:
+
+- Atomic `importBatch()` persistence remains the only condition for the Lab import callback to resolve and ACK the relay batch.
+- Evidence-intelligence processing is post-import analysis. Its failure is captured and surfaced in Lab diagnostics/status; it does not invalidate already durable capture evidence or block ACK.
+- Evidence-intelligence rendering is presentation-only. Rendering exceptions are separately captured and cannot block ACK.
+- The provider-profile linked-evidence renderer obtains the workspace ID from `profile.record.data.workspaceId` and builds its linked-record sections inside its own DOM container; it does not depend on out-of-scope variables or unrelated page-renderer helpers.
+
+Regression coverage verifies that analysis and rendering failures remain outside the durable import failure boundary. The existing adapter/repository tests continue to verify that an actual atomic import failure rejects the receive callback and leaves the relay batch unacknowledged for retry.
+
+This fixes the observed analysis-stage receive interruption. It does not close the remaining C2 browser/device acceptance checks or certify a fresh physical Android capture.
