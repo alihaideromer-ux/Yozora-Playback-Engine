@@ -1,0 +1,90 @@
+name: Yozora Watch Runtime Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Distribution channel to publish
+        required: true
+        type: choice
+        options:
+          - staging
+          - stable
+      version:
+        description: Existing immutable tag version (for example 0.1.0)
+        required: true
+        type: string
+      fallback_version:
+        description: Last-known-good tag version (optional for first release)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yozora-watch-runtime-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate deployment credentials and tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "CLOUDFLARE_API_TOKEN secret is required"; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "CLOUDFLARE_ACCOUNT_ID secret is required"; exit 1; }
+          git fetch --tags --force
+          git rev-parse --verify "refs/tags/yozora-runtime-v${{ inputs.version }}" >/dev/null
+          if [[ -n "${{ inputs.fallback_version }}" ]]; then
+            git rev-parse --verify "refs/tags/yozora-runtime-v${{ inputs.fallback_version }}" >/dev/null
+          fi
+      - name: Fetch pinned vendor dependencies
+        run: sh scripts/fetch-yozora-watch-runtime-vendor.sh
+      - name: Build active and fallback immutable releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/workers/runtime-distribution/public"
+          build_tag() {
+            local version="$1"
+            local tag="yozora-runtime-v${version}"
+            local worktree="$RUNNER_TEMP/yozora-runtime-${version}"
+            git worktree add --detach "$worktree" "refs/tags/$tag"
+            node "$worktree/scripts/build-yozora-watch-runtime-release.js" \
+              --version "$version" --out "$OUT" \
+              --vendor-dir "$GITHUB_WORKSPACE/vendor/watch-runtime" \
+              --commit "$(git -C "$worktree" rev-parse HEAD)"
+            git worktree remove "$worktree"
+          }
+          build_tag "${{ inputs.version }}"
+          if [[ -n "${{ inputs.fallback_version }}" ]]; then
+            build_tag "${{ inputs.fallback_version }}"
+          fi
+          node scripts/promote-yozora-watch-runtime-channel.js \
+            --channel "${{ inputs.channel }}" \
+            --version "${{ inputs.version }}" \
+            ${{ inputs.fallback_version != '' && format('--fallback {0}', inputs.fallback_version) || '' }} \
+            --out "$OUT"
+      - name: Install pinned Worker tooling
+        run: npm install --prefix workers/yozora-proxy --no-audit --no-fund
+      - name: Deploy staging distribution
+        if: inputs.channel == 'staging'
+        run: workers/yozora-proxy/node_modules/.bin/wrangler deploy --config workers/runtime-distribution/wrangler.toml
+      - name: Deploy stable distribution
+        if: inputs.channel == 'stable'
+        run: workers/yozora-proxy/node_modules/.bin/wrangler deploy --config workers/runtime-distribution/wrangler.toml --env production
