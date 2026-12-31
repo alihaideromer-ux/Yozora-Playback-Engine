@@ -87,4 +87,4 @@ jobs:
         run: workers/yozora-proxy/node_modules/.bin/wrangler deploy --config workers/runtime-distribution/wrangler.toml
       - name: Deploy stable distribution
         if: inputs.channel == 'stable'
-        run: workers/yozora-proxy/node_modules/.bin/wrangler deploy --config workers/runtime-distribution/wrangler.toml --env production
+        run: workers/yozora-proxy/node_modules/.bin/wrangler deploy --config workers/runtime-distribution/wrangler.production.toml
