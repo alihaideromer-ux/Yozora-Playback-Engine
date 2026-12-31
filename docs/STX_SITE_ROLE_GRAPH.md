@@ -28,6 +28,7 @@ A host may have multiple roles. Confidence is attached to each role, not treated
 ## Relationship rules
 
 - `embeds-player` requires page/document and frame/player URLs captured together.
+- `page-context-request` requires an HTTP `Referer` value identifying the referring page/document host. It is context evidence, not proof of a direct player-to-stream dependency.
 - `initiated-provider-request` requires request metadata identifying a different initiator, document, page, or frame host for a provider-like request.
 - Host co-occurrence or chronological adjacency alone never establishes a dependency.
 - If the probe does not capture frame/initiator metadata, the report lists the observed hosts independently and says that the direct relationship is not known. A `Referer` can still link the source page context to a player-runtime asset or media request without asserting that the player directly initiated the stream.
@@ -47,7 +48,7 @@ Playback hosts remain provider candidates. Additional API, resolver, authenticat
 ## Validation
 
 Automated coverage is provided by:
-- `tests/stx-site-graph.test.js`: source, player, streaming, provider API, supporting-service roles and explicit relationship edges.
+- `tests/stx-site-graph.test.js`: source, player, player-runtime, streaming, provider API, supporting-service roles; explicit frame relationships; Referer-based Anixio mapping; and a no-inference check when context metadata is absent.
 - `tests/stx-evidence-intelligence.test.js`: provider API profile creation when the generic traffic classifier does not classify the request as playback; advertising remains excluded.
 
 Real APK capture validation must still confirm which page/frame/initiator fields the Android probe actually supplies. Without those fields, the graph must not claim a complete source → player → streaming chain.
