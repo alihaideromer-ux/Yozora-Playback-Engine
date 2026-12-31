@@ -103,7 +103,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-provider-profile-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .stx-provider-profile-top strong{font-size:12px;overflow-wrap:anywhere}
 .stx-provider-profile-top span{font:9px ui-monospace,monospace;color:#aeb7c5}
-.stx-provider-profile p{margin:6px 0 0;overflow-wrap:anywhere}.stx-provider-profile-open{display:inline-flex;margin-top:10px;padding:7px 9px;border:1px solid #48515f;border-radius:7px;color:#e2e6ed;text-decoration:none;font-size:10px;font-weight:650}.stx-provider-profile-open:hover{border-color:#aeb7c5;background:#171c24}
+.stx-provider-profile p{margin:6px 0 0;overflow-wrap:anywhere}.stx-provider-profile-open{display:inline-flex;margin-top:10px;padding:7px 9px;border:1px solid #48515f;border-radius:7px;color:#e2e6ed;text-decoration:none;font-size:10px;font-weight:650}.stx-provider-profile-open:hover{border-color:#aeb7c5;background:#171c24}.stx-open-investigation{display:inline-flex;align-items:center;margin-left:auto;padding:7px 10px;border:1px solid #48515f;border-radius:7px;color:#e2e6ed;text-decoration:none;font-size:10px;font-weight:650;white-space:nowrap}.stx-open-investigation:hover{border-color:#aeb7c5;background:#171c24}@media(max-width:560px){.stx-open-investigation{margin-left:0}}
 .stx-profile-endpoints,.stx-intel-raw{margin-top:9px;border-top:1px solid #29303a;padding-top:8px}
 .stx-profile-endpoints summary,.stx-intel-raw summary{cursor:pointer;color:#cbd2dc;font-size:10px}
 .stx-profile-endpoints div,.stx-intel-raw .stx-intel-stat{font:10px/1.5 ui-monospace,monospace;color:#aeb6c3;overflow-wrap:anywhere;padding:5px 0}
@@ -209,7 +209,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 </div>
 
 <section class="panel stx-ingestion" id="stx-lab-entry" aria-labelledby="stx-lab-title">
-  <div class="panel-head"><div class="panel-title" id="stx-lab-title">STX Lab · Provider Investigation</div><span class="panel-hint">Start here · guided process</span></div>
+  <div class="panel-head"><div class="panel-title" id="stx-lab-title">STX Lab · Provider Investigation</div><a class="stx-open-investigation" href="./investigation-lab.html">Open Investigation Lab →</a></div>
 <section class="stx-probe-setup" aria-labelledby="stx-probe-title">
  <div class="stx-probe-head"><div><div class="stx-step-label">DEVICE CAPTURE · OPTIONAL</div><h3 id="stx-probe-title">Connect Android response probe</h3><p class="small">Connect your phone in one step. STX automatically uses the current investigation, or creates one when needed. Captured requests, responses and playlists sync into it.</p></div><span class="stx-step-count">DEVICE LINK</span></div>
  <div class="actions"><button id="stxProbePair" class="primary" type="button">Connect Android Probe</button><button id="stxProbeCopy" type="button" hidden>Copy pairing key</button><button id="stxProbeDisconnect" type="button" hidden>Clear pending key</button></div>
