@@ -128,6 +128,7 @@ async function run() {
   await sender.connect();
   await sender.flush();
   assert.strictEqual(await outbox.count(), 0);
+  await receiver.receive(importer);
 
   // 7. Receiver is offline: relay retains batch until receiver returns.
   const receiverOfflineBatch = makeBatch('batch-receiver-offline-0001');
