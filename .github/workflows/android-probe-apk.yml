@@ -4,6 +4,7 @@ on:
     branches:
       - feat/android-webview-response-probe
       - fix/stx-probe-relay-endpoint
+      - fix/android-probe-cpu-load
     paths:
       - "android-webview-bridge/**"
       - ".github/workflows/android-probe-apk.yml"

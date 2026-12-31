@@ -56,8 +56,19 @@ class MainActivity : Activity() {
     private lateinit var eventStore: ProbeEventStore
     private val captureSessionId = UUID.randomUUID().toString()
     @Volatile private var pendingQueueCount = 0
+    // Serializes event creation and durable writes away from WebView/UI callback threads.
+    private val captureExecutor = Executors.newSingleThreadExecutor()
     private val syncExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var investigationRefreshPending = false
+    private val investigationRefreshRunnable = Runnable {
+        investigationRefreshPending = false
+        if (!isFinishing && ::investigationPanel.isInitialized &&
+            investigationPanel.visibility == View.VISIBLE) {
+            refreshLog()
+            refreshInvestigationSummaries()
+        }
+    }
     @Volatile private var syncEnabled = false
     @Volatile private var activeProbeKey = ""
     @Volatile private var connectInProgress = false
@@ -107,7 +118,6 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         topBar.addView(makeButton("INSPECT") { showInvestigation() }.apply {
             textSize = 10f
-            setTextColor(Color.rgb(120, 210, 180))
         }, LinearLayout.LayoutParams(dp(86), dp(38)))
         browserRoot.addView(topBar)
 
@@ -146,7 +156,6 @@ class MainActivity : Activity() {
         })
         addressRow.addView(makeButton("GO") { loadAddress() }.apply {
             textSize = 10f
-            setTextColor(Color.rgb(120, 210, 180))
         }, LinearLayout.LayoutParams(dp(48), dp(42)))
         browserRoot.addView(addressRow)
 
@@ -262,7 +271,6 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(46), 1f))
         workspaceHeader.addView(makeButton("CLOSE") { hideInvestigation() }.apply {
             textSize = 10f
-            setTextColor(Color.rgb(120, 210, 180))
         }, LinearLayout.LayoutParams(dp(76), dp(38)))
         (investigationPanel as LinearLayout).addView(workspaceHeader)
 
@@ -651,6 +659,8 @@ class MainActivity : Activity() {
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         textSize = 9f
+        setTextColor(Color.WHITE)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(42, 48, 47))
         setOnClickListener { action() }
     }
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
@@ -710,13 +720,17 @@ class MainActivity : Activity() {
             (view as? View)?.visibility = if (index == selected) View.VISIBLE else View.GONE
         }
         investigationTabButtons.forEach { (name, button) ->
-            button.setTextColor(if (name == tab) Color.rgb(120, 210, 180) else Color.LTGRAY)
+            button.setTextColor(Color.WHITE)
+            button.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (name == tab) Color.rgb(34, 92, 72) else Color.rgb(42, 48, 47)
+            )
         }
         refreshInvestigationSummaries()
     }
 
     private fun refreshInvestigationSummaries() {
-        if (!::providerSummaryView.isInitialized) return
+        if (!::providerSummaryView.isInitialized || !::investigationPanel.isInitialized ||
+            investigationPanel.visibility != View.VISIBLE) return
         val snapshot = synchronized(events) { events.toList() }
         val latestEpisode = snapshot.lastOrNull { it.optString("type") == "EPISODE_LOAD" || it.optString("type") == "PLAYER_NAVIGATION" }
         val latestTrack = snapshot.lastOrNull { it.optString("type") == "PLAYER_AUDIO_TRACKS" || it.optString("type") == "PLAYER_AUDIO_TRACK_CHANGED" }
@@ -766,7 +780,10 @@ class MainActivity : Activity() {
                 refreshInvestigationSummaries()
             }.apply {
                 textSize = 9f
-                setTextColor(if (selected) Color.rgb(120, 210, 180) else Color.LTGRAY)
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    if (selected) Color.rgb(34, 92, 72) else Color.rgb(42, 48, 47)
+                )
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
         }
@@ -794,16 +811,29 @@ class MainActivity : Activity() {
     }
 
     private fun showInvestigation() {
+        investigationPanel.visibility = View.VISIBLE
         refreshLog()
         refreshCaptureStatus()
         probeSyncStatus.text = "STX LINK: " + (if (syncEnabled) "connected" else "disconnected") +
             " · queued " + pendingQueueCount
         refreshInvestigationSummaries()
-        investigationPanel.visibility = View.VISIBLE
     }
 
     private fun hideInvestigation() {
         investigationPanel.visibility = View.GONE
+        mainHandler.removeCallbacks(investigationRefreshRunnable)
+        investigationRefreshPending = false
+    }
+
+    // A busy streaming page may emit many resource events per second. Keep the
+    // durable capture path lossless while bounding presentation work to one
+    // coalesced refresh per interval, and do no presentation work while hidden.
+    private fun scheduleInvestigationRefresh() {
+        if (!::investigationPanel.isInitialized ||
+            investigationPanel.visibility != View.VISIBLE ||
+            investigationRefreshPending) return
+        investigationRefreshPending = true
+        mainHandler.postDelayed(investigationRefreshRunnable, 750L)
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity baseline")
@@ -956,8 +986,11 @@ class MainActivity : Activity() {
             }
         }
         if (capturePaused) return
-        runOnUiThread {
-            if (capturePaused) return@runOnUiThread
+
+        // WebViewClient callbacks can arrive on background threads. Keep event
+        // ordering and SQLite durability on one worker, never on the UI thread.
+        captureExecutor.execute {
+            if (capturePaused) return@execute
             val event = JSONObject().put("eventId", UUID.randomUUID().toString())
                 .put("capturedAt", System.currentTimeMillis())
                 .put("sessionId", captureSessionId)
@@ -973,24 +1006,35 @@ class MainActivity : Activity() {
             event.put("track", trackInfo.first)
                 .put("trackSource", trackInfo.second)
                 .put("trackConfidence", confidence)
-            var persisted = true
+
+            var persistenceError: String? = null
             try {
                 synchronized(this@MainActivity) {
                     if (eventStore.enqueue(event)) pendingQueueCount += 1
                 }
             } catch (error: Exception) {
-                persisted = false
-                probeSyncStatus.text = "LOCAL CAPTURE ERROR: " + (error.message ?: "storage unavailable")
-                captureStatus.text = "⚠ LOCAL CAPTURE ERROR"
+                persistenceError = error.message ?: "storage unavailable"
             }
+
             synchronized(events) {
                 events.add(event)
                 if (events.size > 400) events.removeAt(0)
             }
-            refreshLog()
-            if (::providerSummaryView.isInitialized) refreshInvestigationSummaries()
-            if (persisted) refreshCaptureStatus()
-            scheduleProbeSync(false)
+
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (persistenceError != null) {
+                    if (::probeSyncStatus.isInitialized) {
+                        probeSyncStatus.text = "LOCAL CAPTURE ERROR: $persistenceError"
+                    }
+                    if (::captureStatus.isInitialized) captureStatus.text = "⚠ LOCAL CAPTURE ERROR"
+                } else {
+                    refreshCaptureStatus()
+                    // Upload only after the event has reached the durable outbox.
+                    scheduleProbeSync(false)
+                }
+                scheduleInvestigationRefresh()
+            }
         }
     }
     private fun connectStxProbe() {
@@ -1055,7 +1099,7 @@ class MainActivity : Activity() {
         return parsed
     }
     private fun scheduleProbeSync(force: Boolean) {
-        if (!syncEnabled || (syncScheduled && !force)) return
+        if (isFinishing || isDestroyed || !syncEnabled || (syncScheduled && !force)) return
         syncScheduled = true
         mainHandler.removeCallbacksAndMessages("stx-probe-sync")
         mainHandler.postAtTime({ syncScheduled = false; syncExecutor.execute { flushProbeEvents() } }, "stx-probe-sync", android.os.SystemClock.uptimeMillis() + if (force) 50L else 1200L)
@@ -1259,12 +1303,46 @@ class MainActivity : Activity() {
         Toast.makeText(this, exportLabel + " PART " + partNumber + "/" + totalParts + " copied", Toast.LENGTH_SHORT).show()
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    override fun onPause() {
+        if (::web.isInitialized) {
+            web.onPause()
+            // This app currently owns one WebView; pause its page timers while
+            // backgrounded so hidden streaming pages cannot keep polling.
+            web.pauseTimers()
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized) {
+            web.resumeTimers()
+            web.onResume()
+        }
+    }
+
     override fun onDestroy() {
-        web.stopLoading()
-        web.destroy()
+        if (::web.isInitialized) {
+            web.stopLoading()
+            web.destroy()
+        }
         mainHandler.removeCallbacksAndMessages(null)
-        syncExecutor.shutdownNow()
-        if (::eventStore.isInitialized) eventStore.close()
+        captureExecutor.shutdown()
+        syncExecutor.shutdown()
+        if (::eventStore.isInitialized) {
+            // Drain both ordered workers before closing SQLite; do not block the
+            // Activity's main thread while an in-flight relay request completes.
+            Thread {
+                try {
+                    captureExecutor.awaitTermination(Long.MAX_VALUE, java.util.concurrent.TimeUnit.NANOSECONDS)
+                    syncExecutor.awaitTermination(Long.MAX_VALUE, java.util.concurrent.TimeUnit.NANOSECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } finally {
+                    eventStore.close()
+                }
+            }.start()
+        }
         super.onDestroy()
     }
 }
