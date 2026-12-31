@@ -47,7 +47,7 @@ Feasibility checks:
 
 **Status: Complete (2026-12-31).**
 
-Completion evidence (2026-12-31): the preview D1 database and binding exist, the migration is applied, and the receiver uses D1 without touching KV. GitHub Actions run `52947896948` passed Node 13.14.0, Node 22, the Worker suite, and the deployed relay smoke test. The preview deployment `07712c01-01b2-4727-ba0d-f715b0d33609` completed all five stages successfully. The smoke test verified pairing, APK status authentication, first and duplicate batch delivery, re-pairing, inbox retrieval, redaction, ACK, post-ACK deduplication, conflicting batch ID rejection, and retry under the previous pairing key. D1 inspection found two test batch markers, zero pending batches, and both payloads cleared after ACK. `EXPLAIN QUERY PLAN` confirms the pending inbox index is used; an empty inbox query recorded 0 rows read. This is automated relay verification, not a fresh physical Android APK capture.
+Completion evidence (2026-12-31): the preview D1 database and binding exist, the migration is applied, and the receiver uses D1 without touching KV. GitHub Actions run `52947896948` passed Node 13.14.0, Node 22, the Worker suite, and the deployed relay smoke test. The preview deployment `07712c01-01b2-4727-ba0d-f715b0d33609` completed all five stages successfully. The smoke test verified pairing, APK status authentication, event batch acceptance, duplicate delivery, re-pairing, inbox retrieval, redaction, ACK, post-ACK deduplication, conflicting batch ID rejection, and retry under the previous pairing key. D1 inspection found two test batch markers, zero pending batches, and both payloads cleared after ACK. `EXPLAIN QUERY PLAN` confirms the pending inbox index is used; an empty inbox query recorded 0 rows read. This is automated relay verification, not a fresh physical Android APK capture.
 
 Scope:
 
@@ -89,22 +89,27 @@ Completion criteria:
 
 ## M4 — Complete pipeline verification
 
-**Status: Not started.**
+**Status: In progress (automated preview relay and D1 accounting verified; rendered-browser and fresh Android-device verification pending).**
 
-Verify the receiver and delivery method together with realistic batch sizes and interruption scenarios.
+Latest automated evidence (2026-12-31):
 
-Required checks:
+- GitHub Actions run `52948537993` passed Node 13.14.0 full `npm test`, Node 22 full `npm test`, and the Worker suite.
+- The Node 22 deployed relay smoke test verified pairing, status authentication, a real preview event batch, duplicate batch retry, re-pairing and inbox retrieval using the new key, event/body redaction, ACK removal from inbox, post-ACK deduplication, conflicting batch-ID rejection (HTTP 409), and retry under the previous pairing key.
+- Latest observed preview deployment `1919dbc8-e727-4e84-af27-4568e4207079` from commit `64d75959cd141c0dceca379849ad72bd73d9de40` completed successfully and has the preview D1 binding.
+- D1 inspection found 11 batch markers; all 11 were acknowledged with payload JSON cleared. There were zero pending payloads, zero retained ACKed payloads, and zero pending records missing payloads. The 22 pairing records were all unexpired at inspection time; they are accumulated CI/preview test records, not physical-device sessions.
+- Cloudflare D1 usage insight for `2026-12-30T10:34:45.474Z` through `2026-12-31T10:34:45.474Z`: 354 rows read, 139 rows written, and 320 queries. This is aggregate preview database usage, including CI and preview activity, not per-device production telemetry.
+- The receiver source and automated regression test confirm the receiver does not call the legacy KV binding. The binding remains configured in Pages; no separate account-wide KV usage telemetry was obtained.
 
-- Empty/idle Lab session.
-- Single and multiple batches.
-- Duplicate delivery and ACK retry.
-- Lab closed while Probe sends; Lab reopening later.
-- Network interruption and recovery.
-- Pairing expiry and re-pairing.
-- Payload redaction and evidence integrity.
-- D1 rows-read/rows-written metrics and remaining KV usage.
+Detailed evidence and scenario matrix: `docs/STX_PROBE_M4_VERIFICATION.md`.
 
-No physical-device result may be claimed without a fresh APK capture.
+Still required before M4 can close:
+
+- Rendered-browser verification of hidden/reopened Lab behavior and offline/reconnect delivery.
+- Multiple simultaneously pending batches and repeated ACK request behavior.
+- Controlled pairing-expiry and status-renewal verification.
+- Fresh Android APK capture, followed by workspace import, refresh/recovery, and evidence-integrity verification.
+
+No physical-device result may be claimed without a fresh APK capture. Do not modify Android sender source during M4.
 
 ## M5 — Android sender decision
 
