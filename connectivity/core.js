@@ -247,7 +247,7 @@ class MemoryOutbox {
   }
 }
 
-module.exports = {
+const exported = {
   API_ROOT: API_ROOT,
   ConnectivityEngine: ConnectivityEngine,
   ConnectivityError: ConnectivityError,
@@ -255,3 +255,6 @@ module.exports = {
   safeDiagnostic: safeDiagnostic,
   validateBatch: validateBatch
 };
+
+if (typeof module !== 'undefined' && module.exports) module.exports = exported;
+if (typeof window !== 'undefined') window.STXConnectivity = exported;
