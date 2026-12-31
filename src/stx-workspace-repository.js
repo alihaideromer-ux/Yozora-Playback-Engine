@@ -71,6 +71,7 @@ function createIndexedDBDriver(indexedDBApi){
   getEvents:function(){return read('events',function(store){return store.getAll();});},
   putMany:function(records){return write(['records'],function(tx){var store=tx.objectStore('records');records.forEach(function(record){store.put(record);});});},
   appendEvents:function(events){return write(['events'],function(tx){var store=tx.objectStore('events');events.forEach(function(event){store.put(event);});});},
+  putManyAndAppendEvents:function(records,events){return write(['records','events'],function(tx){var recordStore=tx.objectStore('records'),eventStore=tx.objectStore('events');(records||[]).forEach(function(record){recordStore.put(record);});(events||[]).forEach(function(event){eventStore.put(event);});});},
   close:function(){if(!dbPromise)return Promise.resolve();return dbPromise.then(function(db){db.close();dbPromise=null;});}
  };
 }
@@ -249,6 +250,30 @@ function createRepository(options){
    return driver.putMany(nextRecords).then(function(){return nextRecords;});
   });
  }
+ function saveBatch(records,events){
+  if(!Array.isArray(records)||!Array.isArray(events))return Promise.reject(new TypeError('Batch records and events must be arrays.'));
+  if(typeof driver.putManyAndAppendEvents!=='function')return Promise.reject(makeError('Repository driver does not support atomic record-and-event persistence.'));
+  var seen={};
+  for(var i=0;i<records.length;i++){
+   requireValid(records[i]);
+   if(seen[records[i].id])return Promise.reject(makeError('Duplicate record ID in saveBatch: '+records[i].id));
+   seen[records[i].id]=true;
+  }
+  for(var j=0;j<events.length;j++){
+   var eventResult=Contracts.validateEvent(events[j]);
+   if(!eventResult.valid)return Promise.reject(makeError('Invalid event: '+eventResult.errors.join('; ')));
+  }
+  return Promise.all(records.map(function(record){return driver.get(record.id);})).then(function(existingRecords){
+   var nextRecords=records.map(function(record,index){
+    var existing=existingRecords[index];
+    if(existing&&existing.kind!==record.kind)throw makeError('Record ID is already used by another record kind.');
+    if(existing&&existing.kind==='evidence-part')throw makeError('Evidence Part records are immutable.');
+    var next=Object.assign({},record,{revision:existing?existing.revision+1:record.revision,createdAt:existing?existing.createdAt:record.createdAt,updatedAt:new Date().toISOString()});
+    requireValid(next);return next;
+   });
+   return driver.putManyAndAppendEvents(nextRecords,events).then(function(){return {records:nextRecords,events:events};});
+  });
+ }
  function appendEvent(event){
   var result=Contracts.validateEvent(event);
   if(!result.valid) return Promise.reject(makeError('Invalid event: '+result.errors.join('; ')));
@@ -268,6 +293,7 @@ function createRepository(options){
   listPlaylists:listPlaylists,
   saveRecord:saveRecord,
   saveRecords:saveRecords,
+  saveBatch:saveBatch,
   linkInvestigationCapture:linkInvestigationCapture,
   appendEvent:appendEvent,
   listEvents:listEvents,
