@@ -5,6 +5,7 @@ var pollTimer=null,idlePollCount=-1,importing=false,pairing=false,pairingReady=f
 function $(id){return document.getElementById(id);}
 function setStatus(message,state){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=typeof state==='string'?state:(state?'good':'bad');}}
 function disconnectButtonState(isPairingReady,isDeviceAuthenticated){return{hidden:!isPairingReady,textContent:isDeviceAuthenticated?'Disconnect':'Clear pending key'};}
+function pairingReadbackMatches(data,workspaceId){return !!data&&data.workspaceId===workspaceId&&Array.isArray(data.batches);}
 function syncPairButton(){var pair=$('stxProbePair'),disconnect=$('stxProbeDisconnect');if(pair){pair.disabled=pairing||pairingReady;pair.textContent=pairing?'Preparing investigation…':deviceAuthenticated?'Probe Authenticated':pairingReady?'Waiting for APK…':'Connect Android Probe';}if(disconnect){var state=disconnectButtonState(pairingReady,deviceAuthenticated);disconnect.hidden=state.hidden;disconnect.textContent=state.textContent;}}
 function key(){return sessionStorage.getItem('stxProbeKey')||'';}
 function makeKey(){var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return btoa(String.fromCharCode.apply(null,bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -111,7 +112,7 @@ async function importBatch(repo,workspaceId,batch){
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
 function nextPollDelay(hasBatches,idlePolls){if(hasBatches)return 1000;var step=Math.max(0,Math.min(Number(idlePolls)||0,3));return Math.min(2500*Math.pow(2,step),15000);}
-if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay,disconnectButtonState:disconnectButtonState};
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay,disconnectButtonState:disconnectButtonState,pairingReadbackMatches:pairingReadbackMatches};
 async function poll(){
  if(importing||document.hidden)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
