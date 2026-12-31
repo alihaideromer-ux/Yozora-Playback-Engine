@@ -111,8 +111,26 @@ async function importBatch(repo,workspaceId,batch){
  await repo.saveBatch(newRecords,events);
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
+async function analyzeImportedBatch(repo,workspaceId,result,batch){
+ var outcome={report:null,error:null,renderError:null,analyzedCount:0};
+ if(!window.STXEvidenceIntelligence)return outcome;
+ try{
+  if(result.newEvents>0){
+   result.batchId=batch.id;
+   outcome.report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
+  }else{
+   outcome.report=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
+  }
+  outcome.analyzedCount=Number(outcome.report&&outcome.report.requestCount)||0;
+  if(outcome.report&&typeof window.stxRenderEvidenceIntelligence==='function'){
+   try{window.stxRenderEvidenceIntelligence(outcome.report);}
+   catch(renderError){outcome.renderError=renderError;}
+  }
+ }catch(error){outcome.error=error;}
+ return outcome;
+}
 function nextPollDelay(hasBatches,idlePolls){if(hasBatches)return 1000;var step=Math.max(0,Math.min(Number(idlePolls)||0,3));return Math.min(2500*Math.pow(2,step),15000);}
-if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay,disconnectButtonState:disconnectButtonState,pairingReadbackMatches:pairingReadbackMatches};
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,analyzeImportedBatch:analyzeImportedBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay,disconnectButtonState:disconnectButtonState,pairingReadbackMatches:pairingReadbackMatches};
 async function poll(){
  if(importing||document.hidden)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
@@ -123,29 +141,23 @@ async function poll(){
   var status=await client.connect();
   if(status.deviceAuthenticatedAt)deviceAuthenticated=true;
   syncPairButton();
-  var repo=window.stxRepository(),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,latestReport=null;
+  var repo=window.stxRepository(),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,analysisErrors=0,renderErrors=0,latestReport=null;
   await client.receive(async function(batch){
-   hasBatches=true;var batchStage='import';
-   try{
-    var result=await importBatch(repo,workspaceId,batch);
-    count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
-    if(window.STXEvidenceIntelligence){
-     if(result.newEvents>0){
-      result.batchId=batch.id;
-      batchStage='analysis';var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
-      if(report){latestReport=report;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}
-      analyzedCount+=Number(report&&report.requestCount)||0;
-     }else{
-      batchStage='load-existing-analysis';var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
-      if(existingReport){latestReport=existingReport;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);}
-     }
-    }
-   }catch(batchError){
-    var trace=String(batchError&&batchError.stack||'').split('\\n').slice(0,4).join(' ← ');
-    throw new Error('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · stage: '+batchStage+' · '+(batchError.message||String(batchError))+(trace?' · '+trace:'')+' · retrying without acknowledging or discarding evidence.');
+   hasBatches=true;
+   var result;
+   try{result=await importBatch(repo,workspaceId,batch);}
+   catch(importError){
+    var importTrace=String(importError&&importError.stack||'').split('\\n').slice(0,4).join(' ← ');
+    throw new Error('Probe sync paused for batch '+String(batch.id).slice(0,18)+' · stage: import · '+(importError.message||String(importError))+(importTrace?' · '+importTrace:'')+' · retrying without acknowledging or discarding evidence.');
    }
+   count+=result.events;recordCount+=result.records;duplicateCount+=Number(result.duplicateEvents)||0;
+   var analysis=await analyzeImportedBatch(repo,workspaceId,result,batch);
+   if(analysis.report)latestReport=analysis.report;
+   analyzedCount+=analysis.analyzedCount;
+   if(analysis.error){analysisErrors++;log('Probe evidence was durably imported; evidence intelligence analysis failed and will be retried separately.',analysis.error.message||String(analysis.error));}
+   if(analysis.renderError){renderErrors++;log('Probe evidence and analysis were saved; evidence-intelligence rendering failed.',analysis.renderError.message||String(analysis.renderError));}
   });
-  if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.',true);}
+  if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.'+(analysisErrors?' Evidence intelligence failed for '+analysisErrors+' batch(es); captured evidence is saved and remains available.':'')+(renderErrors?' '+renderErrors+' evidence view(s) could not render.':''),true);}
   else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
   else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
