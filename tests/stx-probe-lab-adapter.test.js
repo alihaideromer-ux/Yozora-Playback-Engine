@@ -68,7 +68,8 @@ async function run() {
     persisted = true;
   });
   assert.strictEqual(persisted, true);
-  assert.deepStrictEqual(result.acknowledged, [batch.batchId]);
+  assert.strictEqual(result.acknowledged.length, 1);
+  assert.strictEqual(result.acknowledged[0], batch.batchId);
   snapshot = await relay.snapshot(WORKSPACE);
   assert.strictEqual(snapshot.filter(item => item.batchId === batch.batchId)[0].acknowledged, true,
     'ACK occurs only after importer resolves successfully');
