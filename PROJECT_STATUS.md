@@ -172,3 +172,13 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - User explicitly confirmed that delivery from Android Probe Browser to the Lab succeeded after reconnecting STX.
 - Combined with the observed pending count returning to zero, record the real-device path as successful end-to-end delivery and queue clearance, not merely a completed send attempt.
 - Automated emulator instrumentation remains a separate CI validation item; the latest attempt failed before test execution due to emulator boot timeout.
+
+
+## M2 implementation boundary — 2026-12-31
+
+- M2 feature implementation is complete: the five-view Inspect workspace, live evidence refresh, Network summaries, and captured HLS playlist/body inspection are in place. No more M2 feature expansion is planned.
+- User-confirmed physical-device lifecycle passed end to end: disconnected capture → force-stop/relaunch persistence → STX reconnect → successful Lab receipt → pending queue cleared.
+- Remaining regression work is consolidated into the final verification gate after planned roadmap implementation: automated emulator durable-outbox instrumentation (last known failure was emulator boot timeout before test execution), compact/full-HLS export, browser navigation/Inspect/no-autoplay, and defect fixes arising from those checks.
+- This closes M2 implementation scope, not release verification. PR #36 and PR #37 remain draft/unmerged; no production deployment or merge.
+- PR #36 head at this checkpoint: c6c6dc645000761f8b5cfe9d2c7e01eff7a7009e. Playback Engine Tests passed on this head in run 52872738638.
+- Next roadmap step: M3 discovery/planning. Choose one capability justified by repeated investigation workflow, validate the riskiest assumption with a small bounded test, then implement only that bounded slice.
