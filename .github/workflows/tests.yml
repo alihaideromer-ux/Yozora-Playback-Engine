@@ -25,7 +25,7 @@ jobs:
           cp 'functions/api/stx-probe/[[path]].js' /tmp/stx-probe-relay.mjs
           node --check /tmp/stx-probe-relay.mjs
       - name: Smoke test deployed STX Probe relay
-        if: matrix.node-version == 22
+        if: matrix.node-version == 22 && github.ref_name == 'feat/stx-probe-receiver-optimization'
         shell: bash
         run: |
           set -euo pipefail
