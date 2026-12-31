@@ -71,8 +71,11 @@ function mount(info,remote){
 function start(){
  getJson('/build-info.json?check='+Date.now()).then(function(info){
   if(!info||!info.commit||!info.branch)throw new Error('Build metadata missing');
-  return getJson('https://api.github.com/repos/'+REPO+'/branches/'+encodeURIComponent(info.branch),{Accept:'application/vnd.github+json'}).then(function(branch){
-   mount(info,{commit:branch&&branch.commit&&branch.commit.sha});
+  var latestUrl=getLatestBranchUrl(info);
+  if(!latestUrl)throw new Error('Latest branch deployment URL unavailable');
+  return getJson(new URL('/build-info.json?check='+Date.now(),latestUrl.href).href).then(function(latest){
+   if(!latest||!latest.commit)throw new Error('Latest branch build metadata missing');
+   mount(info,{commit:latest.commit});
   });
  }).catch(function(){
   getJson('/build-info.json?fallback='+Date.now()).then(function(info){mount(info,null);}).catch(function(){mount(null,null);});
