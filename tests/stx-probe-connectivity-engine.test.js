@@ -140,8 +140,11 @@ async function run() {
 
   // 8. Import failure must not ACK; batch remains pending.
   const beforeFailCount = importCount;
-  await assert.rejects(receiver.receive(async function () { throw new Error('workspace database unavailable'); }), /workspace database unavailable/);
+  const failedReceive = await receiver.receive(async function () { throw new Error('workspace database unavailable'); });
   assert.strictEqual(importCount, beforeFailCount);
+  assert.strictEqual(failedReceive.failed.length, 1);
+  assert.strictEqual(failedReceive.failed[0].batchId, receiverOfflineBatch.batchId);
+  assert.strictEqual(failedReceive.pending, 1);
   assert.strictEqual((await relay.snapshot(WORKSPACE)).filter(item => item.batchId === receiverOfflineBatch.batchId)[0].acknowledged, false);
 
   // 9. Successful import ACKs only after importer returns.
@@ -188,8 +191,30 @@ async function run() {
     await sender.enqueue(ordered[index]);
   }
   await sender.flush();
-  const orderResult = await receiverAfterRestart.receive(importer);
-  assert.deepStrictEqual(orderResult.imported.slice(-3), ordered.map(batch => batch.batchId));
+  let failOrderedBatchOnce = true;
+  const partialOrderResult = await receiverAfterRestart.receive(async function (batch) {
+    if (batch.id === ordered[1].batchId && failOrderedBatchOnce) {
+      failOrderedBatchOnce = false;
+      throw new Error('synthetic second-batch import failure');
+    }
+    await importer(batch);
+  });
+  assert.deepStrictEqual(partialOrderResult.imported, [ordered[0].batchId]);
+  assert.deepStrictEqual(partialOrderResult.acknowledged, [ordered[0].batchId]);
+  assert.strictEqual(partialOrderResult.failed.length, 1);
+  assert.strictEqual(partialOrderResult.failed[0].batchId, ordered[1].batchId);
+  assert.strictEqual(partialOrderResult.pending, 2);
+  let orderedSnapshot = await relay.snapshot(WORKSPACE);
+  assert.strictEqual(orderedSnapshot.filter(item => item.batchId === ordered[0].batchId)[0].acknowledged, true,
+    'the successful prefix is acknowledged even when a later import fails');
+  assert.strictEqual(orderedSnapshot.filter(item => item.batchId === ordered[1].batchId)[0].acknowledged, false);
+  assert.strictEqual(orderedSnapshot.filter(item => item.batchId === ordered[2].batchId)[0].acknowledged, false,
+    'later batches remain pending to preserve event order');
+
+  const resumedOrderResult = await receiverAfterRestart.receive(importer);
+  assert.deepStrictEqual(resumedOrderResult.imported, [ordered[1].batchId, ordered[2].batchId]);
+  assert.deepStrictEqual(resumedOrderResult.acknowledged, [ordered[1].batchId, ordered[2].batchId]);
+  assert.strictEqual(resumedOrderResult.pending, 0);
   const repeatedAck = await receiverAfterRestart._request('POST', 'ack', { ids: ordered.map(batch => batch.batchId) });
   assert.strictEqual(repeatedAck.ok, true);
 
