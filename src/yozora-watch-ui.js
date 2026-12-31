@@ -17,7 +17,7 @@ function WatchUI(runtime,options){
   this.target=null;this.root=null;this.playerTarget=null;this.searchInput=null;
   this.resultsNode=null;this.providerSelect=null;this.statusNode=null;
   this.errorNode=null;this.resolveButton=null;this.busy=false;this.results=[];
-  this.destroyed=false;this.listeners=[];
+  this.destroyed=false;this.listeners=[];this.operationSequence=0;this.contextGeneration=0;
 }
 WatchUI.prototype.listen=function(node,name,handler){
   node.addEventListener(name,handler);this.listeners.push({node:node,name:name,handler:handler});
@@ -133,23 +133,29 @@ WatchUI.prototype.setBusy=function(value){
   if(this.resolveButton)this.resolveButton.disabled=this.busy;
 };
 WatchUI.prototype.run=function(action){
-  var self=this;this.setBusy(true);this.setError('');
-  return Promise.resolve().then(action).catch(function(error){self.setError(error&&error.message||String(error));})
-    .finally(function(){self.setBusy(false);self.refreshProviders();});
+  var self=this,operation=++this.operationSequence,contextGeneration=this.contextGeneration;
+  function current(){return !self.destroyed&&operation===self.operationSequence&&contextGeneration===self.contextGeneration;}
+  this.setBusy(true);this.setError('');
+  return Promise.resolve().then(function(){return current()?action(current):null;})
+    .catch(function(error){if(current())self.setError(error&&error.message||String(error));})
+    .finally(function(){if(current()){self.setBusy(false);self.refreshProviders();}});
 };
 WatchUI.prototype.search=function(){
   var query=this.searchInput.value.trim(),self=this;
   this.setStatus('Searching catalogue…');
-  return this.run(function(){return self.runtime.search(query).then(function(result){
+  return this.run(function(current){return self.runtime.search(query).then(function(result){
+    if(!current())return;
     self.renderResults(result.results);self.setStatus(result.count+' title match(es) found'+(result.partial?' · more results may follow':''));
   });});
 };
 WatchUI.prototype.selectResult=function(index){
   var self=this;
-  return this.run(function(){
+  return this.run(function(current){
     var selected=self.runtime.selectResult(index);
+    if(!current())return;
     self.setStatus('Matched '+selected.title+' · resolving episode…');
     return self.runtime.resolve().then(function(result){
+      if(!current())return;
       self.setStatus(result.provider?'Source ready · '+result.provider:'Provider resolution finished');
     });
   });
@@ -178,6 +184,8 @@ WatchUI.prototype.navigate=function(direction){
   this.runtime.requestEpisodeNavigation(direction);
 };
 WatchUI.prototype.updateContext=function(context){
+  this.contextGeneration++;this.operationSequence++;
+  this.setBusy(false);
   var media=context.media||{};
   var title=this.root.querySelector('.yz-watch__title');
   if(title)title.textContent=media.title||'';
@@ -187,7 +195,7 @@ WatchUI.prototype.updateContext=function(context){
   this.setStatus('Ready');this.setError('');
 };
 WatchUI.prototype.destroy=function(){
-  if(this.destroyed)return;this.destroyed=true;
+  if(this.destroyed)return;this.destroyed=true;this.contextGeneration++;this.operationSequence++;
   this.listeners.forEach(function(item){item.node.removeEventListener(item.name,item.handler);});
   this.listeners=[];if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
   this.root=null;this.target=null;this.playerTarget=null;
