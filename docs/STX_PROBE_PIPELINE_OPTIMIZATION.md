@@ -70,13 +70,15 @@ Completion criteria:
 
 ## M3 — Improve delivery method
 
-**Status: In progress (implementation committed; CI and preview verification pending).**
+**Status: Complete (2026-12-31; browser/device verification is part of M4).**
 
 Keep the existing HTTP endpoints and sender protocol compatible while replacing constant polling with a lower-cost delivery strategy. The first feasibility choice is adaptive foreground polling: immediate check on start/reconnect, 1-second follow-up while batches are being drained, idle backoff through 2.5/5/10/15 seconds, and pause while the Lab tab is hidden. Resume immediately when the tab becomes visible or network connectivity returns. This avoids a new push service, Worker-held long requests, or Android sender changes.
 
 Expected idle request reduction: from 34,560 requests/day per continuously active tab at 2.5 seconds to approximately 5,760/day at the 15-second cap (about 83.3% fewer). A new batch arriving while the Lab is foregrounded is discovered within at most 15 seconds plus request/import time. A hidden tab makes no inbox requests; D1 retains pending batches until Lab resumes and ACKs them.
 
 Implementation: `preview/stx-probe-connector.js` now uses one-shot timers rather than `setInterval`, backs off when empty, checks quickly after receiving batches, pauses on `document.hidden`, and resumes on `visibilitychange` and browser `online`. Existing `/inbox` and `/ack` contracts are unchanged. `tests/stx-probe-adaptive-delivery.test.js` verifies the interval policy, idle cap, visibility/network hooks, and preserved API contract; it is included in `npm test`.
+
+Completion evidence: GitHub Actions run `52948348256` passed all three jobs: Node 13.14.0 full suite, Node 22 full suite (including the adaptive-delivery test), and Worker tests. Cloudflare Pages preview deployment `cfbb0e67-766b-4afb-8b2c-698e1c03e0ac` for checkpoint commit `020ddff94018d95de2984141aaf922913e5aff01` completed all five stages successfully. This confirms CI and preview deployment, not rendered-browser or physical-device behavior; those are explicitly deferred to M4.
 
 Completion criteria:
 
