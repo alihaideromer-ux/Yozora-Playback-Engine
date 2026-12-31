@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Yozora Watch Runtime — Host Fixture</title>
+  <link rel="stylesheet" href="../src/yozora-playback.css">
+  <style>
+    :root{color-scheme:dark;background:#101114;color:#f2f2f3;font:15px/1.5 system-ui,sans-serif}
+    body{max-width:1120px;margin:0 auto;padding:24px}
+    .fixture-note{color:#a5a7ad;font-size:13px;margin:0 0 18px}
+    code{color:#fff}
+  </style>
+</head>
+<body>
+  <p class="fixture-note">Development host fixture. Set <code>YOZORA_WORKER_BASE</code> to the deployed Yozora Worker URL before testing live discovery/playback. This fixture is not a production loader.</p>
+  <main id="yozora-watch-root"></main>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/artplayer@5.2.5/dist/artplayer.js"></script>
+  <script src="../src/core/hls-engine.js"></script>
+  <script src="../src/provider-capabilities.js"></script>
+  <script src="../src/provider-health.js"></script>
+  <script src="../src/source-health.js"></script>
+  <script src="../src/yozora-stream.js"></script>
+  <script src="../src/yozora-playback.js"></script>
+  <script src="../src/yozora-watch-ui.js"></script>
+  <script src="../src/yozora-watch-runtime.js"></script>
+  <script>
+    (function(){
+      'use strict';
+      var YOZORA_WORKER_BASE='https://YOUR-YOZORA-WORKER.workers.dev';
+      var context={
+        contractVersion:1,
+        media:{
+          title:'Frieren: Beyond Journey\u0027s End',
+          seriesId:'fixture-series-frieren',
+          episodeId:'fixture-frieren-episode-1',
+          season:1,episode:1,episodeTitle:'The Journey Begins',
+          identities:{anilistId:'154587',malId:'52991',tmdbId:null}
+        },
+        playback:{resumeAt:0,mode:'sub'}
+      };
+      window.yozoraRuntimePromise=window.YozoraWatchRuntime.mount({
+        target:document.getElementById('yozora-watch-root'),
+        workerBase:YOZORA_WORKER_BASE,
+        context:context,
+        onEvent:function(event){
+          if(event.type==='episode.navigation-requested'){
+            console.info('[Host route adapter required]',event.data);
+          }
+          if(event.type==='playback.progress'){
+            console.debug('[Host progress adapter]',event.data);
+          }
+        }
+      }).then(function(runtime){
+        window.yozoraRuntime=runtime;
+        console.info('Yozora Runtime mounted',runtime.getRuntimeInfo());
+        return runtime;
+      }).catch(function(error){
+        console.error('Yozora Runtime failed to mount',error);
+        var root=document.getElementById('yozora-watch-root');
+        root.textContent='Yozora Runtime could not start: '+error.message;
+        throw error;
+      });
+    })();
+  </script>
+</body>
+</html>
