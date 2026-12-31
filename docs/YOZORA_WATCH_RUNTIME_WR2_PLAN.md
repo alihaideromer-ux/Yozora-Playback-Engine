@@ -1,6 +1,6 @@
 # WR-2 Implementation Plan — Yozora-Owned Watch UI
 
-**Status:** Implementation added; full CI passed on Node 13.14.0 and Node 22; browser acceptance pending  
+**Status:** Implementation and concurrency hardening added; full CI passed on Node 13.14.0 and Node 22; browser acceptance pending  
 **Date:** 2027-01-01  
 **Branch:** `feat/yozora-watch-runtime-contract-v1`  
 **Parent milestone:** WR-1 facade in draft PR #43
@@ -70,3 +70,15 @@ The Runtime must not expose signed source URLs, provider extraction details, coo
 ## Stop boundary
 
 Stop after WR-2 acceptance and documentation reconciliation. WR-3 requires a separate release/manifest design and verification before any Tsukiro migration.
+
+
+## Concurrency hardening — 2027-01-01
+
+Two follow-up defects were fixed after the initial WR-2 implementation:
+
+- **Stale async completion:** UI search/resolve operations now carry an operation identity and media-context generation. Episode changes and destroy invalidate prior operations, so late responses cannot replace the current episode's results/status or clear a newer busy state.
+- **Overlapping controls:** actionable controls are disabled while a UI operation is active and restored on completion. This prevents a second provider/mode/navigation action from racing the in-flight operation.
+
+Regression tests cover a delayed search resolving after an episode context change and disabled/re-enabled mode/provider controls during a pending operation. GitHub Actions run [53051175988](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53051175988) passed for commit `4bb02ebbbe9e5341e543ee4cb72c1ebdb55faa21`.
+
+**Remaining WR-2 gate:** open the committed host fixture in a real browser and verify mount, title discovery, provider resolution, playback, controls, episode replacement, progress events and destroy/cleanup. Do not treat CI as browser acceptance.
