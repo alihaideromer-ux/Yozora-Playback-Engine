@@ -17,3 +17,10 @@ The HLS Lab navigation exposes a dedicated **Provider Workspace** page. It reads
 Provider cards in the HLS Lab expose an explicit **Open full provider profile** link. Each link carries the current workspace ID and provider record ID, and returns to the originating Lab URL.
 
 The standalone Investigation Lab is linked from the HLS Lab navigation and remains a separate evidence-capture workspace. Its records and original evidence are not replaced by the provider profile view.
+
+
+## Provider Profile investigation experience
+
+The individual Provider Profile is an investigation workspace, not a chronological dump. Its request intelligence view ranks captured requests using explicit evidence signals: playlist/master and media traffic, resolver/API role, authentication and HTTP failures, traffic classification, and classifier confidence. The ranking is a triage heuristic, not a claim that a request is malicious or definitively required for playback. Investigators can search, filter by category, and sort by importance, time, status, or host.
+
+Request details remain expandable and omit query values, body content, and credential-like fields. Site relationships are rendered as distinct evidence-backed edges instead of a long concatenated paragraph. Endpoint inventory is ordered to surface playlist, resolver, and media paths ahead of routine endpoints. Low-confidence and unknown observations remain available for investigation.
