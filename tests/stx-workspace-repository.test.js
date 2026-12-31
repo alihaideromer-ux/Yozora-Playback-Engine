@@ -20,6 +20,13 @@ MemoryDriver.prototype.appendEvents=function(events){
  events.forEach(function(event){self.events[event.eventId]=JSON.parse(JSON.stringify(event));});
  return Promise.resolve();
 };
+MemoryDriver.prototype.putManyAndAppendEvents=function(records,events){
+ if(this.failNextAtomicWrite){this.failNextAtomicWrite=false;return Promise.reject(new Error('simulated IndexedDB transaction abort'));}
+ var nextRecords=Object.assign({},this.records),nextEvents=Object.assign({},this.events);
+ (records||[]).forEach(function(record){nextRecords[record.id]=JSON.parse(JSON.stringify(record));});
+ (events||[]).forEach(function(event){nextEvents[event.eventId]=JSON.parse(JSON.stringify(event));});
+ this.records=nextRecords;this.events=nextEvents;return Promise.resolve();
+};
 
 async function run(){
  var driver=new MemoryDriver();
@@ -108,6 +115,16 @@ async function run(){
  assert.strictEqual(events.length,1);
  assert.strictEqual(events[0].workspaceId,created.workspace.id);
  assert.strictEqual((await repository.listEvents('cor_missing')).length,0);
+
+ var atomicRecord=Contracts.createRecord('request',{workspaceId:created.workspace.id,playlistId:created.playlist.id,providerKey:'atomic.example.test',eventType:'API_RESPONSE',method:'GET',url:'https://atomic.example.test/master.m3u8',status:200,contentType:'application/vnd.apple.mpegurl',observedAt:new Date().toISOString(),synthetic:false});
+ var atomicEvent=Contracts.createEvent('probe.capture-event',{requestId:atomicRecord.id,probeEventType:'API_RESPONSE'},{workspaceId:created.workspace.id,playlistId:created.playlist.id,correlationId:'cor_atomic_batch_test',producer:{runtime:'browser',module:'stx-probe-connector'}});
+ driver.failNextAtomicWrite=true;
+ await assert.rejects(repository.saveBatch([atomicRecord],[atomicEvent]),/simulated IndexedDB transaction abort/);
+ assert.strictEqual(await driver.get(atomicRecord.id),null,'aborted atomic batch leaves no evidence records');
+ assert.strictEqual((await repository.listEvents('cor_atomic_batch_test')).length,0,'aborted atomic batch leaves no workspace events');
+ await repository.saveBatch([atomicRecord],[atomicEvent]);
+ assert.strictEqual((await driver.get(atomicRecord.id)).id,atomicRecord.id,'successful atomic batch stores evidence records');
+ assert.strictEqual((await repository.listEvents('cor_atomic_batch_test')).length,1,'successful atomic batch stores matching workspace events');
 
  console.log('STX workspace repository tests passed.');
 }
