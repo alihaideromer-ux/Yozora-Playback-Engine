@@ -106,7 +106,7 @@ async function poll(){
  if(!secret||!workspaceId)return;
  importing=true;
  try{
-  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[];
+  var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[],latestReport=null;
   if(inbox.deviceAuthenticatedAt)deviceAuthenticated=true;
   syncPairButton();
   var repo=window.stxRepository();
@@ -121,11 +121,11 @@ async function poll(){
      if(result.newEvents>0){
       result.batchId=batch.id;
       batchStage='analysis';var report=await window.STXEvidenceIntelligence.process(repo,workspaceId,result.playlistId,result);
-      if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);
+      if(report){latestReport=report;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}
       analyzedCount+=Number(report&&report.requestCount)||0;
      }else{
       batchStage='load-existing-analysis';var existingReport=await window.STXEvidenceIntelligence.latest(repo,workspaceId,result.playlistId);
-      if(existingReport&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);
+      if(existingReport){latestReport=existingReport;if(typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(existingReport);}
      }
     }
     acked.push(batch.id);
@@ -134,7 +134,7 @@ async function poll(){
    }
   }
   if(acked.length)await api('ack','POST',{ids:acked},secret);
-  if(count)setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' unique playback request(s) analyzed.',true);
+  if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.',true);}
   else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
   else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
