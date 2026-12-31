@@ -51,6 +51,11 @@ async function run() {
   });
   const connected = await receiver.connect();
   assert.strictEqual(connected.workspaceId, WORKSPACE);
+  assert.strictEqual(connected.deviceAuthenticatedAt, null, 'Lab receiver validation must not authenticate the Android sender');
+  assert.strictEqual(relay.pairings.get(KEY).authenticatedAt, null, 'Lab polling leaves Android authentication untouched');
+  await sender.connect();
+  const authenticatedStatus = await receiver.connect();
+  assert.ok(authenticatedStatus.deviceAuthenticatedAt, 'Lab observes Android authentication after Android calls /status');
 
   let importAttempts = 0;
   await assert.rejects(receiver.receive(async function () {
