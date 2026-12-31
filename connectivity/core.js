@@ -96,8 +96,10 @@ class ConnectivityEngine {
     }
   }
 
-  async connect() {
-    const result = await this._request('GET', 'status');
+  async connect(action) {
+    const connectAction = action || 'status';
+    if (!/^[a-z-]+$/.test(connectAction)) throw new ConnectivityError('invalid_connect_action', 'Connect action is invalid.');
+    const result = await this._request('GET', connectAction);
     if (!result || result.ok !== true || typeof result.workspaceId !== 'string') {
       throw new ConnectivityError('invalid_status_response', 'Receiver returned an invalid status response.');
     }
@@ -113,7 +115,7 @@ class ConnectivityEngine {
     this.workspaceId = result.workspaceId;
     this.connected = true;
     this.capabilities = { idempotencyVersion: Number(result.idempotencyVersion) };
-    this._record('status', 'connected', { endpoint: this.environment, idempotencyVersion: this.capabilities.idempotencyVersion });
+    this._record(connectAction, 'connected', { endpoint: this.environment, idempotencyVersion: this.capabilities.idempotencyVersion });
     return clone(result);
   }
 
