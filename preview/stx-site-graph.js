@@ -6,10 +6,10 @@ else root.STXSiteGraph=factory();
 'use strict';
 function arr(v){return Array.isArray(v)?v:[];}
 function hostOf(value){
- try{return new URL(String(value||'')).hostname.toLowerCase().replace(/^www\\./,'').replace(/\\.$/,'');}
- catch(ignore){return String(value||'').trim().toLowerCase().replace(/^www\\./,'').replace(/\\.$/,'');}
+ try{return new URL(String(value||'')).hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');}
+ catch(ignore){return String(value||'').trim().toLowerCase().replace(/^www\./,'').replace(/\.$/,'');}
 }
-function urlHost(value){try{return hostOf(new URL(String(value||'' )).hostname);}catch(ignore){return '';}}
+function urlHost(value){try{return hostOf(new URL(String(value||'')).hostname);}catch(ignore){return '';}}
 function firstHost(details,keys){
  for(var i=0;i<keys.length;i++){var host=urlHost(details&&details[keys[i]]);if(host)return host;}
  return '';
@@ -26,6 +26,7 @@ function build(records,options){
   if(n.roles.indexOf(role)===-1)n.roles.push(role);
   var rank={low:1,medium:2,high:3};
   if(!n.roleConfidence[role]||(rank[confidence]||0)>(rank[n.roleConfidence[role]]||0))n.roleConfidence[role]=confidence||'low';
+  if(!n.roleReasons[role])n.roleReasons[role]=[];
   if(reason&&n.roleReasons[role].indexOf(reason)===-1)n.roleReasons[role].push(reason);
   if(ref&&n.evidenceRefs.indexOf(ref)===-1)n.evidenceRefs.push(ref);
  }
@@ -37,7 +38,7 @@ function build(records,options){
  }
  requests.forEach(function(record){
   var d=record.data||{},host=hostOf(d.providerKey||d.url),url=String(d.url||''),details=d.probeDetails||d.details||{},event=String(d.eventType||'').toUpperCase();
-  if(!host||host==='unknown'||!/^https?:\\/\\//i.test(url))return;
+  if(!host||host==='unknown'||!/^https?:\/\//i.test(url))return;
   var n=node(host),traffic=classifyTraffic(Object.assign({},d,{classification:d.classification||details.classification})),endpoint=classifyEndpoint(url,{contentType:d.contentType||d.responseContentType||details.contentType||''});
   n.requestCount++;
   var stamp=d.observedAt||record.createdAt||null;
@@ -65,7 +66,7 @@ function build(records,options){
   if(initiator&&initiator!==host&&(traffic.trafficClass==='playback'||['playlist','media-segment','subtitle','encryption-key','resolver','api'].indexOf(endpoint.category)!==-1)){
    edge(initiator,host,'initiated-provider-request','medium','Request metadata identifies a different initiator/document/frame host',record.id);
   }
-  if(/(?:^|\\/)(?:embed|player|watch)(?:\\/|$)/i.test((function(){try{return new URL(url).pathname;}catch(ignore){return url;}})())&&/FRAME|IFRAME|DOCUMENT|NAVIGATION/.test(event)){
+  if(/(?:^|\/)(?:embed|player|watch)(?:\/|$)/i.test((function(){try{return new URL(url).pathname;}catch(ignore){return url;}})())&&/FRAME|IFRAME|DOCUMENT|NAVIGATION/.test(event)){
    addRole(n,'player','medium','Player-like path observed on a frame or document event',record.id);
   }
  });
