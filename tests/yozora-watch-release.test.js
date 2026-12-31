@@ -10,6 +10,7 @@ var root=path.resolve(__dirname,'..');
 var build=path.join(root,'scripts/build-yozora-watch-runtime-release.js');
 var promote=path.join(root,'scripts/promote-yozora-watch-runtime-channel.js');
 var loader=fs.readFileSync(path.join(root,'src/yozora-watch-loader.js'),'utf8');
+var pending=[];
 function mkdir(dir){fs.mkdirSync(dir,{recursive:true});}
 function write(file,value){mkdir(path.dirname(file));fs.writeFileSync(file,value);}
 function run(script,args,expectFailure){
@@ -19,37 +20,45 @@ function run(script,args,expectFailure){
  return result;
 }
 function digest(bytes){return 'sha384-'+crypto.createHash('sha384').update(bytes).digest('base64');}
-var pending=[];\nfunction test(name,fn){pending.push(Promise.resolve().then(fn).then(function(){process.stdout.write('✓ '+name+'\n');},function(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}));}
-function node(tag){return {tagName:tag,children:[],parentNode:null,attributes:{},setAttribute:function(k,v){this.attributes[k]=v;},appendChild:function(n){this.children.push(n);n.parentNode=this;return n;},removeChild:function(n){this.children=this.children.filter(function(x){return x!==n;});n.parentNode=null;},get firstChild(){return this.children[0]||null;}};}
+function test(name,fn){
+ pending.push(Promise.resolve().then(fn).then(function(){process.stdout.write('✓ '+name+'\n');},function(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}));
+}
+function node(tag){
+ return {tagName:tag,children:[],parentNode:null,attributes:{},setAttribute:function(k,v){this.attributes[k]=v;},
+  appendChild:function(n){this.children.push(n);n.parentNode=this;return n;},
+  removeChild:function(n){this.children=this.children.filter(function(x){return x!==n;});n.parentNode=null;},
+  get firstChild(){return this.children[0]||null;}};
+}
 function makeLoaderHarness(failActive){
  var loaded=[],target=node('target'),head=node('head');
- var active={manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},assets:[
-  {name:'one.js',path:'/releases/0.1.0/one.js',type:'script',order:1,integrity:'sha384-AAAA='},
-  {name:'style.css',path:'/releases/0.1.0/style.css',type:'style',order:2,integrity:'sha384-BBBB='}
- ]};
- var fallback={manifestVersion:1,version:'0.0.9',runtime:{version:'0.0.9'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},assets:[
-  {name:'fallback.js',path:'/releases/0.0.9/fallback.js',type:'script',order:1,integrity:'sha384-CCCC='}
- ]};
- var pointer={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
+ var active={manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',
+  engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
+  assets:[{name:'one.js',path:'/releases/0.1.0/one.js',type:'script',order:1,integrity:'sha384-AAAA='},
+   {name:'style.css',path:'/releases/0.1.0/style.css',type:'style',order:2,integrity:'sha384-BBBB='}]};
+ var fallback={manifestVersion:1,version:'0.0.9',runtime:{version:'0.0.9'},engineVersion:'0.6.0',
+  engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
+  assets:[{name:'fallback.js',path:'/releases/0.0.9/fallback.js',type:'script',order:1,integrity:'sha384-CCCC='}]};
+ var pointer={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
+  fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
  var win={location:{href:'https://runtime.example/'},fetch:function(url){
-   if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(pointer);}});
-   if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(active);}});
-   if(url.indexOf('/releases/0.0.9/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(fallback);}});
-   return Promise.resolve({ok:false,status:404});
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(pointer);}});
+  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(active);}});
+  if(url.indexOf('/releases/0.0.9/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(fallback);}});
+  return Promise.resolve({ok:false,status:404});
  }};
  var doc={head:head,createElement:node};
  head.appendChild=function(n){
-   this.children.push(n);n.parentNode=this;
-   loaded.push({tag:n.tagName,src:n.src||n.href||''});
-   Promise.resolve().then(function(){
-     if(n.tagName==='script'&&failActive&&n.src.indexOf('/0.1.0/')>=0)n.onerror();
-     else if(n.onload)n.onload();
-   });
-   return n;
+  this.children.push(n);n.parentNode=this;loaded.push({tag:n.tagName,src:n.src||n.href||''});
+  Promise.resolve().then(function(){
+   if(n.tagName==='script'&&failActive&&n.src.indexOf('/0.1.0/')>=0)n.onerror();
+   else if(n.onload)n.onload();
+  });
+  return n;
  };
  win.document=doc;
  win.YozoraWatchRuntime={mount:function(options){return Promise.resolve({mounted:true,options:options});}};
- var context={window:win,document:doc,URL:URL,Promise:Promise,Error:Error,String:String,Number:Number,Array:Array,Object:Object,isFinite:isFinite};
+ var context={window:win,document:doc,URL:URL,Promise:Promise,Error:Error,String:String,Number:Number,
+  Array:Array,Object:Object,isFinite:isFinite};
  vm.runInNewContext(loader,context);
  return {window:win,document:doc,target:target,loaded:loaded};
 }
@@ -73,7 +82,7 @@ test('release packaging computes SRI over exact bytes and preserves script order
  assert.strictEqual(loaderInfo.integrity,digest(loaderBytes));
  assert.ok(fs.existsSync(path.join(out,'releases/0.1.0/licenses/hls.js-LICENSE')));
 });
-test('release build refuses version/source mismatch and missing vendor inputs',function(){
+test('release build refuses version/source mismatch',function(){
  var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-release-invalid-'));
  run(build,['--version','9.9.9','--out',path.join(temp,'out'),'--vendor-dir',path.join(temp,'vendor')],true);
 });
@@ -89,7 +98,8 @@ test('channel promotion creates active and last-known-good pointers',function(){
 });
 test('loader loads same-origin SRI assets and mounts the selected Runtime',async function(){
  var h=makeLoaderHarness(false);
- var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
+ var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
  assert.strictEqual(runtime.mounted,true);
  assert.deepStrictEqual(h.loaded.map(function(x){return x.tag;}),['link','script']);
  assert.strictEqual(h.loaded[0].src,'/releases/0.1.0/style.css');
@@ -97,29 +107,37 @@ test('loader loads same-origin SRI assets and mounts the selected Runtime',async
 });
 test('loader falls back to the last-known-good release when active asset loading fails',async function(){
  var h=makeLoaderHarness(true);
- var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
+ var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
  assert.strictEqual(runtime.mounted,true);
  assert.ok(h.loaded.some(function(x){return x.src.indexOf('/releases/0.0.9/fallback.js')>=0;}));
 });
 test('loader rejects cross-origin release assets before injecting them',async function(){
- var h=makeLoaderHarness(false);
- var response=h.window.fetch;
+ var h=makeLoaderHarness(false),response=h.window.fetch;
  h.window.fetch=function(url){
-  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
-  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},assets:[{name:'evil.js',path:'https://evil.example/evil.js',type:'script',order:1,integrity:'sha384-AAAA='}]});}});
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',
+   engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
+   assets:[{name:'evil.js',path:'https://evil.example/evil.js',type:'script',order:1,integrity:'sha384-AAAA='}]});}});
   return response(url);
  };
- await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/same origin/);
+ await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/same origin/);
  assert.strictEqual(h.loaded.length,0);
 });
 test('loader rejects incompatible host contracts',async function(){
  var h=makeLoaderHarness(false),response=h.window.fetch;
  h.window.fetch=function(url){
-  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
-  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:2,max:2},assets:[]});}});
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0'},engineVersion:'0.6.0',
+   engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:2,max:2},assets:[]});}});
   return response(url);
  };
- await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/Host contract/);
+ await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/Host contract/);
 });
-\nPromise.all(pending).then(function(){if(process.exitCode)process.exitCode=1;});\n
 Promise.all(pending).then(function(){if(process.exitCode)process.exitCode=1;});
