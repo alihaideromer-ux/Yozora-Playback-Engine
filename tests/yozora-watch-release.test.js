@@ -41,7 +41,8 @@ function makeLoaderHarness(failActive){
    {name:'fallback.css',path:'/releases/0.0.9/assets/fallback.css',type:'style',order:2,integrity:'sha384-DDDD='}]};
  var pointer={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
   fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
- var win={location:{href:'https://runtime.example/'},fetch:function(url){
+ var store={};
+ var win={location:{href:'https://runtime.example/'},localStorage:{getItem:function(key){return store[key]||null;},setItem:function(key,value){store[key]=value;}},fetch:function(url){
   if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(pointer);}});
   if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(active);}});
   if(url.indexOf('/releases/0.0.9/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve(fallback);}});
@@ -112,6 +113,24 @@ test('loader falls back to the last-known-good release when active asset loading
   manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
  assert.strictEqual(runtime.mounted,true);
  assert.ok(h.loaded.some(function(x){return x.src.indexOf('/releases/0.0.9/assets/fallback.js')>=0;}));
+});
+test('loader uses a cached valid channel pointer when the channel endpoint returns malformed data',async function(){
+ var h=makeLoaderHarness(false);
+ var cached={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
+  fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
+ h.window.localStorage.setItem('yozora-watch-runtime:staging:https://runtime.example',JSON.stringify(cached));
+ h.window.fetch=function(url){
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({broken:true});}});
+  if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0',entry:'/releases/0.1.0/assets/one.js',style:'/releases/0.1.0/assets/style.css'},
+   engineVersion:'0.6.0',engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
+   assets:[{name:'one.js',path:'/releases/0.1.0/assets/one.js',type:'script',order:1,integrity:'sha384-AAAA='},
+    {name:'style.css',path:'/releases/0.1.0/assets/style.css',type:'style',order:2,integrity:'sha384-BBBB='}]});}});
+  return Promise.resolve({ok:false,status:404});
+ };
+ var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
+ assert.strictEqual(runtime.mounted,true);
 });
 test('loader rejects cross-origin release assets before injecting them',async function(){
  var h=makeLoaderHarness(false),response=h.window.fetch;
