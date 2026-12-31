@@ -35,6 +35,13 @@ async function run() {
   const key = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGH', workspaceId = 'ws_0123456789abcdef';
   let response = await onRequest({ request: makeRequest('POST', 'pair', { workspaceId, key }), env: { STX_PROBE_KV: kv } });
   assert.strictEqual(response.status, 200, 'Lab can create a pairing key');
+
+  const failingKv = Object.assign({}, kv, { async put() { throw new Error('simulated KV write failure'); } });
+  response = await onRequest({ request: makeRequest('POST', 'pair', { workspaceId, key: key + 'X' }), env: { STX_PROBE_KV: failingKv } });
+  const failure = await response.json();
+  assert.strictEqual(response.status, 500, 'KV write failures are returned as an API response');
+  assert.strictEqual(failure.stage, 'kv-put', 'KV write failures identify the failing pairing stage');
+  assert.strictEqual(failure.error, 'Pairing record could not be saved to STX_PROBE_KV', 'KV write failures return a safe actionable message');
   response = await onRequest({ request: makeRequest('GET', 'inbox', null, key), env: { STX_PROBE_KV: kv } });
   let payload = await response.json();
   assert.strictEqual(payload.deviceAuthenticatedAt, null, 'a generated key alone is not a connected device');
