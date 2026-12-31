@@ -1,0 +1,65 @@
+# WR-2 Implementation Plan — Yozora-Owned Watch UI
+
+**Status:** Implementation added; automated verification and browser acceptance pending  
+**Date:** 2027-01-01  
+**Branch:** `feat/yozora-watch-runtime-contract-v1`  
+**Parent milestone:** WR-1 facade in draft PR #43
+
+## Objective
+
+Move generic watch-page composition into Yozora so a consumer host provides a stable mount point, media/episode context, Yozora Worker configuration and normalized event handling. New providers and generic watch features should not require edits to Tsukiro's watch page.
+
+## Ownership boundary
+
+**Yozora Runtime owns**
+- Watch title and episode heading.
+- Embedded player mount and player controls through the Playback SDK.
+- Title discovery, match selection and initial title search.
+- Sub/Dub mode selection.
+- Provider selection, next-provider fallback and retry.
+- Loading/status/error presentation.
+- Episode navigation requests.
+- Runtime UI lifecycle and cleanup.
+
+**Host retains**
+- Catalogue identity and episode route state.
+- Actual episode navigation / route changes after receiving `episode.navigation-requested`.
+- Durable Continue Watching persistence and resume context.
+- Application shell, account and catalogue concerns.
+
+The Runtime must not expose signed source URLs, provider extraction details, cookies or authorization data to the host.
+
+## Implementation
+
+1. Add `src/yozora-watch-ui.js` as a classic browser script with accessible controls and responsive layout.
+2. Mount the player SDK inside the Runtime-owned player region rather than directly into the host mount point.
+3. Wire discovery, Sub/Dub, provider selection, alternate provider, retry, status and error state to the existing facade.
+4. Emit normalized episode navigation requests; keep route changes host-owned.
+5. Keep the Runtime UI alive across episode context changes while replacing the player/orchestrator generation.
+6. Ensure destroy removes Runtime UI, player DOM and listeners.
+7. Add UI tests, include them in `npm test`, update integration/contract docs, and provide a stable host fixture.
+
+## Explicit non-goals
+
+- No Tsukiro repository edits or bootstrap migration (WR-4).
+- No independent immutable release assets, manifest, SRI, channels or rollback loader (WR-3).
+- No provider adapters, provider order changes, Worker changes or Lab changes.
+- No Android Probe changes.
+- No merge, production deployment or release.
+
+## Acceptance criteria
+
+- UI mounts inside a host-provided element and owns all generic watch controls.
+- Player is mounted inside the Runtime UI's player region.
+- Title search and result selection delegate to the existing Stream Orchestrator.
+- Sub/Dub and provider/retry actions delegate to existing Runtime/Orchestrator APIs.
+- Episode navigation is a normalized host request; host remains route authority.
+- Episode context replacement preserves the UI shell while replacing player and stream state.
+- Destroy removes UI and playback DOM and releases listeners.
+- UI tests and full project/Worker suites pass on Node 13.14.0 and Node 22.
+- A host fixture demonstrates that the host needs only a mount root, context, Worker configuration and event adapter.
+- Tsukiro remains unchanged and no deployment is claimed.
+
+## Stop boundary
+
+Stop after WR-2 acceptance and documentation reconciliation. WR-3 requires a separate release/manifest design and verification before any Tsukiro migration.
