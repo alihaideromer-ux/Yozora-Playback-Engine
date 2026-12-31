@@ -194,3 +194,12 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - Plan: `docs/STX_PROBE_RELAY_ENDPOINT_HOTFIX_PLAN.md`.
 - Current implementation commits: `30ced5d` (plan), `6f3d9d8` (central relay config), `0d80f58` (Android endpoint update), and `a81e7af` (regression assertion).
 - Validation: Playback Engine Tests passed on the latest hotfix head in run `53017941144`. The active receiver branch's CI run `53002181712` passed its deployed-relay pairing/status smoke test and independent connectivity-engine preview verification. Android debug APK plus instrumentation-test compilation is running in `53017847549`. Fresh real-device Lab-key → APK authentication remains required before declaring the pairing defect resolved. No merge or deployment has been performed.
+
+
+## STX pairing hotfix — real-device authentication passed — 2026-12-31
+
+- User confirmed that Android Probe now connects successfully using a freshly generated STX Lab pairing key.
+- This is a passed real-device check of pairing-key acceptance and the Android-to-active-relay status handshake.
+- This confirms the hotfix's first real-device acceptance criterion. It does not, by itself, establish a new event-delivery result; retain the previously verified durable-outbox delivery evidence as a separate test.
+- Root-cause attribution remains qualified: endpoint alignment is now validated by successful connection, while the earlier hostname mismatch was a leading diagnosis rather than isolated proof of the original rejection mechanism.
+- PR #39 remains draft and unmerged. No deployment or merge was performed.
