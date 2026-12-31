@@ -4,7 +4,7 @@ var fs=require('fs');
 var vm=require('vm');
 var path=require('path');
 var page=fs.readFileSync(path.join(__dirname,'../preview/provider-profile.html'),'utf8');
-var scripts=[],match,pattern=/<script>([\\s\\S]*?)<\\/script>/gi;
+var scripts=[],match,pattern=/<script>([\s\S]*?)<\/script>/gi;
 while((match=pattern.exec(page)))scripts.push(match[1]);
 assert.strictEqual(scripts.length,1,'Provider Profile has one inline application script');
 scripts.forEach(function(source,index){new vm.Script(source,{filename:'provider-profile.html:inline-'+index});});
