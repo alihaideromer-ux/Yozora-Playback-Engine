@@ -228,3 +228,10 @@ Next action: implement only the focused two-WebView feasibility harness and run 
 - Diagnostic capture was bounded in commit `0d094e5d97d4d2645f751cb7fcad58c785cb0518`: device discovery is limited to 15 seconds and logcat capture to 30 seconds, preventing another six-hour wait if the emulator is unavailable. Diagnostics and APK artifacts are uploaded with `if: always()`.
 - Playback Engine Tests passed on `f4ee067` in run `52982661302`. Android WebView Bridge runs for the updated harness are in progress: `52982661214` (push) and `52982667592` (PR). Earlier runs on the diagnostic-only commit `0d094e5` are still in progress and use the old harness; do not use them to assess the updated test.
 - M3 remains at the feasibility gate. No tab UI, GO/CHANGE/PARK decision, merge, or deployment is authorized. Next: inspect the updated harness run's test report and confirm outbox pass + two-WebView state/attribution results. Hidden media lifecycle still needs a bounded check if the basic test passes.
+
+
+## CI duration bound — 2026-12-31
+
+- Workflow commit `7c45c6ecd1ff0e5f8edee79b98764a06759b435c` adds a 25-minute job timeout and a 12-minute timeout around `connectedDebugAndroidTest`.
+- A stalled instrumentation run will now terminate, proceed through bounded diagnostics, and upload available reports/APK instead of consuming GitHub's six-hour hosted-job limit.
+- The updated two-WebView harness run from `f4ee067` is still the current test evidence; the new timeout configuration requires its own CI execution. No tab feasibility decision is made until its test results are inspected.
