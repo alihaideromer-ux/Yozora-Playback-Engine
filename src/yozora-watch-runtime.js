@@ -69,9 +69,24 @@ function Runtime(options){
   this._listeners=[];
   this._pagehideHandler=null;
   this.ui=null;
+  this.releaseInfo=null;
 }
 Runtime.prototype.getRuntimeInfo=function(){
-  return {runtimeVersion:RUNTIME_VERSION,hostContractVersion:HOST_CONTRACT_VERSION,engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},sessionId:this.sessionId,mounted:this.mounted,destroyed:this.destroyed};
+  return {runtimeVersion:RUNTIME_VERSION,hostContractVersion:HOST_CONTRACT_VERSION,engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},releaseInfo:this.releaseInfo,sessionId:this.sessionId,mounted:this.mounted,destroyed:this.destroyed};
+};
+Runtime.prototype.setReleaseInfo=function(info){
+  info=info||{};
+  this.releaseInfo={
+    version:text(info.version||RUNTIME_VERSION),
+    channel:text(info.channel||'direct'),
+    engineVersion:text(info.engineVersion||''),
+    hostContract:{min:finite(info.hostContract&&info.hostContract.min,HOST_CONTRACT_VERSION),max:finite(info.hostContract&&info.hostContract.max,HOST_CONTRACT_VERSION)},
+    engineCompatibility:{min:text(info.engineCompatibility&&info.engineCompatibility.min||'0.6.0'),maxExclusive:text(info.engineCompatibility&&info.engineCompatibility.maxExclusive||'1.0.0')},
+    fallbackUsed:!!info.fallbackUsed,
+    loaderVersion:text(info.loaderVersion||'')
+  };
+  if(this.ui&&typeof this.ui.setReleaseInfo==='function')this.ui.setReleaseInfo(this.releaseInfo);
+  return this.getRuntimeInfo();
 };
 Runtime.prototype.emit=function(type,data,generation){
   if(this.destroyed||generation!=null&&generation!==this.generation)return null;
