@@ -12,7 +12,7 @@ Updated: 2026-12-31
 - **M2:** HLS Lab workspace integration — complete
 - **Active milestone:** M3 synthetic validation complete; real Anixio playlist validation pending
 - **Branch:** `feat/lab-investigation-workspace-v1`
-- **Latest verified code commit:** `20c1c759be68178a7443eb3196c8d0946ce862c3`
+- **Latest UI code commit:** `8a251cbe76ce336db947501c2c665caea3a3ab07`
 - **Latest milestone evidence:** On 2026-12-29, user verified synthetic analysis reload persistence, unchanged raw-part SHA-256, full workspace export/import in a fresh Incognito profile (19 records accepted), expected variant display, and invalid-text rejection with `playlist-parse-failed` while raw evidence remained unchanged.
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
@@ -88,5 +88,7 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Provider cards in the main STX report no longer navigate to a separate provider-profile page when clicked.
 - Each provider card now continues into a full inline vertical report: identity/classification, host aliases, evidence-backed roles and confidence, traffic totals, methods/statuses/authentication/encryption signals, endpoint inventory, captured site relationships, evidence references, linked records, findings, and chronologically listed request observations.
 - Linked workspace records are loaded from the existing local STX repository. Request URL display uses `STXContracts.redactLocation` so signed query values are not exposed in the report.
-- Validation so far: the current `preview/index.html` inline script passed a JavaScript syntax compilation check. No interactive browser verification, full CI run, or new preview deployment has yet been completed for this UI change.
+- Validation so far: the current `preview/index.html` inline script passed JavaScript syntax compilation. Cloudflare Pages preview deployment `476370ce-70b9-4941-b54c-401b534b0445` completed successfully from commit `8a251cbe76ce336db947501c2c665caea3a3ab07`: https://476370ce.yozora-engine-pr-preview.pages.dev. No interactive browser verification has been completed.
 - Boundary: keep PR #37 draft and unmerged. Fresh Android APK capture validation remains a separate required gate; this UI adjustment does not change the probe, receiver, playback runtime, or production.
+
+- CI run `52926015983`: Worker tests passed and Node 13.14.0 full `npm test` passed. Node 22 syntax check passed, but the deployed-relay smoke test failed with HTTP 500 against the preview STX relay; the Node 22 full suite was consequently skipped. Re-running the smoke job reproduced the HTTP 500. This is a relay/preview verification failure, not a provider-report UI assertion; keep it visible as an unresolved CI gate rather than marking the workflow green.
