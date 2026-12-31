@@ -3,7 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../workers/runtime-distribution/src/index.js','utf8');
-function Headers(initial){this.values={};var self=this;if(initial)Object.keys(initial).forEach(function(k){self.set(k,initial[k]);});}
+function Headers(initial){this.values={};var self=this;if(initial){var source=initial.values||initial;Object.keys(source).forEach(function(k){self.set(k,source[k]);});}}
 Headers.prototype.set=function(k,v){this.values[String(k).toLowerCase()]=String(v);};
 Headers.prototype.get=function(k){return this.values[String(k).toLowerCase()]||null;};
 function Response(body,options){options=options||{};this.body=body;this.status=options.status||200;this.statusText=options.statusText||'OK';this.headers=new Headers(options.headers);}
