@@ -1,0 +1,113 @@
+# STX Probe Receiver and Delivery Optimization
+
+Updated: 2026-12-31
+
+## Purpose
+
+Reduce the resource cost and improve the reliability of the Android Probe → Cloudflare → STX Lab pipeline without changing the Android sender before evidence demonstrates that a sender change is necessary.
+
+## Execution order
+
+1. Optimize the receiving end.
+2. Improve the delivery method.
+3. Test the complete pipeline.
+4. Decide whether Android Probe sending refinements are necessary.
+
+The order is intentional. Android Probe source and behavior are out of scope until step 4.
+
+## M1 — Baseline and feasibility
+
+**Status: Complete (source-level baseline).**
+
+Current receiver: `functions/api/stx-probe/[[path]].js`.
+
+Current Lab poller: `preview/stx-probe-connector.js`.
+
+Source-level baseline:
+
+- The Lab polls `GET /inbox` every 2.5 seconds.
+- One continuously open Lab tab therefore issues 34,560 inbox polls per 24 hours.
+- Each poll performs one KV authentication read, one KV list operation, and one KV get per listed batch.
+- KV Free currently allows 1,000 list operations/day, so one idle tab alone exceeds that allowance by 34.56×.
+- New batches are stored twice: once as an inbox payload and again as a receipt payload.
+- ACK reads and rewrites each receipt, then deletes its inbox key.
+- Pairing and APK status authentication also write KV records.
+
+This is a code-derived operation count, not measured production telemetry. No real capture load or Cloudflare usage dashboard sample was available for this baseline.
+
+Feasibility checks:
+
+- No D1 database existed in the Cloudflare account before this initiative.
+- A preview-only D1 database, `yozora-stx-probe-preview`, was created in APAC.
+- The Pages preview environment now has a `STX_PROBE_DB` binding to that database. The production environment was not given this binding.
+- Cloudflare documents D1 Free allowances as 5 million rows read/day, 100,000 rows written/day, and 5 GB total storage. D1 usage is counted by rows read/written, not by KV-style list requests.
+- The current Cloudflare Pages project supports D1 bindings for Pages Functions.
+
+## M2 — Optimize the receiving end
+
+**Status: In progress.**
+
+Scope:
+
+- Move pairing records, batch payloads, and deduplication receipts into the preview D1 database.
+- Keep one canonical payload copy per batch.
+- Use a composite workspace/batch key for idempotency.
+- Preserve conflict detection when a batch ID is reused with different content.
+- ACK by clearing the payload and retaining a compact deduplication marker.
+- Keep pending payload expiry at 30 days and pairing expiry at one hour.
+- Remove receiver dependence on KV; do not change the Lab polling interval or Android sender in this milestone.
+- Keep production configuration and production deployment untouched.
+
+Completion criteria:
+
+- Migration is version-controlled and applied to the preview database.
+- Automated receiver tests cover pairing, authentication, new batch, duplicate batch, conflicting batch ID, inbox retrieval, ACK, and retry after ACK.
+- Tests prove the receiver does not call KV.
+- The preview deployment binds the D1 database and returns JSON errors for storage failures.
+- Existing event redaction, payload limits, CORS, endpoint paths, and response contracts remain compatible.
+
+## M3 — Improve delivery method
+
+**Status: Not started.**
+
+Keep the existing HTTP endpoints and sender protocol compatible while replacing constant polling with a lower-cost delivery strategy. Evaluate adaptive/long polling first; consider push notifications only if the feasibility test shows a concrete benefit.
+
+Completion criteria:
+
+- No constant 2.5-second idle polling.
+- New batches become visible within the agreed delivery latency target.
+- Reconnect and missed-notification recovery are defined.
+- Delivery remains independent of Android sender changes.
+
+## M4 — Complete pipeline verification
+
+**Status: Not started.**
+
+Verify the receiver and delivery method together with realistic batch sizes and interruption scenarios.
+
+Required checks:
+
+- Empty/idle Lab session.
+- Single and multiple batches.
+- Duplicate delivery and ACK retry.
+- Lab closed while Probe sends; Lab reopening later.
+- Network interruption and recovery.
+- Pairing expiry and re-pairing.
+- Payload redaction and evidence integrity.
+- D1 rows-read/rows-written metrics and remaining KV usage.
+
+No physical-device result may be claimed without a fresh APK capture.
+
+## M5 — Android sender decision
+
+**Status: Not started.**
+
+Only after M4, inspect measured failures and costs. Change the Android sender only if evidence shows a necessary improvement to batching, durable outbox, retry behavior, or acceptance confirmation.
+
+## Boundaries
+
+- Preview environment only until explicitly authorized.
+- No merge or production deployment without explicit user authorization.
+- Do not modify the Android Probe app during M1–M4.
+- Do not change the delivery method during M2.
+- Do not add unrelated features or broaden the investigation scope.
