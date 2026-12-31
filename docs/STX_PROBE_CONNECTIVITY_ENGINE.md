@@ -43,12 +43,13 @@ Current HTTP surface:
 | Operation | Direction | Current behavior |
 |---|---|---|
 | `POST /pair` | Lab → relay | Registers workspace ID and hash of a generated pairing key; returns pairing expiry |
-| `GET /status` | Android → relay | Authenticates the key, marks device authenticated, returns workspace ID and `idempotencyVersion: 1` |
+| `GET /status` | Android → relay | Authenticates the Android client, marks device authenticated, returns workspace ID and `idempotencyVersion: 1` |
+| `GET /receiver-status` | Lab → relay | Read-only pairing/workspace validation; reports the Android authentication timestamp without changing it |
 | `POST /events` | Android → relay | Accepts 1–40 events; workspace-scoped batch ID and content fingerprint make retries idempotent; returns accepted count and duplicate status |
 | `GET /inbox` | Lab → relay | Returns pending batches for the authenticated pairing/workspace |
 | `POST /ack` | Lab → relay | Removes pending payload after import and retains a compact deduplication marker |
 
-The receiver has a 24-hour sliding pairing lifetime, a 30-day pending-batch retention period, and D1-backed pairing/batch records. The Lab performs a pairing read-after-write check before presenting a key as ready. Unknown and expired pairing keys have distinct error codes.
+The receiver has a 24-hour sliding pairing lifetime, a 30-day pending-batch retention period, and D1-backed pairing/batch records. The Lab performs a pairing read-after-write check before presenting a key as ready. Its polling uses `GET /receiver-status`, which is read-only; Android authentication is recorded only by Android's `GET /status` request. Unknown and expired pairing keys have distinct error codes.
 
 ### Android client snapshot
 
@@ -64,7 +65,7 @@ Observed sender behavior:
 
 ### Lab client snapshot
 
-The Lab connector is `preview/stx-probe-connector.js`. It creates a workspace pairing, verifies the new key by reading the receiver inbox, polls adaptively, imports each batch into the selected workspace, and acknowledges imported batch IDs. Its polling pauses while the page is hidden and resumes on visibility/network recovery.
+The Lab connector is `preview/stx-probe-connector.js`. It creates a workspace pairing, validates it through the read-only `GET /receiver-status` operation, polls adaptively, imports each batch into the selected workspace, and acknowledges imported batch IDs. Only Android's `GET /status` operation may mark the device authenticated. Its polling pauses while the page is hidden and resumes on visibility/network recovery.
 
 ### Important compatibility observation
 
@@ -185,6 +186,8 @@ Exit: **C1 complete.** The independent engine and 15-scenario harness pass witho
 - [x] Use `connectivity/core.js` as the canonical API-root definition for both pairing and receiver transport; emit endpoint/environment diagnostics through the engine's redaction path without exposing pairing credentials.
 - [x] Update the Pages preview build to publish the shared core at `_site/connectivity/core.js`, matching the Lab page's script URL.
 - [x] Preserve current Lab UX and workspace schema; atomicity is added at the repository transaction boundary without changing existing record/event shapes.
+- [x] Separate Lab receiver validation (`GET /receiver-status`, read-only) from Android authentication (`GET /status`); add adapter and relay-contract regression coverage so Lab polling cannot authenticate itself.
+- [x] Rename the Lab's local-only clear action to “Clear pairing key”; do not imply it revokes the server pairing or disconnects Android.
 
 Exit: Lab is a thin receiver/import adapter and passes C1 contract tests plus browser lifecycle and real workspace persistence tests.
 
