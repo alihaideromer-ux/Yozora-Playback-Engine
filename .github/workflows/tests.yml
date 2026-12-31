@@ -29,8 +29,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BASE="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe"
-          ORIGIN="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev"
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          if [[ "$BRANCH" == "feat/stx-probe-receiver-optimization" ]]; then
+            HOST="https://feat-stx-probe-receiver-opti.yozora-engine-pr-preview.pages.dev"
+          else
+            HOST="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev"
+          fi
+          BASE="$HOST/api/stx-probe"
+          ORIGIN="$HOST"
           WORKSPACE_ID="ws_$(openssl rand -hex 12)"
           BATCH_ID="probe-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           KEY="$(openssl rand -hex 32)"
