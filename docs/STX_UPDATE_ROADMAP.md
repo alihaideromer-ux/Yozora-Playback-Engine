@@ -242,3 +242,15 @@ The cancellation history is therefore treated as an execution-process defect as 
 
 
 - 2026-12-31: Authoritative Actions run `52869101579` passed all three jobs: Node 13.14.0 full suite, Node 22 full suite, and proxy-worker suite. This validates code commit `2b14e0c1fa0dd87e550eeed36846b9ff0a67d96f`. Browser integration and final deployment verification remain open.
+
+
+### Preview deployment verification (2026-12-31)
+
+- Cloudflare Pages deployment `bd75df5d-79d7-4708-b71b-a970db1001b9` completed successfully. Preview URL: `https://bd75df5d.yozora-engine-pr-preview.pages.dev`.
+- Cloudflare deployment metadata confirms branch `feat/provider-knowledge-promotion-v1`, source commit `5ba356588117c5c345d90ff01ea04af8d3918995`, clean Git state, and successful queued/initialize/clone/build/deploy stages. This commit includes the passing code commit `2b14e0c1fa0dd87e550eeed36846b9ff0a67d96f` plus the validation-record documentation update.
+- The preview's branch alias is `https://feat-provider-knowledge-prom.yozora-engine-pr-preview.pages.dev`.
+- Browser-level integration remains **not verified**. The connected browser tool reported that it requires the originating browser context, and the direct page inspection endpoint could not access the preview. Deployment success is not being treated as browser workflow evidence.
+- Next required action: open the preview in a browser with the connected extension so workspace persistence/import-export, evidence integrity, lifecycle observation, and unified navigation can be checked. Do not mark the update closed until those workflows are verified.
+
+
+- 2026-12-31: Cloudflare Pages preview deployment `bd75df5d` succeeded for branch commit `5ba356588117c5c345d90ff01ea04af8d3918995`; final browser integration checks remain pending because no originating connected-browser context was available.
