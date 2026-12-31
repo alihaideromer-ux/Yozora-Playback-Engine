@@ -1,6 +1,6 @@
 # Investigation Lab Recovery Checkpoint
 
-Updated: 2026-12-29
+Updated: 2026-12-31
 
 ## Current state
 
@@ -12,7 +12,7 @@ Updated: 2026-12-29
 - **M2:** HLS Lab workspace integration — complete
 - **Active milestone:** M3 synthetic validation complete; real Anixio playlist validation pending
 - **Branch:** `feat/lab-investigation-workspace-v1`
-- **Latest verified code commit:** `227f36afab17dcdd38cb7a6dd01374c016165df9`
+- **Latest verified code commit:** `6ece44f8a3dbf43ba8f7fc1b1e1664952202f890`
 - **Latest milestone evidence:** On 2026-12-29, user verified synthetic analysis reload persistence, unchanged raw-part SHA-256, full workspace export/import in a fresh Incognito profile (19 records accepted), expected variant display, and invalid-text rejection with `playlist-parse-failed` while raw evidence remained unchanged.
 - **Base:** `lab-provider-platform-v1` at `9b09bc2a65f5942a4a604a99d80ac53f3f2c5806`
 
@@ -74,7 +74,7 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - The report now separates observed source websites, player/frame hosts, streaming hosts, provider APIs, and supporting services. Hosts can carry multiple evidence-backed roles.
 - Direct relationships are recorded only when captured metadata supplies page/frame or initiator/document context. Host co-occurrence and chronological order are not treated as proof of a dependency.
 - Provider profile discovery now includes endpoint-confirmed API, resolver, authentication, configuration, playlist, subtitle, media-segment, and key endpoints even when generic traffic classification is unknown. Generic unknown endpoints, ads, and page assets are not promoted automatically.
-- The report shows the site/provider map, role confidence and evidence reasons, observed relationship edges, and provider role labels. Provider detail pages show stored roles and any direct captured relationships.
+- The report shows the site/provider map, role confidence and evidence reasons, observed relationship edges, and provider role labels. Provider detail pages show stored roles and any direct captured relationships. Probe sync status now reports provider-profile, source-site, player, and streaming-host counts.
 - Analysis evidence references now include all captured request records, not only requests classified as playback.
 - Added `docs/STX_SITE_ROLE_GRAPH.md`, `tests/stx-site-graph.test.js`, and expanded `tests/stx-evidence-intelligence.test.js`; added the new test to `npm test`.
 - **Verification status:** targeted `stx-site-graph` and `stx-evidence-intelligence` regression test bodies were executed against the committed source modules in an isolated JavaScript harness; both passed. JavaScript syntax parsing passed for the new module, Evidence Intelligence, both edited HTML pages, and both tests; `package.json` parses as valid JSON. The full `npm test` suite and GitHub Actions CI were not run. Real APK capture validation is still required to confirm whether the probe supplies the page/frame/initiator metadata needed to connect all three layers. Without those fields, the UI deliberately shows separate hosts and an explicit no-relationship state.
