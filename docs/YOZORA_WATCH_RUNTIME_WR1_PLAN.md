@@ -1,6 +1,6 @@
 # WR-1 Implementation Plan — Yozora Watch Runtime Facade
 
-**Status:** Approved execution plan  
+**Status:** WR-1 implemented and CI-verified  
 **Date:** 2027-01-01  
 **Branch:** `feat/yozora-watch-runtime-contract-v1`  
 **Baseline:** `82472872b0950c4d0346d88039a39b1d41128768`
@@ -53,8 +53,16 @@ WR-1 establishes a stable programmatic lifecycle and event boundary. It does not
 
 ## Verification
 
-Run the focused WR-1 test, existing SDK tests, full `npm test`, and Worker test suite. CI must pass on the repository's Node 13.14/22 matrix and Worker job. Record exact run and commit evidence before closing WR-1.
+**Verified:** GitHub Actions run [53046445302](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53046445302) passed the full `npm test` suite on Node 13.14.0 and Node 22, plus the Worker test job. The WR-1 test is included in `npm test`. The separate Vercel status reported a build-rate-limit failure; no Vercel deployment is required or claimed for this library facade milestone.
 
 ## Stop boundary
 
 Stop after WR-1 acceptance and documentation reconciliation. Do not begin WR-2 until the user reviews the facade milestone.
+
+
+## Completion record
+
+- Implementation head: `ed6985add2ad00cb0356605d8ef9eab7530d8dbe`.
+- Draft review PR: [#43](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/43), based on `feat/stx-probe-connectivity-engine` to isolate WR-1 from the existing Lab workstream.
+- WR-1 acceptance tests: 10 focused facade cases; full existing test suite and Worker suite passed.
+- No merge, production deployment, Tsukiro changes, Worker changes, provider adapter changes, Lab changes, or Android changes.
