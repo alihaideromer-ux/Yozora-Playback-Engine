@@ -18,8 +18,12 @@ assert.ok(host('player.example').roles.indexOf('player')!==-1,'explicit iframe m
 assert.ok(host('stream.example').roles.indexOf('streaming-provider')!==-1,'HLS playlist evidence identifies the streaming host');
 assert.ok(host('provider-api.example').roles.indexOf('provider-api')!==-1,'API endpoint evidence identifies a provider API even without a media extension');
 assert.ok(host('ads.example').roles.indexOf('supporting-service')!==-1,'advertising hosts remain supporting services');
+assert.ok(host('anixio.example').roles.indexOf('provider-api')===-1,'a source page route is not misidentified as a provider API');
+assert.strictEqual(graph.counts.providerApis,1,'only the endpoint-backed provider API is counted');
 assert.ok(graph.relationships.some(function(edge){return edge.from==='anixio.example'&&edge.to==='player.example'&&edge.kind==='embeds-player';}),'explicit page and iframe metadata links source to player');
 assert.ok(graph.relationships.some(function(edge){return edge.from==='player.example'&&edge.to==='stream.example'&&edge.kind==='initiated-provider-request';}),'frame context links player to streaming request');
+var unlinked=Graph.build(records.map(function(record){var copy=JSON.parse(JSON.stringify(record));if(copy.data)delete copy.data.probeDetails;return copy;}),{workspaceId:'ws-test',playlistId:'pl-test',classifyTraffic:Intelligence.classifyTraffic,classifyEndpoint:Discovery.classifyEndpoint});
+assert.strictEqual(unlinked.relationships.length,0,'co-occurring hosts without explicit context are not linked');
 assert.strictEqual(graph.counts.sourceWebsites,1);
 assert.strictEqual(graph.counts.players,1);
 assert.strictEqual(graph.counts.streamingProviders,1);
