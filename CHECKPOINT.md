@@ -104,3 +104,12 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Added a full chronological captured-request inventory and a collected source/resource/playlist record section inside the provider profile page. Displayed request/resource URLs are redacted through STXContracts where available.
 - Validation: inline scripts in both `preview/index.html` and `preview/provider-profile.html` pass JavaScript syntax compilation. Interactive browser rendering and real APK capture validation are not yet verified.
 - The prior section titled “Inline provider evidence report” describes a superseded implementation direction; this correction is authoritative. Keep PR #37 draft and unmerged.
+
+## STX pairing POST response diagnostics (2026-12-31)
+
+- Confirmed on the exact active Pages deployment that `GET /api/stx-probe/pair` reaches the STX receiver and returns the expected JSON error `Probe is not paired`. This verifies the exact-host route for GET; it does not verify the pairing POST.
+- Updated `preview/stx-probe-connector.js` to read the response body once, parse JSON explicitly, and report non-JSON responses with HTTP status, content type, method, and endpoint. It no longer exposes the raw HTML body in the UI.
+- Added `tests/stx-probe-connector-response.test.js` for JSON success, HTML/non-JSON failure diagnostics, and JSON API errors; added it to `npm test`.
+- Commits: connector diagnostics `4bf68e479ace35e29926067380b17ed2e02991b0`; regression test `8308de8db9a731b419f7edbb91118f461c3bb4a5`; test registration `fa7b6acf7566185522be3cb5c607864c4353338a`.
+- **Verification pending:** GitHub Actions has not yet been checked for these commits, and the updated connector has not yet been deployed or tested in the browser. After preview deployment, retry Connect to Probe and report the new diagnostic if POST still fails.
+- Boundary: preview branch only. No merge, production deployment, receiver behavior change, or APK change.
