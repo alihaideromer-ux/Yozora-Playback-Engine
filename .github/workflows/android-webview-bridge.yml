@@ -52,7 +52,20 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 3072 -cores 2
           disable-animations: true
-          script: adb shell svc bluetooth disable || true; timeout 12m gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
+          script: |
+            adb shell svc bluetooth disable || true
+            adb logcat -c || true
+            adb logcat -v threadtime > android-webview-bridge/android-test-logcat.txt 2>&1 &
+            LOGCAT_PID=$!
+            set +e
+            timeout 12m gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
+            TEST_STATUS=$?
+            timeout 15s adb devices -l > android-webview-bridge/android-device-list.txt 2>&1 || true
+            timeout 15s adb shell dumpsys activity processes > android-webview-bridge/android-processes.txt 2>&1 || true
+            timeout 15s adb shell dumpsys meminfo > android-webview-bridge/android-meminfo.txt 2>&1 || true
+            kill "$LOGCAT_PID" 2>/dev/null || true
+            wait "$LOGCAT_PID" 2>/dev/null || true
+            exit "$TEST_STATUS"
       - name: Capture Android test diagnostics
         if: failure()
         run: |
@@ -70,6 +83,8 @@ jobs:
             android-webview-bridge/app/build/outputs/androidTest-results/connected/**
             android-webview-bridge/android-test-logcat.txt
             android-webview-bridge/android-device-list.txt
+            android-webview-bridge/android-processes.txt
+            android-webview-bridge/android-meminfo.txt
           if-no-files-found: warn
           retention-days: 14
       - name: Upload debug APK
