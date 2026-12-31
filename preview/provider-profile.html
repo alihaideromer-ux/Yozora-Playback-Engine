@@ -163,7 +163,7 @@ function run(){
     var reason=document.createElement('div');reason.className='request-reasons';reason.textContent=reasons.length?'Why surfaced: '+reasons.join(' · '):'Ranked by observed request category.';detail.appendChild(reason);
     var fields=[['Traffic class',d.trafficClass||'unknown'],['Confidence',d.trafficConfidence||'unknown'],['Content type',d.contentType||'not recorded'],['Provider host',row.host||d.providerKey||'unknown'],['Request record',row.record.id]];
     fields.forEach(function(pair){var line=document.createElement('div');line.className='request-detail-line';line.textContent=pair[0]+': '+pair[1];detail.appendChild(line);});
-    if(d.probeDetails&&Object.keys(d.probeDetails).length){var extra=document.createElement('pre');extra.className='request-extra';extra.textContent=JSON.stringify(d.probeDetails,function(key,value){return /body|token|authorization|cookie|secret|password/i.test(key)?undefined:value;},2);detail.appendChild(extra);}
+    if(d.probeDetails&&Object.keys(d.probeDetails).length){var extraFields=['classification','contentType','reason','description','bodyLength','segmentCount','totalDurationSeconds','playlistFingerprint'];var safeDetails={};extraFields.forEach(function(key){var value=d.probeDetails[key];if(value!==undefined&&value!==null&&value!=='')safeDetails[key]=value;});if(Object.keys(safeDetails).length){var extra=document.createElement('pre');extra.className='request-extra';extra.textContent=JSON.stringify(safeDetails,null,2);detail.appendChild(extra);}}
     card.appendChild(detail);requestPanel.appendChild(card);
    });
   }
