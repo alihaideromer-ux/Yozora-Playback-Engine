@@ -98,11 +98,11 @@ async function run() {
   const partial = await receiver.receive(async function (received) {
     if (received.id === orderedBatches[1].batchId) throw new Error('second batch import failed');
   });
-  assert.deepStrictEqual(partial.acknowledged, [orderedBatches[0].batchId]);
+  assert.strictEqual(Array.from(partial.acknowledged).join(','), orderedBatches[0].batchId);
   assert.strictEqual(partial.failed[0].batchId, orderedBatches[1].batchId);
   assert.strictEqual(partial.pending, 2);
   const resumed = await receiver.receive(async function () {});
-  assert.deepStrictEqual(resumed.acknowledged, [orderedBatches[1].batchId, orderedBatches[2].batchId]);
+  assert.strictEqual(Array.from(resumed.acknowledged).join(','), [orderedBatches[1].batchId, orderedBatches[2].batchId].join(','));
   assert.strictEqual(resumed.pending, 0);
   const mismatched = browserWindow.STXProbeConnectivityAdapter.createReceiver({
     transport: relay,
