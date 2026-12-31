@@ -51,6 +51,23 @@ async function run() {
     'JSON API errors retain their server message'
   );
 
+  window.STXEvidenceIntelligence = {
+    async process() { return { requestCount: 4, profiles: [] }; },
+    async latest() { return { requestCount: 2, profiles: [] }; }
+  };
+  window.stxRenderEvidenceIntelligence = function () { throw new Error('renderer regression'); };
+  let analysis = await window.STXProbeConnector.analyzeImportedBatch({}, 'ws_1234567890abcdef',
+    { newEvents: 1, playlistId: 'playlist-1' }, { id: 'batch-1' });
+  assert.strictEqual(analysis.error, null, 'analysis success remains successful when presentation rendering fails');
+  assert.strictEqual(analysis.renderError.message, 'renderer regression', 'rendering failures are reported separately from durable import');
+  assert.strictEqual(analysis.analyzedCount, 4);
+  window.STXEvidenceIntelligence.process = async function () { throw new Error('analysis regression'); };
+  analysis = await window.STXProbeConnector.analyzeImportedBatch({}, 'ws_1234567890abcdef',
+    { newEvents: 1, playlistId: 'playlist-1' }, { id: 'batch-2' });
+  assert.strictEqual(analysis.error.message, 'analysis regression', 'post-import analysis failures are captured instead of rejecting the import callback');
+  assert.strictEqual(analysis.renderError, null);
+  assert.ok(source.indexOf('await analyzeImportedBatch(repo,workspaceId,result,batch)') !== -1,
+    'polling runs evidence intelligence through the non-blocking post-import boundary');
   console.log('STX probe connector response tests passed.');
 }
 
