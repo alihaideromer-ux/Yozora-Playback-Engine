@@ -73,6 +73,7 @@ async function run() {
   assert.strictEqual(await outbox.count(), 0);
   const firstInbox = await receiver._request('GET', 'inbox');
   assert.strictEqual(firstInbox.batches.length, 1);
+  await receiver.receive(importer);
 
   // 3. Identical batch retry is idempotent.
   const duplicate = await sender.send(first);
