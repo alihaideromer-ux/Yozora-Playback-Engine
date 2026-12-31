@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/android-webview-response-probe
+      - fix/stx-probe-relay-endpoint
     paths:
       - "android-webview-bridge/**"
       - ".github/workflows/android-probe-apk.yml"
@@ -20,9 +21,11 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Build debug APK
-        run: gradle -p android-webview-bridge assembleDebug
+        run: gradle -p android-webview-bridge assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
           name: yozora-response-probe-debug-apk
-          path: android-webview-bridge/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android-webview-bridge/app/build/outputs/apk/debug/app-debug.apk
+            android-webview-bridge/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
