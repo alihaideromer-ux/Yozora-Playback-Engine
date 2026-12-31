@@ -142,16 +142,16 @@ For every scenario, assert both state and data integrity (event count, stable ID
 ## 7. Bounded implementation milestones
 
 ### C0 — Architecture and contract baseline
-**Status: In progress**
+**Status: Complete (documentation baseline)**
 
 - [x] Inspect current receiver, Lab connector, and latest Android source snapshot.
 - [x] Record current HTTP surface and acknowledgement semantics.
 - [x] Identify branch/endpoint compatibility uncertainty.
-- [ ] Finalize versioned protocol contract and state-transition diagram.
-- [ ] Map each existing function to the future engine or adapter boundary.
-- [ ] Define the exact standalone harness interface and fault-injection controls.
+- [x] Finalize the V1 compatibility contract, versioning policy, and state-transition model in [STX_PROBE_CONNECTIVITY_PROTOCOL_V1.md](STX_PROBE_CONNECTIVITY_PROTOCOL_V1.md).
+- [x] Map existing receiver, Android sender, Lab connector, and D1 persistence responsibilities.
+- [x] Define standalone harness clients, relay simulator, real-relay contract tests, and required fault scenarios.
 
-Exit: a reviewed contract that both JS and Kotlin implementations can follow without guessing.
+Exit: a versioned contract that JS and Kotlin implementations can follow without guessing. **C0 is complete at the documentation/source-audit level.** Runtime behavior remains unverified until C1.
 
 ### C1 — Independent connectivity engine and harness
 **Status: Not started**
@@ -199,4 +199,4 @@ Exit: both applications operate as clients of the independently verified engine;
 
 ## 9. Current next action
 
-Complete C0 by writing the protocol contract, state machine, endpoint/environment identity rules, and function-to-layer mapping. Then implement C1 in isolation. Do not start by changing the Lab UI or APK.
+C0 is complete. Start C1 by implementing the isolated protocol/core module, deterministic in-memory relay, headless sender/receiver clients, and fault-injection suite. Run the same contract suite against the preview Pages Function/D1 relay. Do not start by changing the Lab UI or APK.
