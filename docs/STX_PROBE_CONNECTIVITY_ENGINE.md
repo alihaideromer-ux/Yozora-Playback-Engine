@@ -154,17 +154,18 @@ For every scenario, assert both state and data integrity (event count, stable ID
 Exit: a versioned contract that JS and Kotlin implementations can follow without guessing. **C0 is complete at the documentation/source-audit level.** Runtime behavior remains unverified until C1.
 
 ### C1 — Independent connectivity engine and harness
-**Status: In progress — core and deterministic harness implemented; CI and live preview contract verification running.**
+**Status: Complete (2026-12-31).**
 
 - [x] Implement isolated CommonJS protocol/core module in `connectivity/core.js`, with injected transport and outbox interfaces.
 - [x] Implement deterministic in-memory relay in `connectivity/testing/in-memory-relay.js` and headless sender/receiver clients.
 - [x] Cover pairing identity, delivery, deduplication, conflict rejection, offline recovery, lost response recovery, bounded exponential retry, receiver offline retention, import-before-ACK, restart recovery, pairing expiry, ordering, repeat ACK, capability rejection, workspace mismatch, and diagnostic redaction in `tests/stx-probe-connectivity-engine.test.js`.
 - [x] Add the independent suite to `npm test` and a focused `npm run test:stx-connectivity` command.
 - [x] Add a real-preview relay contract test in `tests/stx-probe-connectivity-relay-contract.test.js`, using the same engine core and an HTTP transport adapter.
-- [ ] Verify the full CI matrix and live engine-to-preview contract on the latest branch commit.
-- [ ] Produce a compatibility report for current V1 clients, including exact endpoint/environment identity.
+- [x] Verify the full CI matrix: Node 13.14.0, Node 22, and Worker tests pass (run `52999636329`; documentation checkpoint `52999657993` also passed).
+- [x] Verify the engine-to-preview HTTP contract against the deployed Pages/D1 relay (run `52999636329`, step `Verify independent connectivity engine against preview relay`).
+- [x] Produce the V1 client compatibility report, including exact endpoint/environment identity: [STX Probe V1 Client Compatibility Report](STX_PROBE_CONNECTIVITY_V1_COMPATIBILITY.md).
 
-Exit: engine + harness pass independently, without launching STX Lab or Android UI; the same engine client passes the real preview relay contract; current V1 client compatibility is documented.
+Exit: **C1 complete.** The independent engine and 15-scenario harness pass without launching STX Lab or Android UI; the same engine client passes the real preview relay contract; current V1 source compatibility and endpoint mismatch are documented. This does not certify a physical APK or rendered Lab integration.
 
 ### C2 — Thin STX Lab adapter
 **Status: Not started**
