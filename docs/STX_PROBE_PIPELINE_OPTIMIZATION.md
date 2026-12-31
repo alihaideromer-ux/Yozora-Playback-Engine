@@ -132,7 +132,7 @@ The M4 Lab-side pairing hardening changes the pairing lifecycle without changing
 
 - Pair creation is followed by an authenticated inbox read-back in the Lab; the Lab only displays a ready key when the same receiver confirms the expected workspace.
 - Unknown and expired keys have distinct machine-readable error codes.
-- Pairings have a 24-hour lifetime and use sliding renewal on authenticated status, inbox, event submission, and ACK requests.
+- Pairings have a 24-hour lifetime and use sliding renewal on status, event submission, ACK requests, and inbox polling only after APK authentication. Lab polling cannot keep an unauthenticated pending key alive.
 - Expired hash-only records remain available for up to 30 days so diagnostics can distinguish expired credentials from credentials absent on the receiver. They are pruned during a later pairing operation after that retention window.
 - This follow-up supersedes the one-hour pairing lifetime noted in the M2 baseline. It does not alter the HTTP path, request headers, or Android sender protocol.
 
