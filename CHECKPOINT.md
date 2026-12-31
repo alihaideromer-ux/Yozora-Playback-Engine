@@ -95,3 +95,12 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 
 - Final UI code preview deployment: Cloudflare Pages deployment `ff043254-a143-41a2-bcac-ef17ad8a0844` completed all five stages successfully from `43e1c42bbb235dd785b9a534df6993dc46340645`: https://ff043254.yozora-engine-pr-preview.pages.dev.
 - Latest CI run `52926307009`: Worker tests passed; Node 13.14.0 full `npm test` passed; Node 22 JavaScript syntax check passed, then its deployed-relay smoke test failed with HTTP 500, so Node 22 full `npm test` was skipped. This remains an unresolved preview relay gate. No browser-rendered UI check or fresh APK capture has been performed.
+
+
+## Provider profile scroll correction (2026-12-31)
+
+- Correction to the previous inline-report change: provider cards on the STX Lab homepage remain clickable navigation entry points. They open `provider-profile.html`; the homepage must not render the full collected provider data beneath each card.
+- The provider profile page is the full evidence destination and now uses a single-column vertical layout. It includes the existing provider identity/classification, host reconciliation, linked sources/playlists, endpoint inventory, cross-capture learning, playlist architecture, evidence/findings, mechanisms/strategies, regression checks, and timeline sections.
+- Added a full chronological captured-request inventory and a collected source/resource/playlist record section inside the provider profile page. Displayed request/resource URLs are redacted through STXContracts where available.
+- Validation: inline scripts in both `preview/index.html` and `preview/provider-profile.html` pass JavaScript syntax compilation. Interactive browser rendering and real APK capture validation are not yet verified.
+- The prior section titled “Inline provider evidence report” describes a superseded implementation direction; this correction is authoritative. Keep PR #37 draft and unmerged.
