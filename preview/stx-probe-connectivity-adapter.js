@@ -49,8 +49,10 @@
       expectedWorkspaceId: options.workspaceId,
       clientId: options.clientId || 'stx-lab-browser',
       environment: options.environment || (global.location && global.location.origin) || 'browser',
-      apiRoot: options.apiRoot || '/api/stx-probe',
-      onDiagnostic: options.onDiagnostic
+      apiRoot: options.apiRoot || engineApi.API_ROOT,
+      onDiagnostic: options.onDiagnostic || function (entry) {
+        if (global.console && typeof global.console.debug === 'function') global.console.debug('[STX connectivity]', entry);
+      }
     });
 
     return {
