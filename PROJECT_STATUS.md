@@ -151,3 +151,15 @@ Do not use the Episode 2 SUB and Episode 1 DUB pair to infer track-specific diff
 - [M3 plan](M3_PLAN.md)
 - [Existing provider workflow](docs/provider-lab-workflow.md)
 - [Existing provider checkpoint](docs/provider-platform-checkpoint.md)
+
+## STX Probe partial-batch import fix — 2027-01-01
+
+- Dedicated preview-only branch: `fix/stx-probe-partial-batch-import`, based on PR #37 head `2aff0f91170ed6d911f4cbcc5d9dab0111c6b91b`. Draft PR #41 targets `feat/lab-investigation-workspace-v1`; no merge or production deployment.
+- Reproduced the exact user-reported failure in source: `window.stxRenderEvidenceIntelligence` referenced `providerData.workspaceId`, but `providerData` was never declared. The connector therefore threw during the analysis/render stage after the raw batch had already been imported, withheld its receiver ACK, and left the inbox batch pending for retry.
+- Evidence-intelligence reports now include `workspaceId`; provider detail and provider-learning rendering use `report.workspaceId`.
+- Refactored connector batch handling: successful durable workspace import is now separated from optional analysis and UI rendering. Import/persistence failure still leaves a batch unacknowledged. Analysis/render failure is surfaced as an analysis-pending status but does not strand already-persisted raw evidence in the receiver inbox.
+- Poll status now counts successful and failed batches independently. When some succeed and others fail, the Lab displays `PARTIAL SYNC`, the number still pending retry, and the failing stage/message; later successes cannot overwrite that partial status.
+- Regression coverage added for report workspace identity, analysis failure after durable import, renderer failure after durable import, and persistence failure remaining non-ACK-eligible. Inline syntax test asserts the undefined `providerData` reference is absent.
+- Plan: `docs/STX_PROBE_PARTIAL_BATCH_IMPORT_PLAN.md`.
+- Implementation/test commits: `e797a80` plan; `d8c9f64` report workspace identity; `c1460e6` provider renderer; `63c26c0` batch-stage separation/partial status; `13db047` report identity test; `e5becd2` renderer scope test; `76c2809` import/analysis regression tests; `a37dc85` Node 13 assertion compatibility.
+- Validation: GitHub Actions and preview deployment pending. Existing pending inbox batches are not deleted or reset; after preview update and refresh, the Lab should retry them and acknowledge only after durable import.
