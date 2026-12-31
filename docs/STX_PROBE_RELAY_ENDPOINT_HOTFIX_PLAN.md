@@ -6,14 +6,14 @@ Updated: 2026-12-31
 
 Restore fresh pairing-key authentication between Yozora STX Lab and Android Probe by making the APK call the same deployed receiver environment that issues and stores the pairing key.
 
-## Evidence and diagnosis
+## Evidence and working diagnosis
 
 - Android Probe currently hardcodes `https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev/api/stx-probe/` in `MainActivity.kt`.
 - The STX Lab connector uses a relative `/api/stx-probe/` API path, so its pairing key is created in the environment serving the Lab page.
 - The Cloudflare Pages project configuration confirms the preview environment has the `STX_PROBE_KV` binding used by the pairing route.
 - Cloudflare's current successful STX connectivity preview is deployed under the branch alias `https://feat-stx-probe-connectivity.yozora-engine-pr-preview.pages.dev`; the old Android hostname is not present among current deployment aliases.
-- The receiver hashes the supplied key and looks up `pair:<sha256>` in `STX_PROBE_KV`. A key created in another preview/environment is therefore absent from the receiver queried by Android and returns `Pairing expired or revoked`.
-- The receiver's `/pair` and `/status` handshake and key format are already compatible. Do not weaken validation or change key generation to mask an endpoint mismatch.
+- The receiver hashes the supplied key and looks up `pair:<sha256>` in `STX_PROBE_KV`. Android's configured host is out of sync with the currently active Lab receiver alias, making endpoint/environment drift the leading hypothesis for the reported rejection. The exact runtime cause still needs a fresh-key device check.
+- Cloudflare shows one shared `STX_PROBE_KV` binding for the Pages preview environment, so a hostname difference by itself does not prove a KV isolation problem. Verify the active Lab page host and APK receiver host are identical in the final real-device test. Do not weaken validation or change key generation.
 
 ## Bounded implementation
 
