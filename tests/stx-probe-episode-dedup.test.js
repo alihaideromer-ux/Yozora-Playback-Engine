@@ -83,7 +83,7 @@ async function run(){
  var analysisFailure=await processBatch(repo,created.workspace.id,{id:'analysis-failure-batch',events:episodeEvents(3)});
  assert.strictEqual(analysisFailure.persisted,true,'durable import succeeds independently of analysis');
  assert.strictEqual(analysisFailure.analysisError.stage,'analysis','analysis failure is reported as a separate stage');
- assert.match(analysisFailure.analysisError.message,/synthetic analysis failure/);
+ assert.ok(/synthetic analysis failure/.test(analysisFailure.analysisError.message));
  assert.strictEqual((await repo.listEvents()).length,beforeAnalysisEvents+2,'events remain durably stored when analysis fails');
 
  window.STXEvidenceIntelligence=Object.assign({},savedIntelligence,{
@@ -93,7 +93,7 @@ async function run(){
  var renderFailure=await processBatch(repo,created.workspace.id,{id:'render-failure-batch',events:episodeEvents(4)});
  assert.strictEqual(renderFailure.persisted,true,'durable import succeeds independently of UI rendering');
  assert.strictEqual(renderFailure.analysisError.stage,'render','renderer failure is reported separately');
- assert.match(renderFailure.analysisError.message,/synthetic renderer failure/);
+ assert.ok(/synthetic renderer failure/.test(renderFailure.analysisError.message));
  delete window.stxRenderEvidenceIntelligence;
  window.STXEvidenceIntelligence=savedIntelligence;
 
