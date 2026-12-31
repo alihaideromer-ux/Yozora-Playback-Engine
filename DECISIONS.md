@@ -98,3 +98,15 @@ Decision:
 - Keep the browser surface minimal and defer combined device/export regression testing until after M2 implementation, as agreed for this workstream.
 
 Reason: The existing flat Inspect panel exposes the right foundational capabilities but mixes unrelated tasks in one long screen. Task-oriented views improve investigation flow without expanding capture scope or risking the known-good browser and delivery pipeline.
+
+
+## 2026-12-31 — M3 begins with a two-WebView feasibility gate
+
+Decision:
+- Select multiple live tabs as the first M3 candidate because the repeated investigation workflow needs separate page/provider contexts while navigating, inspecting, reproducing, and diagnosing.
+- Before building tab UI, run a bounded two-WebView feasibility test for state preservation, per-tab capture attribution, and hidden-WebView lifecycle behavior.
+- Use GO / CHANGE / PARK based on observed evidence; do not expand into bookmarks, downloads, history management, or session restore as part of this first gate.
+- Keep the browser surface minimal and keep diagnostic controls inside Inspect.
+- Carry remaining M1/M2 regression checks into final verification rather than blocking M3 discovery.
+
+Reason: The current app has one WebView. The riskiest assumption for tabs is not drawing a tab bar; it is preserving live page state and cleanly attributing evidence while multiple WebViews coexist.

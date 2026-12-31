@@ -5,6 +5,7 @@ on:
     branches:
       - feat/android-webview-bridge-poc
       - feat/android-webview-response-probe
+      - feat/android-probe-browser-m3-tabs
     paths:
       - "android-webview-bridge/**"
       - ".github/workflows/android-webview-bridge.yml"
@@ -17,6 +18,7 @@ on:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: android-webview-bridge
@@ -48,9 +50,49 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 3072 -cores 2
           disable-animations: true
-          script: gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
+          script: |
+            adb shell svc bluetooth disable || true
+            adb logcat -c || true
+            adb logcat -v threadtime > android-webview-bridge/android-test-logcat.txt 2>&1 &
+            LOGCAT_PID=$!
+            set +e
+            timeout 12m gradle -p android-webview-bridge --no-daemon connectedDebugAndroidTest
+            TEST_STATUS=$?
+            timeout 15s adb devices -l > android-webview-bridge/android-device-list.txt 2>&1 || true
+            timeout 15s adb shell dumpsys activity processes > android-webview-bridge/android-processes.txt 2>&1 || true
+            timeout 15s adb shell dumpsys meminfo > android-webview-bridge/android-meminfo.txt 2>&1 || true
+            kill "$LOGCAT_PID" 2>/dev/null || true
+            wait "$LOGCAT_PID" 2>/dev/null || true
+            exit "$TEST_STATUS"
+      - name: Capture Android test diagnostics
+        if: failure()
+        run: |
+          if [ ! -s android-device-list.txt ]; then
+            timeout 15s adb devices -l > android-device-list.txt 2>&1 || true
+          fi
+          if [ ! -s android-test-logcat.txt ]; then
+            timeout 30s adb logcat -d -v threadtime > android-test-logcat.txt 2>&1 || {
+              echo "Logcat capture timed out or the emulator was unavailable." >> android-test-logcat.txt
+            }
+          fi
+      - name: Upload Android test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yozora-android-test-diagnostics
+          path: |
+            android-webview-bridge/app/build/reports/androidTests/connected/debug/**
+            android-webview-bridge/app/build/outputs/androidTest-results/connected/**
+            android-webview-bridge/android-test-logcat.txt
+            android-webview-bridge/android-device-list.txt
+            android-webview-bridge/android-processes.txt
+            android-webview-bridge/android-meminfo.txt
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload debug APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: yozora-webview-bridge-debug

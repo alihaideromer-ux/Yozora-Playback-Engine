@@ -280,3 +280,79 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - This is an implementation-scope closure, not a release approval. Keep PR #36 draft/unmerged and PR #37 draft/unmerged; no production deployment. Do not reopen M2 for speculative features—only for a concrete defect discovered during final verification.
 - Current PR #36 head at this checkpoint: c6c6dc645000761f8b5cfe9d2c7e01eff7a7009e. Playback Engine Tests on that head passed in run 52872738638.
 - Next: begin M3 discovery/planning from actual repeated investigation workflows. First select one high-value browser capability and validate its need/feasibility with a small bounded test before implementation. Keep the M3 scope narrow; do not treat the candidate list as a commitment to build every browser feature.
+
+
+## M3 kickoff — tabbed investigation sessions (2026-12-31)
+
+**Milestone state: DISCOVERY / FEASIBILITY GATE — no browser feature implementation authorized yet.**
+
+M2 implementation is complete. Its remaining combined regression checks are carried into the final verification gate and do not block M3. This implementation boundary supersedes earlier M2 status notes in this document. M2 is not a release approval.
+
+### Workflow evidence and candidate
+
+The repeated investigation workflow is: navigate to a page/provider, inspect captured evidence, reproduce an issue, and diagnose it. Prior project discussions also identified the loss of page context while moving between investigation pages as a browser gap. The current Android implementation owns one WebView, so changing the current page replaces the active page context.
+
+**Selected first candidate: multiple live tabs.** Tabs have more direct value for preserving separate provider/page contexts than adding bookmarks or downloads first. This is a candidate for a bounded feasibility test, not a commitment to build a full browser tab manager.
+
+### Smallest risky assumption
+
+Can two WebViews coexist in the current single-Activity browser while switching the visible WebView without losing page state, corrupting capture attribution, or causing hidden-page playback side effects?
+
+### Feasibility spike — bounded
+
+Use a minimal two-WebView test harness; do not build tab UI or a full tab manager yet.
+
+1. Load two deterministic local test pages, each with a distinct page/session marker and changing in-page state.
+2. Switch A → B → A by detaching/attaching the WebView views without reloading them.
+3. Verify each page retains its DOM state, current URL, and scroll position.
+4. Verify bridge events are attributed to the originating tab/session and never mixed between tabs.
+5. Check hidden-WebView lifecycle behavior: timers/media do not create unintended background activity, and returning to a tab does not trigger an unexpected reload or autoplay.
+6. Build the debug APK and run the focused test on an available Android runtime/device. If the CI emulator is blocked, do not burn time on repeated identical runner retries; use the smallest practical device validation and record the limitation.
+
+### Go / change / park criteria
+
+- **GO:** both WebViews preserve state across switching; capture attribution remains isolated; hidden-tab behavior is controllable without destroying the page state.
+- **CHANGE:** state is preserved but capture/lifecycle handling needs a narrower architecture adjustment. Document the adjustment and rerun the same focused test.
+- **PARK:** WebView state or media lifecycle cannot be controlled reliably within a small bounded change. Do not proceed to tab UI; evaluate the next workflow-backed candidate instead.
+
+### Explicit exclusions from this gate
+
+No bookmarks, downloads, history manager, session restore, tab groups, incognito mode, provider changes, HLS probing, playback-engine changes, STX protocol changes, or production deployment. Keep the browser's everyday surface minimal; any eventual tab control must remain compact and separate from Inspect controls.
+
+### M3 sequence
+
+1. Document this feasibility plan before implementation.
+2. Run the two-WebView spike and record test evidence.
+3. Stop at the gate and choose GO / CHANGE / PARK based on evidence.
+4. Only after a GO decision, define the bounded M3 tab implementation and acceptance criteria.
+5. Carry all M1/M2 regression checks into the final verification gate.
+
+
+### CI failure and diagnosis checkpoint — 2026-12-31
+
+- Run `52873956964`: APK compilation passed and emulator booted. `connectedDebugAndroidTest` failed.
+- The first reported failure was the pre-existing durable-outbox instrumentation test `ProbeEventStoreTest.pendingBatchSurvivesStoreRecreationAndOnlyAcknowledgedBatchIsRemoved`, followed by an instrumentation-process crash.
+- The two-WebView test has no valid result from this run; no tab feasibility conclusion is drawn.
+- The run did not upload its HTML/XML test report or logcat, so the precise cause is unknown. Workflow commit `d0934826820c5fd37c67ced4a6e2b718d55aa0e8` now preserves diagnostics and the APK even when instrumentation fails.
+- Resume with one diagnostic-enabled run; inspect the failure evidence before changing test or app code. Keep the feasibility gate bounded.
+
+
+### M3 diagnostic evidence and harness adjustment — 2026-12-31
+
+- Recovered the diagnostic artifact from run `52929511560`. The durable-outbox instrumentation test passed (7.018s); the tab feasibility test failed at its first page-load readiness assertion (`Tab A did not finish loading`, 91.983s).
+- The initial harness launched MainActivity's own WebView and then created two more WebViews. Logcat showed heavy emulator process contention during WebView startup. This is a harness-load problem to eliminate before drawing a conclusion about two-tab feasibility.
+- Updated harness in commit `f4ee0672464d595ef220cc98366c79f45ed575c8`: reuse the existing browser WebView as Tab A, create one additional WebView as Tab B, load sequentially, and poll JavaScript readiness. No app/browser architecture changes were made.
+- Bounded diagnostic capture in `0d094e5d97d4d2645f751cb7fcad58c785cb0518`: 15s device query and 30s logcat query. Artifact upload remains unconditional.
+- Updated-harness Android workflows `52982661214` and `52982667592` are in progress; Playback Engine Tests run `52982661302` passed. Earlier diagnostic-only runs use the old three-WebView harness and are not evidence for the updated test.
+- Continue only with the bounded feasibility test. A pass still requires state preservation and bridge attribution; hidden-media/timer lifecycle remains to be evaluated before GO.
+
+
+## M3 CI resource-pressure diagnosis and isolated harness — 2026-12-31
+
+- Updated-harness run `52982943017` built the debug APK successfully and completed the outbox test successfully: `ProbeEventStoreTest.pendingBatchSurvivesStoreRecreationAndOnlyAcknowledgedBatchIsRemoved` passed in 8.701 seconds.
+- The separate tab test did not produce an assertion result. Its instrumentation process crashed after 87.8 seconds. The per-test logcat shows severe emulator scheduling stalls (hundreds of skipped frames and multi-second frame durations), a Bluetooth stack SIGABRT, and the target app process subsequently exited with signal 9. Device memory was approximately 2.5 GiB. This is consistent with CI emulator resource contention; it is not evidence that two WebViews are inherently infeasible.
+- The paired PR run `52982951830` also crashed before completing instrumentation. APK compilation and artifact upload succeeded in both runs.
+- The harness has now been isolated from MainActivity: a debug-source-only `ProbeTestHostActivity` and debug manifest host the two test WebViews, avoiding MainActivity's full browser/Inspect UI, SQLite initialization, and sync executor. The test still verifies sequential page readiness, A → B → A detach/reattach, DOM markers, scroll position, URL retention, and per-WebView bridge attribution. It also records whether a detached-page timer advances. Both WebViews are explicitly stopped, detached, and destroyed in cleanup.
+- CI emulator configuration now requests 3072 MiB RAM, disables cameras, and disables Bluetooth before instrumentation to reduce unrelated emulator load. No production browser behavior or STX/outbox implementation was changed.
+- Harness commits: `f7def09` (debug host), `7fd091f` (debug manifest), `8ca456c` (isolated two-WebView test), `93986a2` (host cleanup), `11faa0e` (emulator resource configuration), and `0059a1f` (stronger URL/marker assertions).
+- The new CI run is the next evidence gate. Outbox remains a separately passing test; overall Android instrumentation remains open until the isolated tab test completes. No GO / CHANGE / PARK decision, tab UI implementation, merge, or deployment is authorized yet.
