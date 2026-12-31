@@ -229,3 +229,13 @@ The cancellation history is therefore treated as an execution-process defect as 
 
 
 - 2026-12-31: Corrected provider comparison ordering so explicit failed required capabilities rank ahead of insufficient evidence in both provider-wide and playlist-scoped comparisons. CI run `52868412679` exposed the same assertion failure on Node 13.14 and Node 22; worker tests passed. Fix commit `008099872e8fbc18d4ad4e7caf5ff57e7201c2fd`; validation pending.
+
+
+### Playlist comparison CI failure diagnosis (2026-12-31)
+
+- Run `52868969919` completed with both Node 13.14 and Node 22 full-suite jobs failing at `tests/stx-provider-playlist-comparison.test.js:41`; the proxy-worker job passed. The preceding provider-comparison test passed in both Node versions, confirming the ranking correction.
+- The failing test used positional array assertions to identify providers even though its fixture contains four providers, including `delta`, which also has verified HLS evidence. It also expected a provider with two separate playlist scopes (one failed, one verified) to be globally blocked, while the same test later requires selection of that provider's verified playlist. Those expectations contradicted the exact-provider/exact-playlist behavior under test.
+- Corrected the test to locate each provider by its stable provider ID. It now asserts that the DASH-only provider remains `insufficient-evidence` for HLS, that the mixed-evidence provider selects its verified playlist, and that its separate failed playlist remains visible as a blocked alternate scope. The DASH unknown-evidence assertion now also selects the intended provider by ID.
+- Test-only correction commit: `2b14e0c1fa0dd87e550eeed36846b9ff0a67d96f`. No production comparison logic was changed for this failure.
+- A new authoritative Actions run is required; validation remains pending.
+
