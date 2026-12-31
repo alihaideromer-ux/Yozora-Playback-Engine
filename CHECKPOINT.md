@@ -113,3 +113,13 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Commits: connector diagnostics `4bf68e479ace35e29926067380b17ed2e02991b0`; regression test `8308de8db9a731b419f7edbb91118f461c3bb4a5`; test registration `fa7b6acf7566185522be3cb5c607864c4353338a`.
 - **Verification:** Cloudflare Pages preview deployment `3ab59ec1-8fe4-4856-8fb0-e39b9531ba95` completed all five stages successfully from commit `f49691ec8ae7dbd9f77bdd940c96ba07d0a04f0d`: https://3ab59ec1.yozora-engine-pr-preview.pages.dev. The deployment manifest includes the updated `stx-probe-connector.js`. GitHub Actions test execution and interactive browser/button verification remain pending. After opening this preview, retry Connect to Probe and report the new diagnostic if POST still fails.
 - Boundary: preview branch only. No merge, production deployment, receiver behavior change, or APK change.
+
+
+## STX pairing HTTP 500 isolation (2026-12-31)
+
+- User retried **Connect Android Probe** on the latest diagnostics preview and reported HTTP 500 with `text/html; charset=UTF-8` for `POST /api/stx-probe/pair`. This confirms the failure occurs server-side after the request reaches the Pages Function; the earlier GET-only route check did not cover the KV write path.
+- Receiver code now catches failures separately around pairing-key hashing and the `STX_PROBE_KV.put` operation and returns JSON with a safe `stage` identifier (`key-hash` or `kv-put`) rather than allowing an HTML runtime error page.
+- Added a regression assertion that simulates a rejected KV write and verifies a JSON 500 response with stage `kv-put`.
+- Commits: receiver diagnostic isolation `3f4b632829691d98a624edd6344a11993f38232b`; regression test `861f19482eabac1f8e4bde4dc2eb359faa64243c`.
+- **Verification pending:** no GitHub Actions run was found for the test commit at checkpoint time; no new Pages preview deployment or interactive retest has been completed. The actual underlying failing stage remains unconfirmed until the updated preview returns the JSON stage.
+- Boundary: preview branch only. No merge, production deployment, APK change, or unrelated receiver modification.
