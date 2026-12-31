@@ -2,7 +2,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev",
   "https://yozora-engine-pr-preview.pages.dev"
 ]);
-const PAIRING_TTL_MS = 60 * 60 * 1000;
+const PAIRING_TTL_MS = 24 * 60 * 60 * 1000;
 const PENDING_BATCH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 function isAllowedOrigin(origin) {
   try {
@@ -78,12 +78,11 @@ export async function onRequest(context) {
       const now = Date.now();
       const createdAt = new Date(now).toISOString();
       await db.batch([
-        db.prepare("DELETE FROM stx_probe_pairings WHERE expires_at <= ?").bind(now),
         db.prepare("DELETE FROM stx_probe_batches WHERE acknowledged_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?").bind(now),
         db.prepare("INSERT INTO stx_probe_pairings (key_hash, workspace_id, created_at, device_authenticated_at, expires_at) VALUES (?, ?, ?, NULL, ?) ON CONFLICT(key_hash) DO UPDATE SET workspace_id = excluded.workspace_id, created_at = excluded.created_at, device_authenticated_at = NULL, expires_at = excluded.expires_at")
           .bind(keyHash, workspaceId, createdAt, now + PAIRING_TTL_MS)
       ]);
-      return json({ ok: true, expiresInSeconds: 3600 }, 200, cors);
+      return json({ ok: true, workspaceId, expiresAt: now + PAIRING_TTL_MS, expiresInSeconds: PAIRING_TTL_MS / 1000 }, 200, cors);
     }
 
     const key = request.headers.get("X-STX-Probe-Key") || "";
@@ -91,13 +90,20 @@ export async function onRequest(context) {
     const keyHash = await digest(key);
     const pair = await db.prepare("SELECT workspace_id, device_authenticated_at, expires_at FROM stx_probe_pairings WHERE key_hash = ? LIMIT 1")
       .bind(keyHash).first();
-    if (!pair || Number(pair.expires_at) <= Date.now()) return json({ error: "Pairing expired or revoked" }, 401, cors);
+    if (!pair) return json({ error: "Pairing key is not registered on this receiver", code: "pairing_not_found" }, 401, cors);
+    if (Number(pair.expires_at) <= Date.now()) return json({ error: "Pairing key has expired; generate a new key in the Lab", code: "pairing_expired" }, 401, cors);
 
     if (action === "status" && request.method === "GET") {
       const deviceAuthenticatedAt = new Date().toISOString();
       await db.prepare("UPDATE stx_probe_pairings SET device_authenticated_at = ?, expires_at = ? WHERE key_hash = ?")
         .bind(deviceAuthenticatedAt, Date.now() + PAIRING_TTL_MS, keyHash).run();
-      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt, expiresInSeconds: 3600, idempotencyVersion: 1 }, 200, cors);
+      return json({ ok: true, workspaceId: pair.workspace_id, deviceAuthenticatedAt, expiresInSeconds: PAIRING_TTL_MS / 1000, idempotencyVersion: 1 }, 200, cors);
+    }
+
+    // Sliding renewal: any valid authenticated activity keeps an active pairing alive.
+    if (action !== "status") {
+      await db.prepare("UPDATE stx_probe_pairings SET expires_at = ? WHERE key_hash = ?")
+        .bind(Date.now() + PAIRING_TTL_MS, keyHash).run();
     }
 
     if (action === "events" && request.method === "POST") {
