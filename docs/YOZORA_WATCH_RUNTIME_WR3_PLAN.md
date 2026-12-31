@@ -120,3 +120,12 @@ The WR-3 branch was reconciled with the latest WR-1/WR-2 branch head `a11f212ae8
 ## Runtime version panel — 2027-01-01
 
 The Runtime-owned watch UI now includes a compact, expandable version panel. Direct script integration reports the Runtime version and identifies itself as direct/local. Release-loader integration updates the panel with the verified release version, stable/staging channel, host contract compatibility, Engine version and supported range, loader version, and whether the active or last-known-good fallback release mounted. The loader passes release metadata through the Runtime facade; the UI does not hardcode a deployment channel or fallback state. Regression tests cover direct mode, staging metadata, contract compatibility and fallback status. GitHub Actions run [53053412303](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53053412303) passed on Node 13.14.0, Node 22 and Worker tests.
+
+## Preview acceptance — Runtime version panel (2027-01-01)
+
+The user reviewed the latest Cloudflare Pages preview and explicitly confirmed that the expandable Runtime version panel works. This accepts the version-panel UI and its preview presentation. It does not constitute staging distribution deployment, end-to-end release-loader acceptance against a published channel, or production acceptance.
+
+The reviewed preview was the successful deployment for commit `cd32b50`:
+`https://c4edf0e5.yozora-engine-pr-preview.pages.dev`
+
+**Next gate:** obtain explicit approval before publishing the Runtime distribution Worker to the Cloudflare staging account. After staging publication, perform release-loader and host-fixture acceptance against the actual staging channel. Stable promotion remains a separate approval gate.
