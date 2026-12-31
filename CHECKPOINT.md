@@ -135,3 +135,17 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Cloudflare's current official Workers KV documentation lists 1,000 writes/day on the Free plan and states daily limits reset at 00:00 UTC. Pages Functions are billed as Workers. Sources: https://developers.cloudflare.com/kv/platform/pricing/ and https://developers.cloudflare.com/workers/platform/pricing/.
 - No application-code change is indicated for this incident. Do not keep retrying pairing today; each attempt will continue to fail while the daily write quota is exhausted. Re-test after the next UTC reset, or consider enabling the Workers Paid plan if uninterrupted KV writes are needed.
 - Verification still pending: successful pairing write after quota reset, APK authentication handshake, and fresh real-device capture. Preview only; no merge or production deployment authorized.
+
+
+## STX Probe receiver optimization initiative (2026-12-31)
+
+- **Dedicated branch:** `feat/stx-probe-receiver-optimization`, based on the latest STX Lab checkpoint. PR #37 remains draft and unchanged.
+- **Agreed execution order:** optimize receiving end → improve delivery method → test the complete pipeline → decide from evidence whether Android sender refinements are needed. Do not modify the Android Probe app before the final decision gate.
+- **M1 baseline:** source inspection confirms the 2.5-second Lab poller produces 34,560 inbox polls/day per continuously open tab. Each poll performs one KV authentication read, one KV list, and one KV get per pending batch. New batches are stored twice; ACK reads and rewrites each receipt and deletes the inbox key. This is a source-derived baseline, not measured production telemetry.
+- **Preview D1 database:** created `yozora-stx-probe-preview`, ID `26f65e40-9055-42b2-b9d4-dbdfe206ae23`, primary region APAC.
+- **Pages binding:** preview environment has `STX_PROBE_DB` bound to that database. Existing `STX_PROBE_KV` binding remains configured but the updated receiver no longer calls it. Production configuration was not given the D1 binding; production deployments remain disabled.
+- **Schema:** `migrations/0001_stx_probe.sql` created and applied successfully to the preview D1 database. It defines pairing and batch tables plus lookup/expiry indexes.
+- **Receiver implementation:** `functions/api/stx-probe/[[path]].js` now uses D1 for pairing, authentication, event ingestion, inbox retrieval, and ACK. It stores one payload copy per batch, uses a workspace-scoped composite key and atomic insert-on-conflict for idempotency, rejects reused IDs with different content, and clears payload JSON on ACK while retaining the fingerprint marker. Pairing expires after one hour and is renewed by the APK status handshake; unacknowledged batches expire after 30 days.
+- **Regression coverage:** `tests/stx-probe-d1-receiver.test.js` covers pairing, status authentication, ingestion, duplicate and conflicting batch IDs, inbox retrieval, redaction, ACK, retry after ACK, missing binding behavior, and asserts that the legacy KV binding is never called. Added to `npm test`.
+- **Still pending:** automated CI, preview deployment/runtime smoke, and actual end-to-end capture. Delivery polling remains unchanged at 2.5 seconds. No Android app changes, merge, or production deployment.
+
