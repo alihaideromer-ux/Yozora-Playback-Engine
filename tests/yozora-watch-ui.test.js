@@ -82,6 +82,17 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
   assert.ok(h.calls.some(function(item){return Array.isArray(item)&&item[0]==='navigate'&&item[1]===-1;}));
   ui.updateContext({media:{title:'Next Anime',episode:3,episodeTitle:'Next'},playback:{mode:'sub'}});
   assert.strictEqual(ui.searchInput.value,'Next Anime');
+  var pendingResolve;
+  h.runtime.search=function(query){h.calls.push(['search-pending',query]);return new Promise(function(resolve){pendingResolve=resolve;});};
+  ui.searchInput.value='Old episode title';
+  var staleSearch=ui.search();
+  await Promise.resolve();
+  ui.updateContext({media:{title:'New Episode',episode:4,episodeTitle:'Fresh context'},playback:{mode:'sub'}});
+  pendingResolve({count:1,results:[{index:0,title:'Stale result',provider:'OldProvider'}]});
+  await staleSearch;
+  assert.strictEqual(ui.searchInput.value,'New Episode');
+  assert.strictEqual(ui.results.length,0,'late results from the previous episode must not replace current results');
+  assert.strictEqual(ui.statusNode.textContent,'Ready','late completion must not overwrite the new episode status');
   ui.destroy();
   assert.strictEqual(h.target.children.length,0);
   process.stdout.write('✓ watch UI mounts, renders, delegates controls and cleans up\n');
