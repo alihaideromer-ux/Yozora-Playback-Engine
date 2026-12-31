@@ -1,0 +1,140 @@
+'use strict';
+var assert=require('assert');
+var fs=require('fs');
+var vm=require('vm');
+var source=fs.readFileSync(__dirname+'/../src/yozora-watch-runtime.js','utf8');
+function testCase(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(error){process.stderr.write('✗ '+name+'\n'+error.stack+'\n');process.exitCode=1;}}
+function makeTarget(){
+  return {children:[],appendChild:function(node){this.children.push(node);node.parentNode=this;},removeChild:function(node){this.children=this.children.filter(function(item){return item!==node;});node.parentNode=null;}};
+}
+function makeHarness(){
+  var streams=[],players=[],windowListeners={};
+  function Stream(options){
+    this.options=options;this.episode=options.episode;this.mode=options.mode;this.resumeAt=options.resumeAt;this.selected=null;this.cancelled=0;this.provider='Xanime';streams.push(this);
+  }
+  Stream.prototype.search=async function(query){
+    var results=[{id:42,title:'Example Anime',provider:'Xanime',score:99,providerId:'internal-id'}];
+    this.options.onResults(results,query);
+    return {query:query,results:results};
+  };
+  Stream.prototype.select=function(item){this.selected=item;this.options.onSelected(item);return item;};
+  Stream.prototype.resolve=async function(){
+    var sources=[{url:'https://cdn.example/master.m3u8?token=secret-value',provider:'Xanime'}];
+    this.options.onSources(sources,{provider:'Xanime',mode:this.mode,resumeAt:this.resumeAt});
+    return {provider:'Xanime',sources:sources};
+  };
+  Stream.prototype.resolveAlternate=Stream.prototype.resolve;
+  Stream.prototype.resolveProvider=Stream.prototype.resolve;
+  Stream.prototype.setMode=function(mode){this.mode=mode;return mode;};
+  Stream.prototype.cancel=function(){this.cancelled++;};
+  function Playback(options){
+    this.options=options;this.target=null;this.video={currentTime:0,duration:100,listeners:{},addEventListener:function(n,f){this.listeners[n]=f;},removeEventListener:function(n){delete this.listeners[n];}};this.loaded=[];this.destroyed=false;players.push(this);
+  }
+  Playback.prototype.mount=function(target){this.target=target;target.appendChild({kind:'player'});return this;};
+  Playback.prototype.getVideo=function(){return this.video;};
+  Playback.prototype.load=function(sources,opts){this.loaded.push({sources:sources,options:opts});return this;};
+  ['setQuality','setAudioTrack','setSubtitleTrack','recover','reload'].forEach(function(method){Playback.prototype[method]=function(value){this.lastAction={method:method,value:value};return this;};});
+  Playback.prototype.destroy=function(){this.destroyed=true;if(this.target)this.target.children=this.target.children.filter(function(n){return n.kind!=='player';});};
+  var win={YozoraStreamOrchestrator:Stream,YozoraPlayback:Playback,addEventListener:function(n,f){windowListeners[n]=f;},removeEventListener:function(n){delete windowListeners[n];}};
+  var context={window:win,document:{querySelector:function(){return null;}},Date:Date,WeakMap:WeakMap,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite};
+  vm.runInNewContext(source,context);
+  return {Runtime:win.YozoraWatchRuntime,target:makeTarget(),streams:streams,players:players,windowListeners:windowListeners};
+}
+function context(episodeId){
+  return {contractVersion:1,media:{title:'Example Anime',seriesId:'series-1',episodeId:episodeId,season:1,episode:Number(episodeId),identities:{anilistId:123}},playback:{resumeAt:12,mode:'sub'}};
+}
+testCase('runtime facade parses as a classic browser script',function(){new vm.Script(source,{filename:'yozora-watch-runtime.js'});});
+testCase('mount validates host contract and required stable media identity',function(){
+  var h=makeHarness();
+  assert.throws(function(){h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:{contractVersion:2,media:{title:'x',seriesId:'s',episodeId:'e'}}});},/Unsupported host contract/);
+  assert.throws(function(){h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:{contractVersion:1,media:{title:'x',episodeId:'e'}}});},/seriesId/);
+});
+testCase('mount composes existing SDKs and emits a versioned ready event',async function(){
+  var h=makeHarness(),events=[];
+  var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  assert.strictEqual(h.streams.length,1);
+  assert.strictEqual(h.players.length,1);
+  assert.strictEqual(h.players[0].target,h.target);
+  assert.strictEqual(runtime.getRuntimeInfo().hostContractVersion,1);
+  assert.strictEqual(events[0].type,'runtime.ready');
+  assert.strictEqual(events[0].eventVersion,1);
+  assert.strictEqual(events[0].media.episodeId,'1');
+});
+testCase('discovery exposes normalized result summaries and selection delegates to the orchestrator',async function(){
+  var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1')});
+  var found=await runtime.search('Example Anime');
+  assert.strictEqual(found.count,1);
+  assert.strictEqual(found.results[0].title,'Example Anime');
+  assert.strictEqual(found.results[0].provider,'Xanime');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(found.results[0],'providerId'),false);
+  var selected=runtime.selectResult(0);
+  assert.strictEqual(selected.title,'Example Anime');
+  assert.strictEqual(h.streams[0].selected.providerId,'internal-id');
+});
+testCase('resolution delegates to the existing playback SDK and host events never expose signed source URLs',async function(){
+  var h=makeHarness(),events=[];
+  var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  await runtime.search('Example Anime');runtime.selectResult(0);
+  var result=await runtime.resolve();
+  assert.strictEqual(result.provider,'Xanime');
+  assert.strictEqual(result.sourceCount,1);
+  assert.strictEqual(h.players[0].loaded.length,1);
+  assert.strictEqual(h.players[0].loaded[0].options.startTime,12);
+  assert.ok(events.some(function(e){return e.type==='playback.source-ready';}));
+  assert.ok(!JSON.stringify(events).includes('master.m3u8'));
+  assert.ok(!JSON.stringify(events).includes('secret-value'));
+});
+testCase('host progress events are throttled and pause checkpoints are emitted',async function(){
+  var h=makeHarness(),events=[];
+  var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  var video=h.players[0].video;
+  video.currentTime=5;video.listeners.timeupdate();
+  var count=events.filter(function(e){return e.type==='playback.progress';}).length;
+  assert.strictEqual(count,1);
+  video.currentTime=9;video.listeners.timeupdate();
+  assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';}).length,1,'second progress event inside five seconds must be suppressed');
+  video.listeners.pause();
+  assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';}).length,2,'pause must checkpoint progress');
+  assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';})[1].data.checkpoint,true);
+});
+testCase('episode context change cancels old work, destroys old player and isolates stale callbacks',async function(){
+  var h=makeHarness(),events=[];
+  var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  var oldStream=h.streams[0],oldPlayer=h.players[0],oldEventCount=events.length;
+  runtime.updateContext(context('2'));
+  assert.strictEqual(oldStream.cancelled,1);
+  assert.strictEqual(oldPlayer.destroyed,true);
+  assert.strictEqual(h.streams.length,2);
+  assert.strictEqual(h.players.length,2);
+  assert.strictEqual(events[events.length-1].media.episodeId,'2');
+  var before=events.length;
+  oldStream.options.onSources([{url:'https://old.example/old.m3u8',provider:'Old'}],{provider:'Old'});
+  assert.strictEqual(h.players[1].loaded.length,0);
+  assert.strictEqual(events.length,before,'stale callbacks from the previous episode must be ignored');
+  assert.ok(oldEventCount>0);
+});
+testCase('same-target mount reuses the existing runtime instead of creating duplicate players',async function(){
+  var h=makeHarness(),opts={target:h.target,workerBase:'https://worker.example',context:context('1')};
+  var first=await h.Runtime.mount(opts),second=await h.Runtime.mount(opts);
+  assert.strictEqual(first,second);
+  assert.strictEqual(h.players.length,1);
+});
+testCase('destroy is idempotent and releases player and listeners',async function(){
+  var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1')});
+  var player=h.players[0],video=player.video;
+  runtime.destroy();runtime.destroy();
+  assert.strictEqual(player.destroyed,true);
+  assert.strictEqual(video.listeners.timeupdate,undefined);
+  assert.strictEqual(h.windowListeners.pagehide,undefined);
+  assert.strictEqual(runtime.getRuntimeInfo().destroyed,true);
+});
+testCase('runtime status messages redact URLs and sensitive query values',async function(){
+  var h=makeHarness(),events=[];
+  await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  h.streams[0].options.onState('Failed https://upstream.example/path?token=secret','bad');
+  var event=events[events.length-1];
+  assert.strictEqual(event.type,'runtime.status');
+  assert.ok(!JSON.stringify(event).includes('upstream.example'));
+  assert.ok(!JSON.stringify(event).includes('secret'));
+});
+process.on('beforeExit',function(){});
