@@ -92,3 +92,17 @@ Quality and audio indices are supplied by the engine callbacks. Subtitle keys ar
 - The configured Worker must support the proxy URL format used by the SDK, including any required host allowlist, referer forwarding, manifest rewriting, and segment delivery.
 
 This separation lets a project change its UI or provider resolver without rewriting playback.
+
+## 6. Unified Yozora Watch Runtime (WR-1)
+
+The facade is implemented in `src/yozora-watch-runtime.js` on the `feat/yozora-watch-runtime-contract-v1` branch. Load it after the existing stream orchestrator and playback SDK. It composes those components; it does not replace them.
+
+Required script order: ArtPlayer, hls.js, `src/core/hls-engine.js`, provider capability/health helpers, `src/yozora-stream.js`, `src/yozora-playback.js`, then `src/yozora-watch-runtime.js`.
+
+Call `YozoraWatchRuntime.mount({ target, workerBase, context, onEvent })`. The required host context has `contractVersion: 1` and `media` fields `title`, `seriesId`, and `episodeId`; optional season/episode labels and AniList/MAL/TMDB identities are normalized. `playback.resumeAt` and `playback.mode` are optional.
+
+The host supplies stable media identity and resume context only. Worker configuration is Yozora-owned. Do not pass provider order, provider URLs, resolver paths, signed stream URLs, or provider-specific extraction options from Tsukiro.
+
+The facade currently exposes `search(query)`, `selectResult(index)`, `resolve()`, `resolveNextProvider()`, `setMode(mode)`, player track/quality controls, `recover()`, `reload()`, `updateContext(context)`, `getRuntimeInfo()`, and `destroy()`. Discovery summaries do not expose provider-internal IDs. Source URLs and sensitive query values are not forwarded in host events.
+
+WR-1 is a programmatic facade only. The full Yozora-owned watch UI is WR-2; independently versioned release assets and a manifest loader are WR-3; Tsukiro's minimal bootstrap migration is WR-4. Do not migrate Tsukiro based only on WR-1.
