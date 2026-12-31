@@ -1111,6 +1111,20 @@ syncProviderChips();
 mountPlayer();
 // Expose the narrow workspace bridge used by the separately loaded probe connector.
 window.stxRenderEvidenceIntelligence=function(report){
+  if(!report)return;
+  // The provider inventory is workspace-scoped and durable. Keep the last known
+  // profile cards across later report refreshes, including partial/older reports.
+  var reportWorkspaceId=report.analysis&&report.analysis.data&&report.analysis.data.workspaceId;
+  if(reportWorkspaceId){
+   var inventory=window.__STXProviderProfileInventory;
+   if(!inventory||inventory.workspaceId!==reportWorkspaceId)inventory=window.__STXProviderProfileInventory={workspaceId:reportWorkspaceId,byId:{}};
+   (report.profiles||[]).forEach(function(profile){
+    var record=profile&&profile.record,recordId=record&&record.id;
+    if(recordId)inventory.byId[recordId]=profile;
+   });
+   var retainedProfiles=Object.keys(inventory.byId).map(function(id){return inventory.byId[id];});
+   report=Object.assign({},report,{profiles:retainedProfiles});
+  }
   stxRefreshTimeline();
  var summary=$('stxIntelSummary'),details=$('stxIntelDetails'),recommendations=$('stxIntelRecommendations'),confidence=$('stxIntelConfidence');
  if(!summary||!report)return;
