@@ -105,4 +105,44 @@ The host supplies stable media identity and resume context only. Worker configur
 
 The Runtime owns the watch interface in `src/yozora-watch-ui.js`: title and episode heading, episode navigation requests, embedded player mount, Sub/Dub mode, provider selection, alternate-provider retry, title discovery and match selection, status and error presentation. The initial host title is searched automatically unless `autoSearch:false` is passed. Provider/source URLs and extraction details remain inside Yozora. The facade also exposes `search(query)`, `selectResult(index)`, `resolve()`, `resolveNextProvider()`, `resolveProvider(name)`, `setMode(mode)`, player track/quality controls, `recover()`, `reload()`, `requestEpisodeNavigation(direction)`, `updateContext(context)`, `getRuntimeInfo()`, and `destroy()`. Discovery summaries do not expose provider-internal IDs. Source URLs and sensitive query values are not forwarded in host events.
 
-WR-2 adds the Yozora-owned watch UI while preserving the host contract. The Runtime emits `episode.navigation-requested`; the host remains responsible for route changes and durable watch-progress storage. Independently versioned release assets and a manifest loader are WR-3; Tsukiro's minimal bootstrap migration is WR-4. Do not migrate Tsukiro before WR-2 and WR-3 acceptance.
+WR-2 adds the Yozora-owned watch UI while preserving the host contract. The Runtime emits `episode.navigation-requested`; the host remains responsible for route changes and durable watch-progress storage. WR-3 now provides independent versioned assets, a manifest loader, SRI, channels and fallback. Tsukiro's minimal bootstrap migration remains WR-4. Do not migrate Tsukiro before staging acceptance of WR-2/WR-3.
+## 7. Independent Runtime distribution (WR-3)
+
+The preferred consumer integration is now the release loader rather than manually loading each Engine/SDK script. The host pins the small bootstrap loader once using the generated SHA-384 value in `bootstrap/loader-integrity.json`, then selects a channel manifest:
+
+```html
+<script
+  src="https://<runtime-origin>/bootstrap/yozora-watch-loader.js"
+  integrity="sha384-<generated-bootstrap-integrity>"
+  crossorigin="anonymous"></script>
+<script>
+  YozoraWatchRuntimeLoader.mount({
+    target: document.getElementById('yozora-watch-root'),
+    channel: 'stable',
+    manifestUrl: 'https://<runtime-origin>/channels/stable.json',
+    workerBase: 'https://<yozora-proxy-worker>',
+    context: hostContext,
+    onEvent: hostEventAdapter
+  }).then(function(runtime) {
+    window.yozoraRuntime = runtime;
+  });
+</script>
+```
+
+The origin and integrity value above are deployment placeholders, not live URLs or valid SRI. The bootstrap integrity must be copied from the generated artifact for the exact loader bytes. The loader fetches the channel pointer, validates the release manifest and compatibility range, verifies same-origin HTTPS paths, then lets the browser enforce SRI for each script and stylesheet. It attempts the channel's last-known-good fallback if the active release cannot load or mount. A successful channel pointer is cached locally so a previously known-good release can still be attempted if the channel endpoint is temporarily unavailable.
+
+Release assets are versioned under `/releases/<version>/` and are immutable. Channel pointers under `/channels/` have short cache lifetimes. The loader does not evaluate downloaded text or accept arbitrary third-party asset origins.
+
+### Packaging and channel promotion
+
+```sh
+sh scripts/fetch-yozora-watch-runtime-vendor.sh
+node scripts/build-yozora-watch-runtime-release.js --version 0.1.0
+node scripts/promote-yozora-watch-runtime-channel.js --channel staging --version 0.1.0
+```
+
+Vendor versions are pinned in the fetch script. The build verifies that the requested release version matches `RUNTIME_VERSION`, includes vendor license files and calculates SRI from final bytes. A fallback can be selected with `--fallback <previous-version>`; the promotion script refuses a fallback release that is missing or identical to the active version.
+
+The dedicated distribution Worker lives under `workers/runtime-distribution` and has independent staging (`yozora-watch-runtime-staging`) and production (`yozora-watch-runtime`) names. It only serves static release assets; it does not handle media requests or provider extraction. The manual GitHub Actions workflow `.github/workflows/yozora-watch-runtime-release.yml` builds the selected immutable tag and fallback tag, updates one channel pointer and deploys only that distribution Worker. It requires `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Ordinary pushes do not deploy it.
+
+No distribution Worker has been deployed by this implementation. Do not add the loader to Tsukiro until WR-4 is explicitly approved.
