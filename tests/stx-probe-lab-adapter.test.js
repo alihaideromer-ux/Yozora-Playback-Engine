@@ -28,7 +28,6 @@ async function run() {
     clientId: 'android-contract-test',
     environment: 'in-memory'
   });
-  await sender.connect();
   const batch = {
     batchId: 'lab-adapter-batch-0001',
     events: [{
