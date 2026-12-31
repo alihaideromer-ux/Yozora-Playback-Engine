@@ -47,6 +47,8 @@ Feasibility checks:
 
 **Status: In progress.**
 
+Implementation checkpoint (2026-12-31): the preview D1 database and binding exist, the migration is applied, and the receiver now uses D1 without touching KV. Automated CI and deployed preview verification remain pending.
+
 Scope:
 
 - Move pairing records, batch payloads, and deduplication receipts into the preview D1 database.
