@@ -25,13 +25,15 @@ jobs:
           cp 'functions/api/stx-probe/[[path]].js' /tmp/stx-probe-relay.mjs
           node --check /tmp/stx-probe-relay.mjs
       - name: Smoke test deployed STX Probe relay
-        if: matrix.node-version == 22 && github.ref_name == 'feat/stx-probe-receiver-optimization'
+        if: matrix.node-version == 22 && (github.ref_name == 'feat/stx-probe-receiver-optimization' || github.ref_name == 'feat/stx-probe-connectivity-engine')
         shell: bash
         run: |
           set -euo pipefail
           BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           if [[ "$BRANCH" == "feat/stx-probe-receiver-optimization" ]]; then
             HOST="https://feat-stx-probe-receiver-opti.yozora-engine-pr-preview.pages.dev"
+          elif [[ "$BRANCH" == "feat/stx-probe-connectivity-engine" ]]; then
+            HOST="https://feat-stx-probe-connectivity.yozora-engine-pr-preview.pages.dev"
           else
             HOST="https://feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev"
           fi
