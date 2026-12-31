@@ -163,6 +163,37 @@ class ConnectivityEngine {
     return results;
   }
 
+  async flushWithRetry(options) {
+    options = options || {};
+    const maxAttempts = Math.max(1, Number(options.maxAttempts) || 4);
+    const baseDelayMs = Math.max(0, Number(options.baseDelayMs) || 500);
+    const maxDelayMs = Math.max(baseDelayMs, Number(options.maxDelayMs) || 15000);
+    const sleep = typeof options.sleep === 'function' ? options.sleep : function (delay) {
+      return new Promise(resolve => setTimeout(resolve, delay));
+    };
+    let lastError;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.flush();
+      } catch (error) {
+        lastError = error;
+        const status = error && error.details ? Number(error.details.status) : 0;
+        const retryable = error && (
+          error.code === 'transport_unavailable' ||
+          error.code === 'network_offline' ||
+          error.code === 'response_lost_after_commit' ||
+          error.code === 'ack_network_failure' ||
+          (error.code === 'http_error' && (status === 429 || status >= 500))
+        );
+        if (!retryable || attempt === maxAttempts) throw error;
+        const delay = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt - 1));
+        this._record('retry', 'scheduled', { attempt: attempt, nextAttempt: attempt + 1, delayMs: delay, code: error.code });
+        await sleep(delay);
+      }
+    }
+    throw lastError;
+  }
+
   async receive(importBatch) {
     if (!this.connected) throw new ConnectivityError('not_connected', 'Connect to the receiver before receiving.');
     if (typeof importBatch !== 'function') throw new ConnectivityError('missing_importer', 'An idempotent durable importer callback is required.');
