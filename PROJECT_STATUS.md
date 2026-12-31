@@ -187,7 +187,7 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 ## STX pairing relay endpoint hotfix — 2026-12-31
 
 - Dedicated hotfix branch: `fix/stx-probe-relay-endpoint`, based on PR #36 head `0cff8757eacab506d2cf0c41c1f1d877b52b0920`. This keeps the fix separate from M3 tab feasibility and PR #37 receiver work.
-- Root cause: Android's `MainActivity` hardcoded the stale `feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev` receiver. The Lab creates pairing records through its own relative `/api/stx-probe/` route, backed by the preview `STX_PROBE_KV`. A different preview receiver does not find that key hash and returns `Pairing expired or revoked`.
+- Leading hypothesis: Android's `MainActivity` hardcoded the old `feat-lab-investigation-works.yozora-engine-pr-preview.pages.dev` receiver. The Lab creates pairing records through its own relative `/api/stx-probe/` route, backed by the preview `STX_PROBE_KV`. The APK's receiver host is out of sync with the currently active Lab receiver alias; this is the leading explanation for the reported rejection, pending real-device confirmation. Cloudflare shows a shared preview KV binding, so the hostname difference alone is not yet proof of the runtime failure.
 - Cloudflare project inspection confirmed the active successful STX connectivity preview alias is `https://feat-stx-probe-connectivity.yozora-engine-pr-preview.pages.dev`, with the preview `STX_PROBE_KV` binding configured.
 - Added `StxRelayConfig.kt` and changed Android to use the active receiver alias. Existing key validation and `GET /status` handshake are unchanged.
 - Added an Android instrumentation regression assertion that guards the configured relay endpoint.
