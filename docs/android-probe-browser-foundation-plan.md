@@ -269,3 +269,14 @@ Correction to the prior note: the pinned workflow did trigger. GitHub Actions ru
 - User explicitly confirmed that delivery from Android Probe Browser to the Lab succeeded after reconnecting STX.
 - Combined with the observed pending count returning to zero, record the real-device path as successful end-to-end delivery and queue clearance, not merely a completed send attempt.
 - Automated emulator instrumentation remains a separate CI validation item; the latest attempt failed before test execution due to emulator boot timeout.
+
+
+## M2 implementation boundary — 2026-12-31
+
+- Decision: close M2 feature implementation and move forward on the roadmap. Do not hold subsequent planned work behind the remaining regression checklist.
+- The five task-oriented Inspect views (Network, Provider, HLS, Playback, Evidence), live evidence refresh, Network summaries, and captured-playlist selection/body inspection are implemented. No additional M2 feature expansion is planned.
+- The real-device durable-outbox lifecycle and app-to-Lab delivery are confirmed successful by the user: capture while disconnected, pending events survive force-stop/relaunch, reconnect delivers to Lab, and the pending queue clears.
+- Final verification is intentionally consolidated into a dedicated end-of-roadmap gate: automated emulator durable-outbox instrumentation (currently blocked by emulator boot timeout before test execution), compact/full-HLS export regression, browser navigation/Inspect/no-autoplay regression, and any fixes those checks reveal.
+- This is an implementation-scope closure, not a release approval. Keep PR #36 draft/unmerged and PR #37 draft/unmerged; no production deployment. Do not reopen M2 for speculative features—only for a concrete defect discovered during final verification.
+- Current PR #36 head at this checkpoint: c6c6dc645000761f8b5cfe9d2c7e01eff7a7009e. Playback Engine Tests on that head passed in run 52872738638.
+- Next: begin M3 discovery/planning from actual repeated investigation workflows. First select one high-value browser capability and validate its need/feasibility with a small bounded test before implementation. Keep the M3 scope narrow; do not treat the candidate list as a commitment to build every browser feature.
