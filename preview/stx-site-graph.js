@@ -37,7 +37,7 @@ function build(records,options){
   if(confidence==='high')e.confidence='high';
  }
  requests.forEach(function(record){
-  var d=record.data||{},host=hostOf(d.providerKey||d.url),url=String(d.url||''),details=d.probeDetails||d.details||{},event=String(d.eventType||'').toUpperCase();
+  var d=record.data||{},host=hostOf(d.providerKey||d.url),url=String(d.url||''),details=d.probeDetails||d.details||{},event=String(d.eventType||'').toUpperCase(),pageEvent=/^(PAGE_START|DOCUMENT_START|DOCUMENT|DOCUMENT_REQUEST|MAIN_FRAME_NAVIGATION|NAVIGATION)$/.test(event);
   if(!host||host==='unknown'||!/^https?:\/\//i.test(url))return;
   var n=node(host),traffic=classifyTraffic(Object.assign({},d,{classification:d.classification||details.classification})),endpoint=classifyEndpoint(url,{contentType:d.contentType||d.responseContentType||details.contentType||''});
   n.requestCount++;
@@ -48,11 +48,11 @@ function build(records,options){
   if(record.id&&n.evidenceRefs.indexOf(record.id)===-1)n.evidenceRefs.push(record.id);
   if(traffic.trafficClass==='playback'||['playlist','media-segment','subtitle','encryption-key'].indexOf(endpoint.category)!==-1)
    addRole(n,'streaming-provider','high',traffic.reason||endpoint.reason,record.id);
-  if(['resolver','authentication','api','configuration'].indexOf(endpoint.category)!==-1)
+  if(!pageEvent&&['resolver','authentication','api','configuration'].indexOf(endpoint.category)!==-1)
    addRole(n,'provider-api',endpoint.confidence||'medium',endpoint.reason,record.id);
   if(traffic.trafficClass==='advertising'||traffic.trafficClass==='page-infrastructure')
    addRole(n,'supporting-service',traffic.confidence||'medium',traffic.reason,record.id);
-  if(/^(PAGE_START|DOCUMENT_START|DOCUMENT|DOCUMENT_REQUEST|MAIN_FRAME_NAVIGATION|NAVIGATION)$/.test(event)){
+  if(pageEvent){
    addRole(n,'source-website','high','Observed top-level page/document navigation event',record.id);sourceHosts[host]=true;
   }
   var explicitPlayer=firstHost(details,['playerUrl','embedUrl','iframeUrl','frameUrl']);
