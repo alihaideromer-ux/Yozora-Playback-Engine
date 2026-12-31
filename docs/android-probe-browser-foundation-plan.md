@@ -335,3 +335,13 @@ No bookmarks, downloads, history manager, session restore, tab groups, incognito
 - The two-WebView test has no valid result from this run; no tab feasibility conclusion is drawn.
 - The run did not upload its HTML/XML test report or logcat, so the precise cause is unknown. Workflow commit `d0934826820c5fd37c67ced4a6e2b718d55aa0e8` now preserves diagnostics and the APK even when instrumentation fails.
 - Resume with one diagnostic-enabled run; inspect the failure evidence before changing test or app code. Keep the feasibility gate bounded.
+
+
+### M3 diagnostic evidence and harness adjustment — 2026-12-31
+
+- Recovered the diagnostic artifact from run `52929511560`. The durable-outbox instrumentation test passed (7.018s); the tab feasibility test failed at its first page-load readiness assertion (`Tab A did not finish loading`, 91.983s).
+- The initial harness launched MainActivity's own WebView and then created two more WebViews. Logcat showed heavy emulator process contention during WebView startup. This is a harness-load problem to eliminate before drawing a conclusion about two-tab feasibility.
+- Updated harness in commit `f4ee0672464d595ef220cc98366c79f45ed575c8`: reuse the existing browser WebView as Tab A, create one additional WebView as Tab B, load sequentially, and poll JavaScript readiness. No app/browser architecture changes were made.
+- Bounded diagnostic capture in `0d094e5d97d4d2645f751cb7fcad58c785cb0518`: 15s device query and 30s logcat query. Artifact upload remains unconditional.
+- Updated-harness Android workflows `52982661214` and `52982667592` are in progress; Playback Engine Tests run `52982661302` passed. Earlier diagnostic-only runs use the old three-WebView harness and are not evidence for the updated test.
+- Continue only with the bounded feasibility test. A pass still requires state preservation and bridge attribution; hidden-media/timer lifecycle remains to be evaluated before GO.
