@@ -80,9 +80,9 @@ async function run(){
  var tabRunA=tabA.refresh(tabRepoA,'w5','p5',tabModules);
  var tabRunB=await tabB.refresh(tabRepoB,'w5','p5',modules([],null));
  assert.strictEqual(tabRunB.status,'busy','a second tab is denied while another tab owns the persistent lease');
- assert.strictEqual(tabCalls.filter(function(x){return x.name==='learning';}).length,1,'the second tab does not start a competing build');
  tabRelease();
  assert.strictEqual((await tabRunA).status,'refreshed');
+ assert.strictEqual(tabCalls.filter(function(x){return x.name==='learning';}).length,1,'the second tab does not start a competing build');
  assert.strictEqual(tabEvent.providerId,'p5');
 
  var recoveryLeases={'provider-knowledge|w6|p6':{ownerId:'crashed-browser-tab',expiresAt:Date.now()-5000}};
