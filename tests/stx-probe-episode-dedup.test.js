@@ -18,13 +18,13 @@ global.window={
 };
 require('../preview/stx-probe-connector');
 var importBatch=global.window.STXProbeConnector.importBatch;
-function MemoryDriver(){this.records={};this.events={};}
+function MemoryDriver(){this.records={};this.events={};this.failNextAtomicWrite=false;}
 MemoryDriver.prototype.get=function(id){return Promise.resolve(this.records[id]||null);};
 MemoryDriver.prototype.getAll=function(){var self=this;return Promise.resolve(Object.keys(self.records).map(function(id){return self.records[id];}));};
 MemoryDriver.prototype.getEvents=function(){var self=this;return Promise.resolve(Object.keys(self.events).map(function(id){return self.events[id];}));};
 MemoryDriver.prototype.putMany=function(records){var self=this;records.forEach(function(record){self.records[record.id]=JSON.parse(JSON.stringify(record));});return Promise.resolve();};
 MemoryDriver.prototype.appendEvents=function(events){var self=this;events.forEach(function(event){self.events[event.eventId]=JSON.parse(JSON.stringify(event));});return Promise.resolve();};
-MemoryDriver.prototype.putManyAndAppendEvents=function(records,events){var nextRecords=Object.assign({},this.records),nextEvents=Object.assign({},this.events);(records||[]).forEach(function(record){nextRecords[record.id]=JSON.parse(JSON.stringify(record));});(events||[]).forEach(function(event){nextEvents[event.eventId]=JSON.parse(JSON.stringify(event));});this.records=nextRecords;this.events=nextEvents;return Promise.resolve();};
+MemoryDriver.prototype.putManyAndAppendEvents=function(records,events){if(this.failNextAtomicWrite){this.failNextAtomicWrite=false;return Promise.reject(new Error('simulated atomic import transaction abort'));}var nextRecords=Object.assign({},this.records),nextEvents=Object.assign({},this.events);(records||[]).forEach(function(record){nextRecords[record.id]=JSON.parse(JSON.stringify(record));});(events||[]).forEach(function(event){nextEvents[event.eventId]=JSON.parse(JSON.stringify(event));});this.records=nextRecords;this.events=nextEvents;return Promise.resolve();};
 function episodeEvents(number){
  var page='https://anixo.buzz/e/180136/'+number+'/sub?autoPlay=1';
  return [
@@ -74,6 +74,19 @@ async function run(){
  var unknownRequests=afterUnknown.records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId&&record.data.probeBatchId.indexOf('unknown-capture-')===0;});
  assert.strictEqual(unknownRequests.length,4,'both unknown-episode captures remain available as separate evidence batches');
  assert.ok(unknownRequests.every(function(record){return record.data.episodeKey===null;}));
+
+ var atomicDriver=new MemoryDriver(),atomicRepo=Workspace.createRepository({driver:atomicDriver}),atomicWorkspace=await atomicRepo.createWorkspace({title:'[TEST] atomic Probe import',format:'hls'});
+ selectedPlaylistId=atomicWorkspace.playlist.id;
+ var atomicBatch={id:'atomic-import-retry',events:episodeEvents(9)};
+ atomicDriver.failNextAtomicWrite=true;
+ await assert.rejects(importBatch(atomicRepo,atomicWorkspace.workspace.id,atomicBatch),/simulated atomic import transaction abort/);
+ var afterAbort=await atomicRepo.openWorkspace(atomicWorkspace.workspace.id);
+ assert.strictEqual(afterAbort.records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId===atomicBatch.id;}).length,0,'aborted Lab import leaves no partial evidence records');
+ assert.strictEqual((await atomicRepo.listEvents()).length,0,'aborted Lab import leaves no partial workspace events');
+ var atomicRetry=await importBatch(atomicRepo,atomicWorkspace.workspace.id,atomicBatch);
+ assert.strictEqual(atomicRetry.newEvents,2,'retry after transaction abort imports the complete batch');
+ assert.strictEqual((await atomicRepo.openWorkspace(atomicWorkspace.workspace.id)).records.filter(function(record){return record.kind==='request'&&record.data.probeBatchId===atomicBatch.id;}).length,2,'successful retry persists all batch evidence records');
+ assert.strictEqual((await atomicRepo.listEvents()).length,2,'successful retry persists all matching workspace events');
  console.log('STX episode-scoped probe deduplication tests passed.');
 }
 run().catch(function(error){console.error(error);process.exitCode=1;});
