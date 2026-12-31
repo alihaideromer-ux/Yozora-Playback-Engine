@@ -180,12 +180,12 @@ Node 13.14 compatibility must be retained for the existing Engine test baseline 
 
 - **WR-0 — Contract:** formalize API, context/event schemas, manifest, compatibility and security rules. (This document.)
 - **WR-1 — Facade:** implemented on this branch in `src/yozora-watch-runtime.js`; 10 focused facade cases cover mount, contract validation, event privacy, progress throttling, context replacement and destroy. Full CI passed on Node 13.14.0 and Node 22, including the Worker suite (run 53046445302).
-- **WR-2 — Runtime UI:** move generic watch UI composition into the Runtime and add a stable demo/host fixture.
+- **WR-2 — Runtime UI:** implemented on this branch in `src/yozora-watch-ui.js`; Runtime owns title/episode display, embedded player region, Sub/Dub, provider selection, title discovery/match selection, retry/alternate provider, status/error states and episode-navigation requests. Host retains route changes and durable progress storage. UI tests are included in `npm test`; browser fixture verification remains a required acceptance step.
 - **WR-3 — Release system:** build immutable runtime assets, manifest channels, integrity metadata and rollback.
 - **WR-4 — Tsukiro adapter:** add a minimal bootstrap and context/event adapter; remove duplicated provider/player orchestration from Tsukiro only after staging acceptance.
 - **WR-5 — Compatibility gate:** CI verifies the unchanged Tsukiro host against supported Runtime releases.
 
-WR-1 does not authorize a production release or consumer migration. Tsukiro remains unchanged.
+WR-1 and WR-2 do not authorize a production release or consumer migration. Tsukiro remains unchanged.
 
 ## 10. Acceptance criteria
 
