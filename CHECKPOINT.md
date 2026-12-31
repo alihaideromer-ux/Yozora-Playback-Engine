@@ -63,4 +63,4 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Root cause confirmed in the Lab connector: creating the pairing record immediately set the UI to `Connected`, before the Android APK had used the key.
 - The APK's existing `GET /status` request is the actual authentication handshake; the receiver now records its successful timestamp and exposes it through the Lab inbox response.
 - The Lab now distinguishes **pairing key ready / waiting for APK authentication**, **probe authenticated / awaiting first capture**, and **capture received**. It no longer reports a connected device just because the Lab generated a key.
-- Added an automated receiver handshake regression test. CI validation and preview/browser verification are pending; no deployment or merge is authorized by this checkpoint.
+- Added an automated receiver handshake regression test. Playback Engine Tests run `52871208225` passed the Worker test plus the full Node 13.14.0 and Node 22 suites for commit `fd4807e87b3227fb0ea0a3f06cc9c7ba74eb481b`. Preview/browser verification remains pending; no deployment or merge is authorized by this checkpoint.
