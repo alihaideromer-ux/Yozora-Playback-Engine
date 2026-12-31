@@ -114,6 +114,11 @@ class ProbeTabFeasibilityTest {
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ))
+            tabB.visibility = android.view.View.GONE
+            host.addView(tabB, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ))
             tabA.loadDataWithBaseURL("https://tab-a.test/", fixture("A"), "text/html", "UTF-8", null)
             tabB.loadDataWithBaseURL("https://tab-b.test/", fixture("B"), "text/html", "UTF-8", null)
         }
@@ -128,10 +133,7 @@ class ProbeTabFeasibilityTest {
 
             instrumentation.runOnMainSync {
                 host.removeView(tabA)
-                host.addView(tabB, android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                ))
+                tabB.visibility = android.view.View.VISIBLE
             }
             Thread.sleep(500)
             val ticksWhileDetached = evaluate(tabA, "window.backgroundTicks").toIntOrNull() ?: 0
