@@ -74,7 +74,7 @@ The receiver source uses `STX_PROBE_DB`, and the D1 receiver regression test sup
 | Multiple simultaneous pending batches | Not covered by live smoke test | Pending |
 | Lab tab hidden, then reopened | No rendered-browser session available | Pending |
 | Network offline, then reconnect | Source-level adaptive-delivery test only | Pending |
-| Pairing expiry and status-based renewal | Not exercised against elapsed real time | Pending |
+| Pairing diagnostics and rolling renewal | D1 receiver regression tests added; deployed elapsed-time test pending | Automated coverage added; live expiry pending |
 | Fresh Android APK capture | Not performed | Pending |
 | Real evidence import and UI integrity after capture | Requires fresh APK capture | Pending |
 
@@ -108,3 +108,14 @@ No Android source changes are authorized within M4. M5 remains the evidence-base
 - A separate attempt to observe the intermediate unauthenticated state was rate-limited by Browser Rendering; it remains to be confirmed alongside the real APK flow. Automated Node regression execution and physical-device verification also remain pending.
 
 - Follow-up rendered interaction with the inbox stubbed as unauthenticated confirmed the intermediate state: **Waiting for APK…**, **Clear pending key** visible, and the waiting-for-authentication status message. No page JavaScript errors occurred in this interaction.
+
+
+## Lab-side pairing registration hardening (2026-12-31)
+
+- The Lab now performs a read-after-write check: after `POST /pair`, it immediately calls `GET /inbox` with the newly issued key and verifies that the receiver returns the exact expected workspace and a valid inbox contract. The key is only presented as ready after this read-back succeeds.
+- The waiting status identifies the exact receiver origin and API path used by the Lab, so a later APK-side endpoint mismatch can be investigated from concrete endpoint evidence rather than inferred from the key.
+- Receiver errors now distinguish `pairing_not_found` from `pairing_expired`; the previous generic “expired or revoked” message obscured this distinction.
+- Pairing lifetime is now 24 hours and renews on authenticated activity (`status`, `inbox`, `events`, and `ack`). Expired pairing hashes are retained for up to 30 days for diagnostics, then pruned during a later pairing operation. Only SHA-256 hashes are stored; raw pairing keys are not persisted by the receiver.
+- Regression coverage now includes pairing response metadata, active inbox renewal, unknown-key diagnostics, expired-key diagnostics, tombstone retention, and Lab read-back validation including workspace mismatch and incomplete responses.
+- This is source/test evidence only until the updated branch passes CI and a new preview deployment is verified. It does not prove the Android APK is configured to use the same receiver URL, nor does it complete fresh-device capture verification.
+- Android Probe source and sender behavior remain unchanged. No merge or production deployment is authorized.
