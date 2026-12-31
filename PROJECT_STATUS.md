@@ -216,3 +216,15 @@ Next action: implement only the focused two-WebView feasibility harness and run 
 - CI workflow correction committed as `d0934826820c5fd37c67ced4a6e2b718d55aa0e8`: always upload the debug APK, and preserve Android test reports/results plus logcat on failure.
 - Next bounded action: rerun the diagnostic-enabled workflow, inspect the exact report/logcat, then isolate and repair only the proven failure. Do not repeatedly rerun unchanged CI or expand tab implementation before the feasibility result is reliable.
 - PR #38 remains draft/unmerged. Current M3 state: feasibility test blocked pending diagnosis; no GO / CHANGE / PARK decision yet.
+
+
+## M3 diagnostic evidence and harness adjustment — 2026-12-31
+
+- Diagnostic artifacts from Android WebView Bridge run `52929511560` were recovered after the six-hour job cancellation. The test report is complete even though the outer job was cancelled during the separate logcat-capture step.
+- The existing durable-outbox instrumentation test **passed** in 7.018 seconds. The earlier interpretation that it was the failing test was incorrect; the first test-result summary had been misleading because the instrumentation process later reported a different test failure.
+- The new `ProbeTabFeasibilityTest.switchingTwoWebViewsPreservesPageStateAndCaptureAttribution` **failed** at `Tab A did not finish loading` after 91.983 seconds.
+- Logcat shows WebView initialization alongside heavy Android process contention and crash-dump activity. The test launched `MainActivity` (which already owns one WebView) and created two additional WebViews, yielding three WebViews in the constrained software-rendered emulator. This makes the harness itself an avoidable source of load; it does not establish that two live tabs are infeasible.
+- Harness adjustment committed as `f4ee0672464d595ef220cc98366c79f45ed575c8`: reuse MainActivity's existing browser WebView as Tab A, create only one additional WebView for Tab B, and load the two pages sequentially. The test now polls each page's JavaScript readiness instead of relying on the prior two-page parallel load latch.
+- Diagnostic capture was bounded in commit `0d094e5d97d4d2645f751cb7fcad58c785cb0518`: device discovery is limited to 15 seconds and logcat capture to 30 seconds, preventing another six-hour wait if the emulator is unavailable. Diagnostics and APK artifacts are uploaded with `if: always()`.
+- Playback Engine Tests passed on `f4ee067` in run `52982661302`. Android WebView Bridge runs for the updated harness are in progress: `52982661214` (push) and `52982667592` (PR). Earlier runs on the diagnostic-only commit `0d094e5` are still in progress and use the old harness; do not use them to assess the updated test.
+- M3 remains at the feasibility gate. No tab UI, GO/CHANGE/PARK decision, merge, or deployment is authorized. Next: inspect the updated harness run's test report and confirm outbox pass + two-WebView state/attribution results. Hidden media lifecycle still needs a bounded check if the basic test passes.
