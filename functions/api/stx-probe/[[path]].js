@@ -4,7 +4,6 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const PAIRING_TTL_MS = 60 * 60 * 1000;
 const PENDING_BATCH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_INBOX_BATCHES = 1000;
 function isAllowedOrigin(origin) {
   try {
     const parsed = new URL(origin);
