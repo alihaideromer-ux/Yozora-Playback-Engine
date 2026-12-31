@@ -4,7 +4,8 @@ var API='/api/stx-probe/';
 var pollTimer=null,idlePollCount=-1,importing=false,pairing=false,pairingReady=false,deviceAuthenticated=false;
 function $(id){return document.getElementById(id);}
 function setStatus(message,state){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=typeof state==='string'?state:(state?'good':'bad');}}
-function syncPairButton(){var pair=$('stxProbePair');if(!pair)return;pair.disabled=pairing||pairingReady;pair.textContent=pairing?'Preparing investigation…':deviceAuthenticated?'Probe Authenticated':pairingReady?'Waiting for APK…':'Connect Android Probe';}
+function disconnectButtonState(isPairingReady,isDeviceAuthenticated){return{hidden:!isPairingReady,textContent:isDeviceAuthenticated?'Disconnect':'Clear pending key'};}
+function syncPairButton(){var pair=$('stxProbePair'),disconnect=$('stxProbeDisconnect');if(pair){pair.disabled=pairing||pairingReady;pair.textContent=pairing?'Preparing investigation…':deviceAuthenticated?'Probe Authenticated':pairingReady?'Waiting for APK…':'Connect Android Probe';}if(disconnect){var state=disconnectButtonState(pairingReady,deviceAuthenticated);disconnect.hidden=state.hidden;disconnect.textContent=state.textContent;}}
 function key(){return sessionStorage.getItem('stxProbeKey')||'';}
 function makeKey(){var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return btoa(String.fromCharCode.apply(null,bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function parseApiResponse(response,path,method){
@@ -110,7 +111,7 @@ async function importBatch(repo,workspaceId,batch){
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
 function nextPollDelay(hasBatches,idlePolls){if(hasBatches)return 1000;var step=Math.max(0,Math.min(Number(idlePolls)||0,3));return Math.min(2500*Math.pow(2,step),15000);}
-if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay};
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay,disconnectButtonState:disconnectButtonState};
 async function poll(){
  if(importing||document.hidden)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
@@ -165,15 +166,15 @@ function init(){
    if(!/^ws_[a-f0-9]{16,64}$/i.test(workspaceId))throw new Error('STX could not prepare a valid investigation workspace.');
    var secret=makeKey();await api('pair','POST',{workspaceId:workspaceId,key:secret});
    sessionStorage.setItem('stxProbeKey',secret);sessionStorage.setItem('stxProbeWorkspace',workspaceId);
-   keyDisplay.value=secret;keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();
+   keyDisplay.value=secret;keyDisplay.hidden=false;copy.hidden=false;keyDisplay.blur();
    pairingReady=true;deviceAuthenticated=false;syncPairButton();
    setStatus('Pairing key ready · paste it into Yozora Response Probe APK and tap CONNECT STX. Waiting for device authentication.','pending');startPolling();
   }catch(error){setStatus(error.message||String(error),false);}
   finally{pairing=false;syncPairButton();}
  };
  copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied · paste it into the APK and tap CONNECT STX.','pending');});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied · paste it into the APK and tap CONNECT STX.','pending');}};
- disconnect.onclick=function(){if(pairing)return;clearPollTimer();idlePollCount=-1;sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;pairingReady=false;deviceAuthenticated=false;syncPairButton();setStatus('Probe pairing cleared from this STX session.',false);};
- if(key()){pairingReady=true;deviceAuthenticated=false;syncPairButton();keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();setStatus('Pairing key restored · waiting for APK authentication.','pending');startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
+ disconnect.onclick=function(){if(pairing)return;clearPollTimer();idlePollCount=-1;sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;pairingReady=false;deviceAuthenticated=false;syncPairButton();setStatus('Probe pairing cleared from this Lab session. The server-side pairing record remains valid until it expires or is replaced.',false);};
+ if(key()){pairingReady=true;deviceAuthenticated=false;syncPairButton();keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;keyDisplay.blur();setStatus('Pairing key restored · waiting for APK authentication.','pending');startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 document.addEventListener('visibilitychange',function(){if(document.hidden){clearPollTimer();}else if(key()){startPolling();}});
