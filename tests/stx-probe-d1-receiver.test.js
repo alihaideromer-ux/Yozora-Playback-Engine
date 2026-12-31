@@ -12,7 +12,7 @@ class TestResponse {
 }
 
 class MemoryD1Statement {
-  constructor(db, sql) { this.db = db; this.sql = sql.replace(/\\s+/g, ' ').trim().toUpperCase(); this.args = []; }
+  constructor(db, sql) { this.db = db; this.sql = sql.replace(/\s+/g, ' ').trim().toUpperCase(); this.args = []; }
   bind(...args) { this.args = args; return this; }
   async first() {
     if (this.sql.includes('FROM STX_PROBE_PAIRINGS')) return this.db.pairings.get(this.args[0]) || null;
