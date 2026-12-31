@@ -1,6 +1,6 @@
 # WR-2 Implementation Plan — Yozora-Owned Watch UI
 
-**Status:** Implementation added; automated verification and browser acceptance pending  
+**Status:** Implementation added; full CI passed on Node 13.14.0 and Node 22; browser acceptance pending  
 **Date:** 2027-01-01  
 **Branch:** `feat/yozora-watch-runtime-contract-v1`  
 **Parent milestone:** WR-1 facade in draft PR #43
@@ -59,6 +59,13 @@ The Runtime must not expose signed source URLs, provider extraction details, coo
 - UI tests and full project/Worker suites pass on Node 13.14.0 and Node 22.
 - A host fixture demonstrates that the host needs only a mount root, context, Worker configuration and event adapter.
 - Tsukiro remains unchanged and no deployment is claimed.
+
+## Verification
+
+- GitHub Actions run [53047378671](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53047378671) passed the full `npm test` suite on Node 13.14.0 and Node 22, including the Runtime facade/UI tests and existing Engine/Lab regression tests.
+- The Yozora Proxy Worker test job passed in the same run.
+- The earlier failed run was caused by test harness setup (the runtime mock was overwritten by the real DOM UI); the harness was corrected and the final run passed.
+- The host fixture is committed at `examples/watch-runtime-host-fixture.html`. It requires a real Yozora Worker URL before live discovery/playback can be exercised. A live browser playback acceptance run has not yet been performed.
 
 ## Stop boundary
 
