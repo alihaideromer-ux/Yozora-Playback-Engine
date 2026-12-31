@@ -1,0 +1,196 @@
+(function(root){
+'use strict';
+function element(doc,tag,className,text){
+  var node=doc.createElement(tag);
+  if(className)node.className=className;
+  if(text!=null)node.textContent=String(text);
+  return node;
+}
+function button(doc,label,className,action){
+  var node=element(doc,'button',className,label);
+  node.type='button';
+  node.addEventListener('click',action);
+  return node;
+}
+function WatchUI(runtime,options){
+  this.runtime=runtime;this.options=options||{};this.doc=root.document;
+  this.target=null;this.root=null;this.playerTarget=null;this.searchInput=null;
+  this.resultsNode=null;this.providerSelect=null;this.statusNode=null;
+  this.errorNode=null;this.resolveButton=null;this.busy=false;this.results=[];
+  this.destroyed=false;this.listeners=[];
+}
+WatchUI.prototype.listen=function(node,name,handler){
+  node.addEventListener(name,handler);this.listeners.push({node:node,name:name,handler:handler});
+};
+WatchUI.prototype.mount=function(target){
+  if(!this.doc)throw new Error('A browser document is required for the Yozora Watch UI.');
+  this.target=target;
+  var doc=this.doc,rootNode=element(doc,'section','yz-watch');
+  rootNode.setAttribute('aria-label','Yozora watch');
+  var header=element(doc,'header','yz-watch__header');
+  var heading=element(doc,'div','yz-watch__heading');
+  var title=element(doc,'h1','yz-watch__title',this.runtime.context.media.title);
+  var episodeLabel=this.runtime.context.media.episodeTitle||('Episode '+(this.runtime.context.media.episode||1));
+  this.episodeNode=element(doc,'p','yz-watch__episode',episodeLabel);
+  heading.appendChild(title);heading.appendChild(this.episodeNode);
+  var nav=element(doc,'div','yz-watch__episode-nav');
+  nav.appendChild(button(doc,'Previous','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,-1)));
+  nav.appendChild(button(doc,'Next','yz-watch__button yz-watch__button--quiet',this.navigate.bind(this,1)));
+  header.appendChild(heading);header.appendChild(nav);rootNode.appendChild(header);
+
+  var player=element(doc,'div','yz-watch__player');
+  this.playerTarget=element(doc,'div','yz-watch__player-mount');
+  player.appendChild(this.playerTarget);rootNode.appendChild(player);
+
+  var toolbar=element(doc,'div','yz-watch__toolbar');
+  var mode=element(doc,'div','yz-watch__mode');
+  mode.setAttribute('role','group');mode.setAttribute('aria-label','Audio mode');
+  this.subButton=button(doc,'Sub','yz-watch__button',this.changeMode.bind(this,'sub'));
+  this.dubButton=button(doc,'Dub','yz-watch__button',this.changeMode.bind(this,'dub'));
+  mode.appendChild(this.subButton);mode.appendChild(this.dubButton);
+  this.providerSelect=element(doc,'select','yz-watch__select');
+  this.providerSelect.setAttribute('aria-label','Playback provider');
+  var all=element(doc,'option','', 'Automatic provider');
+  all.value='';this.providerSelect.appendChild(all);
+  this.listen(this.providerSelect,'change',this.chooseProvider.bind(this));
+  toolbar.appendChild(mode);toolbar.appendChild(this.providerSelect);
+  toolbar.appendChild(button(doc,'Try next source','yz-watch__button',this.nextProvider.bind(this)));
+  toolbar.appendChild(button(doc,'Retry','yz-watch__button yz-watch__button--quiet',this.retry.bind(this)));
+  rootNode.appendChild(toolbar);
+
+  var discovery=element(doc,'section','yz-watch__discovery');
+  var discoveryHeading=element(doc,'h2','yz-watch__section-title','Find the right title');
+  var searchRow=element(doc,'form','yz-watch__search');
+  this.searchInput=element(doc,'input','yz-watch__input');
+  this.searchInput.type='search';this.searchInput.value=this.runtime.context.media.title;
+  this.searchInput.placeholder='Search anime title';this.searchInput.setAttribute('aria-label','Search anime title');
+  this.searchButton=element(doc,'button','yz-watch__button','Search');
+  this.searchButton.type='submit';
+  searchRow.appendChild(this.searchInput);searchRow.appendChild(this.searchButton);
+  this.resultsNode=element(doc,'div','yz-watch__results');
+  this.resultsNode.setAttribute('aria-live','polite');
+  this.listen(searchRow,'submit',function(event){event.preventDefault();this.search();}.bind(this));
+  discovery.appendChild(discoveryHeading);discovery.appendChild(searchRow);discovery.appendChild(this.resultsNode);
+  rootNode.appendChild(discovery);
+
+  this.statusNode=element(doc,'p','yz-watch__status','Ready');
+  this.statusNode.setAttribute('role','status');this.statusNode.setAttribute('aria-live','polite');
+  this.errorNode=element(doc,'p','yz-watch__error','');
+  this.errorNode.setAttribute('role','alert');
+  rootNode.appendChild(this.statusNode);rootNode.appendChild(this.errorNode);
+  this.injectStyles();
+  target.appendChild(rootNode);this.root=rootNode;
+  this.renderMode();this.refreshProviders();
+  return this;
+};
+WatchUI.prototype.injectStyles=function(){
+  if(this.doc.getElementById('yozora-watch-ui-styles'))return;
+  var style=element(this.doc,'style');style.id='yozora-watch-ui-styles';
+  style.textContent='.yz-watch{--yz-bg:#111214;--yz-panel:#1a1c20;--yz-line:#303238;--yz-text:#f3f3f4;--yz-muted:#a5a7ad;width:100%;color:var(--yz-text);font:inherit;display:grid;gap:14px}.yz-watch *{box-sizing:border-box}.yz-watch__header,.yz-watch__toolbar,.yz-watch__episode-nav,.yz-watch__mode,.yz-watch__search{display:flex;align-items:center;gap:8px}.yz-watch__header{justify-content:space-between;gap:16px}.yz-watch__title{font-size:clamp(18px,2.5vw,24px);line-height:1.25;margin:0}.yz-watch__episode{margin:5px 0 0;color:var(--yz-muted);font-size:13px}.yz-watch__episode-nav{flex-shrink:0}.yz-watch__player{width:100%;overflow:hidden;border-radius:10px;background:#000}.yz-watch__player-mount{width:100%}.yz-watch__toolbar{flex-wrap:wrap}.yz-watch__mode{padding:3px;border:1px solid var(--yz-line);border-radius:8px}.yz-watch__button,.yz-watch__select,.yz-watch__input{min-height:38px;border:1px solid var(--yz-line);border-radius:7px;background:var(--yz-panel);color:var(--yz-text);padding:8px 12px;font:inherit;font-size:13px}.yz-watch__button{cursor:pointer}.yz-watch__button:hover{border-color:#777}.yz-watch__button:disabled{opacity:.5;cursor:wait}.yz-watch__button--active{background:#eee;color:#111;border-color:#eee}.yz-watch__button--quiet{background:transparent}.yz-watch__select{min-width:160px}.yz-watch__discovery{border:1px solid var(--yz-line);background:var(--yz-panel);border-radius:10px;padding:14px}.yz-watch__section-title{font-size:14px;margin:0 0 10px}.yz-watch__search{width:100%}.yz-watch__input{flex:1;min-width:0}.yz-watch__results{display:grid;gap:6px;margin-top:10px}.yz-watch__result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;padding:10px;border:1px solid var(--yz-line);border-radius:7px;background:transparent;color:inherit}.yz-watch__result small{color:var(--yz-muted)}.yz-watch__status,.yz-watch__error{font-size:12px;margin:0;color:var(--yz-muted);min-height:16px}.yz-watch__error{color:#ff9696}.yz-watch [hidden]{display:none!important}@media(max-width:560px){.yz-watch__header{align-items:flex-start;flex-direction:column}.yz-watch__toolbar{align-items:stretch}.yz-watch__select{flex:1}.yz-watch__search{flex-wrap:wrap}.yz-watch__input{flex-basis:100%}}';
+  this.doc.head.appendChild(style);
+};
+WatchUI.prototype.renderMode=function(){
+  var mode=this.runtime.context.playback.mode;
+  this.subButton.className='yz-watch__button'+(mode==='sub'?' yz-watch__button--active':'');
+  this.dubButton.className='yz-watch__button'+(mode==='dub'?' yz-watch__button--active':'');
+  this.subButton.setAttribute('aria-pressed',mode==='sub'?'true':'false');
+  this.dubButton.setAttribute('aria-pressed',mode==='dub'?'true':'false');
+};
+WatchUI.prototype.refreshProviders=function(){
+  if(!this.providerSelect||!this.runtime.stream)return;
+  var selected=this.providerSelect.value,providers=[];
+  try{providers=this.runtime.stream.providerOrder||[];}catch(ignore){}
+  while(this.providerSelect.firstChild)this.providerSelect.removeChild(this.providerSelect.firstChild);
+  var automatic=element(this.doc,'option','','Automatic provider');automatic.value='';this.providerSelect.appendChild(automatic);
+  providers.forEach(function(name){
+    var option=element(this.doc,'option','',name);option.value=name;this.providerSelect.appendChild(option);
+  },this);
+  this.providerSelect.value=providers.indexOf(selected)>=0?selected:'';
+};
+WatchUI.prototype.renderResults=function(items){
+  this.results=Array.isArray(items)?items.slice():[];
+  while(this.resultsNode.firstChild)this.resultsNode.removeChild(this.resultsNode.firstChild);
+  if(!this.results.length){
+    this.resultsNode.appendChild(element(this.doc,'p','yz-watch__status','No title matches yet. Search to discover available catalogue entries.'));
+    return;
+  }
+  this.results.forEach(function(item,index){
+    var row=element(this.doc,'div','yz-watch__result');
+    var details=element(this.doc,'span','',item.title);
+    var meta=[item.provider,item.year,item.format].filter(Boolean).join(' · ');
+    var info=element(this.doc,'small','',meta||'Title match');
+    var select=button(this.doc,'Use title','yz-watch__button',function(){this.selectResult(index);}.bind(this));
+    row.appendChild(details);row.appendChild(info);row.appendChild(select);this.resultsNode.appendChild(row);
+  },this);
+};
+WatchUI.prototype.setStatus=function(message,kind){
+  if(this.statusNode){this.statusNode.textContent=message||'Ready';this.statusNode.setAttribute('data-state',kind||'');}
+};
+WatchUI.prototype.setError=function(message){if(this.errorNode)this.errorNode.textContent=message||'';};
+WatchUI.prototype.setBusy=function(value){
+  this.busy=!!value;
+  if(this.searchButton)this.searchButton.disabled=this.busy;
+  if(this.resolveButton)this.resolveButton.disabled=this.busy;
+};
+WatchUI.prototype.run=function(action){
+  var self=this;this.setBusy(true);this.setError('');
+  return Promise.resolve().then(action).catch(function(error){self.setError(error&&error.message||String(error));})
+    .finally(function(){self.setBusy(false);self.refreshProviders();});
+};
+WatchUI.prototype.search=function(){
+  var query=this.searchInput.value.trim(),self=this;
+  this.setStatus('Searching catalogue…');
+  return this.run(function(){return self.runtime.search(query).then(function(result){
+    self.renderResults(result.results);self.setStatus(result.count+' title match(es) found'+(result.partial?' · more results may follow':''));
+  });});
+};
+WatchUI.prototype.selectResult=function(index){
+  var self=this;
+  return this.run(function(){
+    var selected=self.runtime.selectResult(index);
+    self.setStatus('Matched '+selected.title+' · resolving episode…');
+    return self.runtime.resolve().then(function(result){
+      self.setStatus(result.provider?'Source ready · '+result.provider:'Provider resolution finished');
+    });
+  });
+};
+WatchUI.prototype.changeMode=function(mode){
+  var self=this;
+  return this.run(function(){
+    self.runtime.setMode(mode);self.renderMode();
+    if(self.runtime.selected)return self.runtime.resolve();
+  });
+};
+WatchUI.prototype.chooseProvider=function(){
+  var provider=this.providerSelect.value,self=this;
+  if(!provider)return;
+  this.run(function(){self.setStatus('Trying '+provider+'…');return self.runtime.resolveProvider(provider);});
+};
+WatchUI.prototype.nextProvider=function(){
+  var self=this;this.setStatus('Trying the next available provider…');
+  return this.run(function(){return self.runtime.resolveNextProvider();});
+};
+WatchUI.prototype.retry=function(){
+  var self=this;this.setStatus('Retrying current provider…');
+  return this.run(function(){return self.runtime.stream.retryLookup();});
+};
+WatchUI.prototype.navigate=function(direction){
+  this.runtime.requestEpisodeNavigation(direction);
+};
+WatchUI.prototype.updateContext=function(context){
+  var media=context.media||{};
+  var title=this.root.querySelector('.yz-watch__title');
+  if(title)title.textContent=media.title||'';
+  if(this.episodeNode)this.episodeNode.textContent=media.episodeTitle||('Episode '+(media.episode||1));
+  this.searchInput.value=media.title||'';
+  this.renderMode();this.refreshProviders();this.renderResults([]);
+  this.setStatus('Ready');this.setError('');
+};
+WatchUI.prototype.destroy=function(){
+  if(this.destroyed)return;this.destroyed=true;
+  this.listeners.forEach(function(item){item.node.removeEventListener(item.name,item.handler);});
+  this.listeners=[];if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
+  this.root=null;this.target=null;this.playerTarget=null;
+};
+root.YozoraWatchUI=WatchUI;
+})(typeof window!=='undefined'?window:this);
