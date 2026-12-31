@@ -11,6 +11,7 @@ const document = { readyState: 'loading', addEventListener() {} };
 vm.runInNewContext(source, { window, document }, { filename: connectorPath });
 const parseApiResponse = window.STXProbeConnector.parseApiResponse;
 const disconnectButtonState = window.STXProbeConnector.disconnectButtonState;
+const pairingReadbackMatches = window.STXProbeConnector.pairingReadbackMatches;
 
 function response(body, status, contentType) {
   return {
@@ -32,6 +33,9 @@ async function run() {
   assert.strictEqual(action.textContent, 'Disconnect', 'disconnect is shown only after APK authentication');
   action = disconnectButtonState(false, false);
   assert.strictEqual(action.hidden, true, 'clearing pairing hides the action again');
+  assert.strictEqual(pairingReadbackMatches({ workspaceId: 'ws_1234567890abcdef', batches: [] }, 'ws_1234567890abcdef'), true, 'pairing read-back confirms the exact workspace and inbox contract');
+  assert.strictEqual(pairingReadbackMatches({ workspaceId: 'ws_other', batches: [] }, 'ws_1234567890abcdef'), false, 'pairing read-back rejects a receiver/workspace mismatch');
+  assert.strictEqual(pairingReadbackMatches({ workspaceId: 'ws_1234567890abcdef' }, 'ws_1234567890abcdef'), false, 'pairing read-back rejects an incomplete receiver response');
   const success = await parseApiResponse(response('{"ok":true}', 200, 'application/json'), 'pair', 'POST');
   assert.strictEqual(success.ok, true, 'valid JSON success response is returned');
 
