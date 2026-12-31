@@ -31,3 +31,9 @@ The individual Provider Profile is an investigation workspace, not a single long
 5. A request result set larger than 20 is paginated; sorting and filtering operate across all matching records.
 6. Changing a filter or sort resets pagination to page one.
 7. Existing request prioritization and URL/payload privacy protections remain intact.
+
+## Provider intelligence audit status
+
+The current Anikura observations and the multi-site evidence collection/decision gate are recorded in [Provider Intelligence Audit — Multi-Site Evidence Collection](STX_PROVIDER_INTELLIGENCE_MULTI_SITE_AUDIT.md).
+
+Treat the Anikura findings as provisional. Do not finalize provider-intelligence rules or make broad classification/ranking changes until comparable captures from multiple sites have been collected and reviewed. A reproducible data-integrity or record-linkage defect may be fixed independently with a narrowly scoped regression test.
