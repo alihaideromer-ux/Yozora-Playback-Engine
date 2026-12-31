@@ -49,7 +49,6 @@ function makeHarness(){
   WatchUI.prototype.destroy=function(){this.destroyed=true;if(this.target)this.target.children=this.target.children.filter(function(n){return n.kind!=='watch-ui';});};
   var win={YozoraStreamOrchestrator:Stream,YozoraPlayback:Playback,YozoraWatchUI:WatchUI,addEventListener:function(n,f){windowListeners[n]=f;},removeEventListener:function(n){delete windowListeners[n];}};
   var context={window:win,document:{querySelector:function(){return null;}},Date:Date,WeakMap:WeakMap,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite};
-  vm.runInNewContext(uiSource,context);
   vm.runInNewContext(source,context);
   return {Runtime:win.YozoraWatchRuntime,target:makeTarget(),streams:streams,players:players,windowListeners:windowListeners};
 }
