@@ -192,7 +192,7 @@ function process(repository,workspaceId,playlistId,imported){
    var event=Contracts.createEvent('evidence.intelligence.completed',{analysisId:analysis.id,strategyId:report.id,requestCount:requests.length,responseCount:resources.length,playlistParsedCount:parsed.length,diagnosticCount:diagnoses.length,recommendations:recommendations},{workspaceId:workspaceId,playlistId:playlistId,producer:{runtime:'lab',module:'stx-evidence-intelligence',version:'1'}});
    return repository.appendEvent(event).then(function(){
     var savedAnalysis=saved.filter(function(r){return r.kind==='analysis'&&r.id===analysis.id;})[0];
-    return reportFromRecords({records:opened.records.concat(saved)},savedAnalysis);
+    return reportFromRecords({workspace:opened.workspace,playlists:opened.playlists,records:opened.records.concat(saved)},savedAnalysis);
    });
   });
  });
