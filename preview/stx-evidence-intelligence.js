@@ -105,7 +105,7 @@ function process(repository,workspaceId,playlistId,imported){
   if(!playlist)throw new Error('Evidence intelligence could not find the selected playlist.');
   var hosts=unique(requests.map(function(r){return String(r.data.providerKey||'unknown');}));
   var advertisingHosts=unique(classified.filter(function(x){return x.classification.trafficClass==='advertising';}).map(function(x){return String(x.record.data.providerKey||'unknown');}));
-  var statusCounts={},diagnoses=[],refs=requests.map(function(r){return r.id;}).concat(resources.map(function(r){return r.id;}),existingFindings.map(function(r){return r.id;}));
+  var statusCounts={},diagnoses=[],refs=allRequests.map(function(r){return r.id;}).concat(resources.map(function(r){return r.id;}),existingFindings.map(function(r){return r.id;}));
   requests.forEach(function(r){
    var status=Number(r.data.status)||0;
    if(status)statusCounts[status]=(statusCounts[status]||0)+1;
