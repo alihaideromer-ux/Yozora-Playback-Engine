@@ -35,6 +35,6 @@ assert.strictEqual(delivery.nextPollDelay(false, -5), 2500, 'invalid negative id
 assert.ok(!source.includes('setInterval(poll,2500)'), 'fixed 2.5-second polling has been removed');
 assert.ok(source.includes("document.addEventListener('visibilitychange'"), 'tab visibility controls polling');
 assert.ok(source.includes("window.addEventListener('online'"), 'network recovery triggers an immediate check');
-assert.ok(source.includes("api('inbox','GET',null,secret)"), 'delivery continues to use the existing inbox API');
-assert.ok(source.includes("api('ack','POST',{ids:acked},secret)"), 'delivery retains the existing ACK contract');
+assert.ok(source.includes('window.STXProbeConnectivityAdapter.createReceiver'), 'delivery is routed through the independent connectivity adapter');
+assert.ok(source.includes('await client.receive(async function(batch)'), 'the engine owns inbox retrieval and ACK after Lab import');
 console.log('STX probe adaptive delivery tests passed.');
