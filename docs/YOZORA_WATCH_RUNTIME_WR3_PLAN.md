@@ -112,3 +112,7 @@ The host does not choose Runtime versions, providers, vendor URLs, asset paths o
 ## Stop boundary
 
 Stop after build/loader/manifest/Worker tests and CI. Do not deploy the distribution Worker or promote a channel until the user reviews the implementation and explicitly approves the account deployment.
+
+## WR-2 integration reconciliation — 2027-01-01
+
+The WR-3 branch was reconciled with the latest WR-1/WR-2 branch head `a11f212ae84cd7e32b33833a513d7682b0e01408`. The integration commit `9d696511e68a013849ad1b9310eaacc510d2b0c6` has the accepted WR-2 branch as its first parent and the prior WR-3 branch head as its second parent. The merge preserves the latest WR-2 UI lifecycle fixes and merges the WR-3 release loader, packaging, Worker, workflow, tests and integration documentation. The previous WR-3 head passed CI in run [53052838016](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53052838016); CI for the reconciled integration commit is required before WR-3 can be considered verification-complete.
