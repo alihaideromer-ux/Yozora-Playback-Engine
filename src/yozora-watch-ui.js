@@ -17,7 +17,7 @@ function WatchUI(runtime,options){
   this.target=null;this.root=null;this.playerTarget=null;this.searchInput=null;
   this.resultsNode=null;this.providerSelect=null;this.statusNode=null;
   this.errorNode=null;this.resolveButton=null;this.busy=false;this.results=[];
-  this.destroyed=false;this.listeners=[];this.actionControls=[];this.operationSequence=0;this.contextGeneration=0;
+  this.destroyed=false;this.listeners=[];this.actionControls=[];this.resultControls=[];this.operationSequence=0;this.contextGeneration=0;
 }
 WatchUI.prototype.listen=function(node,name,handler){
   node.addEventListener(name,handler);this.listeners.push({node:node,name:name,handler:handler});
@@ -108,6 +108,8 @@ WatchUI.prototype.refreshProviders=function(){
   this.providerSelect.value=providers.indexOf(selected)>=0?selected:'';
 };
 WatchUI.prototype.renderResults=function(items){
+  this.actionControls=this.actionControls.filter(function(control){return this.resultControls.indexOf(control)<0;},this);
+  this.resultControls=[];
   this.results=Array.isArray(items)?items.slice():[];
   while(this.resultsNode.firstChild)this.resultsNode.removeChild(this.resultsNode.firstChild);
   if(!this.results.length){
@@ -119,7 +121,7 @@ WatchUI.prototype.renderResults=function(items){
     var details=element(this.doc,'span','',item.title);
     var meta=[item.provider,item.year,item.format].filter(Boolean).join(' · ');
     var info=element(this.doc,'small','',meta||'Title match');
-    var select=button(this.doc,'Use title','yz-watch__button',function(){this.selectResult(index);}.bind(this));this.actionControls.push(select);select.disabled=this.busy;
+    var select=button(this.doc,'Use title','yz-watch__button',function(){this.selectResult(index);}.bind(this));this.resultControls.push(select);this.actionControls.push(select);select.disabled=this.busy;
     row.appendChild(details);row.appendChild(info);row.appendChild(select);this.resultsNode.appendChild(row);
   },this);
 };
@@ -197,7 +199,7 @@ WatchUI.prototype.updateContext=function(context){
 WatchUI.prototype.destroy=function(){
   if(this.destroyed)return;this.destroyed=true;this.contextGeneration++;this.operationSequence++;
   this.listeners.forEach(function(item){item.node.removeEventListener(item.name,item.handler);});
-  this.listeners=[];this.actionControls=[];if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
+  this.listeners=[];this.actionControls=[];this.resultControls=[];if(this.root&&this.root.parentNode)this.root.parentNode.removeChild(this.root);
   this.root=null;this.target=null;this.playerTarget=null;
 };
 root.YozoraWatchUI=WatchUI;
