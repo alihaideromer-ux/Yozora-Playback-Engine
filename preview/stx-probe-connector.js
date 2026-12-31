@@ -7,10 +7,19 @@ function setStatus(message,state){var el=$('stxProbeStatus');if(el){el.textConte
 function syncPairButton(){var pair=$('stxProbePair');if(!pair)return;pair.disabled=pairing||pairingReady;pair.textContent=pairing?'Preparing investigation…':deviceAuthenticated?'Probe Authenticated':pairingReady?'Waiting for APK…':'Connect Android Probe';}
 function key(){return sessionStorage.getItem('stxProbeKey')||'';}
 function makeKey(){var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return btoa(String.fromCharCode.apply(null,bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+async function parseApiResponse(response,path,method){
+ var raw=await response.text(),contentType=response.headers&&response.headers.get?response.headers.get('content-type')||'unknown':'unknown',data;
+ try{data=raw?JSON.parse(raw):{};}
+ catch(error){
+  throw new Error('STX Probe API returned a non-JSON response (HTTP '+response.status+', '+contentType+') for '+String(method||'GET').toUpperCase()+' '+API+path+'. Check the Pages Function response for this endpoint.');
+ }
+ if(!response.ok)throw new Error(data&&data.error?data.error:('STX Probe API request failed (HTTP '+response.status+') for '+String(method||'GET').toUpperCase()+' '+API+path+'.'));
+ return data;
+}
 async function api(path,method,body,secret){
  var headers={'content-type':'application/json'};if(secret)headers['X-STX-Probe-Key']=secret;
  var response=await fetch(API+path,{method:method||'GET',headers:headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});
- var data=await response.json();if(!response.ok)throw new Error(data.error||('HTTP '+response.status));return data;
+ return parseApiResponse(response,path,method);
 }
 function safeUrl(raw){try{var u=new URL(raw);return u.origin+u.pathname+(u.search?'?'+Array.from(u.searchParams.keys()).join('&'):'');}catch(e){return String(raw||'').slice(0,1000);}}
 async function sha256Text(value){
@@ -100,7 +109,7 @@ async function importBatch(repo,workspaceId,batch){
  for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
-if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint};
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse};
 async function poll(){
  if(importing)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
