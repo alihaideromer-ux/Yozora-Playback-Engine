@@ -51,6 +51,10 @@ class InMemoryRelay {
     if (this.offline) throw new RelayFault('network_offline', 'Relay is unreachable.', 0);
     const method = request.method;
     const action = request.path.split('/').pop();
+    if (action === 'receiver-status' && method === 'GET') {
+      const pair = this._pair(request.headers);
+      return { ok: true, workspaceId: pair.workspaceId, deviceAuthenticatedAt: pair.authenticatedAt ? new Date(pair.authenticatedAt).toISOString() : null, idempotencyVersion: 1 };
+    }
     if (action === 'status' && method === 'GET') {
       const pair = this._pair(request.headers);
       pair.authenticatedAt = this.now();
