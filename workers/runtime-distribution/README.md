@@ -7,7 +7,7 @@ This is a separate static distribution service for immutable Watch Runtime relea
 - Staging: `yozora-watch-runtime-staging`
 - Production: `yozora-watch-runtime` (Wrangler `--env production`)
 
-Both environments use the same static asset layout but have independent deployments and channel pointers. Do not bind this Worker to the HLS Proxy Worker or reuse its routes.
+Both environments use the same static asset layout but have independent deployments and channel pointers. Staging uses `wrangler.toml`; production uses `wrangler.production.toml`. Do not bind this Worker to the HLS Proxy Worker or reuse its routes.
 
 ## Build locally
 
@@ -27,7 +27,7 @@ Deployment is intentionally not automated on ordinary pushes. After review, use 
 
 ```sh
 npx wrangler deploy --config workers/runtime-distribution/wrangler.toml
-npx wrangler deploy --config workers/runtime-distribution/wrangler.toml --env production
+npx wrangler deploy --config workers/runtime-distribution/wrangler.production.toml
 ```
 
 Do not run these commands until the user explicitly approves the Cloudflare account deployment and the environment has been inspected. The repository's CI validates build artifacts and Worker behavior without deploying.
