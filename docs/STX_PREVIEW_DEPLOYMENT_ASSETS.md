@@ -1,0 +1,17 @@
+# STX preview deployment assets
+
+The Cloudflare Pages project `yozora-engine-pr-preview` publishes the HLS Lab at the site root.
+
+The static build must preserve the following layout:
+
+- Every `preview/*.html` page is copied to the published root. This includes `index.html`, `investigation-lab.html`, and `provider-profile.html`.
+- Every `preview/*.js` module is copied to the published root. Pages load these modules with same-directory relative paths.
+- The complete `src/` tree is copied to `_site/src/`. The HLS Lab imports playback, provider-health, STX contracts, workspace repository, and provider registry modules from this tree; copying only a hand-picked subset leaves the application partially initialized.
+- `connectivity/core.js` is published at `/connectivity/core.js` for the Probe receiver adapter.
+- HTML build identity placeholders are replaced before publication.
+
+The Pages build command includes existence checks for the Investigation Lab page, provider profile page, playlist inspector, core playback assets, provider-health assets, and STX persistence/registry modules. A successful deploy must therefore prove these files were staged, not merely that the root index exists.
+
+Provider cards in the HLS Lab expose an explicit **Open full provider profile** link. Each link carries the current workspace ID and provider record ID, and returns to the originating Lab URL.
+
+The standalone Investigation Lab is linked from the HLS Lab navigation and remains a separate evidence-capture workspace. Its records and original evidence are not replaced by the provider profile view.
