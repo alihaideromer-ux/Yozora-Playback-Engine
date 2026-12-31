@@ -149,3 +149,18 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - **Regression coverage:** `tests/stx-probe-d1-receiver.test.js` covers pairing, status authentication, ingestion, duplicate and conflicting batch IDs, inbox retrieval, redaction, ACK, retry after ACK, missing binding behavior, and asserts that the legacy KV binding is never called. Added to `npm test`.
 - **Still pending:** automated CI, preview deployment/runtime smoke, and actual end-to-end capture. Delivery polling remains unchanged at 2.5 seconds. No Android app changes, merge, or production deployment.
 
+
+
+## STX Probe receiver optimization — M2 completion (2026-12-31)
+
+- M2 receiver optimization is complete on branch `feat/stx-probe-receiver-optimization`.
+- GitHub Actions run `52947896948` passed all jobs: Node 13.14.0 full test suite, Node 22 full test suite and deployed relay smoke test, plus the Worker test suite.
+- Cloudflare Pages preview deployment `07712c01-01b2-4727-ba0d-f715b0d33609` completed queued, initialize, clone, build, and deploy successfully. Preview alias: `https://feat-stx-probe-receiver-opti.yozora-engine-pr-preview.pages.dev`.
+- The deployed relay smoke test verified pairing, APK status authentication, event batch acceptance, duplicate delivery, re-pairing under a new key, inbox retrieval, event redaction, ACK, post-ACK deduplication, conflicting batch-ID rejection, and retry under the previous pairing key.
+- D1 inspection after smoke tests: 2 batch markers, 0 pending batches, 2 acknowledged records with payload JSON cleared, and 4 pairing records from the CI attempts. This is isolated preview test data.
+- The empty inbox query plan uses `idx_stx_probe_batches_pending`. A direct empty-inbox query returned 0 rows read; point lookup against a missing pairing hash also returned 0 rows read.
+- The D1 receiver no longer calls the legacy KV binding. The old `STX_PROBE_KV` binding remains configured in preview but is unused by this receiver version.
+- Delivery remains unchanged: the Lab still polls every 2.5 seconds. No Android Probe source or behavior was changed.
+- **Next milestone:** M3 — improve delivery method. Keep the existing sender protocol compatible and avoid Android changes. M4 remains the complete pipeline verification gate, including a fresh real-device capture. M5 is the evidence-based decision on any sender refinements.
+- No merge or production deployment was performed. PR #37 remains draft and unchanged.
+
