@@ -64,7 +64,8 @@ function setupProfileViews(){
  activate('requests');
 }
 function run(){
- setupProfileViews();\n var q=new URLSearchParams(location.search),workspaceId=q.get('workspaceId'),providerId=q.get('providerId');
+ setupProfileViews();
+ var q=new URLSearchParams(location.search),workspaceId=q.get('workspaceId'),providerId=q.get('providerId');
  if(!workspaceId||!providerId)throw new Error('Provider profile link is missing its workspace or provider ID.');
  var repo=STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
  return repo.openWorkspace(workspaceId).then(function(opened){
@@ -151,7 +152,9 @@ function run(){
    if(d.trafficConfidence==='high')score+=5;
    return {score:score,category:category,reasons:reasons};
   }
-  var requestPage=0,requestPageSize=20;\n  function renderRequests(){\n   var search=String(el('requestSearch').value||'').toLowerCase().trim(),category=el('requestClass').value,sort=el('requestSort').value;
+  var requestPage=0,requestPageSize=20;
+  function renderRequests(){
+   var search=String(el('requestSearch').value||'').toLowerCase().trim(),category=el('requestClass').value,sort=el('requestSort').value;
    var rows=requestRecords.map(function(r){var d=r.data||{},priority=requestPriority(r),raw=d.url||d.requestUrl||d.providerKey||'',host='';try{host=new URL(raw,location.href).host;}catch(ignore){}return {record:r,data:d,priority:priority,host:host,location:safeRequestLocation(raw),time:String(d.observedAt||r.createdAt||''),status:Number(d.status)||0};});
    rows=rows.filter(function(row){var d=row.data,hay=[row.location,row.host,d.method,d.eventType,d.episodeKey,d.episodePath,d.track,d.trafficClass].join(' ').toLowerCase();return (category==='all'||row.priority.category===category)&&(!search||hay.indexOf(search)!==-1);});
    rows.sort(function(a,b){if(sort==='newest')return b.time.localeCompare(a.time);if(sort==='oldest')return a.time.localeCompare(b.time);if(sort==='status')return b.status-a.status;if(sort==='host')return a.host.localeCompare(b.host);return b.priority.score-a.priority.score||b.time.localeCompare(a.time);});
@@ -160,7 +163,11 @@ function run(){
    rows.forEach(function(row){counts[row.priority.category]=(counts[row.priority.category]||0)+1;if(row.status>=400)failures++;});
    el('requestSummary').innerHTML='';
    [['Playback',counts.playback+counts.media],['Resolver/API',counts.resolver],['Auth/failures',counts.authentication],['Other',counts.subtitle+counts.advertising+counts['page-infrastructure']+counts.unknown]].forEach(function(pair){var stat=document.createElement('span');stat.className='request-chip';stat.textContent=pair[0]+' · '+pair[1];el('requestSummary').appendChild(stat);});
-   requestPanel.innerHTML='';\n   var pageCount=Math.max(1,Math.ceil(rows.length/requestPageSize));requestPage=Math.min(requestPage,pageCount-1);\n   el('requestPageLabel').textContent=rows.length?'Page '+(requestPage+1)+' of '+pageCount+' · showing '+(requestPage*requestPageSize+1)+'–'+Math.min(rows.length,(requestPage+1)*requestPageSize):'No results';\n   el('requestPrev').disabled=requestPage<=0;el('requestNext').disabled=requestPage>=pageCount-1;\n   if(!rows.length){empty(requestPanel,requestRecords.length?'No requests match these filters.':'No linked request records were found for this provider.');return;}
+   requestPanel.innerHTML='';
+   var pageCount=Math.max(1,Math.ceil(rows.length/requestPageSize));requestPage=Math.min(requestPage,pageCount-1);
+   el('requestPageLabel').textContent=rows.length?'Page '+(requestPage+1)+' of '+pageCount+' · showing '+(requestPage*requestPageSize+1)+'–'+Math.min(rows.length,(requestPage+1)*requestPageSize):'No results';
+   el('requestPrev').disabled=requestPage<=0;el('requestNext').disabled=requestPage>=pageCount-1;
+   if(!rows.length){empty(requestPanel,requestRecords.length?'No requests match these filters.':'No linked request records were found for this provider.');return;}
    rows.slice(requestPage*requestPageSize,(requestPage+1)*requestPageSize).forEach(function(row,index){
     var d=row.data,priority=row.priority,card=document.createElement('details');card.className='request-card'+(row.status>=400?' request-failed':'');
     var summary=document.createElement('summary'),top=document.createElement('div');top.className='request-card-top';
@@ -177,7 +184,10 @@ function run(){
     card.appendChild(detail);requestPanel.appendChild(card);
    });
   }
-  ['requestSearch','requestClass','requestSort'].forEach(function(id){el(id).addEventListener(id==='requestSearch'?'input':'change',function(){requestPage=0;renderRequests();});});\n  el('requestPrev').addEventListener('click',function(){if(requestPage>0){requestPage--;renderRequests();}});\n  el('requestNext').addEventListener('click',function(){requestPage++;renderRequests();});\n  renderRequests();
+  ['requestSearch','requestClass','requestSort'].forEach(function(id){el(id).addEventListener(id==='requestSearch'?'input':'change',function(){requestPage=0;renderRequests();});});
+  el('requestPrev').addEventListener('click',function(){if(requestPage>0){requestPage--;renderRequests();}});
+  el('requestNext').addEventListener('click',function(){requestPage++;renderRequests();});
+  renderRequests();
   var resourcePanel=el('collectedResources');
   resources.forEach(function(r){var d=r.data||{},parts=[d.title||d.name||d.location||'',d.url||d.uri||'',d.status||d.lifecycle||'',d.mimeType||d.contentType||'',d.observedAt||r.createdAt||''].filter(Boolean);var safeParts=parts.map(function(value){try{return /^https?:\/\//i.test(String(value))&&window.STXContracts&&STXContracts.redactLocation?STXContracts.redactLocation(String(value)):String(value)}catch(ignore){return String(value)}});node(resourcePanel,r.kind.toUpperCase()+' · '+r.id,safeParts.join(' · ')||'Linked record stored; no additional display fields.');});
   if(!resources.length)empty(resourcePanel,'No linked source, resource, or playlist records were found.');
