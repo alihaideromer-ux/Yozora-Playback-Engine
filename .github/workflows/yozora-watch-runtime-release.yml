@@ -75,11 +75,11 @@ jobs:
           if [[ -n "${{ inputs.fallback_version }}" ]]; then
             build_tag "${{ inputs.fallback_version }}"
           fi
-          node scripts/promote-yozora-watch-runtime-channel.js \
-            --channel "${{ inputs.channel }}" \
-            --version "${{ inputs.version }}" \
-            ${{ inputs.fallback_version != '' && format('--fallback {0}', inputs.fallback_version) || '' }} \
-            --out "$OUT"
+          PROMOTION_ARGS=(--channel "${{ inputs.channel }}" --version "${{ inputs.version }}" --out "$OUT")
+          if [[ -n "${{ inputs.fallback_version }}" ]]; then
+            PROMOTION_ARGS+=(--fallback "${{ inputs.fallback_version }}")
+          fi
+          node scripts/promote-yozora-watch-runtime-channel.js "${PROMOTION_ARGS[@]}"
       - name: Install pinned Worker tooling
         run: npm install --prefix workers/yozora-proxy --no-audit --no-fund
       - name: Deploy staging distribution
