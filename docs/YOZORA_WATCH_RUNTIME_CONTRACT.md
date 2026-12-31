@@ -1,6 +1,6 @@
 # Yozora Watch Runtime — Public Integration Contract
 
-**Status:** Proposed contract / implementation not started  
+**Status:** WR-1 facade implemented on this branch; WR-2 UI and WR-3 release delivery remain pending  
 **Date:** 2027-01-01  
 **Branch:** `feat/yozora-watch-runtime-contract-v1`  
 **Consumer:** Tsukiro (first host), future consumer applications
@@ -179,13 +179,13 @@ Node 13.14 compatibility must be retained for the existing Engine test baseline 
 ## 9. Implementation milestones
 
 - **WR-0 — Contract:** formalize API, context/event schemas, manifest, compatibility and security rules. (This document.)
-- **WR-1 — Facade:** implement `YozoraWatchRuntime` over existing SDKs with lifecycle and contract tests; no consumer migration yet.
+- **WR-1 — Facade:** implemented on this branch in `src/yozora-watch-runtime.js`; tests cover mount, contract validation, event privacy, progress throttling, context replacement and destroy. Full CI verification is pending.
 - **WR-2 — Runtime UI:** move generic watch UI composition into the Runtime and add a stable demo/host fixture.
 - **WR-3 — Release system:** build immutable runtime assets, manifest channels, integrity metadata and rollback.
 - **WR-4 — Tsukiro adapter:** add a minimal bootstrap and context/event adapter; remove duplicated provider/player orchestration from Tsukiro only after staging acceptance.
 - **WR-5 — Compatibility gate:** CI verifies the unchanged Tsukiro host against supported Runtime releases.
 
-No production release or consumer migration is authorized by WR-0.
+WR-1 does not authorize a production release or consumer migration. Tsukiro remains unchanged.
 
 ## 10. Acceptance criteria
 
@@ -201,3 +201,15 @@ No production release or consumer migration is authorized by WR-0.
 
 Tsukiro's corresponding host ownership, migration sequence and acceptance criteria live in its repository:
 `docs/YOZORA-WATCH-RUNTIME-ARCHITECTURE.md`.
+
+## WR-1 implementation notes
+
+- Script is a classic browser global and must load after `YozoraStreamOrchestrator`, `YozoraPlayback`, and their HLS/player dependencies.
+- `mount` requires `target`, `workerBase`, and host `context`. `workerBase` is Yozora-owned deployment configuration, not host-provided provider data.
+- Host media context requires `title`, `seriesId`, and `episodeId`; optional season/episode labels and AniList/MAL/TMDB identities are normalized.
+- The host event channel emits safe envelopes and does not forward raw source URLs, query values, cookies, authorization headers, or upstream response bodies.
+- Discovery results returned by the facade are summaries; internal provider identifiers are retained inside the runtime for selection/resolution.
+- Progress emits at most once per five seconds during playback, with pause/ended/pagehide checkpoints. Tsukiro remains responsible for durable progress persistence.
+- Repeated mount into the same target reuses the existing runtime. Context changes cancel old orchestration, tear down the old player, and ignore callbacks from the previous generation.
+- Current facade API includes `search`, `selectResult`, `resolve`, `resolveNextProvider`, `resolveProvider`, `setMode`, quality/audio/subtitle controls, recovery, and reload. These are orchestration controls for the forthcoming Runtime-owned UI, not a requirement for Tsukiro to recreate those controls.
+- WR-1 does not include a visual watch UI, runtime release manifest, SRI loader, stable/staging channels, or Tsukiro bootstrap. Those remain WR-2/WR-3/WR-4.
