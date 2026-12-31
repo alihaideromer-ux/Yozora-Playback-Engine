@@ -79,6 +79,6 @@ Two follow-up defects were fixed after the initial WR-2 implementation:
 - **Stale async completion:** UI search/resolve operations now carry an operation identity and media-context generation. Episode changes and destroy invalidate prior operations, so late responses cannot replace the current episode's results/status or clear a newer busy state.
 - **Overlapping controls:** actionable controls are disabled while a UI operation is active and restored on completion. This prevents a second provider/mode/navigation action from racing the in-flight operation.
 
-Regression tests cover a delayed search resolving after an episode context change and disabled/re-enabled mode/provider controls during a pending operation. GitHub Actions run [53051175988](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53051175988) passed for commit `4bb02ebbbe9e5341e543ee4cb72c1ebdb55faa21`.
+Regression tests cover a delayed search resolving after an episode context change, disabled/re-enabled mode/provider controls during a pending operation, and cleanup of detached result buttons when discovery results are refreshed. GitHub Actions run [53051175988](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53051175988) passed for commit `4bb02ebbbe9e5341e543ee4cb72c1ebdb55faa21`.
 
 **Remaining WR-2 gate:** open the committed host fixture in a real browser and verify mount, title discovery, provider resolution, playback, controls, episode replacement, progress events and destroy/cleanup. Do not treat CI as browser acceptance.
