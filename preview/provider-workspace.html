@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Provider Workspace · Yozora STX Lab</title>
+<script src="../src/stx-contracts.js"></script>
+<script src="../src/stx-workspace-repository.js"></script>
+<script src="./stx-build-identity.js" defer></script>
+<meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#090a0c;color:#eceef2;--panel:#12151b;--line:#2b303a;--muted:#929aa7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#222630,transparent 48%),#090a0c}
+.shell{width:min(1180px,100% - 28px);margin:0 auto;padding:24px 0 48px}
+a{color:#d7dce5}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:17px}.top a{font-size:12px;text-decoration:none}.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.045em;margin:7px 0}.lead{font-size:12px;line-height:1.6;color:var(--muted);max-width:720px;margin:0}
+.head{padding:24px 0 18px}.toolbar{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1.4fr) auto;gap:9px;margin:16px 0}
+input,select{width:100%;min-width:0;background:#0d1015;border:1px solid #343a45;border-radius:8px;padding:11px;color:#edf0f4;font:12px inherit}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.stat,.panel{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:13px;min-width:0}
+.stat span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}.stat strong{display:block;font:600 20px ui-monospace,monospace;margin-top:5px}
+.inventory-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px}.inventory-head h2{font-size:14px;margin:0}.inventory-head span{font-size:10px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.provider{display:block;border:1px solid #303743;border-radius:11px;background:#11151b;padding:14px;color:inherit;text-decoration:none;min-width:0;transition:border-color .15s,background .15s}
+.provider:hover{border-color:#737d8c;background:#171c24}.provider-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.provider h3{font-size:13px;margin:0;overflow-wrap:anywhere}.confidence{font:9px ui-monospace,monospace;color:#c4ccd8;border:1px solid #3b4350;border-radius:99px;padding:4px 7px;white-space:nowrap}
+.host{font:10px/1.5 ui-monospace,monospace;color:#9da6b4;overflow-wrap:anywhere;margin:7px 0}
+.metrics{display:flex;gap:14px;flex-wrap:wrap;color:#c4cad4;font-size:10px}.metrics b{color:#f0f2f5;font-weight:650}
+.roles{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}.tag{font:9px ui-monospace,monospace;color:#bfc6d1;border:1px solid #343a45;border-radius:20px;padding:4px 7px}
+.empty,.status{padding:15px;border:1px solid var(--line);border-radius:10px;background:#101319;color:var(--muted);font-size:12px;line-height:1.6}.error{color:#ffaaaa}
+@media(max-width:700px){.toolbar{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><main class="shell">
+<header class="top"><div class="eyebrow">Yozora · Streaming engineering</div><nav><a href="./index.html">← HLS Lab</a>　<a href="./investigation-lab.html">Investigation Lab</a></nav></header>
+<section class="head"><div class="eyebrow">STX · Provider intelligence</div><h1>Provider Workspace</h1><p class="lead">A workspace-wide inventory of providers discovered from saved Probe evidence. Search, filter by confidence, and open any provider's full evidence profile. This page reads the existing Lab database; it does not create a second copy of provider records.</p></section>
+<section class="panel"><div class="eyebrow">Current evidence workspace</div><div class="toolbar"><select id="workspaceSelect" aria-label="Select workspace"><option value="">Loading workspaces…</option></select><input id="search" type="search" placeholder="Search provider name, host, or role…" aria-label="Search providers"><select id="confidenceFilter" aria-label="Filter by confidence"><option value="all">All confidence levels</option><option value="high">High confidence</option><option value="medium">Medium confidence</option><option value="low">Low confidence</option><option value="unknown">Unknown confidence</option></select></div><div class="muted" id="workspaceMeta">Loading saved workspaces…</div></section>
+<section class="stats" aria-label="Provider inventory summary"><div class="stat"><span>Providers</span><strong id="providerCount">—</strong></div><div class="stat"><span>Observed requests</span><strong id="requestCount">—</strong></div><div class="stat"><span>Endpoints</span><strong id="endpointCount">—</strong></div><div class="stat"><span>High confidence</span><strong id="highCount">—</strong></div></section>
+<div class="inventory-head"><h2>Provider inventory</h2><span id="resultCount">—</span></div><section id="inventory" class="cards"><div class="empty">Loading provider records…</div></section>
+</main>
+<script>
+(function(){
+'use strict';
+var el=function(id){return document.getElementById(id)},repo;
+var state={catalog:[],workspaces:[],workspaceId:'',providers:[]};
+function number(value){return Number(value)||0}
+function text(value){return String(value==null?'':value)}
+function unique(values){var seen={};return (values||[]).filter(function(v){v=text(v).trim();if(!v||seen[v])return false;seen[v]=true;return true;})}
+function workspaceFor(item){return item.workspace||null}
+function selectedWorkspace(){
+ var q=new URLSearchParams(location.search),requested=q.get('workspaceId');
+ if(requested&&state.workspaces.some(function(w){return w.id===requested}))return requested;
+ var playlistId='';try{playlistId=localStorage.getItem('stxSelectedPlaylistId')||'';}catch(ignore){}
+ var match=state.catalog.filter(function(item){return item.playlist.id===playlistId;})[0];
+ if(match)return match.workspace.id;
+ return state.workspaces.length?state.workspaces[0].id:'';
+}
+function renderWorkspaceOptions(){
+ var select=el('workspaceSelect');select.innerHTML='';
+ state.workspaces.forEach(function(w){var option=document.createElement('option');option.value=w.id;option.textContent=text(w.data&&w.data.title||'Untitled workspace')+' · '+w.id;select.appendChild(option);});
+ select.value=state.workspaceId;
+}
+function render(){
+ var query=text(el('search').value).toLowerCase().trim(),confidence=el('confidenceFilter').value;
+ var filtered=state.providers.filter(function(p){
+  var d=p.data||{},observed=d.observed||{},roles=(d.roles||[]).join(' '),hosts=(d.hostAliases||[]).join(' ');
+  var hay=[d.name,d.providerKey,roles,hosts].join(' ').toLowerCase();
+  return (!query||hay.indexOf(query)!==-1)&&(confidence==='all'||text(d.confidence||'unknown').toLowerCase()===confidence);
+ });
+ var requests=0,endpoints=0,high=0;
+ state.providers.forEach(function(p){var o=p.data&&p.data.observed||{};requests+=number(o.requestCount);endpoints+=Array.isArray(o.endpoints)?o.endpoints.length:0;if(text(p.data&&p.data.confidence).toLowerCase()==='high')high++;});
+ el('providerCount').textContent=String(state.providers.length);el('requestCount').textContent=String(requests);el('endpointCount').textContent=String(endpoints);el('highCount').textContent=String(high);
+ el('resultCount').textContent=filtered.length+' of '+state.providers.length+' providers';
+ el('workspaceMeta').textContent=state.workspaceId?'Workspace ID · '+state.workspaceId+' · Inventory is built from durable provider records in this workspace.':'No saved workspace selected.';
+ var list=el('inventory');list.innerHTML='';
+ if(!filtered.length){var empty=document.createElement('div');empty.className='empty';empty.textContent=state.providers.length?'No providers match the current search and confidence filter.':'No provider profiles have been recorded in this workspace yet. Capture streaming activity with the Probe and sync evidence to populate this inventory.';list.appendChild(empty);return;}
+ filtered.sort(function(a,b){return number(b.data&&b.data.observed&&b.data.observed.requestCount)-number(a.data&&a.data.observed&&a.data.observed.requestCount);});
+ filtered.forEach(function(p){
+  var d=p.data||{},o=d.observed||{},a=document.createElement('a');a.className='provider';
+  var url=new URL('./provider-profile.html',location.href);url.searchParams.set('workspaceId',state.workspaceId);url.searchParams.set('providerId',p.id);url.searchParams.set('returnTo',location.href);a.href=url.href;
+  var top=document.createElement('div');top.className='provider-top';var title=document.createElement('h3');title.textContent=text(d.name||d.providerKey||'Unnamed provider');var badge=document.createElement('span');badge.className='confidence';badge.textContent=text(d.confidence||'unknown').toUpperCase();top.appendChild(title);top.appendChild(badge);a.appendChild(top);
+  var host=document.createElement('div');host.className='host';host.textContent=unique([d.providerKey].concat(d.hostAliases||[])).join(' · ')||'No host alias recorded';a.appendChild(host);
+  var metrics=document.createElement('div');metrics.className='metrics';[['Requests',number(o.requestCount)],['Endpoints',(o.endpoints||[]).length],['Playlists',number(o.playlistResponses)]].forEach(function(pair){var span=document.createElement('span');span.innerHTML='<b>'+pair[1]+'</b> '+pair[0];metrics.appendChild(span);});a.appendChild(metrics);
+  var roles=document.createElement('div');roles.className='roles';unique(d.roles||[]).slice(0,6).forEach(function(role){var tag=document.createElement('span');tag.className='tag';tag.textContent=role.replace(/-/g,' ');roles.appendChild(tag);});if(!roles.childNodes.length){var tag=document.createElement('span');tag.className='tag';tag.textContent='Roles not classified yet';roles.appendChild(tag);}a.appendChild(roles);
+  list.appendChild(a);
+ });
+}
+function loadWorkspace(workspaceId){
+ state.workspaceId=workspaceId;state.providers=[];render();
+ if(!workspaceId)return Promise.resolve();
+ return repo.openWorkspace(workspaceId).then(function(opened){
+  state.providers=(opened.records||[]).filter(function(r){return r.kind==='provider'&&r.data&&r.data.workspaceId===workspaceId;});
+  render();
+ }).catch(function(error){el('inventory').innerHTML='<div class="empty error"></div>';el('inventory').firstChild.textContent='Could not load this workspace: '+text(error.message||error);});
+}
+function start(){
+ if(!window.STXWorkspaceRepository)throw new Error('Workspace repository module did not load.');
+ repo=window.STXWorkspaceRepository.createRepository({indexedDB:window.indexedDB});
+ return repo.listPlaylists().then(function(catalog){
+  state.catalog=catalog||[];var seen={};state.workspaces=state.catalog.map(function(item){return workspaceFor(item);}).filter(function(w){if(!w||seen[w.id])return false;seen[w.id]=true;return true;});
+  state.workspaceId=selectedWorkspace();renderWorkspaceOptions();
+  if(!state.workspaceId){el('workspaceMeta').textContent='No saved workspaces found in this browser profile.';el('inventory').innerHTML='<div class="empty">Create or open a workspace in HLS Lab, then capture and sync Probe evidence. The Provider Workspace will appear here automatically.</div>';el('providerCount').textContent='0';el('requestCount').textContent='0';el('endpointCount').textContent='0';el('highCount').textContent='0';return;}
+  return loadWorkspace(state.workspaceId);
+ });
+}
+el('workspaceSelect').addEventListener('change',function(){state.workspaceId=this.value;var url=new URL(location.href);url.searchParams.set('workspaceId',state.workspaceId);history.replaceState(null,'',url.href);loadWorkspace(state.workspaceId);});
+el('search').addEventListener('input',render);el('confidenceFilter').addEventListener('change',render);
+start().catch(function(error){el('workspaceMeta').textContent='Provider Workspace could not initialize: '+text(error.message||error);el('inventory').innerHTML='<div class="empty error"></div>';el('inventory').firstChild.textContent=text(error.stack||error);});
+})();
+</script></body></html>
