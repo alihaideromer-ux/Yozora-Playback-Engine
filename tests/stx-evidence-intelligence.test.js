@@ -41,7 +41,7 @@ async function run(){
  assert.ok(report.dependencyGraph.some(function(edge){return edge.kind==='observed-next'&&edge.confidence==='low';}));
  assert.strictEqual(report.profiles.length,3,'playback hosts and endpoint-confirmed provider APIs receive profiles');
  assert.ok(report.profiles.some(function(profile){return profile.host==='provider-api.example.test'&&profile.record.data.roles.indexOf('provider-api')!==-1;}),'an unfamiliar API endpoint is retained as a low-confidence provider candidate');
- assert.strictEqual(report.siteGraph.counts.providerApis,1,'the site map exposes provider API roles');
+ assert.strictEqual(report.siteGraph.counts.providerApis,2,'the site map exposes both resolver and provider API roles');
  assert.strictEqual(report.siteGraph.counts.sourceWebsites,1,'top-level page navigation is identified as the source website');
  assert.ok(!report.profiles.some(function(profile){return profile.host==='source-site.example.test';}),'source website routes do not become provider profiles');
  var savedProfiles=(await repo.openWorkspace(w)).records.filter(function(r){return r.kind==='provider';});
