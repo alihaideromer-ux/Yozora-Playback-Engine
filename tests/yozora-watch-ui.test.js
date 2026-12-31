@@ -53,7 +53,7 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
 (async function(){
   test('watch UI parses as a classic browser script',function(){new vm.Script(source,{filename:'yozora-watch-ui.js'});});
   test('host fixture script parses and loads dependencies before the Runtime',function(){
-    var inline=fixture.match(/<script>\\s*([\\s\\S]*?)\\s*<\\/script>/);
+    var inline=fixture.match(/<script>\s*([\s\S]*?)\s*<\/script>/);
     assert.ok(inline,'fixture bootstrap script must exist');
     new vm.Script(inline[1],{filename:'watch-runtime-host-fixture.inline.js'});
     assert.ok(fixture.indexOf('src/yozora-watch-ui.js')<fixture.indexOf('src/yozora-watch-runtime.js'));
