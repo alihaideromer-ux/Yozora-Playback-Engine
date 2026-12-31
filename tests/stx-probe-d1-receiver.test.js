@@ -31,11 +31,6 @@ class MemoryD1Statement {
   }
   async run() {
     const a = this.args;
-    if (this.sql.startsWith('DELETE FROM STX_PROBE_PAIRINGS')) {
-      let changes = 0;
-      for (const [key, row] of this.db.pairings) if (row.expires_at <= a[0]) { this.db.pairings.delete(key); changes++; }
-      return { meta: { changes } };
-    }
     if (this.sql.startsWith('DELETE FROM STX_PROBE_BATCHES')) {
       let changes = 0;
       for (const [key, row] of this.db.batches) if (row.acknowledged_at == null && row.expires_at != null && row.expires_at <= a[0]) { this.db.batches.delete(key); changes++; }
@@ -46,8 +41,13 @@ class MemoryD1Statement {
       return { meta: { changes: 1 } };
     }
     if (this.sql.startsWith('UPDATE STX_PROBE_PAIRINGS')) {
-      const row = this.db.pairings.get(a[2]);
-      if (row) { row.device_authenticated_at = a[0]; row.expires_at = a[1]; }
+      if (this.sql.includes('DEVICE_AUTHENTICATED_AT')) {
+        const row = this.db.pairings.get(a[2]);
+        if (row) { row.device_authenticated_at = a[0]; row.expires_at = a[1]; }
+        return { meta: { changes: row ? 1 : 0 } };
+      }
+      const row = this.db.pairings.get(a[1]);
+      if (row) row.expires_at = a[0];
       return { meta: { changes: row ? 1 : 0 } };
     }
     if (this.sql.startsWith('INSERT INTO STX_PROBE_BATCHES')) {
@@ -103,10 +103,15 @@ async function run() {
   const workspaceId = 'ws_0123456789abcdef';
   let response = await onRequest({ request: makeRequest('POST', 'pair', { workspaceId, key }), env: { STX_PROBE_DB: db, STX_PROBE_KV: forbiddenKv } });
   assert.strictEqual(response.status, 200, 'Lab can create a pairing key in D1');
+  const issued = await payload(response);
+  assert.strictEqual(issued.workspaceId, workspaceId, 'pair response identifies the registered workspace');
+  assert.strictEqual(issued.expiresInSeconds, 86400, 'new pairing keys receive a 24-hour pending lifetime');
+  const initialExpiry = db.pairings.values().next().value.expires_at;
 
   response = await onRequest({ request: makeRequest('GET', 'inbox', null, key), env: { STX_PROBE_DB: db, STX_PROBE_KV: forbiddenKv } });
   let inbox = await payload(response);
   assert.strictEqual(inbox.deviceAuthenticatedAt, null, 'a generated key alone is not a connected device');
+  assert.ok(db.pairings.values().next().value.expires_at >= initialExpiry, 'authenticated inbox access renews the pairing lifetime');
 
   response = await onRequest({ request: makeRequest('GET', 'status', null, key), env: { STX_PROBE_DB: db, STX_PROBE_KV: forbiddenKv } });
   const status = await payload(response);
@@ -149,6 +154,20 @@ async function run() {
   sent = await payload(response);
   assert.strictEqual(sent.duplicate, true, 'retry after ACK remains deduplicated');
   assert.strictEqual(db.batches.size, 1, 'retry after ACK does not recreate a payload');
+
+  const unknownKey = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH';
+  response = await onRequest({ request: makeRequest('GET', 'inbox', null, unknownKey), env: { STX_PROBE_DB: db } });
+  const unknown = await payload(response);
+  assert.strictEqual(response.status, 401, 'unknown pairing key is rejected');
+  assert.strictEqual(unknown.code, 'pairing_not_found', 'unknown key has a distinct diagnostic code');
+  const expiredKey = 'EXPIREDabcdefghijklmnopqrstuvwxyz0123456789';
+  const expiredHash = nodeCrypto.createHash('sha256').update(expiredKey).digest('hex');
+  db.pairings.set(expiredHash, { key_hash: expiredHash, workspace_id: workspaceId, created_at: new Date().toISOString(), device_authenticated_at: null, expires_at: Date.now() - 1 });
+  response = await onRequest({ request: makeRequest('GET', 'inbox', null, expiredKey), env: { STX_PROBE_DB: db } });
+  const expired = await payload(response);
+  assert.strictEqual(response.status, 401, 'expired pairing key is rejected');
+  assert.strictEqual(expired.code, 'pairing_expired', 'expired key has a distinct diagnostic code');
+  assert.ok(db.pairings.has(expiredHash), 'expired pairing tombstone remains available for accurate diagnostics');
 
   const missingDb = await onRequest({ request: makeRequest('POST', 'pair', { workspaceId, key }), env: {} });
   assert.strictEqual(missingDb.status, 503, 'missing D1 binding fails safely');
