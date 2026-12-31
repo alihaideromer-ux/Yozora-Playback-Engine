@@ -154,7 +154,7 @@ async function poll(){
    var analysis=await analyzeImportedBatch(repo,workspaceId,result,batch);
    if(analysis.report)latestReport=analysis.report;
    analyzedCount+=analysis.analyzedCount;
-   if(analysis.error){analysisErrors++;log('Probe evidence was durably imported; evidence intelligence analysis failed and will be retried separately.',analysis.error.message||String(analysis.error));}
+   if(analysis.error){analysisErrors++;log('Probe evidence was durably imported; evidence intelligence analysis failed.',analysis.error.message||String(analysis.error));}
    if(analysis.renderError){renderErrors++;log('Probe evidence and analysis were saved; evidence-intelligence rendering failed.',analysis.renderError.message||String(analysis.renderError));}
   });
   if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.'+(analysisErrors?' Evidence intelligence failed for '+analysisErrors+' batch(es); captured evidence is saved and remains available.':'')+(renderErrors?' '+renderErrors+' evidence view(s) could not render.':''),true);}
