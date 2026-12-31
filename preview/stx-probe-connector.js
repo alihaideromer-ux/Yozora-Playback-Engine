@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 var API='/api/stx-probe/';
-var pollTimer=null,importing=false,pairing=false,pairingReady=false,deviceAuthenticated=false;
+var pollTimer=null,idlePollCount=-1,importing=false,pairing=false,pairingReady=false,deviceAuthenticated=false;
 function $(id){return document.getElementById(id);}
 function setStatus(message,state){var el=$('stxProbeStatus');if(el){el.textContent=message;el.dataset.state=typeof state==='string'?state:(state?'good':'bad');}}
 function syncPairButton(){var pair=$('stxProbePair');if(!pair)return;pair.disabled=pairing||pairingReady;pair.textContent=pairing?'Preparing investigation…':deviceAuthenticated?'Probe Authenticated':pairingReady?'Waiting for APK…':'Connect Android Probe';}
@@ -109,17 +109,18 @@ async function importBatch(repo,workspaceId,batch){
  for(var i=0;i<events.length;i++)await repo.appendEvent(events[i]);
  return {events:batch.events.length,records:newRecords.length,playlistId:playlist.id,requestIds:requestIds,resourceIds:resourceIds,findingIds:findingIds,duplicateEvents:duplicateEvents,newEvents:requestIds.length};
 }
-if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse};
+function nextPollDelay(hasBatches,idlePolls){if(hasBatches)return 1000;var step=Math.max(0,Math.min(Number(idlePolls)||0,3));return Math.min(2500*Math.pow(2,step),15000);}
+if(typeof window!=='undefined')window.STXProbeConnector={importBatch:importBatch,eventFingerprint:eventFingerprint,parseApiResponse:parseApiResponse,nextPollDelay:nextPollDelay};
 async function poll(){
- if(importing)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
+ if(importing||document.hidden)return;var secret=key(),workspaceId=sessionStorage.getItem('stxProbeWorkspace')||'';
  if(!secret||!workspaceId)return;
- importing=true;
+ importing=true;var hasBatches=false;
  try{
   var inbox=await api('inbox','GET',null,secret),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,acked=[],latestReport=null;
   if(inbox.deviceAuthenticatedAt)deviceAuthenticated=true;
   syncPairButton();
   var repo=window.stxRepository();
-  var batches=Array.isArray(inbox.batches)?inbox.batches:[];
+  var batches=Array.isArray(inbox.batches)?inbox.batches:[];hasBatches=batches.length>0;
   for(var i=0;i<batches.length;i++){
    var batch=batches[i],batchStage='import';
    if(!batch||!batch.id||!Array.isArray(batch.events)){setStatus('Probe sync received an incomplete batch; waiting for a clean retry.',false);continue;}
@@ -147,9 +148,11 @@ async function poll(){
   else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
   else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}
- finally{importing=false;}
+ finally{importing=false;if(key()&&sessionStorage.getItem('stxProbeWorkspace')&&!document.hidden){if(hasBatches)idlePollCount=-1;else idlePollCount=Math.min(idlePollCount+1,3);schedulePoll(nextPollDelay(hasBatches,idlePollCount));}}
 }
-function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(poll,2500);poll();}
+function clearPollTimer(){if(pollTimer!==null){clearTimeout(pollTimer);pollTimer=null;}}
+function schedulePoll(delay){clearPollTimer();pollTimer=setTimeout(function(){pollTimer=null;poll();},delay);}
+function startPolling(){clearPollTimer();idlePollCount=-1;if(!document.hidden)poll();}
 function init(){
  var pair=$('stxProbePair'),copy=$('stxProbeCopy'),disconnect=$('stxProbeDisconnect'),keyDisplay=$('stxProbeKeyDisplay');
  if(!pair)return;
@@ -169,8 +172,10 @@ function init(){
   finally{pairing=false;syncPairButton();}
  };
  copy.onclick=function(){var v=keyDisplay.value;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){setStatus('Pairing key copied · paste it into the APK and tap CONNECT STX.','pending');});else{keyDisplay.select();document.execCommand('copy');setStatus('Pairing key copied · paste it into the APK and tap CONNECT STX.','pending');}};
- disconnect.onclick=function(){if(pairing)return;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;pairingReady=false;deviceAuthenticated=false;syncPairButton();setStatus('Probe pairing cleared from this STX session.',false);};
+ disconnect.onclick=function(){if(pairing)return;clearPollTimer();idlePollCount=-1;sessionStorage.removeItem('stxProbeKey');sessionStorage.removeItem('stxProbeWorkspace');keyDisplay.value='';keyDisplay.blur();keyDisplay.hidden=true;copy.hidden=true;disconnect.hidden=true;pairingReady=false;deviceAuthenticated=false;syncPairButton();setStatus('Probe pairing cleared from this STX session.',false);};
  if(key()){pairingReady=true;deviceAuthenticated=false;syncPairButton();keyDisplay.value=key();keyDisplay.hidden=false;copy.hidden=false;disconnect.hidden=false;keyDisplay.blur();setStatus('Pairing key restored · waiting for APK authentication.','pending');startPolling();var savedWorkspace=sessionStorage.getItem('stxProbeWorkspace')||'';if(savedWorkspace&&window.STXEvidenceIntelligence&&typeof window.stxRepository==='function'){window.STXEvidenceIntelligence.latest(window.stxRepository(),savedWorkspace).then(function(report){if(report&&typeof window.stxRenderEvidenceIntelligence==='function')window.stxRenderEvidenceIntelligence(report);}).catch(function(error){setStatus('Saved investigation report could not be loaded: '+(error.message||String(error)),false);});}}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+document.addEventListener('visibilitychange',function(){if(document.hidden){clearPollTimer();}else if(key()){startPolling();}});
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('online',function(){if(key())startPolling();});
 })();
