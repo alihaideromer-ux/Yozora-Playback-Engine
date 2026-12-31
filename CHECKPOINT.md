@@ -123,3 +123,5 @@ Test the riskiest assumption first, use the smallest useful browser check, recor
 - Commits: receiver diagnostic isolation `3f4b632829691d98a624edd6344a11993f38232b`; regression test `861f19482eabac1f8e4bde4dc2eb359faa64243c`.
 - **Verification pending:** no GitHub Actions run was found for the test commit at checkpoint time; no new Pages preview deployment or interactive retest has been completed. The actual underlying failing stage remains unconfirmed until the updated preview returns the JSON stage.
 - Boundary: preview branch only. No merge, production deployment, APK change, or unrelated receiver modification.
+
+- **Preview deployment:** Cloudflare Pages deployment `1ac9b053-8d57-42cd-b1c2-f8a4f5ef4280` completed all five stages successfully from checkpoint commit `f21c826516cf17741005313a289a816cbfd58127`: https://1ac9b053.yozora-engine-pr-preview.pages.dev. Deployment configuration confirms the `STX_PROBE_KV` binding is present. This confirms configuration presence, not successful KV writes.
