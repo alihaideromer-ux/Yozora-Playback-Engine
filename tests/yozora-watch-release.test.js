@@ -103,6 +103,10 @@ test('loader loads same-origin SRI assets and mounts the selected Runtime',async
  var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
   manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
  assert.strictEqual(runtime.mounted,true);
+ assert.strictEqual(runtime.releaseInfo.version,'0.1.0');
+ assert.strictEqual(runtime.releaseInfo.channel,'staging');
+ assert.strictEqual(runtime.releaseInfo.engineVersion,'0.6.0');
+ assert.strictEqual(runtime.releaseInfo.fallbackUsed,false);
  assert.deepStrictEqual(h.loaded.map(function(x){return x.tag;}),['link','script']);
  assert.strictEqual(h.loaded[0].src,'https://runtime.example/releases/0.1.0/assets/style.css');
  assert.strictEqual(h.loaded[1].src,'https://runtime.example/releases/0.1.0/assets/one.js');
@@ -112,6 +116,8 @@ test('loader falls back to the last-known-good release when active asset loading
  var runtime=await h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
   manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}});
  assert.strictEqual(runtime.mounted,true);
+ assert.strictEqual(runtime.releaseInfo.version,'0.0.9');
+ assert.strictEqual(runtime.releaseInfo.fallbackUsed,true);
  assert.ok(h.loaded.some(function(x){return x.src.indexOf('/releases/0.0.9/assets/fallback.js')>=0;}));
 });
 test('loader uses a cached valid channel pointer when the channel endpoint returns malformed data',async function(){
