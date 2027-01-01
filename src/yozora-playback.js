@@ -4,6 +4,7 @@ function YozoraPlayback(options){
   this.options=options||{};
   this.container=null;this.video=null;this.engine=null;this.root=null;this.screen=null;
   this.statusNode=null;this.art=null;this.mounted=false;this.lastPlaybackStartedSequence=null;
+  this.skipButton=null;this.skipSequence=null;this.skipApplied={};this._skipTimeHandler=null;this._skipClickHandler=null;
 }
 YozoraPlayback.prototype.emit=function(type,detail){
   var callback=this.options.onEvent;
