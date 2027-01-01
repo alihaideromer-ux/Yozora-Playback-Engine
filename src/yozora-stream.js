@@ -563,6 +563,27 @@ StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
   this.onState('Checking MegaPlay…','');
   this.onLog('Provider attempt 1/5 · MegaPlay · '+(reason||'primary provider'));
   var media=this.selected;
+  if(!Number(media.id)&&!Number(media.malId)){
+    this.onLog('MegaPlay identity · checking Kitsu for direct AniList/MAL mapping before title-only lookup.');
+    try{
+      var identity=await this.requestJson('/provider/anime-identity?q='+encodeURIComponent(media.title),'MegaPlay identity mapping',12000);
+      if(!this.current(sequence))return {stale:true};
+      var rows=Array.isArray(identity.results)?identity.results:[];
+      var target=normalize(media.title);
+      var mapped=rows.find(function(row){return normalize(row.title)===target;})||
+        rows.filter(function(row){return Number(row.score)>=90;}).sort(function(a,b){return Number(b.score)-Number(a.score);})[0];
+      if(mapped){
+        media.id=Number(mapped.id||mapped.anilistId)||0;
+        media.malId=Number(mapped.malId)||0;
+        this.onLog('MegaPlay identity · Kitsu mapped '+media.title+' to '+(media.id?'AniList '+media.id:'')+(media.malId?' · MAL '+media.malId:'')+'.');
+      }else{
+        this.onLog('MegaPlay identity · no confident Kitsu match; continuing with provider title lookup.');
+      }
+    }catch(identityError){
+      if(!this.current(sequence))return {stale:true};
+      this.onLog('MegaPlay identity lookup unavailable · continuing with provider title lookup · '+(identityError.message||identityError));
+    }
+  }
   var q=new URLSearchParams({
     anilistId:String(media.id||''),malId:String(media.malId||''),title:media.title,
     ep:String(this.episode),type:this.mode
