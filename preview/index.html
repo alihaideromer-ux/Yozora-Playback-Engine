@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yozora HLS Lab · Streaming Engineering Workspace</title>
+<script>window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[];</script>
+<script src="./stx-browser-compat.js" onerror="window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
 <!-- Keep the engine playback preview build in sync with provider-specific HLS profile changes; preview paths are watched globally. -->
-<link rel="stylesheet" href="../src/yozora-playback.css">
-<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
-<script src="../src/core/hls-engine.js"></script>
-<script src="../src/yozora-playback.js"></script>
-<script src="../src/provider-health.js"></script>
-<script src="../src/provider-capabilities.js"></script>
-<script src="../src/source-health.js"></script>
-<script src="../src/provider-delivery-diagnostics.js"></script>
-<script src="../src/yozora-stream.js"></script>
+<link rel="stylesheet" href="../src/yozora-playback.css" onerror="window.STXBrowserCompat&&window.STXBrowserCompat.scriptFailed(this.href)">
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/core/hls-engine.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/yozora-playback.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/provider-health.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/provider-capabilities.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/source-health.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/provider-delivery-diagnostics.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
+<script src="../src/yozora-stream.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
 <script src="../src/stx-contracts.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="../src/stx-workspace-repository.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-playlist-ingest.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
@@ -24,7 +26,7 @@
 <script src="./stx-architecture-map.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-provider-learning.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 
-<script src="./playlist-inspector.js"></script>
+<script src="./playlist-inspector.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
 <script src="./stx-test-data.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
  <script src="./stx-guided-workflow.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-evidence-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
@@ -32,14 +34,14 @@
 <script src="./stx-live-investigation.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-live-investigation-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-episode-identity.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
-<script src="./stx-workspace-navigation.js"></script>
+<script src="./stx-workspace-navigation.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
 <script src="./stx-provider-blueprints.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-runtime-bridge.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-workspace-timeline.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="../connectivity/core.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-probe-connectivity-adapter.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="./stx-probe-connector.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
-<script src="./embed-explorer.js"></script>
+<script src="./embed-explorer.js" onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--bg:#090a0c;--surface:#111318;--surface-2:#171a21;--line:#282c35;--muted:#9298a5;--soft:#c4c9d2;--white:#f4f5f7;--accent:#e8e9ec}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 48% -20%,#20232b 0,transparent 48%),var(--bg);color:#eceef2}
@@ -132,7 +134,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .stx-intelligence-panel{margin:0 0 16px;border-color:#3b414d}.stx-intelligence-panel h3{font-size:15px;margin:3px 0 5px}.stx-intel-summary{padding:12px;border:1px solid #303641;border-radius:9px;background:#0d1015;color:#d5dae2;font-size:12px;line-height:1.6}.stx-intel-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:10px}.stx-intel-details>.stx-provider-profile{grid-column:1/-1}.stx-intel-stat{padding:9px 10px;border:1px solid #2a303a;border-radius:8px;background:#11151b;color:#bfc6d1;font-size:10px}.stx-intel-recommendations{margin-top:11px;padding:11px 12px;border:1px solid #2a303a;border-radius:9px;background:#11151b;color:#cbd1da;font-size:11px;line-height:1.6}.stx-intel-recommendations strong{font-size:11px;color:#f0f2f5}.stx-intel-recommendations ol{margin:7px 0 0;padding-left:19px}.stx-intel-recommendations li+li{margin-top:4px}
 .stx-timeline{margin-top:14px}.stx-timeline-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.stx-timeline-filters button{padding:6px 10px;font-size:10px;color:#aeb7c5;background:#11151b;border-color:#303743}.stx-timeline-filters button.active,.stx-timeline-filters button[aria-pressed="true"]{color:#111318;background:#e2e5ea;border-color:#e2e5ea}.stx-timeline-more{display:flex;justify-content:center;margin-top:10px}.stx-timeline-more button{min-width:150px}.stx-timeline-list{display:grid;gap:7px;margin-top:10px}.stx-timeline-item{display:grid;grid-template-columns:125px minmax(0,1fr);gap:10px;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-timeline-time{font-size:10px;color:#98a2b1;line-height:1.5}.stx-timeline-main{min-width:0}.stx-timeline-main strong{display:block;font-size:11px;color:#e4e8ee;overflow-wrap:anywhere}.stx-timeline-meta{font-size:10px;color:#9ca6b5;margin-top:4px;overflow-wrap:anywhere}.stx-timeline-details{margin-top:6px}.stx-timeline-details summary{font-size:10px;color:#aeb7c5;cursor:pointer}.stx-timeline-details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#c4ccd7;max-height:220px;overflow:auto}.stx-timeline-empty{padding:12px;border:1px dashed #343b47;border-radius:9px;color:#9ca6b5;font-size:11px}@media(max-width:560px){.stx-timeline-item{grid-template-columns:1fr;gap:3px}}
 </style>
-<script src="./stx-build-identity.js" defer></script>
+<script src="./stx-build-identity.js" defer onerror="window.STXBrowserCompat?window.STXBrowserCompat.scriptFailed(this.src):window.__STX_SCRIPT_ERRORS.push(this.src)"></script>
 <meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
 </head>
 <body>
