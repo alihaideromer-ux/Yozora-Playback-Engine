@@ -97,7 +97,8 @@ YozoraPlayback.prototype.refreshSkipControls=function(reset){
   if(!this.skipButton||!this.video)return;
   var sequence=this.engine&&this.engine.sequence||0;
   if(reset||sequence!==this.skipSequence){this.skipSequence=sequence;this.skipApplied={};}
-  this.refreshSkipTimeline();\n  var current=Number(this.video.currentTime)||0,active=null,self=this;
+  this.refreshSkipTimeline();
+  var current=Number(this.video.currentTime)||0,active=null,self=this;
   ['intro','outro'].some(function(kind){
     var interval=self.getSkipInterval(kind);
     if(interval&&!self.skipApplied[kind]&&current>=interval.start&&current<interval.end){
