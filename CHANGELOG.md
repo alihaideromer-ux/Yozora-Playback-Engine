@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Add optional AniZip identity enrichment to the current provider platform. Only a missing MAL ID is promoted into existing provider requests; other mappings and episode metadata remain preserved without changing provider contracts or episode numbering.
+- Add a Yozora-owned canonical anime identity contract, allow-listed provider identity projections, and optional AniZip enrichment. Cache cross-database mappings by AniList ID with bounded persistent storage and in-flight request deduplication. Preserve existing provider IDs and selected episode numbering.
 
 ## 0.6.0 - Unreleased
 
