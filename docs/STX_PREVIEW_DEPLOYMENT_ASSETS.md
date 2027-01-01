@@ -24,3 +24,11 @@ The standalone Investigation Lab is linked from the HLS Lab navigation and remai
 The individual Provider Profile is an investigation workspace, not a chronological dump. Its request intelligence view ranks captured requests using explicit evidence signals: playlist/master and media traffic, resolver/API role, authentication and HTTP failures, traffic classification, and classifier confidence. The ranking is a triage heuristic, not a claim that a request is malicious or definitively required for playback. Investigators can search, filter by category, and sort by importance, time, status, or host.
 
 Request details remain expandable and omit query values, body content, and credential-like fields. Site relationships are rendered as distinct evidence-backed edges instead of a long concatenated paragraph. Endpoint inventory is ordered to surface playlist, resolver, and media paths ahead of routine endpoints. Low-confidence and unknown observations remain available for investigation.
+
+
+## Cross-browser preview reliability
+
+- Preview HTML and JavaScript are served with revalidation headers so branch deployments do not leave browsers running mismatched stale assets.
+- The Lab loads a browser-compatibility diagnostic before application scripts. It reports missing required APIs, blocked storage, failed script loads, and runtime errors in the page rather than failing silently.
+- ArtPlayer and hls.js have an alternate CDN fallback. Probe pairing uses a guarded session-storage adapter with an in-memory fallback, and evidence fingerprints retain deterministic behavior when Web Crypto or TextEncoder is unavailable.
+- The STX feature branch is deployed as a Pages preview only; this does not change the production branch or production deployment.
