@@ -25,3 +25,4 @@ jobs:
           node tests/anizip-mapping.test.cjs 21
           node tests/anizip-mapping.test.cjs 166240
           node tests/anizip-mapping.test.cjs 207674
+          node tests/anizip-resolver-live.test.cjs
