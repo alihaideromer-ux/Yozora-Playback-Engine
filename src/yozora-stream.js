@@ -68,6 +68,20 @@ StreamOrchestrator.prototype.getIdentityCacheStats=function(){
 StreamOrchestrator.prototype.clearIdentityCache=function(anilistId){
   return this.identityResolver&&typeof this.identityResolver.clearCache==='function'?this.identityResolver.clearCache(anilistId):{entries:0,inflight:0,enabled:false};
 };
+StreamOrchestrator.prototype.getCanonicalIdentity=function(){
+  if(!this.selected)return null;
+  var registry=root.YozoraAniZipIdentityResolver;
+  if(!registry||typeof registry.normalizeCanonicalIdentity!=='function')return null;
+  var identity=this.selected.identity||{};
+  return registry.normalizeCanonicalIdentity(identity.canonical||{
+    id:this.selected.id,malId:this.selected.malId,
+    ids:Object.assign({},this.selected.externalIds||{}),
+    titles:identity.titles||{},episodes:identity.episodes||{},
+    aliases:this.selected.aliases||[],providerIds:this.selected.providerIds||{},
+    provenance:identity.provenance||{source:identity.source||'selected-title'},
+    resolvedAt:identity.resolvedAt||0
+  });
+};
 StreamOrchestrator.prototype.getProviderIdentity=function(provider){
   var registry=root.YozoraAniZipIdentityResolver;
   if(!registry||typeof registry.projectProviderIdentity!=='function')return null;
