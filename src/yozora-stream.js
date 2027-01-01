@@ -472,11 +472,18 @@ StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
     return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
+StreamOrchestrator.prototype.getPlaybackSessionId=function(){
+  var identity=Number(this.selected&&this.selected.id)||0;
+  if(identity)return 'anilist-'+identity+'-episode-'+this.episode;
+  var mal=Number(this.selected&&this.selected.malId)||0;
+  if(mal)return 'mal-'+mal+'-episode-'+this.episode;
+  return 'title-'+normalize(this.selected&&this.selected.title||'unknown').replace(/\\s+/g,'-')+'-episode-'+this.episode;
+};
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(!this.current(sequence))return {stale:true};
   if(!sources.length)throw new Error(provider+' returned no playable sources.');
   this.saveSession(provider);
-  this.onSources(sources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
+  this.onSources(sources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,sessionId:this.getPlaybackSessionId(),selected:this.selected,restored:!!this.restoringSession});
   this.onState(provider+' found '+sources.length+' source(s) for episode '+this.episode+'.','good');
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
   return {sources:sources,provider:provider};
