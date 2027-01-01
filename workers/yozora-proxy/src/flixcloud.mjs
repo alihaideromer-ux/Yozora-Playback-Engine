@@ -33,7 +33,7 @@ async function requestJson(fetchImpl, url, options, stage) {
   return data;
 }
 export async function resolveFlixCloud({ embedUrl, referer = "" } = {}, deps = {}) {
-  const fetchImpl = deps.fetch || fetch, embed = checkedUrl(embedUrl);
+  const fetchImpl = deps.fetch || fetch, embed = checkedUrl(embedUrl), mediaReferer = embed.href;
   const page = await fetchImpl(embed.href, { headers: { "User-Agent": UA, "Accept": "text/html", "Referer": referer || embed.origin + "/" }, redirect: "follow" });
   if (!page.ok) throw Object.assign(new Error("FlixCloud embed request failed (HTTP " + page.status + ")."), { status: page.status, stage: "embed_page" });
   const html = await page.text(), data = parseInlineData(html);
@@ -55,7 +55,7 @@ export async function resolveFlixCloud({ embedUrl, referer = "" } = {}, deps = {
   const parsedUrl = DECODER + "/parse-flixcloud?url=" + encodeURIComponent(encryptedUrl) + "&w_payload=" + encodeURIComponent(payload);
   const subtitles = rawSubs.slice(0, 12).map(item => ({ url: item?.url, label: item?.language || item?.lang || "Subtitles", lang: item?.language || item?.lang || "" }))
     .filter(item => typeof item.url === "string" && /^https:\/\//i.test(item.url));
-  const normalized = normalizeProviderSources([{ url: parsedUrl, type: "hls", isM3U8: true, quality: "auto", server: "FlixCloud", subtitles }], { provider: "FlixCloud", referer: embed.origin + "/" });
+  const normalized = normalizeProviderSources([{ url: parsedUrl, type: "hls", isM3U8: true, quality: "auto", server: "FlixCloud", subtitles }], { provider: "FlixCloud", referer: mediaReferer });
   if (!normalized.sources.length) throw new Error("FlixCloud source did not pass source validation.");
   return { provider: "FlixCloud", found: true, sources: normalized.sources, subtitles: normalized.sources[0].subtitles,
     intro: chapter(html, "intro"), outro: chapter(html, "outro"),
