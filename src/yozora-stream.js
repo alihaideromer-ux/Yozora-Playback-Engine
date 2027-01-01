@@ -29,6 +29,7 @@ function StreamOrchestrator(options){
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
   this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
+  this.season=Number(options.season)||1;
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
   this.resumeAt=Number(options.resumeAt)||0;
@@ -474,10 +475,10 @@ StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
 };
 StreamOrchestrator.prototype.getPlaybackSessionId=function(){
   var identity=Number(this.selected&&this.selected.id)||0;
-  if(identity)return 'anilist-'+identity+'-episode-'+this.episode;
+  if(identity)return 'anilist-'+identity+'-season-'+this.season+'-episode-'+this.episode;
   var mal=Number(this.selected&&this.selected.malId)||0;
-  if(mal)return 'mal-'+mal+'-episode-'+this.episode;
-  return 'title-'+normalize(this.selected&&this.selected.title||'unknown').replace(/\\s+/g,'-')+'-episode-'+this.episode;
+  if(mal)return 'mal-'+mal+'-season-'+this.season+'-episode-'+this.episode;
+  return 'title-'+normalize(this.selected&&this.selected.title||'unknown').replace(/\\s+/g,'-')+'-season-'+this.season+'-episode-'+this.episode;
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(!this.current(sequence))return {stale:true};
