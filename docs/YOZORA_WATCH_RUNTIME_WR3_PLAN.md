@@ -168,6 +168,19 @@ The user has now confirmed that the staging-loader fixture is the correct connec
 **Next milestone:** WR-4 host adapter planning and implementation in the Tsukiro repository, preserving host ownership of catalogue/episode routes and durable progress while delegating watch UI and playback orchestration to the Yozora Runtime. Begin with a read-only host audit and a compatibility plan; do not replace the live watch page until the adapter passes staging acceptance.
 
 
-## Channel-owned Worker configuration — follow-up implementation
+## Channel-owned Worker configuration — merged into WR-3 branch
 
-The WR-4 host audit found that Runtime 0.1.0 still requires the host to pass workerBase, which leaks Yozora deployment configuration into the consumer. A follow-up branch, feat/yozora-runtime-channel-worker-config-v1, is implementing a Yozora-owned engine configuration in the channel pointer. The release loader will validate the Worker origin against the Yozora Proxy Worker allowlist and inject workerBase/proxyBase into the Runtime mount options. Staging promotion defaults to the known staging Worker; stable promotion requires an explicit approved YOZORA_STABLE_WORKER_BASE repository variable and rejects the staging endpoint. Runtime is bumped to 0.1.1 and loader metadata to 1.1.0 in this implementation branch. These changes are not yet tested, tagged, published or deployed. Existing staging Runtime 0.1.0 remains unchanged.
+The WR-4 host audit found that Runtime 0.1.0 still required the host to pass workerBase. The follow-up implementation was merged from PR #46 into feat/yozora-runtime-release-pipeline-v1 at commit c748081dd636146e7011dd81f668e28dd60fce3f. Runtime 0.1.1 now resolves its Worker/proxy endpoint from the Yozora-owned channel pointer; the loader validates staging/stable Worker separation. Stable promotion requires the explicit YOZORA_STABLE_WORKER_BASE repository variable. Runtime 0.1.1 adds normalized playback.resume-applied and resume-failed support for the Tsukiro host adapter.
+
+The merged branch CI passed on Node 13.14.0, Node 22 and Worker tests in run 53064358302. PR #44 remains open and unmerged. Runtime 0.1.0 remains the deployed staging release; 0.1.1 has not yet been tagged or published.
+
+## Release packaging hardening — 2027-01-01
+
+A release audit identified that the workflow built the active and fallback tags using each tag's own build script. Since each build wrote the shared bootstrap loader, building an older fallback after the active release could overwrite the current Loader 1.1.0 bootstrap with an older loader. This is now corrected:
+
+- Tagged builds can use --skip-bootstrap true and only emit immutable version-specific release assets/manifests.
+- scripts/package-yozora-watch-runtime-loader.js packages the current branch's loader and derives its version and SHA-384 metadata from the exact bytes.
+- The release workflow packages the shared bootstrap once, after all active/fallback release assets have been built.
+- tests/yozora-watch-release.test.js verifies that an older fallback build cannot overwrite the current bootstrap and that the final loader metadata matches the packaged bytes.
+
+The new release-packaging hardening is awaiting CI on the updated WR-3 branch. It must pass before creating the 0.1.1 tag or running the staging publication workflow.
