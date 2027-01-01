@@ -73,3 +73,14 @@ test('renders intro and outro ranges as timeline markers using media duration',f
   assert.ok(track.children[0].innerHTML.indexOf('left:4%;width:4%')!==-1,'intro marker should map 60–120 seconds to 4–8%');
   assert.ok(track.children[0].innerHTML.indexOf('left:92%;width:4%')!==-1,'outro marker should map 1380–1440 seconds to 92–96%');
 });
+
+test('falls back to the actual player DOM when ArtPlayer query helper misses the progress track',function(){
+  var player=makePlayer({intro:[60,120]},90);
+  var track={children:[],getBoundingClientRect:function(){return {width:480};},appendChild:function(node){node.parentNode=this;this.children.push(node);},removeChild:function(node){this.children=this.children.filter(function(item){return item!==node;});node.parentNode=null;}};
+  player.video.duration=1500;
+  player.art={query:function(){return null;}};
+  player.screen={querySelector:function(selector){return selector==='.art-progress'?track:null;}};
+  assert.strictEqual(player.findSkipTimelineTrack(),track);
+  assert.strictEqual(player.refreshSkipTimeline(),true);
+  assert.ok(track.children[0].innerHTML.indexOf('data-kind="intro"')!==-1);
+});
