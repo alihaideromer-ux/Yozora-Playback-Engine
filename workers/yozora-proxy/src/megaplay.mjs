@@ -156,6 +156,7 @@ async function resolveEmbed(embedUrl, signal) {
   // MegaPlay's media CDN expects the provider origin as Referer/Origin,
   // not the individual episode embed URL used by getSourcesNew.
   const normalized = normalizeProviderSources({
+    ...payload,
     url:file,
     referer:BASE_URL + "/",
     provider:"MegaPlay",
