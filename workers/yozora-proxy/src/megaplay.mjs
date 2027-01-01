@@ -159,7 +159,10 @@ async function resolveEmbed(embedUrl, signal) {
     url:file,
     referer:BASE_URL + "/",
     provider:"MegaPlay",
-    subtitles:normalizeTracks(payload.tracks)
+    subtitles:normalizeTracks(payload.tracks),
+    intro:payload.intro||payload.intro_data||null,
+    outro:payload.outro||payload.outro_data||null,
+    skip_data:payload.skip_data||payload.skipData||null
   });
   if (!normalized.sources.length) {
     throw new Error("MegaPlay source failed shared validation: " +
