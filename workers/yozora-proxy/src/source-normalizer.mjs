@@ -35,8 +35,8 @@ function normalizeSkipInterval(value) {
   let start, end;
   if (Array.isArray(value)) [start, end] = value;
   else if (typeof value === "object") {
-    start = value.start ?? value.from ?? value.startTime ?? value.start_time ?? value.startSeconds;
-    end = value.end ?? value.to ?? value.endTime ?? value.end_time ?? value.endSeconds;
+    start = value.start ?? value.from ?? value.startTime ?? value.start_time ?? value.startSeconds ?? value.start_seconds;
+    end = value.end ?? value.to ?? value.endTime ?? value.end_time ?? value.endSeconds ?? value.end_seconds;
   }
   const toSeconds = input => {
     if (typeof input === "string" && /^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(input.trim())) {
