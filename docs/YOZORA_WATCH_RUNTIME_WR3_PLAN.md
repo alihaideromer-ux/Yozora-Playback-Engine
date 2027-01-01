@@ -1,6 +1,6 @@
 # WR-3 Implementation Plan — Independent Runtime Releases
 
-**Status:** Implementation complete for code/CI acceptance; account deployment intentionally not performed  
+**Status:** Runtime 0.1.0 published to staging; staging-loader preview deployed; end-to-end browser acceptance pending  
 **Date:** 2027-01-01  
 **Parent:** WR-1/WR-2 draft PR #43  
 **Branch:** `feat/yozora-runtime-release-pipeline-v1`
@@ -154,8 +154,8 @@ Cloudflare API inspection confirmed the deployed Worker `yozora-watch-runtime-st
 
 Added `examples/watch-runtime-staging-loader-fixture.html` as a separate diagnostic host page. Unlike the original direct-script host fixture, it loads the published staging bootstrap, verifies the bootstrap bytes against the deployed loader-integrity metadata, resolves `/channels/staging.json`, and mounts the Runtime through `YozoraWatchRuntimeLoader`. It points playback discovery at the existing staging HLS Proxy Worker without changing that Worker.
 
-Open the fixture from the successful Cloudflare Pages preview for this branch at `/examples/watch-runtime-staging-loader-fixture.html`. The status line and browser console report bootstrap/loader mount results; the Runtime version panel should report version `0.1.0`, channel `staging`, Engine `0.6.0`, and loader `1.0.0`. Then test title discovery and an actual episode playback. A successful mount alone is not playback acceptance.
+The fixture is deployed in the successful Cloudflare Pages preview for commit `7bd2ca8`: https://0d6d5bdf.yozora-engine-pr-preview.pages.dev/examples/watch-runtime-staging-loader-fixture.html. The branch alias is https://feat-yozora-runtime-release.yozora-engine-pr-preview.pages.dev/examples/watch-runtime-staging-loader-fixture.html. The status line and browser console report bootstrap/loader mount results; the Runtime version panel should report version `0.1.0`, channel `staging`, Engine `0.6.0`, and loader `1.0.0`. Then test title discovery and an actual episode playback. A successful mount alone is not playback acceptance.
 
 **Security boundary:** this diagnostic fixture fetches the loader-integrity metadata from the same distribution origin before loading the bootstrap. That is useful for testing the published staging pipeline, but it is not a trust anchor for production. A production host must pin the bootstrap SHA-384 digest directly in its own HTML/configuration, as described in the integration contract.
 
-The earlier pre-deployment next-gate note above is historical; the staging publication section supersedes it. Current status: staging publication verified; browser acceptance of this staging-loader fixture pending. No production promotion, Tsukiro migration, PR merge, HLS Proxy modification, Lab modification or Android change was made.
+The earlier pre-deployment next-gate note above is historical; the staging publication section supersedes it. The preview deployment for fixture commit `7bd2ca8` is confirmed successful by the Cloudflare Pages PR bot. The GitHub Actions Playback Engine Tests run for that commit, run `53061299293`, completed successfully. Current status: staging publication and fixture preview deployment verified; browser acceptance of the fixture and actual playback remain pending. No production promotion, Tsukiro migration, PR merge, HLS Proxy modification, Lab modification or Android change was made.
