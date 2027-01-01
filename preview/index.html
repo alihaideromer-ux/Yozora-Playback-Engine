@@ -67,7 +67,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
 </header>
 <section class="intro"><div><div class="eyebrow">Development workspace</div><h2>HLS Lab</h2><p>A modular workspace for playback testing, provider orchestration, and stream diagnostics.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
-<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="./provider-compatibility.html">Provider Compatibility</a><a href="./embed-adapter.html">Embed Adapter</a><a href="./customization-studio.html">Customization Studio</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="#host-extractor-panel">Host Extractors</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="./provider-compatibility.html">Provider Compatibility</a><a href="./embed-adapter.html">Embed Adapter</a><a href="./customization-studio.html">Customization Studio</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <section class="workspace-overview" id="workspace-overview" aria-labelledby="workspace-tools-title">
  <div class="workspace-overview-head"><div><h3 id="workspace-tools-title">Engineering tools</h3><p>One workspace for stream testing, provider resolution, and source investigation.</p></div><span class="panel-hint">MODULE STATUS</span></div>
  <div class="tool-grid">
@@ -166,6 +166,23 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <p class="embed-note">External provider content may contain ads, redirects, cookies, or provider-controlled controls. This lab does not remove ads, bypass access checks, or extract hidden media from third-party pages. SupaPlay is a separate AniKoto episode-ID route and needs an actual episode embed ID, not an anime catalogue ID.</p>
 </section>
 
+<section class="panel inspector-panel" id="host-extractor-panel">
+ <div class="panel-head"><div class="panel-title"><span class="panel-index">07</span> Host Extractor Lab</div><span class="panel-hint">FlixCloud · Vidstream</span></div>
+ <p class="small">Resolve a provider embed URL into normalized media sources. These are host extractors, not catalogue search providers. The resolved source is loaded through the Yozora playback SDK and staging Worker.</p>
+ <div class="inspector-inputs">
+  <div class="field"><label for="hostExtractorProvider">Host</label><select id="hostExtractorProvider"><option value="flixcloud">FlixCloud</option><option value="vidstream">Vidstream / Gogo-Stream</option></select></div>
+  <div class="field"><label for="hostEmbedUrl">Embed URL</label><input id="hostEmbedUrl" type="url" placeholder="https://flixcloud.cc/e/... or https://gogo-stream.com/..."></div>
+ </div>
+ <div class="actions"><button id="resolveHostEmbed" class="primary">Resolve host source</button><button id="playHostSource" disabled>Play selected source</button></div>
+ <div id="hostExtractorStatus" class="inspector-status" aria-live="polite">Ready. Paste a FlixCloud or Vidstream embed URL.</div>
+ <div class="field"><label for="hostSourceSelect">Resolved source candidates</label><select id="hostSourceSelect" disabled><option value="">No sources resolved</option></select></div>
+ <div class="grid2">
+  <div class="field"><label>Intro chapter</label><div id="hostIntroInfo" class="inspector-status">Not available</div><button id="skipHostIntro" disabled>Skip intro</button></div>
+  <div class="field"><label>Outro chapter</label><div id="hostOutroInfo" class="inspector-status">Not available</div><button id="skipHostOutro" disabled>Skip outro</button></div>
+ </div>
+ <p class="small">Chapter markers are displayed when the provider supplies them. Skip buttons seek to the chapter end manually. FlixCloud currently depends on the external enc-dec.app decoder; Vidstream currently supports the legacy Gogo-Stream AJAX variant. Unknown media CDN hosts may need an exact staging allowlist entry after the first real resolution.</p>
+</section>
+
 <div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
 </div>
 <script>
@@ -231,7 +248,64 @@ function renderProviderStatus(){
 }
 function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready||$('providerSelect').value==='All';$('retryProvider').disabled=!ready;}
 function syncProviderChips(){var selected=$('providerSelect').value;document.querySelectorAll('#providerChips [data-provider]').forEach(function(chip){var active=chip.getAttribute('data-provider')===selected;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active?'true':'false');});}
-$('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();setProviderButtons();});
+$('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');var hostResolvedResult=null;
+function chapterLabel(chapter){
+ if(!chapter)return 'Not supplied by provider';
+ function clock(seconds){var n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
+ return clock(chapter.start)+' → '+clock(chapter.end)+' ('+chapter.start+'–'+chapter.end+'s)';
+}
+function seekPastChapter(chapter,label){
+ if(!chapter||!playback||typeof playback.getVideo!=='function'){status('No '+label.toLowerCase()+' chapter is available.','bad');return;}
+ var video=playback.getVideo();if(!video){status('The player video element is not ready.','bad');return;}
+ try{video.currentTime=Number(chapter.end);status('Skipped '+label.toLowerCase()+'.','good');log('Chapter skip',{chapter:label,end:chapter.end});}
+ catch(error){status('Could not seek past '+label.toLowerCase()+' · '+error.message,'bad');}
+}
+$('resolveHostEmbed').onclick=async function(){
+ var base=workerBase(),provider=$('hostExtractorProvider').value,embedUrl=$('hostEmbedUrl').value.trim();
+ if(!base){$('hostExtractorStatus').textContent='Set the HLS Proxy Worker base URL first.';$('hostExtractorStatus').dataset.state='bad';return;}
+ if(!embedUrl){$('hostExtractorStatus').textContent='Paste a provider embed URL first.';$('hostExtractorStatus').dataset.state='bad';return;}
+ $('resolveHostEmbed').disabled=true;$('hostExtractorStatus').textContent='Resolving '+provider+' embed…';$('hostExtractorStatus').dataset.state='';
+ $('hostSourceSelect').innerHTML='<option value="">Resolving…</option>';$('hostSourceSelect').disabled=true;$('playHostSource').disabled=true;
+ $('hostIntroInfo').textContent='Not available';$('hostOutroInfo').textContent='Not available';$('skipHostIntro').disabled=true;$('skipHostOutro').disabled=true;
+ try{
+  var endpoint=base+'/provider/'+provider+'?embedUrl='+encodeURIComponent(embedUrl);
+  var response=await fetch(endpoint,{headers:{Accept:'application/json'}});
+  var result=await response.json();
+  if(!response.ok||!result.found)throw new Error(result.error||result.message||('Worker returned HTTP '+response.status));
+  hostResolvedResult=result;
+  $('hostSourceSelect').innerHTML='';
+  result.sources.forEach(function(source,index){
+   var option=document.createElement('option');option.value=String(index);
+   var host='';try{host=new URL(source.url).hostname;}catch(ignore){}
+   option.textContent=(source.server||source.provider||provider)+' · '+(source.quality||'auto')+' · '+(source.type||'unknown')+(host?' · '+host:'');
+   $('hostSourceSelect').appendChild(option);
+  });
+  $('hostSourceSelect').disabled=!result.sources.length;$('playHostSource').disabled=!result.sources.length;
+  $('hostIntroInfo').textContent=chapterLabel(result.intro);$('hostOutroInfo').textContent=chapterLabel(result.outro);
+  $('skipHostIntro').disabled=!result.intro;$('skipHostOutro').disabled=!result.outro;
+  $('hostExtractorStatus').textContent=provider+' resolved · '+result.sources.length+' source(s). '+(result.diagnostics&&result.diagnostics.decoderDependency?'External decoder dependency: enc-dec.app.':'');
+  $('hostExtractorStatus').dataset.state='good';
+  log('Host extractor resolved',{provider:provider,sources:result.sources.map(function(source){return {server:source.server,quality:source.quality,type:source.type,host:(new URL(source.url)).hostname};}),intro:result.intro||null,outro:result.outro||null,diagnostics:result.diagnostics||{}});
+ }catch(error){
+  hostResolvedResult=null;$('hostExtractorStatus').textContent=error.message||String(error);$('hostExtractorStatus').dataset.state='bad';
+  $('hostSourceSelect').innerHTML='<option value="">No sources resolved</option>';
+  log('Host extractor failed',{provider:provider,error:error.message||String(error)});
+ }finally{$('resolveHostEmbed').disabled=false;}
+};
+$('playHostSource').onclick=function(){
+ if(!hostResolvedResult||!hostResolvedResult.sources.length)return;
+ var source=hostResolvedResult.sources[Number($('hostSourceSelect').value)||0];
+ if(!source)return;
+ if(!mountPlayer())return;
+ var playable=Object.assign({},source,{proxyBase:workerBase()+'/proxy/stream'});
+ playback.load(playable,{startTime:0});
+ status('Loading '+(source.server||source.provider||'host')+' source in Yozora Playback SDK.','good');
+ log('Host source playback requested',{provider:hostResolvedResult.provider,server:source.server,quality:source.quality,type:source.type});
+};
+$('skipHostIntro').onclick=function(){seekPastChapter(hostResolvedResult&&hostResolvedResult.intro,'Intro');};
+$('skipHostOutro').onclick=function(){seekPastChapter(hostResolvedResult&&hostResolvedResult.outro,'Outro');};
+
+syncProviderChips();setProviderButtons();});
 function renderResults(items){
  var host=$('results');host.innerHTML='';
  if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
