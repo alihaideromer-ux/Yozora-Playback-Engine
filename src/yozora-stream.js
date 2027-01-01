@@ -29,6 +29,9 @@ function StreamOrchestrator(options){
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
   this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
+  this.aniZipEnabled=options.aniZip!==false;
+  this.identityResolver=this.aniZipEnabled?(options.identityResolver||(root.YozoraAniZipIdentityResolver?new root.YozoraAniZipIdentityResolver.AniZipIdentityResolver({fetch:options.aniZipFetch||this.fetch,endpoint:options.aniZipEndpoint,timeoutMs:options.aniZipTimeoutMs}):null)):null;
+  this.identityEnrichmentPromise=null;
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
   this.resumeAt=Number(options.resumeAt)||0;
@@ -436,6 +439,50 @@ StreamOrchestrator.prototype.search=async function(query,options){
   }
   return first;
 };
+StreamOrchestrator.prototype.enrichSelectedIdentity=async function(sequence){
+  var selected=this.selected;
+  if(!this.aniZipEnabled||!this.identityResolver||!selected||!selected.id||selected.malId||selected.aniZipStatus)return selected;
+  if(this.identityEnrichmentPromise)return this.identityEnrichmentPromise;
+  var self=this,operation;
+  operation=(async function(){
+    try{
+      self.onLog('AniZip identity · resolving cross-database IDs for AniList '+selected.id+'.');
+      var mapped=await self.identityResolver.resolveByAniListId(selected.id);
+      if(!self.current(sequence)||self.selected!==selected)return {stale:true};
+      var ids=mapped&&mapped.ids&&typeof mapped.ids==='object'?mapped.ids:{};
+      var titles=mapped&&mapped.titles&&typeof mapped.titles==='object'?mapped.titles:{};
+      var episodes=mapped&&mapped.episodes&&typeof mapped.episodes==='object'?mapped.episodes:{};
+      selected.externalIds=Object.assign({},selected.externalIds||{},ids);
+      selected.identity={source:'AniZip',anilistId:Number(mapped.anilistId)||Number(selected.id),malId:Number(mapped.malId)||0,ids:Object.assign({},ids),titles:titles,episodes:episodes,raw:mapped.raw||null};
+      if(!selected.malId&&Number(mapped.malId)>0)selected.malId=Number(mapped.malId);
+      var aliases=Array.isArray(selected.aliases)?selected.aliases.slice():[];
+      function addAlias(value){
+        if(typeof value==='string'&&value.trim()&&aliases.indexOf(value.trim())===-1)aliases.push(value.trim());
+      }
+      Object.keys(titles).forEach(function(key){
+        var value=titles[key];
+        if(typeof value==='string')addAlias(value);
+        else if(Array.isArray(value))value.forEach(addAlias);
+        else if(value&&typeof value==='object')Object.keys(value).forEach(function(n){addAlias(value[n]);});
+      });
+      selected.aliases=aliases;
+      selected.aniZipStatus='resolved';
+      self.onSelected(selected);
+      self.onLog('AniZip identity · '+Object.keys(ids).length+' external ID field(s) retained'+(selected.malId?' · MAL '+selected.malId+' now available to compatible provider routes':' · no MAL mapping returned')+'.');
+      return selected;
+    }catch(error){
+      if(!self.current(sequence)||self.selected!==selected)return {stale:true};
+      selected.aniZipStatus='unavailable';
+      selected.aniZipError=String(error&&error.message||error);
+      self.onLog('AniZip identity unavailable · continuing with existing provider identity · '+selected.aniZipError);
+      return selected;
+    }finally{
+      if(self.identityEnrichmentPromise===operation)self.identityEnrichmentPromise=null;
+    }
+  })();
+  this.identityEnrichmentPromise=operation;
+  return operation;
+};
 StreamOrchestrator.prototype.select=function(item){
   if(!item||!item.title||!isUsableTitle(item.title)){
     throw new Error('A valid matched anime title is required before resolving an episode.');
@@ -450,7 +497,11 @@ StreamOrchestrator.prototype.select=function(item){
     provider:item.provider||'Xanime',
     providerId:item.providerId||'',
     providerIds:item.providerIds||{},
-    animeParadiseId:item.animeParadiseId||item.providerIds&&item.providerIds.animeparadise||''
+    animeParadiseId:item.animeParadiseId||item.providerIds&&item.providerIds.animeparadise||'',
+    aliases:Array.isArray(item.aliases)?item.aliases.slice():[],
+    externalIds:item.externalIds&&typeof item.externalIds==='object'?Object.assign({},item.externalIds):{},
+    identity:item.identity||null,
+    aniZipStatus:item.aniZipStatus||''
   };
   this.onSelected(this.selected);
   this.onState('Matched '+this.selected.title+'. Ready to resolve episode '+this.episode+'.','good');
@@ -713,6 +764,10 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   var self=this;
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
+    if(self.aniZipEnabled&&self.identityResolver&&self.selected&&self.selected.id&&!self.selected.malId){
+      var identityResult=await self.enrichSelectedIdentity(seq);
+      if(identityResult&&identityResult.stale)return identityResult;
+    }
     while(self.providerCursor<self.providerOrder.length-1){
       if(self.providerHealth){
         var healthChoice=self.providerHealth.nextAvailable(self.providerOrder,self.providerCursor+1);
