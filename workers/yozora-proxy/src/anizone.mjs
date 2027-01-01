@@ -210,7 +210,12 @@ async function scrapeWatch(slug, episode, signal) {
       format: String(item.format || "vtt").slice(0, 8),
       default: Boolean(item.default)
     }));
-  return { url: String(player.src).replace(/\\+\//g, "/"), subtitles };
+  return {
+    url: String(player.src).replace(/\\+\//g, "/"), subtitles,
+    intro:player.intro||player.intro_data||null,
+    outro:player.outro||player.outro_data||null,
+    skip_data:player.skip_data||player.skipData||null
+  };
 }
 async function aniListTitles(anilistId, fallbackTitle, signal) {
   const id = Number(anilistId);
