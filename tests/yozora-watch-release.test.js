@@ -191,7 +191,7 @@ test('manual release workflow validates dispatch inputs without embedding them i
  assert.ok(workflow.indexOf('RELEASE_CHANNEL: ${{ inputs.channel }}')>=0);
  assert.ok(workflow.indexOf('FALLBACK_VERSION: ${{ inputs.fallback_version }}')>=0);
  assert.ok(workflow.indexOf('YOZORA_STABLE_WORKER_BASE: ${{ vars.YOZORA_STABLE_WORKER_BASE }}')>=0);
- assert.ok(workflow.indexOf('Stable promotion requires an explicit')===-1);
+ assert.ok(workflow.indexOf('YOZORA_STABLE_WORKER_BASE repository variable is required for stable promotion')>=0);
  assert.ok(workflow.indexOf('[[ "$RELEASE_VERSION" =~')>=0);
  assert.ok(workflow.indexOf('[[ "$FALLBACK_VERSION" =~')>=0);
  assert.ok(!workflow.includes('"refs/tags/yozora-runtime-v${{ inputs.version }}"'));
