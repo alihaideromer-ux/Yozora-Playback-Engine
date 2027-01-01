@@ -83,7 +83,7 @@ FlixCloud and Vidstream are embed-host extractors, not catalogue discovery provi
 
 ### Verification boundary
 
-- Tests are added to the Worker test command; CI execution and live staging Worker verification are pending.
+- GitHub Actions Playback Engine Tests passed on Node 22, Node 13.14.0, and Worker tests (run [53190589500](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53190589500)). Live staging Worker verification is pending.
 - The observed Sub request and direct MP4 delivery are user-confirmed. The adapter's automatic Worker extraction and playback have not yet been verified against the live service.
 - Do not deploy the staging or production Worker automatically. Use the existing manual staging workflow after CI and review.
 - Do not promote MegaVid to automatic fallback or change Tsukiro/consumer integration in this checkpoint.
