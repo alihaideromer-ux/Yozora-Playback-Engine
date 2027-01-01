@@ -80,7 +80,10 @@ Public API:
 - `mount(container?)`
 - `load(sourceOrSources, { startTime? })`
 - `setQuality(level)`, `setAudioTrack(index)`, `setSubtitleTrack(key)`
+- `getSkipInterval("intro" | "outro")` to inspect the active source's skip interval
 - `recover()`, `reload()`, `getVideo()`, `getPlayer()`, `destroy()`
+
+Provider sources may include `intro` and `outro` intervals as `[startSeconds, endSeconds]` or `{ start, end }`. The proxy source normalizer also recognizes these fields inside `skip_data`, `skipData`, `skip`, and `skipTimes`, including clock strings such as `"00:01:30"`. When playback enters an interval, the SDK displays an accessible **Skip Intro** or **Skip Outro** control and seeks to the interval end when selected. The SDK emits `skip-applied` with the interval and source details. Missing or invalid metadata simply leaves the control hidden.
 
 ArtPlayer is the default UI. Use `ui: false` for a project-owned interface. When attaching progress listeners, call `getVideo()` only after `mount()`, and check that it returned a video element.
 
