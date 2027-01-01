@@ -73,6 +73,33 @@ This checkpoint records the current stopping point on PR #52. Further extractor 
 - FlixCloud extraction depends on the external `enc-dec.app` decoder. Vidstream support is limited to the legacy Gogo-Stream/Vidstreaming AJAX format; the newer encrypted-player variant is not claimed as supported.
 - These extractors remain Lab-only and are not part of catalogue discovery or automatic provider fallback.
 
+### Reference iframe playback observation
+
+The supplied FlixCloud embed was confirmed to mount and play inside the HLS Lab's external iframe player:
+
+- Embed URL: `https://flixcloud.cc/e/0ln1z7ooqnc2?v=2&autoPlay=true&skI=false&skO=false&project_r_ts=1798827976542`
+- Lab classification: `Type: EMBED`
+- Reason shown by Lab: `External player page; source type is not exposed by the URL`
+- Display mode: `external iframe player`
+- Lab event: `External player mounted in iframe. Provider controls playback and advertising.`
+
+This confirms that the embed page itself is playable in the iframe. It does **not** expose the underlying media source to Yozora, and it does not verify the extractor, Worker proxy, or Yozora's native HLS playback path. The provider controls playback and advertising while this external-player mode is active.
+
+The captured embed query included `skI=false` and `skO=false`; provider-side intro/outro auto-skip was disabled for this embed session. This does not establish whether chapter metadata is available to the extractor or whether Yozora's own skip controls work.
+
+### Network observations supplied for later reference-site analysis
+
+The reference-site capture showed media requests on the `fetch8.flixcloud.cc` host, with this resource structure:
+
+- Master playlist: `/_v8/<opaque-token>/master.m3u8`
+- Separate video playlist: `/_v8/<opaque-token>/video.m3u8`
+- Separate audio playlist: `/_v8/<opaque-token>/audio/audio.m3u8`
+- Encryption key resource: `/_v8/<opaque-token>/key.bin`
+
+The observed media requests included `Origin: https://flixcloud.cc` and the **full episode embed URL** as the `Referer`. Preserve this as a request-policy observation for the next analysis. The opaque token and query-bearing media URLs are intentionally not copied into this durable documentation.
+
+The separate audio/video playlists and key resource mean that later validation must follow the complete HLS resource graph: master playlist, rendition playlists, key, initialization map if present, and media segments. A successful iframe session alone does not prove that these resources can be retrieved and rewritten through the Yozora Worker.
+
 ### Current observed blocker
 
 A live Lab request returned:
