@@ -131,6 +131,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 
 .stx-intelligence-panel{margin:0 0 16px;border-color:#3b414d}.stx-intelligence-panel h3{font-size:15px;margin:3px 0 5px}.stx-intel-summary{padding:12px;border:1px solid #303641;border-radius:9px;background:#0d1015;color:#d5dae2;font-size:12px;line-height:1.6}.stx-intel-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:10px}.stx-intel-details>.stx-provider-profile{grid-column:1/-1}.stx-intel-stat{padding:9px 10px;border:1px solid #2a303a;border-radius:8px;background:#11151b;color:#bfc6d1;font-size:10px}.stx-intel-recommendations{margin-top:11px;padding:11px 12px;border:1px solid #2a303a;border-radius:9px;background:#11151b;color:#cbd1da;font-size:11px;line-height:1.6}.stx-intel-recommendations strong{font-size:11px;color:#f0f2f5}.stx-intel-recommendations ol{margin:7px 0 0;padding-left:19px}.stx-intel-recommendations li+li{margin-top:4px}
 .stx-timeline{margin-top:14px}.stx-timeline-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.stx-timeline-filters button{padding:6px 10px;font-size:10px;color:#aeb7c5;background:#11151b;border-color:#303743}.stx-timeline-filters button.active,.stx-timeline-filters button[aria-pressed="true"]{color:#111318;background:#e2e5ea;border-color:#e2e5ea}.stx-timeline-more{display:flex;justify-content:center;margin-top:10px}.stx-timeline-more button{min-width:150px}.stx-timeline-list{display:grid;gap:7px;margin-top:10px}.stx-timeline-item{display:grid;grid-template-columns:125px minmax(0,1fr);gap:10px;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-timeline-time{font-size:10px;color:#98a2b1;line-height:1.5}.stx-timeline-main{min-width:0}.stx-timeline-main strong{display:block;font-size:11px;color:#e4e8ee;overflow-wrap:anywhere}.stx-timeline-meta{font-size:10px;color:#9ca6b5;margin-top:4px;overflow-wrap:anywhere}.stx-timeline-details{margin-top:6px}.stx-timeline-details summary{font-size:10px;color:#aeb7c5;cursor:pointer}.stx-timeline-details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#c4ccd7;max-height:220px;overflow:auto}.stx-timeline-empty{padding:12px;border:1px dashed #343b47;border-radius:9px;color:#9ca6b5;font-size:11px}@media(max-width:560px){.stx-timeline-item{grid-template-columns:1fr;gap:3px}}
+
+.megavid-panel{margin-top:16px}.megavid-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.megavid-grid .field{min-width:0}.megavid-result{margin-top:12px;padding:10px 12px;border:1px solid #292e37;border-radius:9px;background:#0d1015;color:#c5cbd4;font-size:11px;line-height:1.5}.megavid-chapters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.megavid-chapters button{margin-top:6px}@media(max-width:600px){.megavid-grid{grid-template-columns:1fr 1fr}.megavid-chapters{grid-template-columns:1fr}}
 </style>
 <script src="./stx-build-identity.js" defer></script>
 <meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
@@ -307,6 +309,24 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <p class="embed-note">External provider content may contain ads, redirects, cookies, or provider-controlled controls. This lab does not remove ads, bypass access checks, or extract hidden media from third-party pages. SupaPlay is a separate AniKoto episode-ID route and needs an actual episode embed ID, not an anime catalogue ID.</p>
 </section>
 
+
+<section class="panel megavid-panel" id="megavid-panel">
+ <div class="panel-head"><div class="panel-title"><span class="panel-index">08</span> MegaVid Source Lab</div><span class="panel-hint">AniList ID · Signed MP4</span></div>
+ <p class="small">Resolve MegaVid directly by AniList ID and episode. The staging Worker requests a fresh signed MP4 source, then Yozora Playback SDK handles playback and byte-range delivery.</p>
+ <div class="megavid-grid">
+  <div class="field"><label for="megaAniListId">AniList ID</label><input id="megaAniListId" type="number" min="1" step="1" placeholder="e.g. 21"></div>
+  <div class="field"><label for="megaEpisode">Episode</label><input id="megaEpisode" type="number" min="1" step="1" value="1"></div>
+  <div class="field"><label for="megaMode">Audio mode</label><select id="megaMode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
+ </div>
+ <div class="actions"><button id="megaResolve" class="primary">Resolve MegaVid source</button><button id="megaPlay" disabled>Play selected source</button></div>
+ <div class="megavid-result" id="megaStatus" aria-live="polite">Ready. Enter an AniList ID, episode, and audio mode.</div>
+ <div class="field"><label for="megaSourceSelect">Resolved source</label><select id="megaSourceSelect" disabled><option value="">No source resolved</option></select></div>
+ <div class="megavid-chapters">
+  <div><label>Intro chapter</label><div class="megavid-result" id="megaIntro">Not supplied by provider</div><button id="megaSkipIntro" disabled>Skip intro</button></div>
+  <div><label>Outro chapter</label><div class="megavid-result" id="megaOutro">Not supplied by provider</div><button id="megaSkipOutro" disabled>Skip outro</button></div>
+ </div>
+ <p class="small helper">Signed media URLs are kept in memory for the current session and are not written into diagnostics. Dub route is implemented; live Dub availability still needs a separate check.</p>
+</section>
 <div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
 </div>
 <script>
@@ -1124,6 +1144,49 @@ $('clearEmbed').onclick=function(){activeEmbedUrl='';$('embedFrameHost').classNa
 $('openEmbed').onclick=function(){if(activeEmbedUrl)window.open(activeEmbedUrl,'_blank','noopener,noreferrer');};
 
 try{var initialRepository=stxRepository();stxRefreshPlaylists(initialRepository).then(async function(catalog){if(catalog.length)await stxSelectPlaylist(initialRepository,selectedStxPlaylistId||catalog[0].playlist.id);stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
+
+var megaResolved=null;
+function megaChapter(kind){
+ var list=megaResolved&&Array.isArray(megaResolved.chapters)?megaResolved.chapters:[];
+ var item=list.filter(function(ch){var label=String(ch.type||ch.name||ch.label||'').toLowerCase();return label.indexOf(kind)!==-1;})[0];
+ if(!item)return null;
+ var start=Number(item.start!==undefined?item.start:item.startTime),end=Number(item.end!==undefined?item.end:item.endTime);
+ return Number.isFinite(start)&&Number.isFinite(end)&&end>start?{start:start,end:end}:null;
+}
+function megaClock(value){var n=Math.max(0,Math.floor(Number(value)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
+function megaRenderChapters(){
+ ['intro','outro'].forEach(function(kind){var chapter=megaChapter(kind),label=kind==='intro'?'Intro':'Outro';
+  $('mega'+label).textContent=chapter?megaClock(chapter.start)+' → '+megaClock(chapter.end)+' ('+chapter.start+'–'+chapter.end+'s)':'Not supplied by provider';
+  $('megaSkip'+label).disabled=!chapter;
+ });
+}
+$('megaResolve').onclick=async function(){
+ var id=$('megaAniListId').value.trim(),episode=$('megaEpisode').value.trim(),mode=$('megaMode').value,base=workerBase();
+ if(!base){$('megaStatus').textContent='Set the staging Worker base URL in Provider Lab first.';return;}
+ if(!/^\\d+$/.test(id)||Number(id)<1||!/^\\d+$/.test(episode)||Number(episode)<1){$('megaStatus').textContent='Enter a valid AniList ID and episode number.';return;}
+ $('megaResolve').disabled=true;$('megaPlay').disabled=true;$('megaStatus').textContent='Requesting a fresh MegaVid source…';
+ $('megaSourceSelect').innerHTML='<option value="">Resolving…</option>';$('megaSourceSelect').disabled=true;megaResolved=null;megaRenderChapters();
+ try{
+  var endpoint=base+'/provider/megavid?anilistId='+encodeURIComponent(id)+'&ep='+encodeURIComponent(episode)+'&type='+encodeURIComponent(mode);
+  var response=await fetch(endpoint,{headers:{Accept:'application/json'}}),result=await response.json();
+  if(!response.ok||!result.found)throw new Error(result.error||result.message||('Worker returned HTTP '+response.status));
+  megaResolved=result;$('megaSourceSelect').innerHTML='';
+  (result.sources||[]).forEach(function(source,index){var option=document.createElement('option');option.value=String(index);var host='';try{host=new URL(source.url).hostname;}catch(ignore){}option.textContent=(source.server||'MegaVid')+' · '+(source.type||'media')+' · '+(host||'source');$('megaSourceSelect').appendChild(option);});
+  $('megaSourceSelect').disabled=!(result.sources&&result.sources.length);$('megaPlay').disabled=!(result.sources&&result.sources.length);
+  megaRenderChapters();$('megaStatus').textContent='MegaVid resolved · '+result.sources.length+' source(s) · '+((result.subtitles||[]).length)+' subtitle track(s).';
+  log('MegaVid source resolved',{anilistId:id,episode:Number(episode),mode:mode,sourceCount:result.sources.length,subtitleCount:(result.subtitles||[]).length,sourceType:result.sources[0]&&result.sources[0].type});
+ }catch(error){megaResolved=null;$('megaStatus').textContent=error.message||String(error);log('MegaVid resolution failed',{message:error.message||String(error)});}
+ finally{$('megaResolve').disabled=false;}
+};
+$('megaPlay').onclick=function(){
+ if(!megaResolved||!megaResolved.sources||!megaResolved.sources.length)return;
+ var source=megaResolved.sources[Number($('megaSourceSelect').value)||0];if(!source)return;
+ if(!mountPlayer())return;
+ playback.load(Object.assign({},source,{proxyBase:workerBase()+'/proxy/stream'}),{startTime:0});
+ status('Loading MegaVid MP4 in Yozora Playback SDK.','good');
+ log('MegaVid playback requested',{provider:'MegaVid',type:source.type,quality:source.quality});
+};
+['intro','outro'].forEach(function(kind){var label=kind==='intro'?'Intro':'Outro';$('megaSkip'+label).onclick=function(){var chapter=megaChapter(kind);if(!chapter||!playback||typeof playback.getVideo!=='function'){status('No '+kind+' chapter is available.','bad');return;}var video=playback.getVideo();if(!video){status('Player video element is not ready.','bad');return;}try{video.currentTime=chapter.end;status('Skipped '+kind+'.','good');log('MegaVid chapter skip',{chapter:kind,end:chapter.end});}catch(error){status('Could not skip '+kind+' · '+error.message,'bad');}};});
 syncProviderChips();
 mountPlayer();
 // Expose the narrow workspace bridge used by the separately loaded probe connector.
