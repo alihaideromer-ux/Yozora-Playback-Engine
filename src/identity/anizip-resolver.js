@@ -30,7 +30,8 @@ function normalizeMapping(payload){
 function AniZipIdentityResolver(options){
   options=options||{};
   this.fetch=options.fetch||(root&&typeof root.fetch==='function'?root.fetch.bind(root):null);
-  this.endpoint=String(options.endpoint||DEFAULT_ENDPOINT).replace(/\\/$/,'');
+  this.endpoint=String(options.endpoint||DEFAULT_ENDPOINT);
+  if(this.endpoint.charAt(this.endpoint.length-1)==='/')this.endpoint=this.endpoint.slice(0,-1);
   this.timeoutMs=Math.max(1000,Number(options.timeoutMs)||12000);
 }
 
