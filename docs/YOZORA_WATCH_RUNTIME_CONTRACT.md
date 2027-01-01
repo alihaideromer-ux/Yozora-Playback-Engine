@@ -66,7 +66,7 @@ runtime.destroy();
 This is a proposed contract shape. Do not treat it as an implemented API until the runtime facade and contract tests land.
 
 ### Required lifecycle
-- `mount(options)` validates host contract and target, negotiates compatibility, initializes UI and returns a Promise for a runtime instance.
+- `mount(options)` validates host contract and target, negotiates compatibility, initializes UI and returns a Promise for a runtime instance. The release loader supplies Yozora-owned Worker/proxy configuration from the channel pointer; hosts do not supply provider or proxy routing.
 - `updateContext(context)` changes episode/media context without leaking state from the previous episode.
 - `destroy()` aborts in-flight work, tears down player/listeners/timers and releases DOM resources.
 - `getRuntimeInfo()` returns runtime version, host contract version and Engine compatibility information.
@@ -80,7 +80,7 @@ The host provides only catalogue/application-owned information:
 - Resume position and explicitly supported preferences.
 - Contract version.
 
-The host does not provide provider order, provider names, provider URLs, resolver paths, proxy URLs, signed stream URLs or provider-specific switches.
+The host does not provide provider order, provider names, provider URLs, resolver paths, proxy URLs, signed stream URLs or provider-specific switches. Worker/proxy endpoints are resolved from the Yozora-controlled channel configuration by the release loader; consumer hosts must not supply them.
 
 ### Host events
 Initial normalized event vocabulary:
