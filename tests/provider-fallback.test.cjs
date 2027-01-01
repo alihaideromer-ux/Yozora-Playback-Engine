@@ -9,6 +9,38 @@ const context = { window: {}, URLSearchParams, setTimeout, clearTimeout, Date, P
 vm.runInNewContext(source, context);
 const Stream = context.window.YozoraStreamOrchestrator;
 
+
+async function testMegaPlayUsesKitsuIdentityBeforeTitleLookup() {
+  const requests = [];
+  const stream = new Stream({
+    workerBase: 'https://worker.example',
+    storage: null,
+    fetch: async url => {
+      const parsed = new URL(url);
+      requests.push(parsed);
+      if (parsed.pathname === '/provider/anime-identity') {
+        return { ok:true, status:200, text:async()=>JSON.stringify({provider:'Kitsu',results:[
+          {id:16498,anilistId:16498,malId:16498,title:'Attack on Titan',score:100}
+        ]}) };
+      }
+      if (parsed.pathname === '/provider/megaplay') {
+        assert.strictEqual(parsed.searchParams.get('anilistId'),'16498');
+        assert.strictEqual(parsed.searchParams.get('malId'),'16498');
+        return { ok:true, status:200, text:async()=>JSON.stringify({provider:'MegaPlay',found:true,available:true,sources:[
+          {url:'https://media.example/master.m3u8',type:'hls'}
+        ]}) };
+      }
+      throw new Error('Unexpected request '+parsed.pathname);
+    }
+  });
+  stream.selected = { title:'Attack on Titan' };
+  const result = await stream.resolveMegaPlay(1);
+  assert.strictEqual(result.provider,'MegaPlay');
+  assert.strictEqual(stream.selected.id,16498);
+  assert.strictEqual(stream.selected.malId,16498);
+  assert.deepStrictEqual(requests.map(url=>url.pathname),['/provider/anime-identity','/provider/megaplay']);
+}
+
 async function testMegaPlayFallsBackToXanime() {
   const stream = new Stream({ workerBase: 'https://worker.example', storage: null });
   const attempts = [];
@@ -39,6 +71,7 @@ async function testFullProviderFallbackOrder() {
 }
 
 (async () => {
+  await testMegaPlayUsesKitsuIdentityBeforeTitleLookup();
   await testMegaPlayFallsBackToXanime();
   await testFullProviderFallbackOrder();
   process.stdout.write('Provider fallback order tests passed.\\n');
