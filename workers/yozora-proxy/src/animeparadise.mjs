@@ -116,6 +116,7 @@ export async function resolveAnimeParadise({ title, ep, type = "sub", providerId
     }
     const streamUrl = STREAM_BASE + "/m3u8?url=" + encodeURIComponent(streamLink);
     const normalized = normalizeProviderSources({
+      ...(resolved?.data?.episode || {}),
       url:streamUrl, type:"hls", referer:REFERER, provider:"AnimeParadise",
       subtitles:normalizeSubtitles(resolved?.data?.episode?.subData)
     });
