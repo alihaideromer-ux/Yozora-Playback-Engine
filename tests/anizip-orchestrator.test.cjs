@@ -122,6 +122,38 @@ async function run(){
   await disabled.resolveNextProvider('opt-out test');
   assert.strictEqual(disabledCalls,0);
   assert.strictEqual(disabledWorkerCalls[0].searchParams.get('malId'),'');
+  var sessionData={};
+  var sessionStorage={
+    getItem:function(key){return Object.prototype.hasOwnProperty.call(sessionData,key)?sessionData[key]:null;},
+    setItem:function(key,value){sessionData[key]=value;},
+    removeItem:function(key){delete sessionData[key];}
+  };
+  var sessionWriter=makeStream({workerBase:'https://worker.test',storage:sessionStorage,restoreSession:false,fetch:async function(){return response({});}});
+  sessionWriter.select({id:21,malId:21,title:'One Piece',providerIds:{animegg:'one-piece-series'},aliases:['ワンピース']});
+  sessionWriter.selected.externalIds={anilist_id:21,mal_id:21,anidb_id:23};
+  sessionWriter.selected.identity={source:'AniZip',anilistId:21,malId:21,ids:{anilist_id:21,mal_id:21,anidb_id:23},titles:{en:'One Piece',ja:'ワンピース'},episodes:{'1':{title:'Romance Dawn'}},canonical:{schemaVersion:1,canonicalId:'anilist:21',ids:{anilist_id:21,mal_id:21,anidb_id:23}}};
+  sessionWriter.selected.aniZipStatus='resolved';
+  sessionWriter.saveSession('MegaPlay');
+  var restoredStream=makeStream({
+    workerBase:'https://worker.test',storage:sessionStorage,
+    identityResolver:{resolveByAniListId:async function(){throw new Error('restored canonical identity should not need another AniZip lookup');}},
+    fetch:async function(url){
+      var parsed=new URL(url);
+      if(parsed.pathname==='/provider/megaplay'){
+        assert.strictEqual(parsed.searchParams.get('malId'),'21');
+        return response({provider:'MegaPlay',found:true,available:true,sources:[{url:'https://media.test/restored.m3u8'}]});
+      }
+      throw new Error('Unexpected restored-session request '+parsed.pathname);
+    }
+  });
+  var restored=await restoredStream.restoreSession();
+  assert.strictEqual(restored.restored,true);
+  assert.strictEqual(restoredStream.selected.aniZipStatus,'resolved');
+  assert.strictEqual(restoredStream.selected.identity.canonical.canonicalId,'anilist:21');
+  assert.strictEqual(restoredStream.selected.externalIds.anidb_id,23);
+  assert.ok(restoredStream.selected.aliases.indexOf('ワンピース')!==-1);
+  assert.strictEqual(restoredStream.selected.providerIds.animegg,'one-piece-series');
+
   process.stdout.write('✓ AniZip enriches the full identity even when MAL is already known, while preserving provider-specific IDs and episode selection\n');
   process.stdout.write('✓ AniZip failures and opt-out preserve the existing provider resolution path\n');
 }
