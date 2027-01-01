@@ -192,3 +192,8 @@ A follow-up loader audit found that `pointer.engine` was validated when present 
 Loader 1.1.0 now rejects channel pointers without the `engine` configuration before fetching or injecting release assets. Regression coverage verifies that a missing channel Worker configuration is rejected even if the caller supplies a Worker endpoint, and existing cross-origin/compatibility tests now include valid channel configuration so they continue testing their intended validation paths. This is code/test hardening only; it does not change the published staging pointer or deployed Worker.
 
 The new release-packaging hardening passed full CI on the updated WR-3 branch head `58fbf56e09e8bc55a0c37345e1f02e5b7cc8bd95`: run `53064692582` passed Node 13.14.0, Node 22 and Worker tests. The code is release-ready for the tag-creation gate. Runtime 0.1.1 remains untagged and staging publication has not run.
+
+
+## Runtime 0.1.3 staging publication — 2027-01-01
+
+Runtime 0.1.3 was successfully published to the dedicated staging distribution Worker through the manual release workflow. GitHub Actions workflow [53118439079](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53118439079) completed successfully; Cloudflare deployment `07dae855-a3e2-41f9-894c-d134c64560ad` created Worker version `fa86e685-7531-4c35-a455-cb3dc13ecdd3`, serving 100% of staging traffic. Stable workflow was skipped. The user has since confirmed the latest version is displayed in the Tsukiro host-adapter fixture and episode navigation works normally. This does not constitute stable/production promotion or PR #44 merge. Continue Watching resume/progress and broader browser playback regression remain outstanding.
