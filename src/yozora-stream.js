@@ -650,6 +650,7 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
   }
   var q=new URLSearchParams({
     malId:String(malId),
+    anilistId:String(this.selected.id||''),
     ep:String(this.episode),
     type:'sub'
   });
@@ -664,7 +665,7 @@ StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
   var animeGGId=this.selected.providerIds&&this.selected.providerIds.animegg||
     (String(this.selected.provider||'').toLowerCase()==='animegg'?this.selected.providerId:'');
   if(animeGGId)this.onLog('AnimeGG identity fast path · reusing its provider-specific series slug · skipping catalogue search.');
-  var q=new URLSearchParams({title:this.selected.title,providerId:animeGGId||'',ep:String(this.episode),type:this.mode});
+  var q=new URLSearchParams({title:this.selected.title,providerId:animeGGId||'',anilistId:String(this.selected.id||''),malId:String(this.selected.malId||''),ep:String(this.episode),type:this.mode});
   var data=await this.requestJson('/provider/animegg?'+q.toString(),'AnimeGG provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw providerAvailabilityError(data.message||'AnimeGG has no playable episode.','episode_unavailable');
@@ -679,6 +680,7 @@ StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
   if(aniZoneId)this.onLog('AniZone identity fast path · reusing selected provider series slug · skipping catalogue search.');
   var q=new URLSearchParams({
     anilistId:String(this.selected.id||''),
+    malId:String(this.selected.malId||''),
     title:this.selected.title,
     providerId:aniZoneId||'',
     ep:String(this.episode),
@@ -697,7 +699,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
   if(animeParadiseId)this.onLog('AnimeParadise identity fast path · reusing its provider-specific ID · skipping catalogue search.');
-  var q=new URLSearchParams({title:this.selected.title,providerId:animeParadiseId||'',ep:String(this.episode),type:'sub'});
+  var q=new URLSearchParams({title:this.selected.title,providerId:animeParadiseId||'',anilistId:String(this.selected.id||''),malId:String(this.selected.malId||''),ep:String(this.episode),type:'sub'});
   var data=await this.requestJson('/provider/animeparadise?'+q.toString(),'AnimeParadise provider',35000);
   if(!this.current(sequence))return {stale:true};
   if(!data.found||!data.available)throw providerAvailabilityError(data.message||'AnimeParadise has no playable episode.','episode_unavailable');

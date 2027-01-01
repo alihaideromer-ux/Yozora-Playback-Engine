@@ -6,6 +6,7 @@ import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
 import { resolveAnimeDunya } from "./animedunya.mjs";
 import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
+import { attachAniSkip } from "./aniskip.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost, isAllowedCustomPort } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
@@ -13,6 +14,10 @@ import { describeProviderError } from "./provider-errors.mjs";
 const APP = "Yozora HLS Proxy Worker";
 const MAX_PLAYLIST_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
+
+async function enrichWithSkipTimes(result, params) {
+  return attachAniSkip(result, { malId: params.get("malId"), anilistId: params.get("anilistId"), episode: params.get("ep") });
+}
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
@@ -171,7 +176,7 @@ async function handle(request, env) {
         ep: url.searchParams.get("ep"),
         type: url.searchParams.get("type") || "sub"
       });
-      return Response.json(result, { headers: cors });
+      return Response.json(await enrichWithSkipTimes(result, url.searchParams), { headers: cors });
     } catch (error) {
       const failure = describeProviderError("AnimeParadise", error);
       return Response.json(failure, { status: failure.status, headers: cors });
@@ -189,7 +194,7 @@ async function handle(request, env) {
   if (url.pathname === "/provider/animegg" && request.method === "GET") {
     try {
       const result = await resolveAnimeGG({ title: url.searchParams.get("title"), providerId: url.searchParams.get("providerId"), ep: url.searchParams.get("ep"), type: url.searchParams.get("type") || "sub" });
-      return Response.json(result, { headers: cors });
+      return Response.json(await enrichWithSkipTimes(result, url.searchParams), { headers: cors });
     } catch (error) {
       const failure = describeProviderError("AnimeGG", error);
       return Response.json(failure, { status: failure.status, headers: cors });
@@ -234,7 +239,7 @@ async function handle(request, env) {
         ep: url.searchParams.get("ep"),
         type: url.searchParams.get("type") || "sub"
       });
-      return Response.json(result, { headers: cors });
+      return Response.json(await enrichWithSkipTimes(result, url.searchParams), { headers: cors });
     } catch (error) {
       const failure = describeProviderError("AniZone", error);
       return Response.json(failure, { status: failure.status, headers: cors });
@@ -248,7 +253,7 @@ async function handle(request, env) {
         ep: url.searchParams.get("ep"),
         type: url.searchParams.get("type") || "sub"
       });
-      return Response.json(result, { headers:cors });
+      return Response.json(await enrichWithSkipTimes(result, url.searchParams), { headers:cors });
     } catch (error) {
       const failure = describeProviderError("AnimeDunya", error);
       return Response.json({
@@ -262,7 +267,7 @@ async function handle(request, env) {
   if (url.pathname === "/provider/megaplay" && request.method === "GET") {
     try {
       const result = await resolveMegaPlay({ anilistId:url.searchParams.get("anilistId"), malId:url.searchParams.get("malId"), anikotoId:url.searchParams.get("anikotoId"), title:url.searchParams.get("title"), ep:url.searchParams.get("ep"), type:url.searchParams.get("type") || "sub" });
-      return Response.json(result, { headers:cors });
+      return Response.json(await enrichWithSkipTimes(result, url.searchParams), { headers:cors });
     } catch (error) {
       const failure = describeProviderError("MegaPlay", error);
       return Response.json(failure, { status: failure.status, headers:cors });
@@ -271,7 +276,7 @@ async function handle(request, env) {
   if (url.pathname === "/provider/xanime" && request.method === "GET") {
     try {
       const result = await resolveXanime({ anilistId:url.searchParams.get("anilistId"), malId:url.searchParams.get("malId"), title:url.searchParams.get("title"), ep:url.searchParams.get("ep"), type:url.searchParams.get("type") || "sub", seriesPath:url.searchParams.get("seriesPath") }, env);
-      return Response.json(result, { headers:cors });
+      return Response.json(await enrichWithSkipTimes(result, url.searchParams), { headers:cors });
     } catch (error) {
       const failure = describeProviderError("Xanime", error);
       return Response.json(failure, { status: failure.status, headers:cors });
