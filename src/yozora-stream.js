@@ -650,7 +650,6 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
   }
   var q=new URLSearchParams({
     malId:String(malId),
-    anilistId:String(this.selected.id||''),
     ep:String(this.episode),
     type:'sub'
   });
