@@ -198,7 +198,7 @@ Runtime.prototype._newStream=function(generation){
   streamOptions.onSources=function(sources,meta){
     if(generation!==self.generation||self.destroyed)return;
     try{
-      self.playback.load(sources,{startTime:finite(meta&&meta.resumeAt,self.context.playback.resumeAt),sessionId:text(meta&&meta.sessionId||'')});
+      self.playback.load(sources,{fallbackStartTime:finite(meta&&meta.resumeAt,self.context.playback.resumeAt),sessionId:text(meta&&meta.sessionId||'')});
       self.emit('playback.source-ready',{provider:text(meta&&meta.provider||''),sourceCount:Array.isArray(sources)?sources.length:0,mode:text(meta&&meta.mode||self.context.playback.mode)},generation);
     }catch(error){self.emitError(error,generation,'source-load');}
   };
