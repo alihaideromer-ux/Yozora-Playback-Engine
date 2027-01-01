@@ -57,17 +57,17 @@ function normalizeCanonicalIdentity(input){
     resolvedAt:Number(input.resolvedAt)||0
   };
 }
-var PROVIDER_IDENTITY_REQUIREMENTS={
-  MegaPlay:['anilistId','malId','title'],
-  Xanime:['anilistId','malId','title','seriesPath'],
-  AnimeDunya:['malId'],
-  AnimeGG:['title','providerId'],
-  AniZone:['anilistId','title','providerId'],
-  AnimeParadise:['title','providerId']
+var PROVIDER_IDENTITY_ADAPTERS={
+  MegaPlay:{supportedFields:['anilistId','malId','title'],requiredFields:['title']},
+  Xanime:{supportedFields:['anilistId','malId','title','seriesPath'],requiredFields:['anilistId','title']},
+  AnimeDunya:{supportedFields:['malId'],requiredFields:['malId']},
+  AnimeGG:{supportedFields:['title','providerId'],requiredFields:['title']},
+  AniZone:{supportedFields:['anilistId','title','providerId'],requiredFields:['title']},
+  AnimeParadise:{supportedFields:['title','providerId'],requiredFields:['title']}
 };
 function projectProviderIdentity(provider,selected){
   selected=selected||{};
-  var name=String(provider||''),supported=PROVIDER_IDENTITY_REQUIREMENTS[name]||[];
+  var name=String(provider||''),adapter=PROVIDER_IDENTITY_ADAPTERS[name]||{supportedFields:[],requiredFields:[]},supported=adapter.supportedFields;
   var canonical=normalizeCanonicalIdentity(selected.identity&&selected.identity.canonical?selected.identity.canonical:{
     id:selected.id,malId:selected.malId,ids:selected.externalIds,titles:selected.identity&&selected.identity.titles,
     episodes:selected.identity&&selected.identity.episodes,providerIds:selected.providerIds
@@ -82,11 +82,11 @@ function projectProviderIdentity(provider,selected){
     providerId:providerId,
     seriesPath:name==='Xanime'?(selected.path||''):''
   };
-  var missing=supported.filter(function(field){
+  var missing=adapter.requiredFields.filter(function(field){
     var value=projection[field];
     return value===undefined||value===null||value===''||value===0;
   });
-  return {provider:name,identity:projection,supportedFields:supported.slice(),missing:missing,ready:missing.length===0};
+  return {provider:name,identity:projection,supportedFields:supported.slice(),requiredFields:adapter.requiredFields.slice(),missing:missing,ready:missing.length===0};
 }
 
 function AniZipIdentityResolver(options){
@@ -122,7 +122,7 @@ AniZipIdentityResolver.prototype.resolveByAniListId=async function(value){
   }finally{if(timer)clearTimeout(timer);}
 };
 
-var api={AniZipIdentityResolver:AniZipIdentityResolver,normalizeMapping:normalizeMapping,normalizeCanonicalIdentity:normalizeCanonicalIdentity,projectProviderIdentity:projectProviderIdentity,providerRequirements:PROVIDER_IDENTITY_REQUIREMENTS};
+var api={AniZipIdentityResolver:AniZipIdentityResolver,normalizeMapping:normalizeMapping,normalizeCanonicalIdentity:normalizeCanonicalIdentity,projectProviderIdentity:projectProviderIdentity,providerAdapters:PROVIDER_IDENTITY_ADAPTERS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(root)root.YozoraAniZipIdentityResolver=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
