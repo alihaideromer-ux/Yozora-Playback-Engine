@@ -24,11 +24,44 @@ function isUsableTitle(value){
   var title=normalize(value);
   return !!title && title!=='unknown' && title!=='unknown anime' && title!=='untitled';
 }
+function attachDiscoveryIdentity(candidate){
+  if(!candidate||typeof candidate!=='object')return candidate;
+  var registry=root.YozoraAniZipIdentityResolver;
+  var ids=Object.assign({},candidate.externalIds||{});
+  if(candidate.id)ids.anilist_id=candidate.id;
+  if(candidate.malId)ids.mal_id=candidate.malId;
+  var providerIds=Object.assign({},candidate.providerIds||{});
+  if(candidate.providerId&&!providerIds[String(candidate.provider||'').toLowerCase()]){
+    providerIds[String(candidate.provider||'').toLowerCase()]=candidate.providerId;
+  }
+  candidate.externalIds=ids;
+  candidate.providerIds=providerIds;
+  if(registry&&typeof registry.normalizeCanonicalIdentity==='function'){
+    var aliases=Array.isArray(candidate.aliases)?candidate.aliases.slice():[];
+    var canonical=registry.normalizeCanonicalIdentity({
+      id:candidate.id,malId:candidate.malId,ids:ids,
+      titles:{und:candidate.title},aliases:aliases,
+      providerIds:providerIds,
+      provenance:{source:'title-discovery',providers:Array.isArray(candidate.providers)?candidate.providers.slice():[]},
+      resolvedAt:0
+    });
+    candidate.identity={
+      source:'title-discovery',status:'provisional',
+      anilistId:candidate.id||0,malId:candidate.malId||0,
+      ids:Object.assign({},canonical.ids),titles:Object.assign({},canonical.titles),
+      episodes:{},canonical:canonical
+    };
+  }
+  return candidate;
+}
 function StreamOrchestrator(options){
   options=options||{};
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
   this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
+  this.aniZipEnabled=options.aniZip!==false;
+  this.identityResolver=this.aniZipEnabled?(options.identityResolver||(root.YozoraAniZipIdentityResolver?new root.YozoraAniZipIdentityResolver.AniZipIdentityResolver({fetch:options.aniZipFetch||this.fetch,endpoint:options.aniZipEndpoint,timeoutMs:options.aniZipTimeoutMs,storage:options.identityStorage||options.storage||(root&&root.localStorage?root.localStorage:null),cacheTtlMs:options.identityCacheTtlMs,cacheLimit:options.identityCacheLimit,cacheStorageKey:options.identityCacheStorageKey}):null)):null;
+  this.identityEnrichmentPromise=null;
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
   this.resumeAt=Number(options.resumeAt)||0;
@@ -59,6 +92,32 @@ function StreamOrchestrator(options){
   this.sourceHealth=options.sourceHealth||(root.YozoraSourceHealth?new root.YozoraSourceHealth({storage:options.sourceHealthStorage||this.storage,storageKey:options.sourceHealthStorageKey||'yozora_source_health_v1'}):null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
+StreamOrchestrator.prototype.getIdentityCacheStats=function(){
+  return this.identityResolver&&typeof this.identityResolver.getCacheStats==='function'?this.identityResolver.getCacheStats():{entries:0,inflight:0,enabled:false};
+};
+StreamOrchestrator.prototype.clearIdentityCache=function(anilistId){
+  return this.identityResolver&&typeof this.identityResolver.clearCache==='function'?this.identityResolver.clearCache(anilistId):{entries:0,inflight:0,enabled:false};
+};
+StreamOrchestrator.prototype.getCanonicalIdentity=function(item){
+  var target=item||this.selected;
+  if(!target)return null;
+  var registry=root.YozoraAniZipIdentityResolver;
+  if(!registry||typeof registry.normalizeCanonicalIdentity!=='function')return null;
+  var identity=target.identity||{};
+  return registry.normalizeCanonicalIdentity(identity.canonical||{
+    id:target.id,malId:target.malId,
+    ids:Object.assign({},target.externalIds||{}),
+    titles:identity.titles||{},episodes:identity.episodes||{},
+    aliases:target.aliases||[],providerIds:target.providerIds||{},
+    provenance:identity.provenance||{source:identity.source||'title-discovery'},
+    resolvedAt:identity.resolvedAt||0
+  });
+};
+StreamOrchestrator.prototype.getProviderIdentity=function(provider,item){
+  var registry=root.YozoraAniZipIdentityResolver;
+  if(!registry||typeof registry.projectProviderIdentity!=='function')return null;
+  return registry.projectProviderIdentity(provider,item||this.selected);
+};
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
 StreamOrchestrator.prototype.getProviderHealth=function(){
   return this.providerHealth?this.providerHealth.list(this.providerOrder):this.providerOrder.map(function(provider){return {provider:provider,status:'unknown',available:true,remainingMs:0};});
@@ -285,9 +344,11 @@ StreamOrchestrator.prototype.search=async function(query,options){
         id:id,malId:malId,title:title,aliases:aliases.slice(),
         path:item.path||item.seriesPath||item.series_path||'',
         provider:providerName,providerId:providerId,providerIds:providerIds,
+        externalIds:Object.assign({},item.externalIds||item.external_ids||item.ids||{}),
         animeParadiseId:animeParadiseId,
         providers:[providerName],score:score
       };
+      attachDiscoveryIdentity(candidate);
       var aliasKeys=aliases.map(normalize),existing=null;
       if(id)existing=seen['id:'+id]||null;
       if(!existing&&malId)existing=seen['mal:'+malId]||null;
@@ -315,6 +376,8 @@ StreamOrchestrator.prototype.search=async function(query,options){
       if(candidate.path&&existing.provider!==providerName&&existing.providers.indexOf(providerName)!==-1&&!existing.path){
         existing.path=candidate.path;existing.provider=providerName;
       }
+      if(candidate.externalIds)Object.keys(candidate.externalIds).forEach(function(key){if(existing.externalIds[key]===undefined||existing.externalIds[key]===null||existing.externalIds[key]==='')existing.externalIds[key]=candidate.externalIds[key];});
+      attachDiscoveryIdentity(existing);
       if(id)seen['id:'+id]=existing;
       if(malId)seen['mal:'+malId]=existing;
     });
@@ -436,6 +499,53 @@ StreamOrchestrator.prototype.search=async function(query,options){
   }
   return first;
 };
+StreamOrchestrator.prototype.enrichSelectedIdentity=async function(sequence){
+  var selected=this.selected;
+  if(!this.aniZipEnabled||!this.identityResolver||!selected||!selected.id||selected.aniZipStatus)return selected;
+  if(this.identityEnrichmentPromise)return this.identityEnrichmentPromise;
+  var self=this,operation;
+  operation=(async function(){
+    try{
+      self.onLog('AniZip identity · resolving cross-database IDs for AniList '+selected.id+'.');
+      var mapped=await self.identityResolver.resolveByAniListId(selected.id);
+      if(!self.current(sequence)||self.selected!==selected)return {stale:true};
+      var ids=mapped&&mapped.ids&&typeof mapped.ids==='object'?mapped.ids:{};
+      var titles=mapped&&mapped.titles&&typeof mapped.titles==='object'?mapped.titles:{};
+      var episodes=mapped&&mapped.episodes&&typeof mapped.episodes==='object'?mapped.episodes:{};
+      selected.externalIds=Object.assign({},selected.externalIds||{},ids);
+      var allIds=Object.assign({},selected.externalIds);
+      var registry=root.YozoraAniZipIdentityResolver;
+      var canonical=registry&&registry.normalizeCanonicalIdentity?registry.normalizeCanonicalIdentity({id:selected.id,malId:Number(mapped.malId)||Number(selected.malId)||0,ids:allIds,titles:titles,episodes:episodes,providerIds:selected.providerIds,provenance:{source:'AniZip',endpoint:'mappings',lookup:'anilist_id'},resolvedAt:Date.now()}):null;
+      selected.identity={source:'AniZip',anilistId:Number(mapped.anilistId)||Number(selected.id),malId:Number(mapped.malId)||Number(selected.malId)||0,ids:allIds,titles:titles,episodes:episodes,canonical:canonical,raw:mapped.raw||null};
+      if(!selected.malId&&Number(mapped.malId)>0)selected.malId=Number(mapped.malId);
+      var aliases=Array.isArray(selected.aliases)?selected.aliases.slice():[];
+      function addAlias(value){
+        if(typeof value==='string'&&value.trim()&&aliases.indexOf(value.trim())===-1)aliases.push(value.trim());
+      }
+      Object.keys(titles).forEach(function(key){
+        var value=titles[key];
+        if(typeof value==='string')addAlias(value);
+        else if(Array.isArray(value))value.forEach(addAlias);
+        else if(value&&typeof value==='object')Object.keys(value).forEach(function(n){addAlias(value[n]);});
+      });
+      selected.aliases=aliases;
+      selected.aniZipStatus='resolved';
+      self.onSelected(selected);
+      self.onLog('AniZip identity · '+Object.keys(ids).length+' external ID field(s) retained'+(selected.malId?' · MAL '+selected.malId+' now available to compatible provider routes':' · no MAL mapping returned')+'.');
+      return selected;
+    }catch(error){
+      if(!self.current(sequence)||self.selected!==selected)return {stale:true};
+      selected.aniZipStatus='unavailable';
+      selected.aniZipError=String(error&&error.message||error);
+      self.onLog('AniZip identity unavailable · continuing with existing provider identity · '+selected.aniZipError);
+      return selected;
+    }finally{
+      if(self.identityEnrichmentPromise===operation)self.identityEnrichmentPromise=null;
+    }
+  })();
+  this.identityEnrichmentPromise=operation;
+  return operation;
+};
 StreamOrchestrator.prototype.select=function(item){
   if(!item||!item.title||!isUsableTitle(item.title)){
     throw new Error('A valid matched anime title is required before resolving an episode.');
@@ -450,7 +560,11 @@ StreamOrchestrator.prototype.select=function(item){
     provider:item.provider||'Xanime',
     providerId:item.providerId||'',
     providerIds:item.providerIds||{},
-    animeParadiseId:item.animeParadiseId||item.providerIds&&item.providerIds.animeparadise||''
+    animeParadiseId:item.animeParadiseId||item.providerIds&&item.providerIds.animeparadise||'',
+    aliases:Array.isArray(item.aliases)?item.aliases.slice():[],
+    externalIds:item.externalIds&&typeof item.externalIds==='object'?Object.assign({},item.externalIds):{},
+    identity:item.identity||null,
+    aniZipStatus:item.aniZipStatus||''
   };
   this.onSelected(this.selected);
   this.onState('Matched '+this.selected.title+'. Ready to resolve episode '+this.episode+'.','good');
@@ -480,7 +594,11 @@ StreamOrchestrator.prototype.saveSession=function(provider){
       providerIds:this.selected.providerIds&&typeof this.selected.providerIds==='object'?Object.assign({},this.selected.providerIds):{},
       animeParadiseId:this.selected.animeParadiseId||
         (this.selected.providerIds&&this.selected.providerIds.animeparadise)||'',
-      anikotoId:this.selected.anikotoId||''
+      anikotoId:this.selected.anikotoId||'',
+      aliases:Array.isArray(this.selected.aliases)?this.selected.aliases.slice():[],
+      externalIds:this.selected.externalIds&&typeof this.selected.externalIds==='object'?Object.assign({},this.selected.externalIds):{},
+      identity:this.selected.identity&&typeof this.selected.identity==='object'?this.selected.identity:null,
+      aniZipStatus:this.selected.aniZipStatus||''
     }
   };
   try{this.storage.setItem(this.sessionKey,JSON.stringify(session));return true;}
@@ -503,7 +621,11 @@ StreamOrchestrator.prototype.restoreSession=async function(){
     providerIds:session.selected.providerIds&&typeof session.selected.providerIds==='object'?Object.assign({},session.selected.providerIds):{},
     animeParadiseId:session.selected.animeParadiseId||
       (session.selected.providerIds&&session.selected.providerIds.animeparadise)||'',
-    anikotoId:session.selected.anikotoId||''
+    anikotoId:session.selected.anikotoId||'',
+    aliases:Array.isArray(session.selected.aliases)?session.selected.aliases.slice():[],
+    externalIds:session.selected.externalIds&&typeof session.selected.externalIds==='object'?Object.assign({},session.selected.externalIds):{},
+    identity:session.selected.identity&&typeof session.selected.identity==='object'?session.selected.identity:null,
+    aniZipStatus:session.selected.aniZipStatus||''
   };
   this.onSelected(this.selected);
   this.onLog('Saved playback session found · '+this.selected.title+' · '+session.provider+' · episode '+this.episode+'.');
@@ -584,8 +706,10 @@ StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
       this.onLog('MegaPlay identity lookup unavailable · continuing with provider title lookup · '+(identityError.message||identityError));
     }
   }
+  var identityProjection=this.getProviderIdentity('MegaPlay');
+  var providerIdentity=identityProjection?identityProjection.identity:{anilistId:Number(media.id)||0,malId:Number(media.malId)||0,title:media.title};
   var q=new URLSearchParams({
-    anilistId:String(media.id||''),malId:String(media.malId||''),title:media.title,
+    anilistId:String(providerIdentity.anilistId||''),malId:String(providerIdentity.malId||''),title:providerIdentity.title||media.title,
     ep:String(this.episode),type:this.mode
   });
   var data=await this.requestJson('/provider/megaplay?'+q.toString(),'MegaPlay provider',35000);
@@ -613,8 +737,10 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
   this.onState('Checking Xanime…','');
   this.onLog('Provider attempt 2/5 · Xanime · '+(reason||'MegaPlay unavailable'));
   if(item.path)this.onLog('Xanime identity fast path · reusing selected provider series path · skipping catalogue search.');
-  var q=new URLSearchParams({anilistId:String(item.id),malId:String(item.malId||''),title:item.title,
-    ep:String(this.episode),type:this.mode,seriesPath:item.path||''});
+  var identityProjection=this.getProviderIdentity('Xanime');
+  var providerIdentity=identityProjection?identityProjection.identity:{anilistId:Number(item.id)||0,malId:Number(item.malId)||0,title:item.title,seriesPath:item.path||''};
+  var q=new URLSearchParams({anilistId:String(providerIdentity.anilistId||''),malId:String(providerIdentity.malId||''),title:providerIdentity.title||item.title,
+    ep:String(this.episode),type:this.mode,seriesPath:providerIdentity.seriesPath||''});
   var data=await this.requestJson('/provider/xanime?'+q.toString(),'Xanime provider');
   if(!this.current(sequence))return {stale:true};
   if(!data.found&&(!Array.isArray(data.sources)||!data.sources.length))throw providerAvailabilityError(data.message||'Xanime did not find this episode.','episode_unavailable');
@@ -629,7 +755,8 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
   }
   this.onState('Checking AnimeDunya…','');
   this.onLog('Provider attempt 3/6 · AnimeDunya · '+(reason||'Xanime unavailable'));
-  var malId=Number(this.selected.malId)||0;
+  var animeDunyaIdentity=this.getProviderIdentity('AnimeDunya');
+  var malId=Number(animeDunyaIdentity&&animeDunyaIdentity.identity.malId)||Number(this.selected.malId)||0;
   if(!malId){
     this.onLog('AnimeDunya identity · resolving MAL ID through Kitsu mapping; AniList GraphQL is not used by the provider Worker.');
     try{
@@ -665,7 +792,8 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
   this.onState('Checking AnimeGG…','');
   this.onLog('Provider attempt 4/6 · AnimeGG · '+(reason||'Xanime unavailable'));
-  var animeGGId=this.selected.providerIds&&this.selected.providerIds.animegg||
+  var animeGGIdentity=this.getProviderIdentity('AnimeGG');
+  var animeGGId=(animeGGIdentity&&animeGGIdentity.identity.providerId)||this.selected.providerIds&&this.selected.providerIds.animegg||
     (String(this.selected.provider||'').toLowerCase()==='animegg'?this.selected.providerId:'');
   if(animeGGId)this.onLog('AnimeGG identity fast path · reusing its provider-specific series slug · skipping catalogue search.');
   var q=new URLSearchParams({title:this.selected.title,providerId:animeGGId||'',ep:String(this.episode),type:this.mode});
@@ -678,7 +806,8 @@ StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AniZone supports Sub only.');
   this.onState('Checking AniZone…','');
   this.onLog('Provider attempt 5/6 · AniZone · '+(reason||'Xanime unavailable'));
-  var aniZoneId=this.selected.providerIds&&this.selected.providerIds.anizone||
+  var aniZoneIdentity=this.getProviderIdentity('AniZone');
+  var aniZoneId=(aniZoneIdentity&&aniZoneIdentity.identity.providerId)||this.selected.providerIds&&this.selected.providerIds.anizone||
     (String(this.selected.provider||'').toLowerCase()==='anizone'?this.selected.providerId:'');
   if(aniZoneId)this.onLog('AniZone identity fast path · reusing selected provider series slug · skipping catalogue search.');
   var q=new URLSearchParams({
@@ -697,7 +826,8 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
   this.onLog('Provider attempt 6/6 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
-  var animeParadiseId=this.selected.animeParadiseId||
+  var animeParadiseIdentity=this.getProviderIdentity('AnimeParadise');
+  var animeParadiseId=(animeParadiseIdentity&&animeParadiseIdentity.identity.providerId)||this.selected.animeParadiseId||
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
   if(animeParadiseId)this.onLog('AnimeParadise identity fast path · reusing its provider-specific ID · skipping catalogue search.');
@@ -713,6 +843,10 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   var self=this;
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
+    if(self.aniZipEnabled&&self.identityResolver&&self.selected&&self.selected.id&&!self.selected.aniZipStatus){
+      var identityResult=await self.enrichSelectedIdentity(seq);
+      if(identityResult&&identityResult.stale)return identityResult;
+    }
     while(self.providerCursor<self.providerOrder.length-1){
       if(self.providerHealth){
         var healthChoice=self.providerHealth.nextAvailable(self.providerOrder,self.providerCursor+1);
