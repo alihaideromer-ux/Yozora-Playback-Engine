@@ -66,7 +66,7 @@ function main(){
  var loaderPath=path.join(out,'bootstrap','yozora-watch-loader.js');
  mkdir(path.dirname(loaderPath));fs.writeFileSync(loaderPath,loader);
  writeJson(path.join(out,'bootstrap','loader-integrity.json'),{
-  loaderVersion:'1.0.0',
+  loaderVersion:'1.1.0',
   path:'/bootstrap/yozora-watch-loader.js',
   integrity:sri(loader),
   bytes:loader.length
