@@ -94,7 +94,7 @@ testCase('resolution delegates to the existing playback SDK and host events neve
   assert.strictEqual(result.provider,'Xanime');
   assert.strictEqual(result.sourceCount,1);
   assert.strictEqual(h.players[0].loaded.length,1);
-  assert.strictEqual(h.players[0].loaded[0].options.startTime,12);
+  assert.strictEqual(h.players[0].loaded[0].options.fallbackStartTime,12,'host resume position is a fallback, not the player session authority');
   assert.strictEqual(h.players[0].loaded[0].options.sessionId,'anilist-42-season-1-episode-1','Runtime must pass the provider-independent session identity into the player');
   assert.strictEqual(h.streams[0].season,1,'Runtime must pass season identity into the orchestrator');
   assert.ok(events.some(function(e){return e.type==='playback.source-ready';}));
