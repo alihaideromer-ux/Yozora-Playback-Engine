@@ -97,7 +97,7 @@ The Worker rejected an upstream hostname because it was not present in its confi
 
 - PR #52: open, draft, and unmerged.
 - Branch: `lab-flixcloud-vidstream-v1`.
-- Recorded PR head at checkpoint: `820621ade23873da4158e6f289afff3799eb4d75`.
+- Implementation head before this documentation-only commit: `820621ade23873da4158e6f289afff3799eb4d75`.
 - PR description records passing Worker tests, browser engine tests on Node 13.14.0 and Node 22, and HLS Lab inline-script syntax validation.
 - No staging or production Proxy Worker deployment has been performed for this feature.
 - Live FlixCloud/Vidstream playback is not yet verified.
