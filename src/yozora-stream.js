@@ -27,6 +27,7 @@ function isUsableTitle(value){
 function StreamOrchestrator(options){
   options=options||{};
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
+  this.season=Number(options.season)||1;
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
   this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
   this.episode=Number(options.episode)||1;
@@ -540,6 +541,13 @@ StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
     var type=source.type||(/\.m3u8(?:$|[?#])/i.test(source.url)?'hls':(/\.mp4(?:$|[?#])/i.test(source.url)?'mp4':''));
     return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
+};
+StreamOrchestrator.prototype.getPlaybackSessionId=function(){
+  var identity=Number(this.selected&&this.selected.id)||0;
+  if(identity)return 'anilist-'+identity+'-season-'+this.season+'-episode-'+this.episode;
+  var mal=Number(this.selected&&this.selected.malId)||0;
+  if(mal)return 'mal-'+mal+'-season-'+this.season+'-episode-'+this.episode;
+  return 'title-'+normalize(this.selected&&this.selected.title||'unknown').replace(/\\s+/g,'-')+'-season-'+this.season+'-episode-'+this.episode;
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(!this.current(sequence))return {stale:true};
