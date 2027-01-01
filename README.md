@@ -127,7 +127,7 @@ These projections describe the current orchestrator/Worker request contracts. Th
 
 ## AniZip identity enrichment experiment
 
-The current provider-platform experiment loads `src/identity/anizip-resolver.js` before the Stream Orchestrator. When a selected title has an AniList ID but no MAL ID, AniZip is queried once before provider fallback. A returned MAL ID is passed through the existing MegaPlay and AnimeDunya-compatible identity paths; AniZip's other IDs, multilingual titles, and episode metadata are retained on the selected identity for inspection and future adapter work.
+The current provider-platform experiment loads `src/identity/anizip-resolver.js` before the Stream Orchestrator. When a selected title has an AniList ID, AniZip is queried before provider fallback to complete the cross-database identity even if a MAL ID is already known. Existing selected IDs are preserved when AniZip omits them. Provider adapters project only the identifiers accepted by their current contracts; AniZip's other IDs, multilingual titles, and episode metadata remain available in the canonical identity.
 
 Current Worker contracts do not consume AniDB, Kitsu, TMDB, TVDB, or IMDb IDs directly. Those values are preserved, not sent to providers that do not accept them. AniZip episode metadata is informational in this experiment and never changes the user's selected episode number. Existing provider-specific IDs and the provider order remain unchanged. Set `aniZip: false` to disable enrichment, or inject an `identityResolver` for tests and host integrations.
 
