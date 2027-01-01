@@ -596,6 +596,19 @@ StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
   if(data.anikotoId)this.selected.anikotoId=String(data.anikotoId);
   return this.publishSources(this.normalizeSources(data,'MegaPlay','https://megaplay.buzz/'),'MegaPlay',sequence);
 };
+StreamOrchestrator.prototype.resolveMegaVid=async function(sequence,reason){
+  var media=this.selected;
+  if(!media||!Number(media.id))throw providerAvailabilityError('MegaVid requires a canonical AniList ID for this title.','identity_unavailable');
+  this.onState('Checking MegaVid…','');
+  this.onLog('MegaVid · direct AniList identity · '+(reason||'provider sequence'));
+  var q=new URLSearchParams({anilistId:String(media.id),ep:String(this.episode),type:this.mode});
+  var data=await this.requestJson('/provider/megavid?'+q.toString(),'MegaVid provider',25000);
+  if(!this.current(sequence))return {stale:true};
+  if(!data.found||!Array.isArray(data.sources)||!data.sources.length)
+    throw providerAvailabilityError(data.message||data.error||'MegaVid has no playable source for this episode.','episode_unavailable');
+  this.onLog('MegaVid source · signed MP4 · '+data.sources.length+' candidate(s) · '+((data.subtitles||[]).length)+' subtitle track(s).');
+  return this.publishSources(this.normalizeSources(data,'MegaVid','https://megavid.buzz/'),'MegaVid',sequence);
+};
 StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
   var item=this.selected;
   if(!item.id){
@@ -704,7 +717,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(!data.found||!data.available)throw providerAvailabilityError(data.message||'AnimeParadise has no playable episode.','episode_unavailable');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
 };
-StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeDunya','AnimeGG','AniZone','AnimeParadise'];
+StreamOrchestrator.prototype.providerOrder=['MegaPlay','MegaVid','Xanime','AnimeDunya','AnimeGG','AniZone','AnimeParadise'];
 StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   if(this.providerResolutionPromise)return this.providerResolutionPromise;
   var self=this;
@@ -734,6 +747,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       }
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
+        else if(provider==='MegaVid')result=await self.resolveMegaVid(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
         else if(provider==='AnimeDunya')result=await self.resolveAnimeDunya(seq,reason);
         else if(provider==='AnimeGG')result=await self.resolveAnimeGG(seq,reason);
@@ -796,6 +810,7 @@ StreamOrchestrator.prototype.resolveProvider=function(providerName,reason){
   this.onState('Trying '+provider+' directly · '+this.mode.toUpperCase()+' episode '+this.episode+'…','');
   this.onLog('Manual provider selection · '+provider+' · automatic provider sequence bypassed.');
   var resolver=provider==='MegaPlay'?this.resolveMegaPlay:
+    provider==='MegaVid'?this.resolveMegaVid:
     provider==='Xanime'?this.resolveXanime:
     provider==='AnimeDunya'?this.resolveAnimeDunya:
     provider==='AnimeGG'?this.resolveAnimeGG:
