@@ -452,7 +452,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
 };
 StreamOrchestrator.prototype.enrichSelectedIdentity=async function(sequence){
   var selected=this.selected;
-  if(!this.aniZipEnabled||!this.identityResolver||!selected||!selected.id||selected.malId||selected.aniZipStatus)return selected;
+  if(!this.aniZipEnabled||!this.identityResolver||!selected||!selected.id||selected.aniZipStatus)return selected;
   if(this.identityEnrichmentPromise)return this.identityEnrichmentPromise;
   var self=this,operation;
   operation=(async function(){
@@ -464,9 +464,10 @@ StreamOrchestrator.prototype.enrichSelectedIdentity=async function(sequence){
       var titles=mapped&&mapped.titles&&typeof mapped.titles==='object'?mapped.titles:{};
       var episodes=mapped&&mapped.episodes&&typeof mapped.episodes==='object'?mapped.episodes:{};
       selected.externalIds=Object.assign({},selected.externalIds||{},ids);
+      var allIds=Object.assign({},selected.externalIds);
       var registry=root.YozoraAniZipIdentityResolver;
-      var canonical=registry&&registry.normalizeCanonicalIdentity?registry.normalizeCanonicalIdentity({id:selected.id,malId:mapped.malId,ids:ids,titles:titles,episodes:episodes,providerIds:selected.providerIds,provenance:{source:'AniZip',endpoint:'mappings',lookup:'anilist_id'},resolvedAt:Date.now()}):null;
-      selected.identity={source:'AniZip',anilistId:Number(mapped.anilistId)||Number(selected.id),malId:Number(mapped.malId)||0,ids:Object.assign({},ids),titles:titles,episodes:episodes,canonical:canonical,raw:mapped.raw||null};
+      var canonical=registry&&registry.normalizeCanonicalIdentity?registry.normalizeCanonicalIdentity({id:selected.id,malId:Number(mapped.malId)||Number(selected.malId)||0,ids:allIds,titles:titles,episodes:episodes,providerIds:selected.providerIds,provenance:{source:'AniZip',endpoint:'mappings',lookup:'anilist_id'},resolvedAt:Date.now()}):null;
+      selected.identity={source:'AniZip',anilistId:Number(mapped.anilistId)||Number(selected.id),malId:Number(mapped.malId)||Number(selected.malId)||0,ids:allIds,titles:titles,episodes:episodes,canonical:canonical,raw:mapped.raw||null};
       if(!selected.malId&&Number(mapped.malId)>0)selected.malId=Number(mapped.malId);
       var aliases=Array.isArray(selected.aliases)?selected.aliases.slice():[];
       function addAlias(value){
