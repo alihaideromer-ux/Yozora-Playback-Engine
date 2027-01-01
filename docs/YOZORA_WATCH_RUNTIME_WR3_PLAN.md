@@ -148,3 +148,14 @@ Cloudflare API inspection confirmed the deployed Worker `yozora-watch-runtime-st
 **Acceptance boundary:** publication and Cloudflare deployment are verified. End-to-end release-loader acceptance against the live staging channel and unchanged host fixture is still pending. No stable/production deployment, stable promotion, PR #44 merge, Tsukiro change, HLS Proxy change, Lab change or Android change was performed.
 
 **Next gate:** run browser acceptance against the staging distribution and host fixture, verifying channel pointer resolution, manifest compatibility, SRI asset loading, Runtime version-panel metadata and playback integration. Stable promotion remains a separate explicit approval gate.
+
+
+## Staging loader acceptance fixture — 2027-01-01
+
+Added `examples/watch-runtime-staging-loader-fixture.html` as a separate diagnostic host page. Unlike the original direct-script host fixture, it loads the published staging bootstrap, verifies the bootstrap bytes against the deployed loader-integrity metadata, resolves `/channels/staging.json`, and mounts the Runtime through `YozoraWatchRuntimeLoader`. It points playback discovery at the existing staging HLS Proxy Worker without changing that Worker.
+
+Open the fixture from the successful Cloudflare Pages preview for this branch at `/examples/watch-runtime-staging-loader-fixture.html`. The status line and browser console report bootstrap/loader mount results; the Runtime version panel should report version `0.1.0`, channel `staging`, Engine `0.6.0`, and loader `1.0.0`. Then test title discovery and an actual episode playback. A successful mount alone is not playback acceptance.
+
+**Security boundary:** this diagnostic fixture fetches the loader-integrity metadata from the same distribution origin before loading the bootstrap. That is useful for testing the published staging pipeline, but it is not a trust anchor for production. A production host must pin the bootstrap SHA-384 digest directly in its own HTML/configuration, as described in the integration contract.
+
+The earlier pre-deployment next-gate note above is historical; the staging publication section supersedes it. Current status: staging publication verified; browser acceptance of this staging-loader fixture pending. No production promotion, Tsukiro migration, PR merge, HLS Proxy modification, Lab modification or Android change was made.
