@@ -121,6 +121,8 @@ Provider projections are deliberately allow-listed and report missing required f
 - AniZone: title is required; AniList ID and its provider-specific series ID are optional lookup hints.
 - AnimeParadise: title is required; its provider-specific series ID is an optional fast path.
 
+Identity lookups are cached by AniList ID in a bounded cache (24-hour default TTL, 250-entry default limit), persisted through the configured storage when available, and concurrent requests for the same ID share one network request. The cache can be inspected with `stream.getIdentityCacheStats()` and cleared with `stream.clearIdentityCache()` or `stream.clearIdentityCache(anilistId)`. Pass `identityStorage`, `identityCacheTtlMs`, `identityCacheLimit`, or `identityCacheStorageKey` to configure it. The orchestrator enriches the complete cross-database identity even when a MAL ID is already present; existing selected IDs are preserved if AniZip omits them.
+
 These projections describe the current orchestrator/Worker request contracts. They do not imply that every provider requires every field to be present; existing provider fallback behavior remains in charge. Unrecognized external IDs stay in the canonical record and are never sprayed into provider requests. Episode metadata is retained as identity context; the user's selected episode remains authoritative.
 
 ## AniZip identity enrichment experiment
