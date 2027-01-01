@@ -12,15 +12,17 @@ const video={
 };
 function fire(type,event){(listeners[type]||[]).slice().forEach(fn=>fn(event||{}))}
 const titleNode={textContent:''},skipButton={style:{}};
+const controlsByName={},settings=[];
 const art={
   layers:{
     'tsukiro-title':{firstElementChild:titleNode},
     'tsukiro-skip':{querySelector(){return skipButton}}
   },
-  controls:{add(control){if(control.name==='clock')control.mounted({textContent:''})}},
+  controls:{add(control){controlsByName[control.name]=control;if(control.name==='clock')control.mounted({textContent:''})}},
+  setting:{add(setting){settings.push(setting)}},
   toggle(){this.toggled=true}
 };
-let loadArgs=null,destroyed=false,ended=0,timeValue=null;
+let loadArgs=null,destroyed=false,ended=0,timeValue=null,subtitleKey=null;
 function Playback(options){
   this.options=options;this.art=art;this.video=video;
 }
@@ -28,6 +30,7 @@ Playback.prototype.mount=function(){return this};
 Playback.prototype.getVideo=function(){return video};
 Playback.prototype.getPlayer=function(){return art};
 Playback.prototype.load=function(source,options){loadArgs={source,options};return this};
+Playback.prototype.setSubtitleTrack=function(key){subtitleKey=key;return this};
 Playback.prototype.destroy=function(){destroyed=true};
 const window={YozoraPlayback:Playback,Artplayer:{utils:{isMobile:false}}};
 vm.runInNewContext(source,{window});
@@ -37,6 +40,13 @@ const player=new window.YozoraTsukiroPlayer({
 }).mount({});
 assert.strictEqual(titleNode.textContent,'Episode 3');
 assert.strictEqual(skipButton.style.display,'none');
+assert.ok(controlsByName['tsukiro-cc'],'Caption toggle is present');
+assert.strictEqual(settings[0].name,'tsukiro-captions');
+player.updateCaptionTracks({subtitles:[{index:0,key:'hls:0',name:'English'}]});
+controlsByName['tsukiro-cc'].click();
+assert.strictEqual(subtitleKey,'hls:0');
+settings[0].selector[0].onSelect({value:'140%',html:'Large'});
+assert.strictEqual(player.captionState.size,'140%');
 player.load('https://example.test/master.m3u8',{progress:.25,sessionId:'tsukiro-0-2'});
 assert.strictEqual(loadArgs.source,'https://example.test/master.m3u8');
 fire('loadedmetadata');
