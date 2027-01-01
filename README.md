@@ -21,6 +21,7 @@ Load scripts in this order:
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="src/core/hls-engine.js"></script>
 <script src="src/yozora-playback.js"></script>
+<script src="src/identity/anizip-resolver.js"></script>
 <script src="src/yozora-stream.js"></script>
 ```
 
@@ -127,6 +128,6 @@ The isolated `src/identity/anizip-resolver.js` module resolves a known AniList I
 - multilingual `titles` and episode metadata in `episodes`;
 - the original response in `raw` so no upstream fields are discarded.
 
-It is intentionally an opt-in adapter and is not yet loaded by the Stream Orchestrator. This keeps provider resolution unchanged while the mapping contract and normalized output are tested. The default offline `npm test` suite includes mocked resolver tests; `npm run test:anizip` remains the separate live API probe.
+The adapter is now loaded before the Stream Orchestrator. When available, the orchestrator enriches a selected title with AniZip IDs, multilingual titles, and episode metadata immediately before provider resolution. AniZip enrichment is enabled by default on this experiment branch and can be disabled with `aniZip: false`, or replaced with an injected `identityResolver`. Enrichment errors are logged and playback continues using the existing identity. Provider order and provider-specific IDs remain unchanged. The default offline `npm test` suite includes mocked resolver and orchestrator integration tests; `npm run test:anizip` remains the separate live API probe.
 
-Browser use: load `src/identity/anizip-resolver.js` as a classic script, then construct `new YozoraAniZipIdentityResolver.AniZipIdentityResolver({ fetch: window.fetch.bind(window) })` and call `resolveByAniListId(anilistId)`. The endpoint can be overridden with the `endpoint` option when routing through a future Worker adapter.
+Browser use: load `src/identity/anizip-resolver.js` before `src/yozora-stream.js`. The orchestrator detects the global resolver automatically. The endpoint can be overridden with the resolver's `endpoint` option when routing through a future Worker adapter. Tests and host applications can inject a resolver through the `identityResolver` option.
