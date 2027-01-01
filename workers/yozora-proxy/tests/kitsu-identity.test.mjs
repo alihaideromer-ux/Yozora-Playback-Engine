@@ -28,6 +28,26 @@ test("Kitsu identity resolver maps a title to AniList and MAL IDs", async () => 
   });
 });
 
+
+test("Kitsu identity resolver matches Japanese native titles", async () => {
+  await withFetch(async input => {
+    const url = new URL(input);
+    if (url.pathname === "/api/edge/anime") return Response.json({data:[
+      {id:"16498",attributes:{canonicalTitle:"進撃の巨人",titles:{en:"Attack on Titan",en_jp:"Attack on Titan",ja_jp:"進撃の巨人"}}}
+    ]});
+    if (url.pathname === "/api/edge/anime/16498/mappings") return Response.json({data:[
+      {attributes:{externalSite:"anilist/anime",externalId:"16498"}},
+      {attributes:{externalSite:"myanimelist/anime",externalId:"16498"}}
+    ]});
+    throw new Error("Unexpected request "+url.href);
+  }, async () => {
+    const result = await searchAniListIdentity("進撃の巨人");
+    assert.equal(result.results.length,1);
+    assert.equal(result.results[0].id,16498);
+    assert.equal(result.results[0].malId,16498);
+  });
+});
+
 test("Kitsu identity resolver omits candidates without AniList mapping", async () => {
   await withFetch(async input => {
     const url = new URL(input);
