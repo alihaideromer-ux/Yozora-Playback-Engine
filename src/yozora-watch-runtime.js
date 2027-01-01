@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-var RUNTIME_VERSION='0.1.1';
+var RUNTIME_VERSION='0.1.3';
 var HOST_CONTRACT_VERSION=1;
 var instances=typeof WeakMap==='function'?new WeakMap():null;
 var sessionSequence=0;
