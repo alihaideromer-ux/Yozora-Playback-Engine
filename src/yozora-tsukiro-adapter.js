@@ -66,6 +66,7 @@ YozoraTsukiroPlayer.prototype.mount=function(container){
       showSkip();
     });
   });
+  this.on(this.video,'ended',function(){if(typeof options.onEnded==='function')options.onEnded();});
   this.addClock();
   this.addMobileGestures();
   return this;
