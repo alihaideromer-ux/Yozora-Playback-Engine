@@ -1,0 +1,50 @@
+name: Runtime Line Freshness Guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - "src/yozora-playback.js"
+      - "src/yozora-stream.js"
+      - "src/yozora-watch-runtime.js"
+      - "src/yozora-watch-ui.js"
+      - "src/core/**"
+      - "workers/yozora-proxy/**"
+      - "tests/**"
+      - "package.json"
+
+jobs:
+  runtime-line:
+    # Existing WR-1/WR-3 and legacy PRs predate this guard. Enforce it for all new PRs.
+    if: github.event.pull_request.number > 50
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Require the active Runtime development line
+        shell: bash
+        run: |
+          set -euo pipefail
+          CANONICAL_BRANCH="feat/yozora-runtime-release-pipeline-v1"
+          HEAD_BRANCH="${GITHUB_HEAD_REF}"
+          BASE_BRANCH="${GITHUB_BASE_REF}"
+
+          if [[ "$HEAD_BRANCH" == "$CANONICAL_BRANCH" ]]; then
+            echo "This is the canonical Runtime line itself."
+            exit 0
+          fi
+
+          if [[ "$BASE_BRANCH" != "$CANONICAL_BRANCH" ]]; then
+            echo "::error::Runtime/player/Proxy changes must target $CANONICAL_BRANCH, not $BASE_BRANCH. Create the feature branch from the latest $CANONICAL_BRANCH head."
+            exit 1
+          fi
+
+          git fetch --no-tags origin "$CANONICAL_BRANCH"
+          if ! git merge-base --is-ancestor "origin/$CANONICAL_BRANCH" HEAD; then
+            echo "::error::This feature branch is behind the current $CANONICAL_BRANCH head. Rebase or recreate it from the latest active Runtime line, then rerun CI."
+            exit 1
+          fi
+
+          echo "Freshness verified: this PR includes the current $CANONICAL_BRANCH head."
