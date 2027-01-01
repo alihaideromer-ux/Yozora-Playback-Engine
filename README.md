@@ -6,7 +6,7 @@ A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It
 
 - **Consumer apps** own catalogue browsing, app-specific watch UI, the selected catalogue item, episode/season identity, and continue-watching storage.
 - **Yozora Stream Orchestrator** owns title discovery across Xanime, AnimeParadise, Kitsu identity mapping and AniList; title identity handoff; provider resolution in the order MegaPlay → Xanime → AnimeParadise; playback-triggered provider fallback; request sequencing; and normalized source output.
-- **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, and playback diagnostics.
+- **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, playback diagnostics, and provider-independent playback-position persistence. The consumer supplies a stable series/season/episode `sessionId`; the SDK stores timestamps separately from expiring provider URLs.
 - **Yozora HLS Proxy Worker** owns upstream provider requests, provider extraction, playlist rewriting, host policy, and stream proxying.
 
 Consumer apps should not reimplement provider search or fallback logic. They pass the user's search query and selected catalogue identity to the orchestrator, then load the normalized sources through the playback SDK.
@@ -38,7 +38,7 @@ var stream = new YozoraStreamOrchestrator({
   onResults: function(items, query) { /* render title matches */ },
   onSelected: function(item) { /* update selected-title UI */ },
   onSources: function(sources, detail) {
-    playback.load(sources, { startTime: detail.resumeAt });
+    playback.load(sources, { startTime: detail.resumeAt, sessionId: detail.sessionId });
   },
   onError: function(error) { console.error(error); }
 });
@@ -75,8 +75,15 @@ var playback = new YozoraPlayback({
 playback.mount();
 ```
 
+Playback position sessions:
+- Pass the orchestrator's stable `detail.sessionId` to `playback.load(sources, { sessionId: detail.sessionId })`.
+- The SDK stores periodic timestamps in browser storage under a media-and-episode-scoped key, independent of provider/source URL.
+- On a new provider load or page re-entry, the SDK uses the saved position unless an explicit positive `startTime` is supplied, then applies the seek when media metadata is ready and the target is seekable.
+- Sessions expire after 30 days by default and are cleared at 92% completion. Override `sessionTtlMs` or `sessionKey` in player options if needed.
+
 Public API:
 - `new YozoraPlayback(options)`
+- `setSessionId(sessionId)`, `readPlaybackSession()`, `savePlaybackSession(force?)`, `clearPlaybackSession()`
 - `mount(container?)`
 - `load(sourceOrSources, { startTime? })`
 - `setQuality(level)`, `setAudioTrack(index)`, `setSubtitleTrack(key)`

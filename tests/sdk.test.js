@@ -31,6 +31,43 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
   ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
+test('player-owned playback sessions persist position and restore across provider changes',function(){
+  var context={window:{},document:{},console:console};
+  vm.runInNewContext(sdk,context);
+  var Player=context.window.YozoraPlayback,records={},events=[];
+  var storage={getItem:function(key){return records[key]||null;},setItem:function(key,value){records[key]=value;},removeItem:function(key){delete records[key];}};
+  function makePlayer(sessionId,video){
+    var player=Object.create(Player.prototype);
+    player.options={onEvent:function(type,detail){events.push({type:type,detail:detail});}};
+    player.sessionKey='yozora_player_session_v1';player.sessionId=sessionId;player.sessionTtlMs=30*24*60*60*1000;
+    player.sessionStorage=storage;player.video=video;player._resumeTarget=0;player._resumeApplied=true;player._lastSessionSavedAt=0;
+    player.emit=Player.prototype.emit;
+    return player;
+  }
+  var first=makePlayer('anilist-901-episode-4',{currentTime:128,duration:600,readyState:4});
+  assert.strictEqual(first.savePlaybackSession(true),true,'player should persist an active playback position');
+  var stored=records['yozora_player_session_v1:anilist-901-episode-4'];
+  assert.ok(stored,'session should be stored under stable media identity');
+  assert.ok(!stored.includes('provider-a')&&!stored.includes('.m3u8'),'provider URLs must never be stored in the playback session');
+  var secondVideo={currentTime:0,duration:600,readyState:1,seekable:{length:1,start:function(){return 0;},end:function(){return 600;}}};
+  var second=makePlayer('anilist-901-episode-4',secondVideo),loaded=null;
+  second.mounted=true;second.engine={load:function(source,options){loaded={source:source,options:options};}};
+  second.load('https://provider-b.test/episode.m3u8',{sessionId:'anilist-901-episode-4'});
+  assert.strictEqual(loaded.options.startTime,128,'a different provider must receive the saved position');
+  assert.strictEqual(second.applySavedPosition(),true,'saved position should apply once media metadata is ready and seekable');
+  assert.strictEqual(secondVideo.currentTime,128);
+  assert.ok(events.some(function(event){return event.type==='session-resume-applied'&&event.detail.position===128;}));
+  var otherEpisode=makePlayer('anilist-901-episode-5',{currentTime:0,duration:600,readyState:1});
+  assert.strictEqual(otherEpisode.readPlaybackSession(),null,'another episode must not inherit this episode position');
+});
+test('orchestrator emits a stable provider-independent session identity',function(){
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({season:2,episode:4});
+  orchestrator.selected={id:901,malId:902,title:'Session Identity Series'};
+  assert.strictEqual(orchestrator.getPlaybackSessionId(),'anilist-901-season-2-episode-4');
+});
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
   assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1);
