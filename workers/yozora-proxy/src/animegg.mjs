@@ -194,7 +194,8 @@ async function scrapeEpisode(ep, audio, deadlineAt) {
         const type = /\.m3u8(?:$|\?)/i.test(key) ? "hls" : (/\.mp4(?:$|\?)/i.test(key) ? "mp4" : "unknown");
         if (type !== "unknown") sources.push({
           url: key, referer: BASE + "/", quality: candidate.quality,
-          server: tab.server, audio, type
+          server: tab.server, audio, type,
+          intro:candidate.intro, outro:candidate.outro, skip_data:candidate.skip_data
         });
       });
     }
