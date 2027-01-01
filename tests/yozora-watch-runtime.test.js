@@ -12,7 +12,7 @@ function makeTarget(){
 function makeHarness(){
   var streams=[],players=[],windowListeners={};
   function Stream(options){
-    this.options=options;this.episode=options.episode;this.mode=options.mode;this.resumeAt=options.resumeAt;this.selected=null;this.cancelled=0;this.provider='Xanime';streams.push(this);
+    this.options=options;this.season=options.season;this.episode=options.episode;this.mode=options.mode;this.resumeAt=options.resumeAt;this.selected=null;this.cancelled=0;this.provider='Xanime';streams.push(this);
   }
   Stream.prototype.search=async function(query){
     var results=[{id:42,title:'Example Anime',provider:'Xanime',score:99,providerId:'internal-id'}];
@@ -22,7 +22,7 @@ function makeHarness(){
   Stream.prototype.select=function(item){this.selected=item;this.options.onSelected(item);return item;};
   Stream.prototype.resolve=async function(){
     var sources=[{url:'https://cdn.example/master.m3u8?token=secret-value',provider:'Xanime'}];
-    this.options.onSources(sources,{provider:'Xanime',mode:this.mode,resumeAt:this.resumeAt});
+    this.options.onSources(sources,{provider:'Xanime',mode:this.mode,resumeAt:this.resumeAt,sessionId:'anilist-42-season-'+(this.season||1)+'-episode-'+this.episode});
     return {provider:'Xanime',sources:sources};
   };
   Stream.prototype.resolveAlternate=Stream.prototype.resolve;
@@ -44,6 +44,7 @@ function makeHarness(){
   WatchUI.prototype.setStatus=function(value){this.status=value;};
   WatchUI.prototype.setError=function(value){this.error=value;};
   WatchUI.prototype.renderMode=function(){};
+  WatchUI.prototype.setReleaseInfo=function(info){this.releaseInfo=info;};
   WatchUI.prototype.renderResults=function(value){this.rendered=value;};
   WatchUI.prototype.search=function(){return Promise.resolve();};
   WatchUI.prototype.destroy=function(){this.destroyed=true;if(this.target)this.target.children=this.target.children.filter(function(n){return n.kind!=='watch-ui';});};
@@ -93,10 +94,23 @@ testCase('resolution delegates to the existing playback SDK and host events neve
   assert.strictEqual(result.provider,'Xanime');
   assert.strictEqual(result.sourceCount,1);
   assert.strictEqual(h.players[0].loaded.length,1);
-  assert.strictEqual(h.players[0].loaded[0].options.startTime,12);
+  assert.strictEqual(h.players[0].loaded[0].options.fallbackStartTime,12,'host resume position is a fallback, not the player session authority');
+  assert.strictEqual(h.players[0].loaded[0].options.sessionId,'anilist-42-season-1-episode-1','Runtime must pass the provider-independent session identity into the player');
+  assert.strictEqual(h.streams[0].season,1,'Runtime must pass season identity into the orchestrator');
   assert.ok(events.some(function(e){return e.type==='playback.source-ready';}));
   assert.ok(!JSON.stringify(events).includes('master.m3u8'));
   assert.ok(!JSON.stringify(events).includes('secret-value'));
+});
+testCase('resume restoration is exposed as a normalized host event',async function(){
+  var h=makeHarness(),events=[];
+  await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  h.players[0].options.onEvent('session-resume-applied',{position:42,duration:600,sessionId:'anilist-42-season-1-episode-1'});
+  var resumed=events.filter(function(e){return e.type==='playback.resume-applied';})[0];
+  assert.ok(resumed);
+  assert.strictEqual(resumed.data.position,42);
+  assert.strictEqual(resumed.data.target,42,'the player confirms the actual restored position as the applied target');
+  h.players[0].options.onEvent('resume-failed',{actual:0,target:40});
+  assert.ok(events.some(function(e){return e.type==='diagnostic.summary'&&e.data.code==='resume-failed';}));
 });
 testCase('host progress events are throttled and pause checkpoints are emitted',async function(){
   var h=makeHarness(),events=[];
@@ -110,6 +124,22 @@ testCase('host progress events are throttled and pause checkpoints are emitted',
   video.listeners.pause();
   assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';}).length,2,'pause must checkpoint progress');
   assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';})[1].data.checkpoint,true);
+});
+testCase('episode context change preserves selected discovery identity for direct provider resolution',async function(){
+  var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),autoSearch:false});
+  await runtime.search('Example Anime');
+  runtime.selectResult(0);
+  var oldStream=h.streams[0];
+  runtime.updateContext(context('2'));
+  assert.strictEqual(oldStream.cancelled,1);
+  assert.strictEqual(h.streams.length,2);
+  assert.strictEqual(h.streams[1].selected.title,'Example Anime');
+  assert.strictEqual(h.streams[1].selected.providerId,'internal-id');
+  assert.strictEqual(runtime.selected.title,'Example Anime');
+  assert.strictEqual(runtime.getDiscoveryResults()[0].title,'Example Anime');
+  var result=await runtime.resolve();
+  assert.strictEqual(result.provider,'Xanime');
+  assert.strictEqual(h.players[1].loaded.length,1);
 });
 testCase('episode context change cancels old work, destroys old player and isolates stale callbacks',async function(){
   var h=makeHarness(),events=[];
@@ -133,6 +163,14 @@ testCase('same-target mount reuses the existing runtime instead of creating dupl
   var first=await h.Runtime.mount(opts),second=await h.Runtime.mount(opts);
   assert.strictEqual(first,second);
   assert.strictEqual(h.players.length,1);
+});
+testCase('release metadata is exposed through Runtime info and forwarded to the UI',async function(){
+  var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1')});
+  var info=runtime.setReleaseInfo({version:'0.1.0',channel:'staging',engineVersion:'0.6.0',
+    hostContract:{min:1,max:1},engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},fallbackUsed:true,loaderVersion:'1.0.0'});
+  assert.strictEqual(info.releaseInfo.version,'0.1.0');
+  assert.strictEqual(info.releaseInfo.fallbackUsed,true);
+  assert.strictEqual(runtime.ui.releaseInfo.channel,'staging');
 });
 testCase('destroy is idempotent and releases player and listeners',async function(){
   var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1')});

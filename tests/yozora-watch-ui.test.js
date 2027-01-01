@@ -35,6 +35,7 @@ function makeHarness(){
   var calls=[];
   var runtime={
     context:{media:{title:'Example Anime',episode:2,episodeTitle:'The Test'},playback:{mode:'sub'}},
+    getRuntimeInfo:function(){return {runtimeVersion:'0.1.0',hostContractVersion:1,engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'}};},
     stream:{providerOrder:['Xanime','MegaPlay'],retryLookup:function(){calls.push('retry');return Promise.resolve({});}},
     selected:null,
     getProviderOptions:function(){return this.stream.providerOrder.slice();},
@@ -66,6 +67,12 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
   assert.strictEqual(ui.searchInput.value,'Example Anime');
   assert.strictEqual(ui.providerSelect.children.length,3);
   assert.ok(h.doc.getElementById('yozora-watch-ui-styles'));
+  assert.ok(ui.versionPanel,'version panel should be visible in the Runtime UI');
+  assert.strictEqual(ui.versionSummary.textContent,'Runtime v0.1.0 · Direct');
+  ui.setReleaseInfo({version:'0.1.0',channel:'staging',engineVersion:'0.6.0',hostContract:{min:1,max:1},engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},fallbackUsed:true,loaderVersion:'1.0.0'});
+  assert.strictEqual(ui.versionSummary.textContent,'Runtime v0.1.0 · staging');
+  assert.strictEqual(ui.versionDetails.children[5].children[1].textContent,'Last-known-good fallback');
+  assert.strictEqual(ui.versionDetails.children[2].children[1].textContent,'v1 · compatible');
   ui.renderResults([{index:0,title:'Example Anime',provider:'Xanime',year:2026,format:'TV'}]);
   assert.strictEqual(ui.results.length,1);
   var fixedControlCount=ui.actionControls.length-1;

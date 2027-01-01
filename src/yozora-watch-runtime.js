@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-var RUNTIME_VERSION='0.1.0';
+var RUNTIME_VERSION='0.1.4';
 var HOST_CONTRACT_VERSION=1;
 var instances=typeof WeakMap==='function'?new WeakMap():null;
 var sessionSequence=0;
@@ -69,9 +69,24 @@ function Runtime(options){
   this._listeners=[];
   this._pagehideHandler=null;
   this.ui=null;
+  this.releaseInfo=null;
 }
 Runtime.prototype.getRuntimeInfo=function(){
-  return {runtimeVersion:RUNTIME_VERSION,hostContractVersion:HOST_CONTRACT_VERSION,engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},sessionId:this.sessionId,mounted:this.mounted,destroyed:this.destroyed};
+  return {runtimeVersion:RUNTIME_VERSION,hostContractVersion:HOST_CONTRACT_VERSION,engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},releaseInfo:this.releaseInfo,sessionId:this.sessionId,mounted:this.mounted,destroyed:this.destroyed};
+};
+Runtime.prototype.setReleaseInfo=function(info){
+  info=info||{};
+  this.releaseInfo={
+    version:text(info.version||RUNTIME_VERSION),
+    channel:text(info.channel||'direct'),
+    engineVersion:text(info.engineVersion||''),
+    hostContract:{min:finite(info.hostContract&&info.hostContract.min,HOST_CONTRACT_VERSION),max:finite(info.hostContract&&info.hostContract.max,HOST_CONTRACT_VERSION)},
+    engineCompatibility:{min:text(info.engineCompatibility&&info.engineCompatibility.min||'0.6.0'),maxExclusive:text(info.engineCompatibility&&info.engineCompatibility.maxExclusive||'1.0.0')},
+    fallbackUsed:!!info.fallbackUsed,
+    loaderVersion:text(info.loaderVersion||'')
+  };
+  if(this.ui&&typeof this.ui.setReleaseInfo==='function')this.ui.setReleaseInfo(this.releaseInfo);
+  return this.getRuntimeInfo();
 };
 Runtime.prototype.emit=function(type,data,generation){
   if(this.destroyed||generation!=null&&generation!==this.generation)return null;
@@ -130,6 +145,16 @@ Runtime.prototype._newPlayback=function(generation){
     detail=detail||{};
     if(type==='playback-started'){
       self.emit('playback.started',{provider:text(detail.source&&detail.source.provider||''),position:finite(detail.currentTime,0)},generation);
+    }else if(type==='session-resume-applied'){
+      self.emit('playback.resume-applied',{position:finite(detail.position,0),target:finite(detail.position,0),sessionId:text(detail.sessionId||'')},generation);
+    }else if(type==='session-resume-deferred'){
+      self.emit('diagnostic.summary',{category:'resume',code:'resume-deferred',target:finite(detail.position,0),message:safeText(detail.message||'')},generation);
+    }else if(type==='session-storage-error'){
+      self.emit('diagnostic.summary',{category:'resume',code:'session-storage-error',operation:text(detail.operation||'')},generation);
+    }else if(type==='resume-applied'){
+      self.emit('playback.resume-applied',{position:finite(detail.actual,0),target:finite(detail.target,0)},generation);
+    }else if(type==='resume-failed'){
+      self.emit('diagnostic.summary',{category:'resume',code:'resume-failed',target:finite(detail.target,0),position:finite(detail.actual,0)},generation);
     }else if(type==='source-failover'){
       self.emit('diagnostic.summary',{category:'source',code:'source-failover',provider:text(detail.provider||''),attempt:finite(detail.candidateIndex,0)},generation);
     }else if(type==='failover-exhausted'){
@@ -156,6 +181,7 @@ Runtime.prototype._newStream=function(generation){
   Object.keys(engine).forEach(function(key){streamOptions[key]=engine[key];});
   streamOptions.workerBase=this.workerBase;
   streamOptions.proxyBase=this.proxyBase;
+  streamOptions.season=this.context.media.season||1;
   streamOptions.episode=this.context.media.episode||1;
   streamOptions.mode=this.context.playback.mode;
   streamOptions.resumeAt=this.context.playback.resumeAt;
@@ -172,7 +198,7 @@ Runtime.prototype._newStream=function(generation){
   streamOptions.onSources=function(sources,meta){
     if(generation!==self.generation||self.destroyed)return;
     try{
-      self.playback.load(sources,{startTime:finite(meta&&meta.resumeAt,self.context.playback.resumeAt)});
+      self.playback.load(sources,{fallbackStartTime:finite(meta&&meta.resumeAt,self.context.playback.resumeAt),sessionId:text(meta&&meta.sessionId||'')});
       self.emit('playback.source-ready',{provider:text(meta&&meta.provider||''),sourceCount:Array.isArray(sources)?sources.length:0,mode:text(meta&&meta.mode||self.context.playback.mode)},generation);
     }catch(error){self.emitError(error,generation,'source-load');}
   };
@@ -284,7 +310,10 @@ Runtime.prototype.updateContext=function(nextContext){
     if(this.ui)this.ui.updateContext(next);
     return this;
   }
-  var oldStream=this.stream,oldPlayback=this.playback;
+  // Preserve the selected catalogue identity across episode changes. The selected
+  // result already contains the provider IDs/path needed for resolution, so repeating
+  // six-source title discovery for every episode is unnecessary.
+  var previousSelected=this.selected,oldStream=this.stream,oldPlayback=this.playback;
   this.generation++;
   if(oldStream&&typeof oldStream.cancel==='function')oldStream.cancel();
   this._clearListeners();this.video=null;
@@ -294,6 +323,14 @@ Runtime.prototype.updateContext=function(nextContext){
   if(this.ui)this.ui.updateContext(next);
   this.lastProgressAt=0;this.lastProgressPosition=-1;
   this._initialize();
+  if(previousSelected&&previousSelected.title&&this.stream){
+    this.selected=this.stream.select(previousSelected);
+    this.results=[this.selected];
+    if(this.ui){
+      this.ui.renderResults(this.getDiscoveryResults());
+      this.ui.setStatus('Restored '+text(this.selected.title)+' · resolving the new episode.','good');
+    }
+  }
   return this;
 };
 Runtime.prototype.destroy=function(){
