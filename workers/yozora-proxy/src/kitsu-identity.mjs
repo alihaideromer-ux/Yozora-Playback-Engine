@@ -2,8 +2,8 @@ const BASE = "https://kitsu.io/api/edge";
 const UA = "Mozilla/5.0 (compatible; YozoraIdentity/1.0)";
 
 function normalize(value) {
-  return String(value || "").toLowerCase().normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return String(value || "").toLowerCase().normalize("NFKC").normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 function scoreTitle(query, candidate) {
   const q = normalize(query), c = normalize(candidate);
