@@ -49,7 +49,7 @@ function normalizeSkipInterval(value) {
   return Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a ? { start:a, end:b } : null;
 }
 function readSkipInterval(source, kind) {
-  const direct = normalizeSkipInterval(source?.[kind]);
+  const direct = normalizeSkipInterval(source?.[kind] ?? source?.[kind + "_data"]);
   if (direct) return direct;
   for (const key of ["skip_data", "skipData", "skip", "skipTimes"]) {
     const nested = normalizeSkipInterval(source?.[key]?.[kind]);
