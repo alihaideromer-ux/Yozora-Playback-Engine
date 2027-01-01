@@ -1,0 +1,50 @@
+'use strict';
+const assert=require('assert');
+const fs=require('fs');
+const vm=require('vm');
+const source=fs.readFileSync(require('path').join(__dirname,'../src/yozora-tsukiro-adapter.js'),'utf8');
+const listeners={};
+const video={
+  currentTime:0,duration:120,volume:1,muted:false,style:{},
+  addEventListener(type,fn){(listeners[type]||(listeners[type]=[])).push(fn)},
+  removeEventListener(type,fn){listeners[type]=(listeners[type]||[]).filter(x=>x!==fn)},
+  getBoundingClientRect(){return{left:0,top:0,width:640,height:360}}
+};
+function fire(type,event){(listeners[type]||[]).slice().forEach(fn=>fn(event||{}))}
+const titleNode={textContent:''},skipButton={style:{}};
+const art={
+  layers:{
+    'tsukiro-title':{firstElementChild:titleNode},
+    'tsukiro-skip':{querySelector(){return skipButton}}
+  },
+  controls:{add(control){if(control.name==='clock')control.mounted({textContent:''})}},
+  toggle(){this.toggled=true}
+};
+let loadArgs=null,destroyed=false,ended=0,timeValue=null;
+function Playback(options){
+  this.options=options;this.art=art;this.video=video;
+}
+Playback.prototype.mount=function(){return this};
+Playback.prototype.getVideo=function(){return video};
+Playback.prototype.getPlayer=function(){return art};
+Playback.prototype.load=function(source,options){loadArgs={source,options};return this};
+Playback.prototype.destroy=function(){destroyed=true};
+const window={YozoraPlayback:Playback,Artplayer:{utils:{isMobile:false}}};
+vm.runInNewContext(source,{window});
+assert.strictEqual(typeof window.YozoraTsukiroPlayer,'function');
+const player=new window.YozoraTsukiroPlayer({
+  title:'Episode 3',onTime:function(f){timeValue=f},onEnded:function(){ended++}
+}).mount({});
+assert.strictEqual(titleNode.textContent,'Episode 3');
+assert.strictEqual(skipButton.style.display,'none');
+player.load('https://example.test/master.m3u8',{progress:.25,sessionId:'tsukiro-0-2'});
+assert.strictEqual(loadArgs.source,'https://example.test/master.m3u8');
+fire('loadedmetadata');
+assert.strictEqual(video.currentTime,30);
+video.currentTime=60;fire('timeupdate');
+assert.strictEqual(timeValue,.5);
+fire('ended');assert.strictEqual(ended,1);
+player.toggle();assert.strictEqual(art.toggled,true);
+player.destroy();assert.strictEqual(destroyed,true);
+assert.strictEqual((listeners.timeupdate||[]).length,0);
+console.log('Yozora Tsukiro adapter tests passed.');
