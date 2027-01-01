@@ -82,3 +82,8 @@ Two follow-up defects were fixed after the initial WR-2 implementation:
 Regression tests cover a delayed search resolving after an episode context change, disabled/re-enabled mode/provider controls during a pending operation, and cleanup of detached result buttons when discovery results are refreshed. GitHub Actions run [53051175988](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53051175988) passed for commit `4bb02ebbbe9e5341e543ee4cb72c1ebdb55faa21`.
 
 **Remaining WR-2 gate:** open the committed host fixture in a real browser and verify mount, title discovery, provider resolution, playback, controls, episode replacement, progress events and destroy/cleanup. Do not treat CI as browser acceptance.
+
+
+## Episode identity reuse for faster navigation — 2027-01-01
+
+When the host changes only the episode within the same series, the Runtime now carries the previously selected normalized discovery result—including provider identity, provider IDs and source path—into the new Stream Orchestrator instance. This avoids repeating multi-source title discovery on every Next/Previous action. The host adapter reuses the carried result and proceeds directly to episode resolution. If no valid selected result is available, the adapter retains the title-search fallback. Regression coverage verifies the selected provider identity survives context replacement and the next episode resolves without a second discovery search.
