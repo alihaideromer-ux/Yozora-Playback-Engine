@@ -101,7 +101,7 @@ test('channel promotion creates active and last-known-good pointers',function(){
  run(promote,['--channel','stable','--version','0.1.0','--out',out],true);
  run(promote,['--channel','stable','--version','0.1.0','--worker-base','https://yozora-hls-proxy.alihaideromer.workers.dev','--out',out]);
  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(out,'channels/stable.json'),'utf8')).fallback,null);
- run(promote,['--channel','stable','--version','0.1.0','--fallback','8.8.8','--out',out],true);
+ run(promote,['--channel','stable','--version','0.1.0','--worker-base','https://yozora-hls-proxy.alihaideromer.workers.dev','--fallback','8.8.8','--out',out],true);
 });
 test('loader loads same-origin SRI assets and mounts the selected Runtime',async function(){
  var h=makeLoaderHarness(false);
