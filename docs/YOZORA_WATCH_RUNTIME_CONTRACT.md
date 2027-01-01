@@ -63,7 +63,7 @@ runtime.updateContext(nextContext);
 runtime.destroy();
 ```
 
-This is a proposed contract shape. Do not treat it as an implemented API until the runtime facade and contract tests land.
+This API is implemented by the Yozora Watch Runtime. The consumer host must use the versioned release loader and follow the host/runtime ownership boundary below.
 
 ### Required lifecycle
 - `mount(options)` validates host contract and target, negotiates compatibility, initializes UI and returns a Promise for a runtime instance. The release loader supplies Yozora-owned Worker/proxy configuration from the channel pointer; hosts do not supply provider or proxy routing.
