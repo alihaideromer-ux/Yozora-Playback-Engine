@@ -27,6 +27,68 @@ function normalizeMapping(payload){
   };
 }
 
+
+function firstPositive(values){
+  for(var i=0;i<values.length;i++){var id=positiveId(values[i]);if(id)return id;}
+  return 0;
+}
+function normalizeCanonicalIdentity(input){
+  input=input||{};
+  var ids=Object.assign({},input.ids||{});
+  var anilistId=firstPositive([input.anilistId,ids.anilist_id,ids.anilistId,input.id]);
+  var malId=firstPositive([input.malId,ids.mal_id,ids.malId]);
+  if(anilistId)ids.anilist_id=anilistId;
+  if(malId)ids.mal_id=malId;
+  var titles=input.titles&&typeof input.titles==='object'?input.titles:{};
+  var aliases=Array.isArray(input.aliases)?input.aliases.slice():[];
+  Object.keys(titles).forEach(function(key){
+    var value=titles[key];
+    if(typeof value==='string'&&value.trim()&&aliases.indexOf(value.trim())===-1)aliases.push(value.trim());
+    else if(Array.isArray(value))value.forEach(function(item){if(typeof item==='string'&&item.trim()&&aliases.indexOf(item.trim())===-1)aliases.push(item.trim());});
+    else if(value&&typeof value==='object')Object.keys(value).forEach(function(n){var item=value[n];if(typeof item==='string'&&item.trim()&&aliases.indexOf(item.trim())===-1)aliases.push(item.trim());});
+  });
+  var canonicalId=anilistId?'anilist:'+anilistId:(malId?'mal:'+malId:'');
+  return {
+    schemaVersion:1,canonicalId:canonicalId,
+    ids:ids,titles:titles,aliases:aliases,
+    episodes:input.episodes&&typeof input.episodes==='object'?input.episodes:{},
+    providerIds:input.providerIds&&typeof input.providerIds==='object'?Object.assign({},input.providerIds):{},
+    provenance:input.provenance||{source:'unknown'},
+    resolvedAt:Number(input.resolvedAt)||0
+  };
+}
+var PROVIDER_IDENTITY_REQUIREMENTS={
+  MegaPlay:['anilistId','malId','title'],
+  Xanime:['anilistId','malId','title','seriesPath'],
+  AnimeDunya:['malId'],
+  AnimeGG:['title','providerId'],
+  AniZone:['anilistId','title','providerId'],
+  AnimeParadise:['title','providerId']
+};
+function projectProviderIdentity(provider,selected){
+  selected=selected||{};
+  var name=String(provider||''),supported=PROVIDER_IDENTITY_REQUIREMENTS[name]||[];
+  var canonical=normalizeCanonicalIdentity(selected.identity&&selected.identity.canonical?selected.identity.canonical:{
+    id:selected.id,malId:selected.malId,ids:selected.externalIds,titles:selected.identity&&selected.identity.titles,
+    episodes:selected.identity&&selected.identity.episodes,providerIds:selected.providerIds
+  });
+  var providerId=(selected.providerIds&&selected.providerIds[name.toLowerCase()])||
+    (String(selected.provider||'').toLowerCase()===name.toLowerCase()?selected.providerId:'')||'';
+  var projection={
+    provider:name,
+    anilistId:canonical.ids.anilist_id||canonical.ids.anilistId||Number(selected.id)||0,
+    malId:canonical.ids.mal_id||canonical.ids.malId||Number(selected.malId)||0,
+    title:String(selected.title||''),
+    providerId:providerId,
+    seriesPath:name==='Xanime'?(selected.path||''):''
+  };
+  var missing=supported.filter(function(field){
+    var value=projection[field];
+    return value===undefined||value===null||value===''||value===0;
+  });
+  return {provider:name,identity:projection,supportedFields:supported.slice(),missing:missing,ready:missing.length===0};
+}
+
 function AniZipIdentityResolver(options){
   options=options||{};
   this.fetch=options.fetch||(root&&typeof root.fetch==='function'?root.fetch.bind(root):null);
@@ -60,7 +122,7 @@ AniZipIdentityResolver.prototype.resolveByAniListId=async function(value){
   }finally{if(timer)clearTimeout(timer);}
 };
 
-var api={AniZipIdentityResolver:AniZipIdentityResolver,normalizeMapping:normalizeMapping};
+var api={AniZipIdentityResolver:AniZipIdentityResolver,normalizeMapping:normalizeMapping,normalizeCanonicalIdentity:normalizeCanonicalIdentity,projectProviderIdentity:projectProviderIdentity,providerRequirements:PROVIDER_IDENTITY_REQUIREMENTS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(root)root.YozoraAniZipIdentityResolver=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
