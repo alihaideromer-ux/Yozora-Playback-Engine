@@ -30,7 +30,7 @@ function StreamOrchestrator(options){
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
   this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
   this.aniZipEnabled=options.aniZip!==false;
-  this.identityResolver=this.aniZipEnabled?(options.identityResolver||(root.YozoraAniZipIdentityResolver?new root.YozoraAniZipIdentityResolver.AniZipIdentityResolver({fetch:options.aniZipFetch||this.fetch,endpoint:options.aniZipEndpoint,timeoutMs:options.aniZipTimeoutMs}):null)):null;
+  this.identityResolver=this.aniZipEnabled?(options.identityResolver||(root.YozoraAniZipIdentityResolver?new root.YozoraAniZipIdentityResolver.AniZipIdentityResolver({fetch:options.aniZipFetch||this.fetch,endpoint:options.aniZipEndpoint,timeoutMs:options.aniZipTimeoutMs,storage:options.identityStorage||options.storage||(root&&root.localStorage?root.localStorage:null),cacheTtlMs:options.identityCacheTtlMs,cacheLimit:options.identityCacheLimit,cacheStorageKey:options.identityCacheStorageKey}):null)):null;
   this.identityEnrichmentPromise=null;
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
@@ -62,6 +62,12 @@ function StreamOrchestrator(options){
   this.sourceHealth=options.sourceHealth||(root.YozoraSourceHealth?new root.YozoraSourceHealth({storage:options.sourceHealthStorage||this.storage,storageKey:options.sourceHealthStorageKey||'yozora_source_health_v1'}):null);
 }
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
+StreamOrchestrator.prototype.getIdentityCacheStats=function(){
+  return this.identityResolver&&typeof this.identityResolver.getCacheStats==='function'?this.identityResolver.getCacheStats():{entries:0,inflight:0,enabled:false};
+};
+StreamOrchestrator.prototype.clearIdentityCache=function(anilistId){
+  return this.identityResolver&&typeof this.identityResolver.clearCache==='function'?this.identityResolver.clearCache(anilistId):{entries:0,inflight:0,enabled:false};
+};
 StreamOrchestrator.prototype.getProviderIdentity=function(provider){
   var registry=root.YozoraAniZipIdentityResolver;
   if(!registry||typeof registry.projectProviderIdentity!=='function')return null;
