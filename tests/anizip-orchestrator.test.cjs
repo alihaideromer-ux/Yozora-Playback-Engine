@@ -23,7 +23,7 @@ async function testDiscoveryIdentity(){
     aniZip:false,
     fetch:async function(url){
       var parsed=new URL(url);calls.push(parsed.pathname);
-      if(parsed.pathname==='/provider/anime-search?q=One%20Piece'||parsed.pathname==='/provider/anime-search?q=One%20Piece'){
+      if(parsed.pathname==='/provider/anime-search'){
         return response({results:[{title:'One Piece',anilistId:21,malId:21,ids:{anidb_id:23},providerId:'xanime-one-piece',path:'/one-piece'}]});
       }
       if(parsed.pathname==='/provider/animegg-search')return response({results:[{title:'One Piece',anilistId:21,malId:21,providerId:'animegg-one-piece'}]});
