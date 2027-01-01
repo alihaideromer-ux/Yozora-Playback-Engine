@@ -106,3 +106,11 @@ Staging deployments are manual and must preserve existing bindings and routes. D
 ## Version
 
 Version `0.6.0` focuses on playback reliability: provider resolver cleanup, media-network and watchdog failover, stale subtitle request protection, and expanded regression coverage. See [CHANGELOG.md](CHANGELOG.md).
+
+## AniZip identity enrichment experiment
+
+The current provider-platform experiment loads `src/identity/anizip-resolver.js` before the Stream Orchestrator. When a selected title has an AniList ID but no MAL ID, AniZip is queried once before provider fallback. A returned MAL ID is passed through the existing MegaPlay and AnimeDunya-compatible identity paths; AniZip's other IDs, multilingual titles, and episode metadata are retained on the selected identity for inspection and future adapter work.
+
+Current Worker contracts do not consume AniDB, Kitsu, TMDB, TVDB, or IMDb IDs directly. Those values are preserved, not sent to providers that do not accept them. AniZip episode metadata is informational in this experiment and never changes the user's selected episode number. Existing provider-specific IDs and the provider order remain unchanged. Set `aniZip: false` to disable enrichment, or inject an `identityResolver` for tests and host integrations.
+
+The default offline suite covers the resolver and the current MegaPlay Worker query contract. The separate live AniZip mapping probe runs on Node 22 in CI and can also be invoked with `npm run test:anizip`.
