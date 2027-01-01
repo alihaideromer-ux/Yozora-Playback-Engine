@@ -537,14 +537,15 @@ StreamOrchestrator.prototype.restoreSession=async function(){
 StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   data=data||{};
-  var rows=Array.isArray(data.sources)?data.sources:(data.source?[data.source]:[]);
+  var envelope=data.result&&typeof data.result==='object'?data.result:data;
+  var rows=Array.isArray(data.sources)?data.sources:(data.source?[data.source]:(envelope.url||envelope.source?[envelope.source||envelope]:[]));
   return rows.map(function(raw){
     var source=typeof raw==='string'?{url:raw}:raw;
     if(!source||!(source.url||source.file||source.src))return null;
     var url=source.url||source.file||source.src;
-    var type=source.type||(/\\.m3u8(?:$|[?#])/i.test(url)?'hls':(/\\.mp4(?:$|[?#])/i.test(url)?'mp4':''));
-    var skipData=source.skip_data||source.skipData||data.skip_data||data.skipData||null;
-    return {url:url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:source.provider||provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||(skipData&&skipData.intro)||data.intro||null,outro:source.outro||(skipData&&skipData.outro)||data.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:(Array.isArray(data.tracks)?data.tracks:[])};
+    var type=source.type||(/\.m3u8(?:$|[?#])/i.test(url)?'hls':(/\.mp4(?:$|[?#])/i.test(url)?'mp4':''));
+    var skipData=source.skip_data||source.skipData||envelope.skip_data||envelope.skipData||data.skip_data||data.skipData||null;
+    return {url:url,referer:source.referer||envelope.referer||data.referer||referer,proxyBase:self.proxyBase,provider:source.provider||envelope.provider||provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||(skipData&&skipData.intro)||envelope.intro||data.intro||null,outro:source.outro||(skipData&&skipData.outro)||envelope.outro||data.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:(Array.isArray(data.tracks)?data.tracks:(Array.isArray(envelope.tracks)?envelope.tracks:[]))};
   }).filter(Boolean);
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
