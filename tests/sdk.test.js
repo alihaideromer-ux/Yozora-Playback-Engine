@@ -77,8 +77,9 @@ test('player-owned playback sessions persist position and restore across provide
   var secondVideo={currentTime:0,duration:600,readyState:1,seekable:{length:1,start:function(){return 0;},end:function(){return 600;}}};
   var second=makePlayer('anilist-901-episode-4',secondVideo),loaded=null;
   second.mounted=true;second.engine={load:function(source,options){loaded={source:source,options:options};}};
-  second.load('https://provider-b.test/episode.m3u8',{sessionId:'anilist-901-episode-4'});
+  second.load('https://provider-b.test/episode.m3u8',{sessionId:'anilist-901-episode-4',fallbackStartTime:44});
   assert.strictEqual(loaded.options.startTime,128,'a different provider must receive the saved position');
+  assert.strictEqual(loaded.options.fallbackStartTime,44,'host progress remains available as a fallback without overriding the player-owned session');
   assert.strictEqual(second.applySavedPosition(),true,'saved position should apply once media metadata is ready and seekable');
   assert.strictEqual(secondVideo.currentTime,128);
   assert.ok(events.some(function(event){return event.type==='session-resume-applied'&&event.detail.position===128;}));
