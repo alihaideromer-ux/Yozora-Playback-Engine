@@ -39,7 +39,7 @@ function normalizeSkipInterval(value) {
     end = value.end ?? value.to ?? value.endTime ?? value.end_time ?? value.endSeconds;
   }
   const toSeconds = input => {
-    if (typeof input === "string" && /^\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$/.test(input.trim())) {
+    if (typeof input === "string" && /^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(input.trim())) {
       const parts = input.trim().split(":").map(Number);
       return parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0] * 3600 + parts[1] * 60 + parts[2];
     }
