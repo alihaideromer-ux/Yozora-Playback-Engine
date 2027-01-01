@@ -1,6 +1,6 @@
 # WR-3 Implementation Plan — Independent Runtime Releases
 
-**Status:** Runtime 0.1.0 published to staging; staging-loader preview deployed; end-to-end browser acceptance pending  
+**Status:** Runtime 0.1.0 published to staging; user-confirmed staging-loader connection and version-panel acceptance; real-title discovery and playback acceptance pending  
 **Date:** 2027-01-01  
 **Parent:** WR-1/WR-2 draft PR #43  
 **Branch:** `feat/yozora-runtime-release-pipeline-v1`
@@ -159,3 +159,10 @@ The fixture is deployed in the successful Cloudflare Pages preview for commit `7
 **Security boundary:** this diagnostic fixture fetches the loader-integrity metadata from the same distribution origin before loading the bootstrap. That is useful for testing the published staging pipeline, but it is not a trust anchor for production. A production host must pin the bootstrap SHA-384 digest directly in its own HTML/configuration, as described in the integration contract.
 
 The earlier pre-deployment next-gate note above is historical; the staging publication section supersedes it. The preview deployment for fixture commit `7bd2ca8` is confirmed successful by the Cloudflare Pages PR bot. The GitHub Actions Playback Engine Tests run for that commit, run `53061299293`, completed successfully. Current status: staging publication and fixture preview deployment verified; browser acceptance of the fixture and actual playback remain pending. No production promotion, Tsukiro migration, PR merge, HLS Proxy modification, Lab modification or Android change was made.
+
+
+## Staging-loader browser acceptance — 2027-01-01
+
+The user has now confirmed that the staging-loader fixture is the correct connected fixture, that it loads successfully, and that the Runtime version panel is visible. This accepts the staging bootstrap/channel/manifest/asset-loader path through Runtime mount and the version-panel presentation in the staging fixture. It does **not** yet accept real-title discovery, provider resolution, actual episode playback, host route navigation, or durable progress persistence; those require separate checks in the integrated host. No stable promotion, production deployment, PR #44 merge, or Tsukiro modification is included in this acceptance.
+
+**Next milestone:** WR-4 host adapter planning and implementation in the Tsukiro repository, preserving host ownership of catalogue/episode routes and durable progress while delegating watch UI and playback orchestration to the Yozora Runtime. Begin with a read-only host audit and a compatibility plan; do not replace the live watch page until the adapter passes staging acceptance.
