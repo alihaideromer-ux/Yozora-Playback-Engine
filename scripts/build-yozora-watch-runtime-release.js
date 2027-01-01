@@ -62,16 +62,19 @@ function main(){
  ['hls.js-LICENSE','artplayer-LICENSE'].forEach(function(name){var source=path.join(vendor,'licenses',name);if(!fs.existsSync(source))throw new Error('Missing vendor license: '+source);copy(source,path.join(licenseRoot,name));});
  manifest.licenses=['/releases/'+version+'/licenses/hls.js-LICENSE','/releases/'+version+'/licenses/artplayer-LICENSE'];
  writeJson(path.join(releaseRoot,'manifest.json'),manifest);
- var loader=read(path.join(root,'src/yozora-watch-loader.js'));
- var loaderPath=path.join(out,'bootstrap','yozora-watch-loader.js');
- mkdir(path.dirname(loaderPath));fs.writeFileSync(loaderPath,loader);
- writeJson(path.join(out,'bootstrap','loader-integrity.json'),{
-  loaderVersion:'1.1.0',
-  path:'/bootstrap/yozora-watch-loader.js',
-  integrity:sri(loader),
-  bytes:loader.length
- });
- var summary={version:version,engineVersion:packageJson.version,releaseManifest:path.relative(out,path.join(releaseRoot,'manifest.json')),bootstrap:path.relative(out,loaderPath),assetCount:assets.length,integritiesVerified:true};
+ var bootstrapPath=null;
+ if(arg('skip-bootstrap','false')!=='true'){
+  var loader=read(path.join(root,'src/yozora-watch-loader.js'));
+  bootstrapPath=path.join(out,'bootstrap','yozora-watch-loader.js');
+  mkdir(path.dirname(bootstrapPath));fs.writeFileSync(bootstrapPath,loader);
+  writeJson(path.join(out,'bootstrap','loader-integrity.json'),{
+   loaderVersion:(loader.toString('utf8').match(/var VERSION=['"]([^'"]+)['"]/)||[])[1],
+   path:'/bootstrap/yozora-watch-loader.js',
+   integrity:sri(loader),
+   bytes:loader.length
+  });
+ }
+ var summary={version:version,engineVersion:packageJson.version,releaseManifest:path.relative(out,path.join(releaseRoot,'manifest.json')),bootstrap:bootstrapPath?path.relative(out,bootstrapPath):null,assetCount:assets.length,integritiesVerified:true};
  process.stdout.write(JSON.stringify(summary,null,2)+'\n');
 }
 try{main();}catch(error){process.stderr.write(error.stack+'\n');process.exitCode=1;}
