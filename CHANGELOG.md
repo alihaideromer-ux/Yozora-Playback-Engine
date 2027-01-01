@@ -7,6 +7,9 @@
 - Ignore external subtitle fetch completions and errors from superseded playback sessions.
 - Add regression coverage for unique resolver definitions, fragment failures, watchdog recovery, stale subtitles, and source-candidate lifecycle.
 - Align integration documentation around the shared Stream Orchestrator and Playback SDK ownership boundaries.
+- Normalize provider intro/outro intervals from direct fields or common skip metadata containers and preserve them through provider adapters and stream orchestration.
+- Add accessible player-owned Skip Intro / Skip Outro controls, interval detection, seek handling, and per-source skip state.
+- Add regression coverage for timestamp normalization, provider metadata flow, skip visibility, and seeking.
 
 
 ## 0.5.7 - 2026-12-25
