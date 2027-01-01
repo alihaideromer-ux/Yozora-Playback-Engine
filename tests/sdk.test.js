@@ -5,11 +5,13 @@ var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
 var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+var capabilities=fs.readFileSync(__dirname+'/../src/provider-capabilities.js','utf8');
 var preview=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
 test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
+  new vm.Script(capabilities,{filename:'provider-capabilities.js'});
   new vm.Script(stream,{filename:'yozora-stream.js'});
 });
 test('standalone discovery-to-stream preview inline script parses',function(){
@@ -24,12 +26,35 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   var context={window:{},document:{},console:console,URLSearchParams:URLSearchParams};
   vm.runInNewContext(engine,context);
   vm.runInNewContext(sdk,context);
+  vm.runInNewContext(capabilities,context);
   vm.runInNewContext(stream,context);
   var Player=context.window.YozoraPlayback,Stream=context.window.YozoraStreamOrchestrator;
   assert.strictEqual(typeof Player,'function');
   assert.strictEqual(typeof Stream,'function');
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
-  ['search','select','resolve','resolveNextProvider','resolveAlternate','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
+  ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','getProviderCapabilities','getProviderStatus','supportsProviderMode','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
+});
+test('direct MP4 startup timing initializes its load clock before reporting source assignment',function(){
+  assert.ok(/var self=this,seq=\\+\\+this\\.sequence,loadStartedAt=Date\\.now\\(\\);/.test(engine),'each source load must initialize its own startup clock');
+  assert.ok(/Date\\.now\\(\\)-loadStartedAt/.test(engine),'direct MP4 source assignment must report elapsed load time');
+  assert.ok(engine.indexOf("direct-media-lifecycle")!==-1,'direct MP4 lifecycle events must expose startup timing');
+  assert.ok(engine.indexOf("direct-media-first-frame")!==-1,'direct MP4 playback should measure its first rendered frame when supported');
+  assert.ok(engine.indexOf("directReadyCalled")!==-1,'direct MP4 readiness must be handled only once per load');
+});
+test('playback-started is emitted once per source load despite repeated playing events',function(){
+  var context={window:{},document:{}};
+  vm.runInNewContext(sdk,context);
+  var Player=context.window.YozoraPlayback,events=[];
+  var player=Object.create(Player.prototype);
+  player.options={onEvent:function(type,detail){events.push({type:type,detail:detail});}};
+  player.engine={sequence:1,source:{provider:'MegaPlay'},candidateIndex:0};
+  player.video={currentSrc:'https://cdn.test/master.m3u8',currentTime:5};
+  assert.strictEqual(player.emitPlaybackStarted(),true,'the first playing event should report a successful source start');
+  assert.strictEqual(player.emitPlaybackStarted(),false,'repeated playing events for the same load should be ignored');
+  assert.strictEqual(events.length,1,'one source load should create one playback success event');
+  player.engine.sequence=2;
+  assert.strictEqual(player.emitPlaybackStarted(),true,'a new source load should report its own successful start');
+  assert.strictEqual(events.length,2,'a different source load should create a new event');
 });
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
@@ -209,7 +234,7 @@ async function runOrchestratorTests(){
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
-  assert.strictEqual(nativeFetchCalls.length,4,'native window.fetch should query all four discovery sources concurrently');
+  assert.strictEqual(nativeFetchCalls.length,6,'native window.fetch should query all six discovery sources concurrently');
   var transientCalls=0,transientLogs=[];
   var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
     transientCalls++;
@@ -249,8 +274,8 @@ async function runOrchestratorTests(){
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
   var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
-  assert.strictEqual(calls.length,4,'empty Xanime results must trigger AnimeParadise, Kitsu and AniList title discovery');
-  assert.ok(states[states.length-1].indexOf('No title matches found across')===0);
+  assert.strictEqual(calls.length,6,'empty Xanime results must trigger the five remaining provider and identity searches');
+  assert.ok(states[states.length-1].indexOf('No title matches found for all providers.')===0,'empty discovery should report the current all-provider no-match state');
   calls=[];
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
     calls.push(url);
@@ -285,7 +310,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
   fallback.select(discovered.results[0]);
   var apResolved=await fallback.resolve();
-  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the third provider after MegaPlay and Xanime');
+  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the sixth provider after the primary and experimental providers');
   assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
   assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
 
@@ -436,9 +461,9 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(early.partial,true,'search should return as soon as a useful provider result is available');
   assert.strictEqual(early.pending,true,'early results must identify that enrichment is still running');
   assert.strictEqual(early.results[0].title,'Fast Path Anime');
-  assert.strictEqual(pending.length,3,'remaining discovery sources should continue in the background');
+  assert.strictEqual(pending.length,5,'the five remaining discovery sources should continue in the background');
   pending.forEach(function(task,index){
-    var name=index===0?'AnimeParadise':(index===1?'Kitsu':'AniList');
+    var name=['AnimeGG','AniZone','AnimeParadise','Kitsu','AniList'][index];
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
       id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
     }]});}});
@@ -483,13 +508,13 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
   assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
   assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
-  assert.strictEqual(pending.length,3,'the other discovery sources should already be running concurrently');
+  assert.strictEqual(pending.length,5,'the other five discovery sources should already be running concurrently');
   assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
   pending.forEach(function(task){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
   });
   await new Promise(function(resolve){setTimeout(resolve,20);});
-  assert.strictEqual(calls.length,4,'a fast selected catalogue match must prevent a second alias-search round');
+  assert.strictEqual(calls.length,6,'a fast selected catalogue match must prevent a second alias-search round');
 
   var kitsuPending=[];
   var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
@@ -501,7 +526,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,2,'AnimeParadise and AniList may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,4,'the other four discovery sources may still be pending when Kitsu fast-selects');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
@@ -527,7 +552,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
-  paradise.providerCursor=1;
+  paradise.providerCursor=4;
   var pResult=await paradise.resolveAlternate();
   assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
   var pUrl=new URL(paradiseCalls[0]);
@@ -540,7 +565,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
     providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
-  merged.providerCursor=1;
+  merged.providerCursor=4;
   await merged.resolveAlternate();
   assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
     'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
@@ -550,10 +575,26 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
-  noParadise.providerCursor=1;
+  noParadise.providerCursor=4;
   await noParadise.resolveAlternate();
   assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
+
+  var dunyaCalls=[],dunya=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    dunyaCalls.push(url);
+    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:123,anilistId:123,malId:456,title:'Example Series'}]});}};
+    return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeDunya',found:true,available:true,sources:[{url:'https://cdn.example/dunya.m3u8',type:'hls'}]});}};
+  }});
+  dunya.select({id:123,title:'Example Series'});
+  dunya.providerCursor=1;
+  var dResult=await dunya.resolveAlternate();
+  assert.strictEqual(dResult.provider,'AnimeDunya','AnimeDunya should be the third provider after MegaPlay and Xanime');
+  var identityUrl=new URL(dunyaCalls[0]);
+  var dunyaUrl=new URL(dunyaCalls[1]);
+  assert.strictEqual(identityUrl.pathname,'/provider/anime-identity','AnimeDunya identity must be resolved by the shared Kitsu identity service');
+  assert.strictEqual(dunyaUrl.pathname,'/provider/animedunya');
+  assert.strictEqual(dunyaUrl.searchParams.get('malId'),'456','AnimeDunya receives the mapped MAL ID');
+  assert.strictEqual(dunyaUrl.searchParams.has('anilistId'),false,'AniList ID must not be sent to the provider resolver');
 }
 
 runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(runProviderIdentityFastPathTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});

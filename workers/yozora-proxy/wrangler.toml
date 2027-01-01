@@ -1,0 +1,10 @@
+name = "yozora-hls-proxy-staging"
+account_id = "6af2b17847fbb24ab81173593af0ff85"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+
+[vars]
+CORS_ORIGINS = "https://alihaideromer-ux.github.io"
+ALLOWED_HOSTS = "test-streams.mux.dev,samplefiles-cdn.com,dodocast.com,httpbingo.org,beta.cno.to,xanivsrc5.org,xanivsrc3.org,xanivsrc4.org,xanivsrc1.org,xanivsrc2.org,stream.animeparadise.moe,xanivsrc6.org,megaplay.buzz,fetch1.nexabloom.top,fetch.nexabloom.top,hls.krussdomi.com,nekotube.cc,kotocdn.site,mewstream.buzz,lostproject.club,voltara.click,mysubsplay.com,anizone.to,anime-dunya.com"
+
+# Staging-only Wrangler target. Deploy manually after review; never point this config at production.

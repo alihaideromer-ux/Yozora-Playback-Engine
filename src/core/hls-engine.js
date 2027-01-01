@@ -9,7 +9,7 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
+  this.instance=null;this.sequence=0;this.directMediaHandlers=[];this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.getHlsConfig=function(source){
@@ -111,6 +111,8 @@ YozoraHLSPlayer.prototype.loadExternalTracks=function(sequence){
 };
 YozoraHLSPlayer.prototype.destroy=function(){
   this.stopWatchdog();
+  (this.directMediaHandlers||[]).forEach(function(item){try{this.video.removeEventListener(item.type,item.handler);}catch(e){}},this);
+  this.directMediaHandlers=[];
   (this.nativeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
   this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
   if(this.nativeStallTimer){clearTimeout(this.nativeStallTimer);this.nativeStallTimer=null;}
@@ -120,11 +122,18 @@ YozoraHLSPlayer.prototype.destroy=function(){
   this.video.pause();this.video.removeAttribute('src');this.video.load();
 };
 YozoraHLSPlayer.prototype.loadCandidates=function(sources,options){this.candidates=(sources||[]).slice();this.candidateIndex=0;if(this.candidates.length)this.load(this.candidates[0],options,true);};
-YozoraHLSPlayer.prototype.tryNextCandidate=function(reason){if(this.candidateIndex+1>=this.candidates.length){this.emit('failover-exhausted',{attempted:this.candidateIndex+1,reason:reason||'playback-error'});return false;}this.candidateIndex++;var next=this.candidates[this.candidateIndex];this.emit('source-failover',{index:this.candidateIndex+1,total:this.candidates.length,provider:next.provider||'source'});this.load(next,{startTime:0},true);return true;};
+YozoraHLSPlayer.prototype.tryNextCandidate=function(reason){
+ var failed=this.source||this.candidates[this.candidateIndex]||null;
+ this.emit('source-failed',{source:failed,sourceIndex:this.candidateIndex,total:this.candidates.length,reason:reason||'playback-error'});
+ if(this.candidateIndex+1>=this.candidates.length){this.emit('failover-exhausted',{attempted:this.candidateIndex+1,reason:reason||'playback-error',currentTime:Number(this.video&&this.video.currentTime)||0});return false;}
+ this.candidateIndex++;var next=this.candidates[this.candidateIndex];
+ this.emit('source-failover',{index:this.candidateIndex+1,total:this.candidates.length,provider:next.provider||'source',server:next.server||'',quality:next.quality||''});
+ this.load(next,{startTime:0},true);return true;
+};
 YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   options=options||{};
   if(!keepCandidates){this.candidates=source?[source]:[];this.candidateIndex=0;}
-  var self=this,seq=++this.sequence;
+  var self=this,seq=++this.sequence,loadStartedAt=Date.now();
   var raw=typeof source==='string'?source:source.url;
   if(!raw||!/^https?:\/\//i.test(raw)){this.state('Invalid HTTP(S) stream URL','bad');return;}
   this.destroy();this.source=source;this.url=raw;this.prepareExternalTracks(source,seq);
@@ -147,12 +156,66 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     self.loadExternalTracks(seq);
     if(p&&p.then)p.then(function(){self.state('Playing','good');}).catch(function(){self.state('Ready — press play','good');});
   }
+  // Direct MP4 files are progressive media, not HLS manifests. Bypass hls.js
+  // and assign the proxied URL directly to the video element.
+  var directType=String(source&&source.type||'').toLowerCase();
+  var directPath='';
+  try{directPath=new URL(raw).pathname.toLowerCase();}catch(e){}
+  if(directType==='mp4'||/\.mp4$/i.test(directPath)){
+    this.onTracks({audio:[],subtitles:this.externalTrackEntries.map(function(t){return {key:t.key,index:t.index,name:t.name,lang:t.lang,external:true};})});
+    this.video.preload='auto';
+    var directReadyCalled=false,firstFrameRequested=false;
+    var directReady=function(event){
+      if(seq!==self.sequence)return;
+      self.emit('direct-media-lifecycle',{event:event.type,elapsedMs:Date.now()-loadStartedAt,readyState:self.video.readyState,networkState:self.video.networkState,currentTime:Number(self.video.currentTime)||0});
+      if(!directReadyCalled&&(event.type==='loadedmetadata'||event.type==='canplay')){
+        directReadyCalled=true;
+        self.emit('direct-media-ready',{event:event.type,elapsedMs:Date.now()-loadStartedAt,readyState:self.video.readyState});
+        ready();
+      }
+      if(event.type==='playing'&&!firstFrameRequested){
+        firstFrameRequested=true;
+        if(typeof self.video.requestVideoFrameCallback==='function'){
+          self.video.requestVideoFrameCallback(function(now,metadata){
+            if(seq!==self.sequence)return;
+            self.emit('direct-media-first-frame',{elapsedMs:Date.now()-loadStartedAt,mediaTime:metadata&&typeof metadata.mediaTime==='number'?metadata.mediaTime:null,presentedFrames:metadata&&metadata.presentedFrames!=null?metadata.presentedFrames:null});
+          });
+        }else{
+          self.emit('direct-media-first-frame-unavailable',{reason:'requestVideoFrameCallback is not supported by this browser',elapsedMs:Date.now()-loadStartedAt});
+        }
+      }
+    };
+    var directError=function(){
+      if(seq!==self.sequence)return;
+      var mediaError=self.video.error;
+      var detail={code:mediaError&&mediaError.code||0,message:mediaError&&mediaError.message||'Direct media failed to load',url:raw,elapsedMs:Date.now()-loadStartedAt,readyState:self.video.readyState,networkState:self.video.networkState};
+      self.emit('direct-media-error',detail);
+      self.state('Direct MP4 failed to load'+(detail.code?' · media error '+detail.code:''),'bad');
+      if(!self.tryNextCandidate('direct-mp4-error'))self.state('All direct MP4 sources failed','bad');
+    };
+    this.directMediaHandlers=[
+      {type:'loadedmetadata',handler:directReady},
+      {type:'loadeddata',handler:directReady},
+      {type:'canplay',handler:directReady},
+      {type:'playing',handler:directReady},
+      {type:'waiting',handler:directReady},
+      {type:'stalled',handler:directReady},
+      {type:'progress',handler:directReady},
+      {type:'error',handler:directError}
+    ];
+    this.directMediaHandlers.forEach(function(item){self.video.addEventListener(item.type,item.handler);});
+    this.video.src=url;
+    this.video.load();
+    this.emit('direct-media-source-assigned',{elapsedMs:Date.now()-loadStartedAt,url:url,type:'mp4'});
+    this.emit('engine',{name:'native progressive MP4'});
+    return;
+  }
   // Prefer hls.js where available. Some Android browsers report native HLS capability
   // but cannot actually decode a proxied M3U8, resulting in MEDIA_ERR_SRC_NOT_SUPPORTED (4).
   if(!this.Hls)this.Hls=window.Hls||null;
   if(this.Hls&&this.Hls.isSupported()){
     var Hls=this.Hls;
-    var hlsConfig=this.getHlsConfig(source),networkRecoveryAttempts=0;
+    var hlsConfig=this.getHlsConfig(source),networkRecoveryAttempts=0,mediaRecoveryAttempts=0;
     var hls=new Hls(hlsConfig);
     this.emit('hls-config',{profile:source&&source.playbackProfile||'default',config:hlsConfig});
     this.instance=hls;
@@ -262,7 +325,11 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
           if(!self.tryNextCandidate(data.details||'media-network-error'))self.state(mediaMessage,'bad');
         }
       }
-      else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){hls.recoverMediaError();self.emit('recovery',{method:'media-recovery'});}
+      else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){
+        mediaRecoveryAttempts++;
+        if(mediaRecoveryAttempts<=1){hls.recoverMediaError();self.emit('recovery',{method:'media-recovery',attempt:mediaRecoveryAttempts});}
+        else{self.emit('media-recovery-exhausted',{attempts:mediaRecoveryAttempts});if(!self.tryNextCandidate(data.details||'media-recovery-exhausted'))self.state('All sources failed after media recovery','bad');}
+      }
       else{self.state('Fatal HLS error — trying next source','bad');self.emit('fatal',{type:data.type,details:data.details,response:data.response||null});if(!self.tryNextCandidate(data.details||data.type))self.state('All sources failed','bad');}
     });
     hls.loadSource(url);hls.attachMedia(this.video);
@@ -279,6 +346,12 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
         if(seq!==self.sequence)return;
         var now=Date.now(),current=Number(self.video.currentTime)||0;
         if(type==='playing')self.nativeHasPlayed=true;
+        if(type==='error'){
+          var nativeError=self.video.error;
+          self.emit('native-media-error',{code:nativeError&&nativeError.code||0,message:nativeError&&nativeError.message||''});
+          if(!self.tryNextCandidate('native-media-error'))self.state('Native media source failed','bad');
+          return;
+        }
         if((type==='waiting'||type==='stalled')&&(self.nativeHasPlayed||current>0)&&!self.nativeStallStartedAt){
           self.nativeStallStartedAt=now;self.nativeStallReported=false;
           self.emit('native-stall-start',self.nativeSnapshot(type));
