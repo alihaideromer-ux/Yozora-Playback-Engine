@@ -538,7 +538,7 @@ StreamOrchestrator.prototype.normalizeSources=function(data,provider,referer){
   var self=this;
   return (Array.isArray(data.sources)?data.sources:[]).filter(function(source){return source&&source.url;}).map(function(source){
     var type=source.type||(/\.m3u8(?:$|[?#])/i.test(source.url)?'hls':(/\.mp4(?:$|[?#])/i.test(source.url)?'mp4':''));
-    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||null,outro:source.outro||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
+    return {url:source.url,referer:source.referer||data.referer||referer,proxyBase:self.proxyBase,provider:provider,type:type,isM3U8:type==='hls'||source.isM3U8===true,route:source.route||'',sourceEndpoint:source.sourceEndpoint||'',quality:source.quality||'',server:source.server||'',audio:source.audio||self.mode,intro:source.intro||(source.skip_data&&source.skip_data.intro)||(source.skipData&&source.skipData.intro)||null,outro:source.outro||(source.skip_data&&source.skip_data.outro)||(source.skipData&&source.skipData.outro)||null,playbackProfile:provider==='MegaPlay'?'megaplay-reference':undefined,subtitles:Array.isArray(source.subtitles)?source.subtitles:[]};
   });
 };
 StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
