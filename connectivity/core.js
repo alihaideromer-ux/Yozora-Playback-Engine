@@ -205,14 +205,31 @@ class ConnectivityEngine {
     }
     const acknowledged = [];
     const imported = [];
+    const failed = [];
     for (let index = 0; index < inbox.batches.length; index += 1) {
       const batch = inbox.batches[index];
       if (!batch || batch.workspaceId !== this.workspaceId || typeof batch.id !== 'string' || !Array.isArray(batch.events)) {
-        throw new ConnectivityError('invalid_inbox_batch', 'Inbox contains a malformed or cross-workspace batch.');
+        const error = new ConnectivityError('invalid_inbox_batch', 'Inbox contains a malformed or cross-workspace batch.');
+        failed.push({ batchId: batch && batch.id ? String(batch.id) : '', code: error.code, message: error.message });
+        this._record('inbox-import', 'failed', { batchId: batch && batch.id || '', code: error.code, message: error.message });
+        break;
       }
-      await importBatch(clone(batch));
-      imported.push(batch.id);
-      acknowledged.push(batch.id);
+      try {
+        await importBatch(clone(batch));
+        imported.push(batch.id);
+        acknowledged.push(batch.id);
+      } catch (error) {
+        const failure = {
+          batchId: batch.id,
+          code: error && error.code ? String(error.code) : 'import_failed',
+          message: safeDiagnostic(error && error.message || String(error))
+        };
+        failed.push(failure);
+        this._record('inbox-import', 'failed', failure);
+        // Preserve capture order: do not process later batches until this one
+        // succeeds. The successfully imported prefix can still be ACKed now.
+        break;
+      }
     }
     if (acknowledged.length) {
       const result = await this._request('POST', 'ack', { ids: acknowledged });
@@ -221,7 +238,7 @@ class ConnectivityEngine {
       }
       this._record('ack', 'import-confirmed', { batchIds: acknowledged });
     }
-    return { imported: imported, acknowledged: acknowledged };
+    return { imported: imported, acknowledged: acknowledged, failed: failed, pending: Math.max(0, inbox.batches.length - acknowledged.length) };
   }
 }
 

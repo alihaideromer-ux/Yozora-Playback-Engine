@@ -150,7 +150,7 @@ async function poll(){
   if(status.deviceAuthenticatedAt)deviceAuthenticated=true;
   syncPairButton();
   var repo=window.stxRepository(),count=0,recordCount=0,analyzedCount=0,duplicateCount=0,analysisErrors=0,renderErrors=0,latestReport=null;
-  await client.receive(async function(batch){
+  var receiveResult=await client.receive(async function(batch){
    hasBatches=true;
    var result;
    try{result=await importBatch(repo,workspaceId,batch);}
@@ -165,7 +165,8 @@ async function poll(){
    if(analysis.error){analysisErrors++;log('Probe evidence was durably imported; evidence intelligence analysis failed.',analysis.error.message||String(analysis.error));}
    if(analysis.renderError){renderErrors++;log('Probe evidence and analysis were saved; evidence-intelligence rendering failed.',analysis.renderError.message||String(analysis.renderError));}
   });
-  if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.'+(analysisErrors?' Evidence intelligence failed for '+analysisErrors+' batch(es); captured evidence is saved and remains available.':'')+(renderErrors?' '+renderErrors+' evidence view(s) could not render.':''),true);}
+  if(receiveResult.failed&&receiveResult.failed.length){var failed=receiveResult.failed[0],acknowledgedCount=receiveResult.acknowledged.length,pendingCount=Number(receiveResult.pending)||receiveResult.failed.length;setStatus('PARTIAL SYNC · '+acknowledgedCount+' batch(es) imported and acknowledged · '+pendingCount+' batch(es) remain pending in order · blocked at '+String(failed.batchId||'unknown').slice(0,18)+' · '+(failed.message||failed.code||'import failed')+'. Earlier evidence is saved; later batches will wait until this batch succeeds.','pending');}
+  else if(count){var graphCounts=latestReport&&latestReport.siteGraph&&latestReport.siteGraph.counts||{};setStatus('Capture received · '+count+' incoming event(s), '+duplicateCount+' duplicate(s) skipped, '+recordCount+' new evidence record(s) stored; '+analyzedCount+' playback request(s) analyzed; '+((latestReport&&latestReport.profiles)||[]).length+' provider profile(s), '+(graphCounts.sourceWebsites||0)+' source site(s), '+(graphCounts.players||0)+' player host(s), '+(graphCounts.playerRuntimeHosts||0)+' player-runtime host(s), and '+(graphCounts.streamingProviders||0)+' streaming host(s) identified.'+(analysisErrors?' Evidence intelligence failed for '+analysisErrors+' batch(es); captured evidence is saved and remains available.':'')+(renderErrors?' '+renderErrors+' evidence view(s) could not render.':''),true);}
   else if(deviceAuthenticated)setStatus('Probe authenticated · awaiting first capture.',true);
   else setStatus('Pairing key ready · waiting for APK authentication. Paste the key into the APK and tap CONNECT STX.','pending');
  }catch(error){setStatus('Probe sync paused: '+(error.message||String(error)),false);}

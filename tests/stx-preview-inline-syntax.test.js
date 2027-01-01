@@ -3,6 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var html=fs.readFileSync(require('path').join(__dirname,'../preview/index.html'),'utf8');
+var connector=fs.readFileSync(require('path').join(__dirname,'../preview/stx-probe-connector.js'),'utf8');
 var matches=[],pattern=/<script>([\s\S]*?)<\/script>/gi,match;
 while((match=pattern.exec(html)))matches.push(match[1]);
 assert.ok(matches.length,'preview index contains an inline application script');
@@ -19,4 +20,6 @@ assert.ok(renderer.indexOf('window.__STXProviderProfileInventory')!==-1,
  'provider cards are retained in a workspace-scoped inventory across report refreshes');
 assert.ok(renderer.indexOf('detailSection(')===-1&&renderer.indexOf('full.appendChild')===-1,
  'provider renderer owns its linked-evidence DOM and does not rely on undeclared page helpers');
+assert.ok(connector.indexOf('PARTIAL SYNC')!==-1,'Probe connector reports partial delivery explicitly');
+assert.ok(connector.indexOf('receiveResult.pending')!==-1,'Probe connector displays the remaining pending batch count');
 console.log('STX preview inline script syntax tests passed.');

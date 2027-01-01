@@ -56,11 +56,13 @@ async function run() {
   assert.ok(authenticatedStatus.deviceAuthenticatedAt, 'Lab observes Android authentication after Android calls /status');
 
   let importAttempts = 0;
-  await assert.rejects(receiver.receive(async function () {
+  const failedImport = await receiver.receive(async function () {
     importAttempts += 1;
     throw new Error('workspace persistence unavailable');
-  }), /workspace persistence unavailable/);
+  });
   assert.strictEqual(importAttempts, 1);
+  assert.strictEqual(failedImport.failed.length, 1);
+  assert.strictEqual(failedImport.pending, 1);
   let snapshot = await relay.snapshot(WORKSPACE);
   assert.strictEqual(snapshot.filter(item => item.batchId === batch.batchId)[0].acknowledged, false,
     'failed durable import leaves relay payload pending');
@@ -77,6 +79,31 @@ async function run() {
   assert.strictEqual(snapshot.filter(item => item.batchId === batch.batchId)[0].acknowledged, true,
     'ACK occurs only after importer resolves successfully');
 
+
+  const orderedBatches = [1, 2, 3].map(function (index) {
+    return {
+      batchId: 'lab-adapter-ordered-' + index,
+      events: [{
+        eventId: 'lab-adapter-ordered-event-' + index,
+        capturedAt: 1798651200000 + index,
+        sessionId: 'lab-adapter-session',
+        type: 'API_RESPONSE',
+        url: 'https://example.test/playlist-' + index + '.m3u8',
+        method: 'GET',
+        details: { classification: 'HLS_MEDIA', body: '#EXTM3U' }
+      }]
+    };
+  });
+  for (let index = 0; index < orderedBatches.length; index += 1) await sender.send(orderedBatches[index]);
+  const partial = await receiver.receive(async function (received) {
+    if (received.id === orderedBatches[1].batchId) throw new Error('second batch import failed');
+  });
+  assert.strictEqual(Array.from(partial.acknowledged).join(','), orderedBatches[0].batchId);
+  assert.strictEqual(partial.failed[0].batchId, orderedBatches[1].batchId);
+  assert.strictEqual(partial.pending, 2);
+  const resumed = await receiver.receive(async function () {});
+  assert.strictEqual(Array.from(resumed.acknowledged).join(','), [orderedBatches[1].batchId, orderedBatches[2].batchId].join(','));
+  assert.strictEqual(resumed.pending, 0);
   const mismatched = browserWindow.STXProbeConnectivityAdapter.createReceiver({
     transport: relay,
     key: KEY,
