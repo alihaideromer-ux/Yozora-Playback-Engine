@@ -183,4 +183,12 @@ A release audit identified that the workflow built the active and fallback tags 
 - The release workflow packages the shared bootstrap once, after all active/fallback release assets have been built.
 - tests/yozora-watch-release.test.js verifies that an older fallback build cannot overwrite the current bootstrap and that the final loader metadata matches the packaged bytes.
 
+
+
+## Channel configuration enforcement — 2027-01-01
+
+A follow-up loader audit found that `pointer.engine` was validated when present but was not required. That allowed a malformed or legacy channel pointer to omit Yozora-owned Worker configuration while a host-provided `workerBase` remained in the loader options. This contradicted the channel-ownership contract introduced for Runtime 0.1.1.
+
+Loader 1.1.0 now rejects channel pointers without the `engine` configuration before fetching or injecting release assets. Regression coverage verifies that a missing channel Worker configuration is rejected even if the caller supplies a Worker endpoint, and existing cross-origin/compatibility tests now include valid channel configuration so they continue testing their intended validation paths. This is code/test hardening only; it does not change the published staging pointer or deployed Worker.
+
 The new release-packaging hardening passed full CI on the updated WR-3 branch head `58fbf56e09e8bc55a0c37345e1f02e5b7cc8bd95`: run `53064692582` passed Node 13.14.0, Node 22 and Worker tests. The code is release-ready for the tag-creation gate. Runtime 0.1.1 remains untagged and staging publication has not run.
