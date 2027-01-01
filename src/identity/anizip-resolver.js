@@ -141,10 +141,10 @@ AniZipIdentityResolver.prototype.resolveByAniListId=async function(value){
   var self=this;
   var operation=(async function(){
   var controller=typeof AbortController==='function'?new AbortController():null;
-  var timer=controller?setTimeout(function(){controller.abort();},this.timeoutMs):null;
+  var timer=controller?setTimeout(function(){controller.abort();},self.timeoutMs):null;
   try{
-    var url=this.endpoint+'?anilist_id='+encodeURIComponent(String(id));
-    var response=await this.fetch(url,{method:'GET',headers:{Accept:'application/json'},signal:controller?controller.signal:undefined});
+    var url=self.endpoint+'?anilist_id='+encodeURIComponent(String(id));
+    var response=await self.fetch(url,{method:'GET',headers:{Accept:'application/json'},signal:controller?controller.signal:undefined});
     if(!response||!response.ok)throw new Error('AniZip mapping request failed'+(response&&response.status?' · HTTP '+response.status:'')+'.');
     var payload=await response.json();
     if(!payload||typeof payload!=='object'||Array.isArray(payload)||!payload.mappings||typeof payload.mappings!=='object'||Array.isArray(payload.mappings)){
@@ -158,7 +158,7 @@ AniZipIdentityResolver.prototype.resolveByAniListId=async function(value){
     self._trimCache();self._saveCache();
     return result;
   }catch(error){
-    if(error&&error.name==='AbortError')throw new Error('AniZip mapping request timed out after '+Math.round(this.timeoutMs/1000)+' seconds.');
+    if(error&&error.name==='AbortError')throw new Error('AniZip mapping request timed out after '+Math.round(self.timeoutMs/1000)+' seconds.');
     throw error;
   }finally{if(timer)clearTimeout(timer);}
   })();
