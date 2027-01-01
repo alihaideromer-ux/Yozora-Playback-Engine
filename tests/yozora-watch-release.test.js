@@ -137,6 +137,17 @@ test('loader loads same-origin SRI assets and mounts the selected Runtime',async
  assert.strictEqual(h.loaded[0].src,'https://runtime.example/releases/0.1.0/assets/style.css');
  assert.strictEqual(h.loaded[1].src,'https://runtime.example/releases/0.1.0/assets/one.js');
 });
+test('loader rejects channel pointers without Worker configuration even when host options provide one',async function(){
+ var h=makeLoaderHarness(false),response=h.window.fetch;
+ h.window.fetch=function(url){
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+  return response(url);
+ };
+ await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',workerBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/must define Yozora Worker configuration/);
+ assert.strictEqual(h.loaded.length,0);
+});
 test('loader rejects a Worker endpoint outside the Yozora allowlist',async function(){
  var h=makeLoaderHarness(false),response=h.window.fetch;
  h.window.fetch=function(url){
@@ -180,7 +191,7 @@ test('loader rejects cross-origin release assets before injecting them',async fu
  var h=makeLoaderHarness(false),response=h.window.fetch;
  h.window.fetch=function(url){
   if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
-   manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+   manifestVersion:1,channel:'staging',engine:{workerBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev',proxyPath:'/proxy/stream'},active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
   if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
    manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0',entry:'/releases/0.1.0/assets/evil.js',style:'/releases/0.1.0/assets/style.css'},engineVersion:'0.6.0',
    engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
@@ -195,7 +206,7 @@ test('loader rejects incompatible host contracts',async function(){
  var h=makeLoaderHarness(false),response=h.window.fetch;
  h.window.fetch=function(url){
   if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
-   manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+   manifestVersion:1,channel:'staging',engine:{workerBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev',proxyPath:'/proxy/stream'},active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
   if(url.indexOf('/releases/0.1.0/manifest.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
    manifestVersion:1,version:'0.1.0',runtime:{version:'0.1.0',entry:'/releases/0.1.0/assets/one.js',style:'/releases/0.1.0/assets/style.css'},engineVersion:'0.6.0',
    engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:2,max:2},assets:[]});}});
