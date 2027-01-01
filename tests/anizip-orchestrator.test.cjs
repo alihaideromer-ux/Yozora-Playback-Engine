@@ -86,7 +86,9 @@ async function run(){
   });
   existingMal.select({id:21,malId:21,title:'Existing MAL Identity'});
   await existingMal.resolveNextProvider('existing MAL test');
-  assert.strictEqual(existingMalCalls,0,'an existing MAL ID should skip unnecessary AniZip enrichment');
+  assert.strictEqual(existingMalCalls,1,'AniZip should complete the cross-database identity even when MAL is already known');
+  assert.strictEqual(existingMal.selected.malId,21,'an existing MAL ID must survive when AniZip has no MAL mapping');
+  assert.ok(existingMal.selected.identity,'the full AniZip identity should be attached when MAL already exists');
 
   var failureCalls=0,gracefulWorkerCalls=[];
   var graceful=makeStream({
@@ -120,7 +122,7 @@ async function run(){
   await disabled.resolveNextProvider('opt-out test');
   assert.strictEqual(disabledCalls,0);
   assert.strictEqual(disabledWorkerCalls[0].searchParams.get('malId'),'');
-  process.stdout.write('✓ AniZip enriches only the compatible MAL identity and preserves provider-specific IDs and episode selection\n');
+  process.stdout.write('✓ AniZip enriches the full identity even when MAL is already known, while preserving provider-specific IDs and episode selection\n');
   process.stdout.write('✓ AniZip failures and opt-out preserve the existing provider resolution path\n');
 }
 run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
