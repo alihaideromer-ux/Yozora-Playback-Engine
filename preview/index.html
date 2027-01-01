@@ -1164,7 +1164,7 @@ function megaRenderChapters(){
 $('megaResolve').onclick=async function(){
  var id=$('megaAniListId').value.trim(),episode=$('megaEpisode').value.trim(),mode=$('megaMode').value,base=workerBase();
  if(!base){$('megaStatus').textContent='Set the staging Worker base URL in Provider Lab first.';return;}
- if(!/^\\d+$/.test(id)||Number(id)<1||!/^\\d+$/.test(episode)||Number(episode)<1){$('megaStatus').textContent='Enter a valid AniList ID and episode number.';return;}
+ if(!/^\d+$/.test(id)||Number(id)<1||!/^\d+$/.test(episode)||Number(episode)<1){$('megaStatus').textContent='Enter a valid AniList ID and episode number.';return;}
  $('megaResolve').disabled=true;$('megaPlay').disabled=true;$('megaStatus').textContent='Requesting a fresh MegaVid source…';
  $('megaSourceSelect').innerHTML='<option value="">Resolving…</option>';$('megaSourceSelect').disabled=true;megaResolved=null;megaRenderChapters();
  try{
