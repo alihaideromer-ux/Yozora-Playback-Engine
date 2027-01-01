@@ -22,7 +22,7 @@ function inferType(source, url) {
   return "";
 }
 function normalizeSkipTime(value) {
-  if (typeof value === "string" && /^\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$/.test(value.trim())) {
+  if (typeof value === "string" && /^\d{1,2}:\d{2}(?::\d{2}(?:\\.\d+)?)?$/.test(value.trim())) {
     const parts = value.trim().split(":").map(Number);
     return parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0] * 3600 + parts[1] * 60 + parts[2];
   }
