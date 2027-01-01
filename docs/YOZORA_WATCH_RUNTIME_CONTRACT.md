@@ -88,6 +88,7 @@ Initial normalized event vocabulary:
 - `runtime.error`
 - `playback.started`
 - `playback.progress`
+- `playback.resume-applied` (signals that the host-provided resume position was successfully restored)
 - `playback.ended`
 - `episode.navigation-requested`
 - `diagnostic.summary`
