@@ -114,12 +114,12 @@ Version `0.6.0` focuses on playback reliability: provider resolver cleanup, medi
 Yozora owns the canonical identity contract; AniZip is an upstream mapping source, not the schema consumed directly by every provider. The resolver exports `normalizeCanonicalIdentity()` and `projectProviderIdentity(provider, selected)`. The canonical record keeps typed cross-database IDs, multilingual titles and aliases, episode metadata, provider-specific IDs, provenance, and a stable key (`anilist:<id>` when AniList is available, otherwise `mal:<id>`).
 
 Provider projections are deliberately allow-listed and report missing required fields without mutating the selected title:
-- MegaPlay: AniList ID, MAL ID, and title.
-- Xanime: AniList ID, MAL ID, title, and selected provider series path.
-- AnimeDunya: MAL ID.
-- AnimeGG: title and its provider-specific series ID.
-- AniZone: AniList ID, title, and its provider-specific series ID.
-- AnimeParadise: title and its provider-specific series ID.
+- MegaPlay: title is required; AniList and MAL IDs are accepted when available, with title lookup as fallback.
+- Xanime: title and AniList ID are required at the provider request; MAL ID and selected series path are optional enrichments.
+- AnimeDunya: MAL ID is required; an AniList-only selection is first mapped to MAL.
+- AnimeGG: title is required; its provider-specific series ID is an optional fast path.
+- AniZone: title is required; AniList ID and its provider-specific series ID are optional lookup hints.
+- AnimeParadise: title is required; its provider-specific series ID is an optional fast path.
 
 These projections describe the current orchestrator/Worker request contracts. They do not imply that every provider requires every field to be present; existing provider fallback behavior remains in charge. Unrecognized external IDs stay in the canonical record and are never sprayed into provider requests. Episode metadata is retained as identity context; the user's selected episode remains authoritative.
 
