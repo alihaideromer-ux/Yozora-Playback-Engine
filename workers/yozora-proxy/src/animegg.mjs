@@ -170,7 +170,10 @@ function parseVideoSources(html) {
   return parsed.map(item => ({
     quality: item.label || "unknown",
     file: item.file ? String(item.file) : "",
-    backup: decodeBackup(item.bk || "")
+    backup: decodeBackup(item.bk || ""),
+    intro:item.intro||item.intro_data||null,
+    outro:item.outro||item.outro_data||null,
+    skip_data:item.skip_data||item.skipData||null
   })).filter(item => item.file || item.backup);
 }
 async function scrapeEpisode(ep, audio, deadlineAt) {
