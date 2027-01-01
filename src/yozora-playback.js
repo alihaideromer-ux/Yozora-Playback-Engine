@@ -49,8 +49,8 @@ YozoraPlayback.prototype.normalizeSkipInterval=function(value){
   var a=time(start),b=time(end);
   return isFinite(a)&&isFinite(b)&&a>=0&&b>a?{start:a,end:b}:null;
 };
-YozoraPlayback.prototype.getSkipInterval=function(kind){
-  var source=this.engine&&this.engine.source||{};
+YozoraPlayback.prototype.getSkipInterval=function(kind,source){
+  source=source||(this.engine&&this.engine.source)||{};
   var direct=this.normalizeSkipInterval(source[kind]);
   if(direct)return direct;
   var keys=['skip_data','skipData','skip','skipTimes'];
