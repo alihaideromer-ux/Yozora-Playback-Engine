@@ -95,12 +95,51 @@ function AniZipIdentityResolver(options){
   this.endpoint=String(options.endpoint||DEFAULT_ENDPOINT);
   if(this.endpoint.charAt(this.endpoint.length-1)==='/')this.endpoint=this.endpoint.slice(0,-1);
   this.timeoutMs=Math.max(1000,Number(options.timeoutMs)||12000);
+  this.cacheTtlMs=Math.max(60000,Number(options.cacheTtlMs)||24*60*60*1000);
+  this.cacheLimit=Math.max(10,Number(options.cacheLimit)||250);
+  this.cacheStorage=options.storage||null;
+  this.cacheStorageKey=String(options.cacheStorageKey||'yozora_anizip_identity_cache_v1');
+  this.now=typeof options.now==='function'?options.now:Date.now;
+  this.cache=Object.create(null);
+  this.inflight=Object.create(null);
+  this._loadCache();
+}
+AniZipIdentityResolver.prototype._loadCache=function(){
+  if(!this.cacheStorage||typeof this.cacheStorage.getItem!=='function')return;
+  try{var parsed=JSON.parse(this.cacheStorage.getItem(this.cacheStorageKey)||'{}'),now=this.now(),self=this;
+    Object.keys(parsed).forEach(function(key){var row=parsed[key];if(row&&row.savedAt&&now-row.savedAt<self.cacheTtlMs)self.cache[key]=row;});
+  }catch(ignore){}
+};
+AniZipIdentityResolver.prototype._saveCache=function(){
+  if(!this.cacheStorage||typeof this.cacheStorage.setItem!=='function')return;
+  try{this.cacheStorage.setItem(this.cacheStorageKey,JSON.stringify(this.cache));}catch(ignore){}
+};
+AniZipIdentityResolver.prototype._trimCache=function(){
+  var keys=Object.keys(this.cache),self=this;
+  keys.sort(function(a,b){return Number(self.cache[a].savedAt)-Number(self.cache[b].savedAt);});
+  while(keys.length>this.cacheLimit)delete this.cache[keys.shift()];
+};
+AniZipIdentityResolver.prototype.getCacheStats=function(){
+  return {entries:Object.keys(this.cache).length,inflight:Object.keys(this.inflight).length,ttlMs:this.cacheTtlMs,limit:this.cacheLimit};
+};
+AniZipIdentityResolver.prototype.clearCache=function(value){
+  if(value!==undefined&&value!==null){var id=positiveId(value);if(id)delete this.cache[String(id)];}
+  else this.cache=Object.create(null);
+  this._saveCache();return this.getCacheStats();
+};
+AniZipIdentityResolver.prototype._cloneMapping=function(value){
+  return JSON.parse(JSON.stringify(value));
 }
 
 AniZipIdentityResolver.prototype.resolveByAniListId=async function(value){
   var id=positiveId(value);
   if(!id)throw new Error('A positive AniList ID is required for AniZip mapping.');
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable; AniZip identity lookup cannot run.');
+  var cacheKey=String(id),cached=this.cache[cacheKey],now=this.now();
+  if(cached&&now-Number(cached.savedAt)<this.cacheTtlMs){cached.savedAt=now;this._saveCache();return this._cloneMapping(cached.mapping);}
+  if(this.inflight[cacheKey])return this._cloneMapping(await this.inflight[cacheKey]);
+  var self=this;
+  var operation=(async function(){
   var controller=typeof AbortController==='function'?new AbortController():null;
   var timer=controller?setTimeout(function(){controller.abort();},this.timeoutMs):null;
   try{
@@ -115,11 +154,17 @@ AniZipIdentityResolver.prototype.resolveByAniListId=async function(value){
     if(!Object.keys(result.ids).length)throw new Error('AniZip returned no cross-database identifiers.');
     if(result.anilistId&&result.anilistId!==id)throw new Error('AniZip returned a different AniList identity than requested.');
     if(!result.anilistId)result.anilistId=id;
+    self.cache[cacheKey]={savedAt:self.now(),mapping:self._cloneMapping(result)};
+    self._trimCache();self._saveCache();
     return result;
   }catch(error){
     if(error&&error.name==='AbortError')throw new Error('AniZip mapping request timed out after '+Math.round(this.timeoutMs/1000)+' seconds.');
     throw error;
   }finally{if(timer)clearTimeout(timer);}
+  })();
+  this.inflight[cacheKey]=operation;
+  try{return this._cloneMapping(await operation);}
+  finally{delete this.inflight[cacheKey];}
 };
 
 var api={AniZipIdentityResolver:AniZipIdentityResolver,normalizeMapping:normalizeMapping,normalizeCanonicalIdentity:normalizeCanonicalIdentity,projectProviderIdentity:projectProviderIdentity,providerAdapters:PROVIDER_IDENTITY_ADAPTERS};
