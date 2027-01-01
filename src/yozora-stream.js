@@ -132,7 +132,20 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
     try{
       response=await this.fetch(this.workerBase+path,{mode:'cors',credentials:'omit',cache:'no-store',signal:controller?controller.signal:undefined});
       raw=await response.text();
-      try{this.onResponse({label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:raw});}catch(ignoreResponseCallback){}
+      try{
+        var diagnosticBody=raw;
+        if(requestPath==='/provider/megavid'){
+          try{
+            var diagnosticPayload=JSON.parse(raw);
+            (Array.isArray(diagnosticPayload.sources)?diagnosticPayload.sources:[]).forEach(function(source){
+              if(source&&typeof source.url==='string')source.url='[signed media URL]';
+            });
+            if(typeof diagnosticPayload.source==='string')diagnosticPayload.source='[signed media URL]';
+            diagnosticBody=JSON.stringify(diagnosticPayload);
+          }catch(ignoreMegaVidDiagnosticParse){}
+        }
+        this.onResponse({label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:diagnosticBody});
+      }catch(ignoreResponseCallback){}
       var data;
       try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
       if(!response.ok){
