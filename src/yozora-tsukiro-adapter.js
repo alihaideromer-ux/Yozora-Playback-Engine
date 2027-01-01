@@ -121,7 +121,7 @@ YozoraTsukiroPlayer.prototype.addMobileGestures=function(){
     var delta=dy/gesture.h;
     if(gesture.left){bright=Math.min(1,Math.max(.3,gesture.br+delta));v.style.filter='brightness('+bright+')';if(a.notice)a.notice.show='Brightness '+Math.round(bright*100)+'%';}
     else{var volume=Math.min(1,Math.max(0,gesture.vol+delta));v.volume=volume;v.muted=volume===0;if(a.notice)a.notice.show='Volume '+Math.round(volume*100)+'%';}
-  },{passive:true});
+  },{passive:false});
   this.on(v,'touchend',function(){if(gesture&&gesture.to!==null)v.currentTime=gesture.to;gesture=null;});
   this.on(v,'touchcancel',function(){gesture=null;});
 };
