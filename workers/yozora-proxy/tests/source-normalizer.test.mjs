@@ -53,3 +53,28 @@ test("does not preserve URL credentials or invalid referers", () => {
   const safe = normalizeProviderSources([{url:"https://cdn.example/master.m3u8",type:"hls",referer:"file:///etc/passwd"}]);
   assert.equal(safe.sources[0].referer,undefined);
 });
+
+
+test("preserves normalized intro and outro skip intervals from provider metadata", () => {
+  const result = normalizeProviderSources([{
+    url:"https://cdn.example/master.m3u8",
+    type:"hls",
+    skip_data:{
+      intro:{start:90,end:132},
+      outro:[1280,1335]
+    }
+  }]);
+  assert.deepEqual(result.sources[0].intro,{start:90,end:132});
+  assert.deepEqual(result.sources[0].outro,{start:1280,end:1335});
+});
+
+test("accepts timestamp strings and rejects incomplete or invalid skip intervals", () => {
+  const result = normalizeProviderSources([{
+    url:"https://cdn.example/master.m3u8",
+    type:"hls",
+    intro:{start:"00:01:30",end:"00:02:12"},
+    outro:{start:0,end:0}
+  }]);
+  assert.deepEqual(result.sources[0].intro,{start:90,end:132});
+  assert.equal(result.sources[0].outro,undefined);
+});
