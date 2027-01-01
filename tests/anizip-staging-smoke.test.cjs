@@ -29,6 +29,19 @@ async function getJson(url,timeoutMs){
   }catch(error){return {status:0,ok:false,error:error.message||String(error)};}
   finally{clearTimeout(timer);}
 }
+async function probeAnimeDunyaOrigin(malId){
+  var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},20000);
+  try{
+    var response=await fetch('https://anime-dunya.com/en/anime/'+encodeURIComponent(String(malId)),{headers:{
+      'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept':'text/html,application/xhtml+xml,application/json,*/*;q=0.8',
+      'Accept-Language':'en-US,en;q=0.9'
+    },signal:controller.signal,redirect:'follow'});
+    var body=await response.text();
+    return {http:response.status,contentType:response.headers.get('content-type')||'',server:response.headers.get('server')||'',preview:body.replace(/\\s+/g,' ').slice(0,180)};
+  }catch(error){return {http:0,error:error.message||String(error)};}
+  finally{clearTimeout(timer);}
+}
 function summarize(result){
   var body=result.body||{};
   return {http:result.status,found:body.found===true,available:body.available===true,
@@ -41,6 +54,8 @@ async function run(){
   var health=await getJson(WORKER+'/health',10000);
   assert.strictEqual(health.status,200,'staging Worker health endpoint must be reachable: '+JSON.stringify(health));
   console.log('Staging Worker health passed · '+WORKER+' · '+JSON.stringify(health.body));
+  var originControl=await probeAnimeDunyaOrigin(269);
+  console.log('ANIMEDUNYA_ORIGIN_CONTROL '+JSON.stringify(originControl));
   var resolver=new Resolver({fetch:fetch});
   for(var i=0;i<IDS.length;i++){
     var id=IDS[i],mapping=await resolver.resolveByAniListId(id),mal=Number(mapping.malId)||0,title=pickTitle(mapping.titles,id);
