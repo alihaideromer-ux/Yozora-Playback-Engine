@@ -1,7 +1,7 @@
 'use strict';
 var assert=require('assert');
 var Resolver=require('../src/identity/anizip-resolver.js').AniZipIdentityResolver;
-var WORKER=String(process.env.YOZORA_STAGING_WORKER||'https://yozora-hls-proxy-staging.alihaideromer.workers.dev').replace(/\\/+$/,'');
+var WORKER=String(process.env.YOZORA_STAGING_WORKER||'https://yozora-hls-proxy-staging.alihaideromer.workers.dev').replace(/\/+$/,'');
 var IDS=[21,166240,207674];
 
 function pickTitle(titles,id){
