@@ -24,6 +24,36 @@ function isUsableTitle(value){
   var title=normalize(value);
   return !!title && title!=='unknown' && title!=='unknown anime' && title!=='untitled';
 }
+function attachDiscoveryIdentity(candidate){
+  if(!candidate||typeof candidate!=='object')return candidate;
+  var registry=root.YozoraAniZipIdentityResolver;
+  var ids=Object.assign({},candidate.externalIds||{});
+  if(candidate.id)ids.anilist_id=candidate.id;
+  if(candidate.malId)ids.mal_id=candidate.malId;
+  var providerIds=Object.assign({},candidate.providerIds||{});
+  if(candidate.providerId&&!providerIds[String(candidate.provider||'').toLowerCase()]){
+    providerIds[String(candidate.provider||'').toLowerCase()]=candidate.providerId;
+  }
+  candidate.externalIds=ids;
+  candidate.providerIds=providerIds;
+  if(registry&&typeof registry.normalizeCanonicalIdentity==='function'){
+    var aliases=Array.isArray(candidate.aliases)?candidate.aliases.slice():[];
+    var canonical=registry.normalizeCanonicalIdentity({
+      id:candidate.id,malId:candidate.malId,ids:ids,
+      titles:{und:candidate.title},aliases:aliases,
+      providerIds:providerIds,
+      provenance:{source:'title-discovery',providers:Array.isArray(candidate.providers)?candidate.providers.slice():[]},
+      resolvedAt:0
+    });
+    candidate.identity={
+      source:'title-discovery',status:'provisional',
+      anilistId:candidate.id||0,malId:candidate.malId||0,
+      ids:Object.assign({},canonical.ids),titles:Object.assign({},canonical.titles),
+      episodes:{},canonical:canonical
+    };
+  }
+  return candidate;
+}
 function StreamOrchestrator(options){
   options=options||{};
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
@@ -313,9 +343,11 @@ StreamOrchestrator.prototype.search=async function(query,options){
         id:id,malId:malId,title:title,aliases:aliases.slice(),
         path:item.path||item.seriesPath||item.series_path||'',
         provider:providerName,providerId:providerId,providerIds:providerIds,
+        externalIds:Object.assign({},item.externalIds||item.external_ids||item.ids||{}),
         animeParadiseId:animeParadiseId,
         providers:[providerName],score:score
       };
+      attachDiscoveryIdentity(candidate);
       var aliasKeys=aliases.map(normalize),existing=null;
       if(id)existing=seen['id:'+id]||null;
       if(!existing&&malId)existing=seen['mal:'+malId]||null;
@@ -343,6 +375,8 @@ StreamOrchestrator.prototype.search=async function(query,options){
       if(candidate.path&&existing.provider!==providerName&&existing.providers.indexOf(providerName)!==-1&&!existing.path){
         existing.path=candidate.path;existing.provider=providerName;
       }
+      if(candidate.externalIds)Object.keys(candidate.externalIds).forEach(function(key){if(existing.externalIds[key]===undefined||existing.externalIds[key]===null||existing.externalIds[key]==='')existing.externalIds[key]=candidate.externalIds[key];});
+      attachDiscoveryIdentity(existing);
       if(id)seen['id:'+id]=existing;
       if(malId)seen['mal:'+malId]=existing;
     });
