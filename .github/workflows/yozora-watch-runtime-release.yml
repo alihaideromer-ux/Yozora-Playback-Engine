@@ -83,13 +83,14 @@ jobs:
             node "$worktree/scripts/build-yozora-watch-runtime-release.js" \
               --version "$version" --out "$OUT" \
               --vendor-dir "$GITHUB_WORKSPACE/vendor/watch-runtime" \
-              --commit "$(git -C "$worktree" rev-parse HEAD)"
+              --commit "$(git -C "$worktree" rev-parse HEAD)" --skip-bootstrap true
             git worktree remove "$worktree"
           }
           build_tag "$RELEASE_VERSION"
           if [[ -n "$FALLBACK_VERSION" ]]; then
             build_tag "$FALLBACK_VERSION"
           fi
+          node scripts/package-yozora-watch-runtime-loader.js --out "$OUT"
           PROMOTION_ARGS=(--channel "$RELEASE_CHANNEL" --version "$RELEASE_VERSION" --out "$OUT")
           if [[ "$RELEASE_CHANNEL" == "stable" ]]; then PROMOTION_ARGS+=(--worker-base "$YOZORA_STABLE_WORKER_BASE"); fi
           if [[ -n "$FALLBACK_VERSION" ]]; then
