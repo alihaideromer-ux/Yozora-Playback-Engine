@@ -11,6 +11,10 @@ var build=path.join(root,'scripts/build-yozora-watch-runtime-release.js');
 var promote=path.join(root,'scripts/promote-yozora-watch-runtime-channel.js');
 var packageLoader=path.join(root,'scripts/package-yozora-watch-runtime-loader.js');
 var loader=fs.readFileSync(path.join(root,'src/yozora-watch-loader.js'),'utf8');
+var runtimeSource=fs.readFileSync(path.join(root,'src/yozora-watch-runtime.js'),'utf8');
+var runtimeVersionMatch=runtimeSource.match(/RUNTIME_VERSION\\s*=\\s*['\"]([^'\"]+)['\"]/);
+if(!runtimeVersionMatch)throw new Error('Could not read Runtime version for release tests.');
+var currentRuntimeVersion=runtimeVersionMatch[1];
 var pending=[];
 function mkdir(dir){fs.mkdirSync(dir,{recursive:true});}
 function write(file,value){mkdir(path.dirname(file));fs.writeFileSync(file,value);}
@@ -70,9 +74,9 @@ test('release packaging computes SRI over exact bytes and preserves script order
  var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-release-')),vendor=path.join(temp,'vendor'),out=path.join(temp,'out');
  ['hls.min.js','artplayer.js'].forEach(function(name){write(path.join(vendor,name),'vendor:'+name);});
  ['hls.js-LICENSE','artplayer-LICENSE'].forEach(function(name){write(path.join(vendor,'licenses',name),'license:'+name);});
- run(build,['--version','0.1.1','--out',out,'--vendor-dir',vendor,'--commit','test-sha']);
- var manifest=JSON.parse(fs.readFileSync(path.join(out,'releases/0.1.1/manifest.json'),'utf8'));
- assert.strictEqual(manifest.version,'0.1.1');
+ run(build,['--version',currentRuntimeVersion,'--out',out,'--vendor-dir',vendor,'--commit','test-sha']);
+ var manifest=JSON.parse(fs.readFileSync(path.join(out,'releases',currentRuntimeVersion,'manifest.json'),'utf8'));
+ assert.strictEqual(manifest.version,currentRuntimeVersion);
  assert.strictEqual(manifest.assets.length,11);
  assert.strictEqual(manifest.assets[0].name,'hls.min.js');
  assert.strictEqual(manifest.assets[1].name,'artplayer.js');
@@ -85,16 +89,16 @@ test('release packaging computes SRI over exact bytes and preserves script order
  var loaderInfo=JSON.parse(fs.readFileSync(path.join(out,'bootstrap/loader-integrity.json'),'utf8'));
  assert.strictEqual(loaderInfo.integrity,digest(loaderBytes));
  assert.strictEqual(loaderInfo.loaderVersion,'1.1.0');
- assert.ok(fs.existsSync(path.join(out,'releases/0.1.1/licenses/hls.js-LICENSE')));
+ assert.ok(fs.existsSync(path.join(out,'releases',currentRuntimeVersion,'licenses/hls.js-LICENSE')));
 });
-test('tagged fallback builds cannot overwrite the current bootstrap loader',function(){
+test('release asset builds cannot overwrite the current bootstrap loader',function(){
  var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-bootstrap-')),vendor=path.join(temp,'vendor'),out=path.join(temp,'out');
  ['hls.min.js','artplayer.js'].forEach(function(name){write(path.join(vendor,name),'vendor:'+name);});
  ['hls.js-LICENSE','artplayer-LICENSE'].forEach(function(name){write(path.join(vendor,'licenses',name),'license:'+name);});
  var bootstrap=path.join(out,'bootstrap/yozora-watch-loader.js');
  write(bootstrap,'legacy-loader');
  write(path.join(out,'bootstrap/loader-integrity.json'),JSON.stringify({loaderVersion:'1.0.0'}));
- run(build,['--version','0.1.1','--out',out,'--vendor-dir',vendor,'--commit','test-sha','--skip-bootstrap','true']);
+ run(build,['--version',currentRuntimeVersion,'--out',out,'--vendor-dir',vendor,'--commit','test-sha','--skip-bootstrap','true']);
  assert.strictEqual(fs.readFileSync(bootstrap,'utf8'),'legacy-loader','release asset build must leave shared bootstrap untouched');
  write(bootstrap,'legacy-fallback-loader');
  write(path.join(out,'bootstrap/loader-integrity.json'),JSON.stringify({loaderVersion:'1.0.0'}));
