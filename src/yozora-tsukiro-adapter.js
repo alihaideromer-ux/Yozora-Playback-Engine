@@ -17,6 +17,7 @@ YozoraTsukiroPlayer.prototype.mount=function(container){
   var self=this,options=this.options;
   this.playback=new root.YozoraPlayback({
     container:container,
+    proxyBase:options.proxyBase||'',
     sessionKey:'tsukiro-player-session-v1',
     sessionId:options.sessionId||'',
     artplayerOptions:{
@@ -46,8 +47,7 @@ YozoraTsukiroPlayer.prototype.mount=function(container){
   this.video=this.playback.getVideo();
   this.art=this.playback.getPlayer();
   if(!this.video||!this.art)throw new Error('The shared Yozora player did not expose its video and ArtPlayer instances.');
-  var title=this.art.layers&&this.art.layers['tsukiro-title'];
-  if(title&&title.firstElementChild)title.firstElementChild.textContent=String(options.title||'');
+  this.setTitle(options.title);
   var skip=this.art.layers&&this.art.layers['tsukiro-skip'];
   if(skip&&skip.querySelector){
     var button=skip.querySelector('button');
@@ -75,6 +75,14 @@ YozoraTsukiroPlayer.prototype.mount=function(container){
   this.addCaptionControls();
   return this;
 };
+YozoraTsukiroPlayer.prototype.setTitle=function(title){
+  this.options.title=String(title||'');
+  var layer=this.art&&this.art.layers&&this.art.layers['tsukiro-title'];
+  if(layer&&layer.firstElementChild)layer.firstElementChild.textContent=this.options.title;
+  return this;
+};
+YozoraTsukiroPlayer.prototype.getVideo=function(){return this.video;};
+YozoraTsukiroPlayer.prototype.getPlayer=function(){return this.art;};
 YozoraTsukiroPlayer.prototype.formatTime=function(value){
   var s=Math.floor(Number(value)||0),h=Math.floor(s/3600),m=Math.floor(s/60)%60;
   return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
@@ -201,7 +209,7 @@ YozoraTsukiroPlayer.prototype.load=function(source,options){
     };
     this.on(this.video,'loadedmetadata',seek);
   }
-  this.playback.load(source,{sessionId:options.sessionId||'',autoplay:options.autoplay!==false});
+  this.playback.load(source,{sessionId:options.sessionId||'',autoplay:options.autoplay!==false,startTime:Number(options.startTime)||0});
   return this;
 };
 YozoraTsukiroPlayer.prototype.toggle=function(){if(this.art)this.art.toggle();};
