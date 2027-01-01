@@ -9,10 +9,14 @@ function checkedEmbed(raw) {
   return url;
 }
 function hiddenValue(html, id) {
-  const tags = String(html).match(/<input\b[^>]*>/gi) || [], tag = tags.find(value => new RegExp("\\bid=[\\"']" + id + "[\\"']", "i").test(value));
+  const tags = String(html).match(/<input\b[^>]*>/gi) || [];
+  const tag = tags.find(value => {
+    const attr = value.match(/\bid\s*=\s*(['"])(.*?)\1/i);
+    return attr && attr[2] === id;
+  });
   if (!tag) return "";
-  const match = tag.match(/\bvalue=["']([^"']*)["']/i);
-  return match ? match[1] : "";
+  const match = tag.match(/\bvalue\s*=\s*(['"])(.*?)\1/i);
+  return match ? match[2] : "";
 }
 export async function resolveVidstream({ embedUrl } = {}, deps = {}) {
   const fetchImpl = deps.fetch || fetch, embed = checkedEmbed(embedUrl);
