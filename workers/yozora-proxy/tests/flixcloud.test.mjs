@@ -22,7 +22,8 @@ test("FlixCloud resolves HLS, subtitles and intro/outro chapters", async () => {
   assert.equal(result.subtitles[0].label, "English");
   assert.deepEqual(result.intro, { start: 90, end: 110 });
   assert.deepEqual(result.outro, { start: 1200, end: 1320 });
-  assert.ok(result.sources[0].url.includes("/parse-flixcloud?"));\n  assert.ok(result.sources[0].url.includes("w_payload"));
+  assert.ok(result.sources[0].url.includes("/parse-flixcloud?"));
+  assert.ok(result.sources[0].url.includes("w_payload"));
 });
 
 test("FlixCloud rejects unrelated embed hosts before fetching", async () => {
