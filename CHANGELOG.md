@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 - Unreleased
+
+- Add provider-independent playback-position sessions to the Playback SDK, keyed by stable media/episode identity rather than provider URL.
+- Persist timestamps during playback, on pause/page hide and teardown; restore after media metadata is ready and the target is seekable; clear completed sessions at 92%.
+- Expose a stable session ID from the Stream Orchestrator and document the SDK handoff contract.
+- Add regression coverage for refresh-style re-instantiation, provider changes, and episode isolation.
+
+
 ## 0.6.0 - Unreleased
 
 - Remove duplicate provider resolver definitions and restore AnimeParadise's 35-second resolution timeout.
