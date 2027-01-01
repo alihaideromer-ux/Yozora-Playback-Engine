@@ -99,6 +99,17 @@ testCase('resolution delegates to the existing playback SDK and host events neve
   assert.ok(!JSON.stringify(events).includes('master.m3u8'));
   assert.ok(!JSON.stringify(events).includes('secret-value'));
 });
+testCase('resume restoration is exposed as a normalized host event',async function(){
+  var h=makeHarness(),events=[];
+  await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
+  h.players[0].options.onEvent('resume-applied',{actual:42,target:40});
+  var resumed=events.filter(function(e){return e.type==='playback.resume-applied';})[0];
+  assert.ok(resumed);
+  assert.strictEqual(resumed.data.position,42);
+  assert.strictEqual(resumed.data.target,40);
+  h.players[0].options.onEvent('resume-failed',{actual:0,target:40});
+  assert.ok(events.some(function(e){return e.type==='diagnostic.summary'&&e.data.code==='resume-failed';}));
+});
 testCase('host progress events are throttled and pause checkpoints are emitted',async function(){
   var h=makeHarness(),events=[];
   var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});

@@ -1,6 +1,6 @@
 # WR-3 Implementation Plan — Independent Runtime Releases
 
-**Status:** Runtime 0.1.0 published to staging; user-confirmed staging-loader connection and version-panel acceptance; real-title discovery and playback acceptance pending  
+**Status:** Runtime 0.1.0 published to staging and staging-loader connection/version-panel accepted; channel-owned Worker configuration fix is in progress on a follow-up branch; real-title discovery and playback acceptance pending  
 **Date:** 2027-01-01  
 **Parent:** WR-1/WR-2 draft PR #43  
 **Branch:** `feat/yozora-runtime-release-pipeline-v1`
@@ -166,3 +166,8 @@ The earlier pre-deployment next-gate note above is historical; the staging publi
 The user has now confirmed that the staging-loader fixture is the correct connected fixture, that it loads successfully, and that the Runtime version panel is visible. This accepts the staging bootstrap/channel/manifest/asset-loader path through Runtime mount and the version-panel presentation in the staging fixture. It does **not** yet accept real-title discovery, provider resolution, actual episode playback, host route navigation, or durable progress persistence; those require separate checks in the integrated host. No stable promotion, production deployment, PR #44 merge, or Tsukiro modification is included in this acceptance.
 
 **Next milestone:** WR-4 host adapter planning and implementation in the Tsukiro repository, preserving host ownership of catalogue/episode routes and durable progress while delegating watch UI and playback orchestration to the Yozora Runtime. Begin with a read-only host audit and a compatibility plan; do not replace the live watch page until the adapter passes staging acceptance.
+
+
+## Channel-owned Worker configuration — follow-up implementation
+
+The WR-4 host audit found that Runtime 0.1.0 still requires the host to pass workerBase, which leaks Yozora deployment configuration into the consumer. A follow-up branch, feat/yozora-runtime-channel-worker-config-v1, is implementing a Yozora-owned engine configuration in the channel pointer. The release loader will validate the Worker origin against the Yozora Proxy Worker allowlist and inject workerBase/proxyBase into the Runtime mount options. Staging promotion defaults to the known staging Worker; stable promotion requires an explicit approved YOZORA_STABLE_WORKER_BASE repository variable and rejects the staging endpoint. Runtime is bumped to 0.1.1 and loader metadata to 1.1.0 in this implementation branch. These changes are not yet tested, tagged, published or deployed. Existing staging Runtime 0.1.0 remains unchanged.

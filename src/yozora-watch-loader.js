@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-var VERSION='1.0.0';
+var VERSION='1.1.0';
 function fail(message){throw new Error('Yozora Runtime Loader: '+message);}
 function absolute(value,base){
   var url;
@@ -18,6 +18,18 @@ function fetchJson(url){
     return response.json();
   });
 }
+function validEngineConfig(engine,channel){
+  if(!engine||typeof engine!=='object')return null;
+  var url=absolute(engine.workerBase,root.location&&root.location.href||'https://localhost/');
+  if(url.pathname!=='/'||url.search||url.hash)fail('Yozora Worker base must be an origin without a path, query or fragment.');
+  var allowed=/^(?:yozora-hls-proxy-staging|yozora-hls-proxy|multi-provider-title-discovery-v1-yozora-hls-proxy)\.[a-z0-9-]+\.workers\.dev$/i;
+  if(!allowed.test(url.hostname))fail('Channel manifest contains an unapproved Yozora Worker host.');
+  if(channel==='staging'&&url.hostname.indexOf('yozora-hls-proxy-staging.')!==0)fail('Staging channel must use the staging Yozora Proxy Worker.');
+  if(channel==='stable'&&url.hostname.indexOf('yozora-hls-proxy-staging.')===0)fail('Stable channel cannot use the staging Yozora Proxy Worker.');
+  var proxyPath=String(engine.proxyPath||'/proxy/stream');
+  if(proxyPath!=='/proxy/stream')fail('Unsupported Yozora Proxy path in channel manifest.');
+  return {workerBase:url.origin,proxyBase:url.origin+proxyPath};
+}
 function validPointer(pointer,channel){
   if(!pointer||pointer.manifestVersion!==1||pointer.channel!==channel||!pointer.active)fail('Invalid channel manifest.');
   [pointer.active,pointer.fallback].forEach(function(item){
@@ -25,6 +37,7 @@ function validPointer(pointer,channel){
     if(!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(String(item.version||''))||typeof item.manifest!=='string')fail('Invalid release pointer.');
   });
   if(pointer.fallback&&pointer.fallback.version===pointer.active.version)fail('Fallback must be a different release.');
+  if(pointer.engine)validEngineConfig(pointer.engine,channel);
 }
 function compare(a,b){
   var aa=String(a).split(/[.-]/),bb=String(b).split(/[.-]/);
@@ -125,13 +138,17 @@ function mount(options){
       validPointer(cached,channel);pointer=cached;
     }
     var activeUrl=sameOrigin(absolute(pointer.active.manifest,pointerUrl.href),pointerUrl.origin);
+    var releaseOptions={};
+    Object.keys(options).forEach(function(key){releaseOptions[key]=options[key];});
+    var channelEngine=pointer.engine?validEngineConfig(pointer.engine,channel):null;
+    if(channelEngine){releaseOptions.workerBase=channelEngine.workerBase;releaseOptions.proxyBase=channelEngine.proxyBase;}
     attempted.push(pointer.active.version);
-    return loadRelease(options,activeUrl,pointer.active.version,false).then(function(runtime){
+    return loadRelease(releaseOptions,activeUrl,pointer.active.version,false).then(function(runtime){
       writeCachedPointer(channel,pointerUrl.origin,pointer);return runtime;
     }).catch(function(activeError){
       if(!pointer.fallback||attempted.indexOf(pointer.fallback.version)>=0)throw activeError;
       var fallbackUrl=sameOrigin(absolute(pointer.fallback.manifest,pointerUrl.href),pointerUrl.origin);
-      return loadRelease(options,fallbackUrl,pointer.fallback.version,true).then(function(runtime){
+      return loadRelease(releaseOptions,fallbackUrl,pointer.fallback.version,true).then(function(runtime){
         writeCachedPointer(channel,pointerUrl.origin,pointer);return runtime;
       }).catch(function(fallbackError){
         throw new Error('Active Runtime and last-known-good fallback both failed. Active: '+activeError.message+' Fallback: '+fallbackError.message);

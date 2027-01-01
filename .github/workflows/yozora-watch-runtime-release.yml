@@ -46,11 +46,13 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           RELEASE_VERSION: ${{ inputs.version }}
           FALLBACK_VERSION: ${{ inputs.fallback_version }}
+          YOZORA_STABLE_WORKER_BASE: ${{ vars.YOZORA_STABLE_WORKER_BASE }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "CLOUDFLARE_API_TOKEN secret is required"; exit 1; }
           [[ "$RELEASE_CHANNEL" == "staging" || "$RELEASE_CHANNEL" == "stable" ]] || { echo "Invalid release channel"; exit 1; }
+          if [[ "$RELEASE_CHANNEL" == "stable" && -z "${YOZORA_STABLE_WORKER_BASE:-}" ]]; then echo "YOZORA_STABLE_WORKER_BASE repository variable is required for stable promotion"; exit 1; fi
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Invalid Runtime version"; exit 1; }
           if [[ -n "$FALLBACK_VERSION" ]]; then
             [[ "$FALLBACK_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Invalid fallback version"; exit 1; }
@@ -68,6 +70,7 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           RELEASE_VERSION: ${{ inputs.version }}
           FALLBACK_VERSION: ${{ inputs.fallback_version }}
+          YOZORA_STABLE_WORKER_BASE: ${{ vars.YOZORA_STABLE_WORKER_BASE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -88,6 +91,7 @@ jobs:
             build_tag "$FALLBACK_VERSION"
           fi
           PROMOTION_ARGS=(--channel "$RELEASE_CHANNEL" --version "$RELEASE_VERSION" --out "$OUT")
+          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then PROMOTION_ARGS+=(--worker-base "$YOZORA_STABLE_WORKER_BASE"); fi
           if [[ -n "$FALLBACK_VERSION" ]]; then
             PROMOTION_ARGS+=(--fallback "$FALLBACK_VERSION")
           fi

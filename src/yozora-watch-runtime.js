@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-var RUNTIME_VERSION='0.1.0';
+var RUNTIME_VERSION='0.1.1';
 var HOST_CONTRACT_VERSION=1;
 var instances=typeof WeakMap==='function'?new WeakMap():null;
 var sessionSequence=0;
@@ -145,6 +145,10 @@ Runtime.prototype._newPlayback=function(generation){
     detail=detail||{};
     if(type==='playback-started'){
       self.emit('playback.started',{provider:text(detail.source&&detail.source.provider||''),position:finite(detail.currentTime,0)},generation);
+    }else if(type==='resume-applied'){
+      self.emit('playback.resume-applied',{position:finite(detail.actual,0),target:finite(detail.target,0)},generation);
+    }else if(type==='resume-failed'){
+      self.emit('diagnostic.summary',{category:'resume',code:'resume-failed',target:finite(detail.target,0),position:finite(detail.actual,0)},generation);
     }else if(type==='source-failover'){
       self.emit('diagnostic.summary',{category:'source',code:'source-failover',provider:text(detail.provider||''),attempt:finite(detail.candidateIndex,0)},generation);
     }else if(type==='failover-exhausted'){
