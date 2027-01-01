@@ -38,7 +38,10 @@ YozoraTsukiroPlayer.prototype.mount=function(container){
       if(typeof options.onState==='function')options.onState(message,kind);
     },
     onLevels:options.onLevels,
-    onTracks:options.onTracks
+    onTracks:function(tracks){
+      self.updateCaptionTracks(tracks);
+      if(typeof options.onTracks==='function')options.onTracks(tracks);
+    }
   }).mount(container);
   this.video=this.playback.getVideo();
   this.art=this.playback.getPlayer();
@@ -69,6 +72,7 @@ YozoraTsukiroPlayer.prototype.mount=function(container){
   this.on(this.video,'ended',function(){if(typeof options.onEnded==='function')options.onEnded();});
   this.addClock();
   this.addMobileGestures();
+  this.addCaptionControls();
   return this;
 };
 YozoraTsukiroPlayer.prototype.formatTime=function(value){
@@ -124,6 +128,67 @@ YozoraTsukiroPlayer.prototype.addMobileGestures=function(){
   },{passive:false});
   this.on(v,'touchend',function(){if(gesture&&gesture.to!==null)v.currentTime=gesture.to;gesture=null;});
   this.on(v,'touchcancel',function(){gesture=null;});
+};
+YozoraTsukiroPlayer.prototype.captionDefaults=function(){
+  return {on:false,track:0,size:'100%',color:'#fff',bg:'rgba(0,0,0,.75)'};
+};
+YozoraTsukiroPlayer.prototype.captionSave=function(){
+  try{if(root.localStorage)root.localStorage.setItem('tsukiro-caption-settings-v1',JSON.stringify(this.captionState));}catch(e){}
+};
+YozoraTsukiroPlayer.prototype.captionStyle=function(){
+  if(!root.document||!root.document.createElement)return;
+  var node=root.document.getElementById('yozora-tsukiro-caption-style');
+  if(!node){node=root.document.createElement('style');node.id='yozora-tsukiro-caption-style';(root.document.head||root.document.documentElement).appendChild(node);}
+  node.textContent='.yozora-tsukiro-video::cue{font-size:'+this.captionState.size+';color:'+this.captionState.color+';background-color:'+this.captionState.bg+'}';
+  if(this.video&&this.video.classList)this.video.classList.add('yozora-tsukiro-video');
+};
+YozoraTsukiroPlayer.prototype.applyCaptions=function(){
+  var state=this.captionState||this.captionDefaults(),tracks=this._subtitleTracks||[];
+  var key='-1';
+  if(state.on&&tracks.length){var selected=tracks[Math.min(state.track,tracks.length-1)];key=selected.key||('hls:'+selected.index);}
+  if(this.playback&&typeof this.playback.setSubtitleTrack==='function')this.playback.setSubtitleTrack(key);
+  if(this.video&&this.video.textTracks){
+    var nativeTracks=this.video.textTracks;
+    for(var i=0;i<nativeTracks.length;i++){
+      var track=nativeTracks[i];
+      if(track.kind==='captions'||track.kind==='subtitles')track.mode=state.on&&!tracks.length&&i===0?'showing':'disabled';
+    }
+  }
+  if(this.captionButton){
+    this.captionButton.style.opacity=state.on?'1':'.5';
+    if(this.captionButton.setAttribute)this.captionButton.setAttribute('aria-pressed',String(!!state.on));
+  }
+};
+YozoraTsukiroPlayer.prototype.updateCaptionTracks=function(tracks){
+  this._subtitleTracks=tracks&&Array.isArray(tracks.subtitles)?tracks.subtitles:[];
+  if(this.captionState&&this.captionState.track>=this._subtitleTracks.length)this.captionState.track=Math.max(0,this._subtitleTracks.length-1);
+  this.applyCaptions();
+};
+YozoraTsukiroPlayer.prototype.addCaptionControls=function(){
+  var self=this,state=this.captionDefaults();
+  try{if(root.localStorage){var saved=JSON.parse(root.localStorage.getItem('tsukiro-caption-settings-v1')||'null');if(saved&&typeof saved==='object')Object.keys(state).forEach(function(k){if(saved[k]!==undefined)state[k]=saved[k];});}}catch(e){}
+  this.captionState=state;
+  if(this.art&&this.art.controls&&typeof this.art.controls.add==='function'){
+    this.art.controls.add({name:'tsukiro-cc',position:'right',index:5,html:'<b style="border:1.5px solid;border-radius:3px;padding:0 2px;font-size:9px;line-height:12px">CC</b>',tooltip:'Captions on/off',click:function(){
+      state.on=!state.on;self.captionSave();self.applyCaptions();
+      if(self.art&&self.art.notice)self.art.notice.show=state.on?'Captions on':'Captions off';
+    },mounted:function(node){self.captionButton=node;self.applyCaptions();}});
+  }
+  if(this.art&&this.art.setting&&typeof this.art.setting.add==='function'){
+    var option=function(name,key,items){
+      var choices=items.map(function(item){return {html:item[0],value:item[1],default:item[1]===state[key]};});
+      return {html:name,width:220,tooltip:(choices.find(function(x){return x.default;})||choices[0]).html,selector:choices,onSelect:function(item){
+        state[key]=item.value;self.captionSave();self.captionStyle();return item.html;
+      }};
+    };
+    this.art.setting.add({name:'tsukiro-captions',html:'Caption appearance',width:220,selector:[
+      option('Size','size',[['Small','75%'],['Normal','100%'],['Large','140%'],['Extra large','180%']]),
+      option('Colour','color',[['White','#fff'],['Yellow','#ff0'],['Cyan','#0ff']]),
+      option('Background','bg',[['Dark','rgba(0,0,0,.75)'],['Light','rgba(0,0,0,.4)'],['None','transparent']])
+    ]});
+  }
+  this.captionStyle();
+  this.applyCaptions();
 };
 YozoraTsukiroPlayer.prototype.load=function(source,options){
   options=options||{};
