@@ -78,3 +78,15 @@ test("accepts timestamp strings and rejects incomplete or invalid skip intervals
   assert.deepEqual(result.sources[0].intro,{start:90,end:132});
   assert.equal(result.sources[0].outro,undefined);
 });
+
+
+test("treats provider zero-length intro and outro placeholders as unavailable", () => {
+  const result = normalizeProviderSources([{
+    url:"https://cdn.example/master.m3u8",
+    type:"hls",
+    intro:{start:0,end:0},
+    skip_data:{intro:[0,0],outro:[0,0]}
+  }]);
+  assert.equal(result.sources[0].intro,undefined);
+  assert.equal(result.sources[0].outro,undefined);
+});
