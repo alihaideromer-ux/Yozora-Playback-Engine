@@ -786,7 +786,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   var self=this;
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
-    if(self.aniZipEnabled&&self.identityResolver&&self.selected&&self.selected.id&&!self.selected.malId){
+    if(self.aniZipEnabled&&self.identityResolver&&self.selected&&self.selected.id&&!self.selected.aniZipStatus){
       var identityResult=await self.enrichSelectedIdentity(seq);
       if(identityResult&&identityResult.stale)return identityResult;
     }
