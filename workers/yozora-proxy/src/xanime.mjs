@@ -79,6 +79,9 @@ export async function resolveXanime({anilistId, malId, title, ep, type, seriesPa
       /^https:\/\//i.test(n.souPath)).slice(0,8).map(n => ({
         url:new URL(n.souPath,XANIME).href,
         subtitles:subtitleTracks(n.track),
+        intro:n.intro||n.intro_data||null,
+        outro:n.outro||n.outro_data||null,
+        skip_data:n.skip_data||n.skipData||null,
         provider:"Xanime",
         referer
       }));
