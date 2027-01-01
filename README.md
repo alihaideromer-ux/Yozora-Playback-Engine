@@ -116,3 +116,17 @@ node tests/anizip-mapping.test.cjs 166240
 ```
 
 This is an opt-in network test; it is deliberately excluded from `npm test` so offline regression tests remain deterministic. The experiment is a first step toward deciding whether AniZip should enrich Yozora's canonical identity with MAL, AniDB, Kitsu, TVDB/TMDB/IMDb IDs and episode metadata. No production lookup behavior is changed in this branch.
+
+
+## AniZip identity resolver experiment
+
+The isolated `src/identity/anizip-resolver.js` module resolves a known AniList ID through AniZip and returns a normalized identity object:
+
+- `anilistId` and `malId` convenience fields;
+- the complete cross-database ID map in `ids` (including AniDB, Kitsu, TVDB, TMDB, IMDb and other fields returned by AniZip);
+- multilingual `titles` and episode metadata in `episodes`;
+- the original response in `raw` so no upstream fields are discarded.
+
+It is intentionally an opt-in adapter and is not yet loaded by the Stream Orchestrator. This keeps provider resolution unchanged while the mapping contract and normalized output are tested. The default offline `npm test` suite includes mocked resolver tests; `npm run test:anizip` remains the separate live API probe.
+
+Browser use: load `src/identity/anizip-resolver.js` as a classic script, then construct `new YozoraAniZipIdentityResolver.AniZipIdentityResolver({ fetch: window.fetch.bind(window) })` and call `resolveByAniListId(anilistId)`. The endpoint can be overridden with the `endpoint` option when routing through a future Worker adapter.
