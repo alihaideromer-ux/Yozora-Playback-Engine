@@ -6,7 +6,7 @@ A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It
 
 - **Consumer apps** own catalogue browsing, app-specific watch UI, the selected catalogue item, episode/season identity, and continue-watching storage.
 - **Yozora Stream Orchestrator** owns title discovery across Xanime, AnimeParadise, Kitsu identity mapping and AniList; title identity handoff; provider resolution in the order MegaPlay → Xanime → AnimeParadise; playback-triggered provider fallback; request sequencing; and normalized source output.
-- **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, playback diagnostics, and provider-independent playback-position persistence. The consumer supplies a stable media `sessionId`; the SDK stores timestamps separately from expiring provider URLs.
+- **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, playback diagnostics, and provider-independent playback-position persistence. The consumer supplies a stable series/season/episode `sessionId`; the SDK stores timestamps separately from expiring provider URLs.
 - **Yozora HLS Proxy Worker** owns upstream provider requests, provider extraction, playlist rewriting, host policy, and stream proxying.
 
 Consumer apps should not reimplement provider search or fallback logic. They pass the user's search query and selected catalogue identity to the orchestrator, then load the normalized sources through the playback SDK.
