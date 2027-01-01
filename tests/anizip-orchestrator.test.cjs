@@ -50,6 +50,41 @@ async function run(){
   assert.strictEqual(workerCalls.length,1);
   assert.ok(selectedUpdates.length>=2,'selection UI should receive the enriched identity');
 
+  assert.strictEqual(stream.selected.providerIds.animegg,'example-series','AniZip must not overwrite provider-specific IDs');
+  assert.strictEqual(workerCalls[0].searchParams.has('anidb_id'),false,'unsupported AniDB fields must not leak into the MegaPlay contract');
+  assert.strictEqual(workerCalls[0].searchParams.has('imdb_id'),false,'unsupported IMDb fields must not leak into the MegaPlay contract');
+
+  var animeDunyaCalls=[];
+  var animeDunya=makeStream({
+    workerBase:'https://worker.test',storage:null,restoreSession:false,
+    identityResolver:{resolveByAniListId:async function(id){return {anilistId:id,malId:5114,ids:{anilist_id:id,mal_id:5114,anidb_id:23},titles:{en:'AnimeDunya Test'},episodes:{}};}},
+    fetch:async function(url){
+      var parsed=new URL(url);animeDunyaCalls.push(parsed);
+      if(parsed.pathname==='/provider/megaplay')return response({provider:'MegaPlay',found:false,available:false,message:'No MegaPlay episode mapping.'});
+      if(parsed.pathname==='/provider/xanime')return response({provider:'Xanime',found:false,sources:[],message:'No Xanime episode mapping.'});
+      if(parsed.pathname==='/provider/animedunya'){
+        assert.strictEqual(parsed.searchParams.get('malId'),'5114','AniZip MAL mapping must reach the existing AnimeDunya Worker contract');
+        assert.strictEqual(parsed.searchParams.get('ep'),'1');
+        return response({provider:'AnimeDunya',found:true,available:true,sources:[{url:'https://media.test/animedunya.m3u8'}]});
+      }
+      throw new Error('Unexpected Worker request '+parsed.pathname);
+    }
+  });
+  animeDunya.select({id:166240,title:'AnimeDunya Test'});
+  var animeDunyaResult=await animeDunya.resolveNextProvider('AnimeDunya MAL contract test');
+  assert.strictEqual(animeDunyaResult.provider,'AnimeDunya');
+  assert.deepStrictEqual(animeDunyaCalls.map(function(url){return url.pathname;}),['/provider/megaplay','/provider/xanime','/provider/animedunya']);
+
+  var existingMalCalls=0;
+  var existingMal=makeStream({
+    workerBase:'https://worker.test',storage:null,restoreSession:false,
+    identityResolver:{resolveByAniListId:async function(){existingMalCalls++;return {malId:0,ids:{}};}},
+    fetch:async function(url){return response({provider:'MegaPlay',found:true,available:true,sources:[{url:'https://media.test/existing-mal.m3u8'}]});}
+  });
+  existingMal.select({id:21,malId:21,title:'Existing MAL Identity'});
+  await existingMal.resolveNextProvider('existing MAL test');
+  assert.strictEqual(existingMalCalls,0,'an existing MAL ID should skip unnecessary AniZip enrichment');
+
   var failureCalls=0,gracefulWorkerCalls=[];
   var graceful=makeStream({
     workerBase:'https://worker.test',storage:null,restoreSession:false,
