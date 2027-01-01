@@ -80,9 +80,10 @@ Public API:
 - `mount(container?)`
 - `load(sourceOrSources, { startTime? })`
 - `setQuality(level)`, `setAudioTrack(index)`, `setSubtitleTrack(key)`
+- `getSkipInterval("intro" | "outro")` to inspect the active source's skip interval
 - `recover()`, `reload()`, `getVideo()`, `getPlayer()`, `destroy()`
 
-ArtPlayer is the default UI. Use `ui: false` for a project-owned interface. When attaching progress listeners, call `getVideo()` only after `mount()`, and check that it returned a video element.
+Provider sources may include `intro` and `outro` intervals as `[startSeconds, endSeconds]` or `{ start, end }`. The Worker source normalizer also recognizes these fields inside `skip_data`, `skipData`, `skip`, and `skipTimes, including clock strings such as `00:01:30`. When playback enters a valid interval, the SDK displays an accessible Skip Intro or Skip Outro control and seeks to the interval end when selected. Missing or invalid metadata leaves the control hidden. The SDK emits `skip-applied` and `skip-error` events. The Stream Orchestrator accepts both `sources: []` and legacy single-source envelopes such as `{ source, tracks, skip_data }` or nested `{ result: { url, intro, outro } }` responses.\n\nArtPlayer is the default UI. Use `ui: false` for a project-owned interface. When attaching progress listeners, call `getVideo()` only after `mount()`, and check that it returned a video element.
 
 ## Normalized source contract
 
