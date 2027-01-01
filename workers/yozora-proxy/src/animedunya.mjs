@@ -108,7 +108,10 @@ export async function resolveAnimeDunya(options = {}) {
     quality:"auto",
     server:"AnimeDunya",
     referer:BASE + "/",
-    subtitles
+    subtitles,
+    intro:stream.intro||stream.intro_data||null,
+    outro:stream.outro||stream.outro_data||null,
+    skip_data:stream.skip_data||stream.skipData||null
   }], { provider:"AnimeDunya", referer:BASE + "/" }));
   if (!normalized.sources.length) {
     const error = new Error("AnimeDunya did not return a valid playable source.");
