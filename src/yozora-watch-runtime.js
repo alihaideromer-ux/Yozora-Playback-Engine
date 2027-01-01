@@ -303,7 +303,10 @@ Runtime.prototype.updateContext=function(nextContext){
     if(this.ui)this.ui.updateContext(next);
     return this;
   }
-  var oldStream=this.stream,oldPlayback=this.playback;
+  // Preserve the selected catalogue identity across episode changes. The selected
+  // result already contains the provider IDs/path needed for resolution, so repeating
+  // six-source title discovery for every episode is unnecessary.
+  var previousSelected=this.selected,oldStream=this.stream,oldPlayback=this.playback;
   this.generation++;
   if(oldStream&&typeof oldStream.cancel==='function')oldStream.cancel();
   this._clearListeners();this.video=null;
@@ -313,6 +316,14 @@ Runtime.prototype.updateContext=function(nextContext){
   if(this.ui)this.ui.updateContext(next);
   this.lastProgressAt=0;this.lastProgressPosition=-1;
   this._initialize();
+  if(previousSelected&&previousSelected.title&&this.stream){
+    this.selected=this.stream.select(previousSelected);
+    this.results=[this.selected];
+    if(this.ui){
+      this.ui.renderResults(this.getDiscoveryResults());
+      this.ui.setStatus('Restored '+text(this.selected.title)+' · resolving the new episode.','good');
+    }
+  }
   return this;
 };
 Runtime.prototype.destroy=function(){
