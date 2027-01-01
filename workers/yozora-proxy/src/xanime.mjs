@@ -77,6 +77,8 @@ export async function resolveXanime({anilistId, malId, title, ep, type, seriesPa
     const candidates = rows.filter(n => String(n.ep_id) === String(episode.ep_id) &&
       String(n.src_type).toLowerCase() === type && typeof n.souPath === "string" &&
       /^https:\/\//i.test(n.souPath)).slice(0,8).map(n => ({
+        ...n,
+        ...episode,
         url:new URL(n.souPath,XANIME).href,
         subtitles:subtitleTracks(n.track),
         provider:"Xanime",

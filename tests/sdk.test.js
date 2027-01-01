@@ -31,8 +31,23 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   var Player=context.window.YozoraPlayback,Stream=context.window.YozoraStreamOrchestrator;
   assert.strictEqual(typeof Player,'function');
   assert.strictEqual(typeof Stream,'function');
-  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
+  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','getSkipInterval','normalizeSkipInterval','refreshSkipControls','applySkip','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
   ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','getProviderCapabilities','getProviderStatus','supportsProviderMode','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
+});
+test('orchestrator preserves skip metadata across legacy provider source envelopes',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({workerBase:'https://worker.test'});
+  var legacy=orchestrator.normalizeSources({source:'https://cdn.test/master.m3u8',tracks:[{file:'https://cdn.test/en.vtt',label:'English'}],skip_data:{intro:[90,132],outro:[1280,1335]}},'AniWaves','https://aniwaves.test/');
+  assert.strictEqual(legacy.length,1);
+  assert.deepStrictEqual(Array.from(legacy[0].intro),[90,132]);
+  assert.deepStrictEqual(Array.from(legacy[0].outro),[1280,1335]);
+  assert.strictEqual(legacy[0].subtitles[0].file,'https://cdn.test/en.vtt');
+  var nested=orchestrator.normalizeSources({result:{url:'https://cdn.test/episode.mp4',intro:{start:90,end:132},outro:[1280,1335]}},'Anixio','https://anixio.test/');
+  assert.strictEqual(nested.length,1);
+  assert.strictEqual(nested[0].intro.end,132);
+  assert.deepStrictEqual(Array.from(nested[0].outro),[1280,1335]);
 });
 test('direct MP4 startup timing initializes its load clock before reporting source assignment',function(){
   assert.ok(/var self=this,seq=\+\+this\.sequence,loadStartedAt=Date\.now\(\);/.test(engine),'each source load must initialize its own startup clock');

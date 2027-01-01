@@ -30,6 +30,34 @@ function normalizeSubtitle(item) {
   return { url, label, ...(lang ? { srclang:lang } : {}), ...(typeof item === "object" && item.default === true ? { default:true } : {}) };
 }
 
+function normalizeSkipInterval(value) {
+  if (!value) return null;
+  let start, end;
+  if (Array.isArray(value)) [start, end] = value;
+  else if (typeof value === "object") {
+    start = value.start ?? value.from ?? value.startTime ?? value.start_time ?? value.startSeconds ?? value.start_seconds;
+    end = value.end ?? value.to ?? value.endTime ?? value.end_time ?? value.endSeconds ?? value.end_seconds;
+  }
+  const toSeconds = input => {
+    if (typeof input === "string" && /^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(input.trim())) {
+      const parts = input.trim().split(":").map(Number);
+      return parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+    return Number(input);
+  };
+  const a = toSeconds(start), b = toSeconds(end);
+  return Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a ? { start:a, end:b } : null;
+}
+function readSkipInterval(source, kind) {
+  const direct = normalizeSkipInterval(source?.[kind] ?? source?.[kind + "_data"]);
+  if (direct) return direct;
+  for (const key of ["skip_data", "skipData", "skip", "skipTimes"]) {
+    const nested = normalizeSkipInterval(source?.[key]?.[kind]);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 /**
  * Accepts a source object or array and returns only validated canonical sources.
  * Invalid entries are skipped; diagnostics explain why each was rejected.
@@ -71,6 +99,8 @@ export function normalizeProviderSources(input, defaults = {}) {
       quality:cleanText(candidate?.quality, "auto", 24),
       server:cleanText(candidate?.server || candidate?.provider || defaults.server || defaults.provider, "Unknown", 48),
       ...(referer ? { referer } : {}),
+      ...(readSkipInterval(candidate, "intro") ? { intro:readSkipInterval(candidate, "intro") } : {}),
+      ...(readSkipInterval(candidate, "outro") ? { outro:readSkipInterval(candidate, "outro") } : {}),
       subtitles
     });
     if (sources.length >= 8) break;
