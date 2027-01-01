@@ -29,6 +29,8 @@ function StreamOrchestrator(options){
   this.workerBase=String(options.workerBase||'').replace(/\/$/,'');
   this.proxyBase=options.proxyBase||this.workerBase+'/proxy/stream';
   this.fetch=options.fetch||(typeof root.fetch==='function'?root.fetch.bind(root):null);
+  this.aniZipEnabled=options.aniZip!==false;
+  this.aniZipResolver=options.identityResolver||(root&&root.YozoraAniZipIdentityResolver&&typeof root.YozoraAniZipIdentityResolver.AniZipIdentityResolver==='function'?new root.YozoraAniZipIdentityResolver.AniZipIdentityResolver({fetch:this.fetch}):null);
   this.episode=Number(options.episode)||1;
   this.mode=options.mode==='dub'?'dub':'sub';
   this.resumeAt=Number(options.resumeAt)||0;
@@ -49,6 +51,7 @@ function StreamOrchestrator(options){
   this.restoringSession=false;
   this.restoringProvider=null;
   this.providerResolutionPromise=null;
+  this.identityEnrichmentPromise=null;
   this.discoveryCache=Object.create(null);
   this.discoveryCacheTtlMs=Math.max(30000,Number(options.discoveryCacheTtlMs)||10*60*1000);
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
@@ -350,6 +353,7 @@ StreamOrchestrator.prototype.select=function(item){
   }
   this.sequence++;
   this.providerCursor=-1;
+  this.identityEnrichmentPromise=null;
   this.selected={
     id:Number(item.id)||0,
     malId:Number(item.malId||item.mal_id)||0,
@@ -511,12 +515,56 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
 };
+StreamOrchestrator.prototype.enrichSelectedIdentity=async function(sequence){
+  var item=this.selected;
+  if(!this.aniZipEnabled||!this.aniZipResolver||!item||!item.id||item.aniZipStatus)return item;
+  if(this.identityEnrichmentPromise)return this.identityEnrichmentPromise;
+  var self=this;
+  var operation=(async function(){
+    try{
+      self.onLog('AniZip identity enrichment · resolving AniList ID '+item.id+' before provider lookup.');
+      var mapped=await self.aniZipResolver.resolveByAniListId(item.id);
+      if(!self.current(sequence)||self.selected!==item)return {stale:true};
+      if(!mapped||!mapped.ids||!Object.keys(mapped.ids).length)throw new Error('AniZip returned no usable cross-database IDs.');
+      item.externalIds=Object.assign({},mapped.ids);
+      item.identity={
+        source:'AniZip',
+        anilistId:Number(mapped.anilistId)||item.id,
+        malId:Number(mapped.malId)||item.malId||0,
+        ids:Object.assign({},mapped.ids),
+        titles:mapped.titles||{},
+        episodes:mapped.episodes||{},
+        raw:mapped.raw||null
+      };
+      if(!item.malId&&mapped.malId)item.malId=Number(mapped.malId)||0;
+      item.aniZipStatus='resolved';
+      var aliases=titleVariants(mapped.titles||{});
+      item.aliases=Array.isArray(item.aliases)?item.aliases.slice():[];
+      aliases.forEach(function(alias){if(item.aliases.indexOf(alias)===-1)item.aliases.push(alias);});
+      self.onSelected(item);
+      self.onLog('AniZip identity enriched · '+Object.keys(item.externalIds).length+' external ID(s) · '+aliases.length+' title alias(es) · '+Object.keys(item.identity.episodes).length+' episode record(s).');
+      return item;
+    }catch(error){
+      if(!self.current(sequence)||self.selected!==item)return {stale:true};
+      item.aniZipStatus='unavailable';
+      item.aniZipError=error&&error.message?error.message:String(error);
+      self.onLog('AniZip enrichment unavailable · '+item.aniZipError+' · continuing with existing provider identity.');
+      return item;
+    }finally{
+      if(self.identityEnrichmentPromise===operation)self.identityEnrichmentPromise=null;
+    }
+  })();
+  this.identityEnrichmentPromise=operation;
+  return operation;
+};
 StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeParadise'];
 StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   if(this.providerResolutionPromise)return this.providerResolutionPromise;
   var self=this;
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
+    var identityResult=await self.enrichSelectedIdentity(seq);
+    if(identityResult&&identityResult.stale)return {stale:true};
     while(self.providerCursor<self.providerOrder.length-1){
       self.providerCursor++;
       if(!self.current(seq))return {stale:true};
