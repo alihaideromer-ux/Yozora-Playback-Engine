@@ -84,7 +84,7 @@ test('release packaging computes SRI over exact bytes and preserves script order
  var loaderInfo=JSON.parse(fs.readFileSync(path.join(out,'bootstrap/loader-integrity.json'),'utf8'));
  assert.strictEqual(loaderInfo.integrity,digest(loaderBytes));
  assert.strictEqual(loaderInfo.loaderVersion,'1.1.0');
- assert.ok(fs.existsSync(path.join(out,'releases/0.1.0/licenses/hls.js-LICENSE')));
+ assert.ok(fs.existsSync(path.join(out,'releases/0.1.1/licenses/hls.js-LICENSE')));
 });
 test('release build refuses version/source mismatch',function(){
  var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-release-invalid-'));
