@@ -191,8 +191,8 @@ YozoraPlayback.prototype.load=function(source,options){
   if(!this.mounted)throw new Error('Call mount() before load().');
   options=options||{};
   if(options.sessionId!==undefined)this.setSessionId(options.sessionId);
-  var explicitStart=Number(options.startTime)||0,saved=explicitStart>0?null:this.readPlaybackSession();
-  var resume=explicitStart>0?explicitStart:(saved?Number(saved.position)||0:0);
+  var explicitStart=Number(options.startTime)||0,fallbackStart=Number(options.fallbackStartTime)||0,saved=this.readPlaybackSession();
+  var resume=explicitStart>0?explicitStart:(saved?Number(saved.position)||0:fallbackStart);
   this._resumeTarget=resume;this._resumeApplied=resume<=0;
   var loadOptions=Object.assign({},options,{startTime:resume});
   if(resume>0)this.emit('session-resume-pending',{sessionId:this.sessionId,position:resume,source:explicitStart>0?'explicit':'player-storage'});
