@@ -45,6 +45,13 @@ async function testDiscoveryIdentity(){
   assert.strictEqual(candidate.identity.canonical.canonicalId,'anilist:21');
   assert.ok(candidate.identity.canonical.aliases.indexOf('One Piece')!==-1);
   assert.strictEqual(candidate.identity.canonical.provenance.source,'title-discovery');
+  var discoveredIdentity=stream.getCanonicalIdentity(candidate);
+  assert.strictEqual(discoveredIdentity.canonicalId,'anilist:21','catalogue consumers should be able to read identity before selection');
+  assert.strictEqual(discoveredIdentity.ids.anidb_id,23);
+  assert.strictEqual(stream.getProviderIdentity('Xanime',candidate).ready,true,'provider projection should work directly from a discovery candidate');
+  stream.select(candidate);
+  assert.strictEqual(stream.getCanonicalIdentity().canonicalId,'anilist:21','the selected watch-page handoff should retain the same canonical identity');
+  assert.strictEqual(stream.getProviderIdentity('Xanime').identity.providerId,'xanime-one-piece');
 }
 async function run(){
   await testDiscoveryIdentity();
