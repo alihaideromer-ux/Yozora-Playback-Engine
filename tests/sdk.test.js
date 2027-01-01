@@ -176,9 +176,13 @@ test('orchestrator preserves provider intro and outro metadata on normalized sou
   vm.runInNewContext(stream,context);
   var Stream=context.window.YozoraStreamOrchestrator;
   var orchestrator=new Stream({workerBase:'https://worker.test'});
-  var sources=orchestrator.normalizeSources({sources:[{url:'https://cdn.test/master.m3u8',skip_data:{intro:[90,132],outro:[1280,1335]}}]},'Xanime','https://xanime.test/');
+  var sources=orchestrator.normalizeSources({source:'https://cdn.test/master.m3u8',tracks:[{file:'https://cdn.test/en.vtt',label:'English'}],skip_data:{intro:[90,132],outro:[1280,1335]}},'AniWaves','https://aniwaves.test/');
+  assert.strictEqual(sources.length,1);
   assert.strictEqual(sources[0].intro[0],90);assert.strictEqual(sources[0].intro[1],132);
   assert.strictEqual(sources[0].outro[0],1280);assert.strictEqual(sources[0].outro[1],1335);
+  assert.strictEqual(sources[0].subtitles[0].file,'https://cdn.test/en.vtt');
+  var anixio=orchestrator.normalizeSources({source:{url:'https://cdn.test/anixio.m3u8',intro:{start:90,end:132},outro:{start:1280,end:1335}}},'Anixio','https://anixio.test/');
+  assert.strictEqual(anixio[0].intro.end,132);assert.strictEqual(anixio[0].outro.start,1280);
 });
 test('MegaPlay source profile uses the measured HLS configuration only for MegaPlay',function(){
   var context={window:{},URLSearchParams:URLSearchParams};
