@@ -556,7 +556,7 @@ StreamOrchestrator.prototype.publishSources=function(sources,provider,sequence){
   if(this.providerCapabilities)this.providerCapabilities.observe(provider,sources,this.mode);
   var orderedSources=this.sourceHealth?this.sourceHealth.rank(sources):sources;
   if(orderedSources.some(function(source,index){return source!==sources[index];}))this.onLog('Source health · reordered candidates to prefer previously verified sources.');
-  this.onSources(orderedSources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,selected:this.selected,restored:!!this.restoringSession});
+  this.onSources(orderedSources,{provider:provider,episode:this.episode,mode:this.mode,resumeAt:this.resumeAt,sessionId:this.getPlaybackSessionId(),selected:this.selected,restored:!!this.restoringSession});
   this.onState(provider+' found '+sources.length+' source(s) for episode '+this.episode+'.','good');
   this.onLog(provider+' resolved episode '+this.episode+' · '+sources.length+' source(s).');
   return {sources:orderedSources,provider:provider};
