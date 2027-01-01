@@ -312,7 +312,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <script>
 (function(){
 'use strict';
-var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,activeSources=[],stxRuntimeBridgeInstance=null,stxCurrentCorrelationId=null,stxTelemetryStageIndex=0,stxCorrelationByTrace=Object.create(null);
+var playback=null,stream=null,selectedResult=null,providerRetryBusy=false,titleSearchBusy=false,aniListResolveBusy=false,activeSources=[],stxRuntimeBridgeInstance=null,stxCurrentCorrelationId=null,stxTelemetryStageIndex=0,stxCorrelationByTrace=Object.create(null);
 var $=function(id){return document.getElementById(id)};
 var lastProviderResponse=null;
 var deliveryDiagnostics=typeof YozoraDeliveryDiagnostics==='function'?new YozoraDeliveryDiagnostics({limit:20}):null;
