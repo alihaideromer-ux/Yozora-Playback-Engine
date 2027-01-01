@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Add a Yozora-owned canonical anime identity contract, allow-listed provider identity projections, and optional AniZip enrichment. Cache cross-database mappings by AniList ID with bounded persistent storage and in-flight request deduplication. Preserve existing provider IDs and selected episode numbering.
+- Add a Yozora-owned canonical anime identity contract, allow-listed provider identity projections, and optional AniZip enrichment. Cache cross-database mappings by AniList ID with bounded persistent storage and in-flight request deduplication. Preserve existing provider IDs and selected episode numbering. Expose the normalized identity and provider projections through the orchestrator API, and persist identity, external IDs, aliases, provider IDs, and enrichment status across playback-session restore.
 
 ## 0.6.0 - Unreleased
 
