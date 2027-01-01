@@ -65,3 +65,12 @@ test("allows the explicit FlixCloud decoder/embed and Vidstream legacy hosts", (
     assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
   }
 });
+
+test("allows only the observed MegaVid API and signed MP4 CDN hosts", () => {
+  for (const host of ["megavid.buzz", "cdn.anihoshi.tv"]) {
+    assert.equal(isAllowedHost(host, env), true, host + " should be allowed");
+  }
+  for (const host of ["fake-megavid.buzz", "megavid.buzz.evil.test", "anihoshi.tv", "cdn.anihoshi.tv.evil.test"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
+});
