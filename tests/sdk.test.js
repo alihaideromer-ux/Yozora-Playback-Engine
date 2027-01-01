@@ -60,6 +60,14 @@ test('player-owned playback sessions persist position and restore across provide
   var otherEpisode=makePlayer('anilist-901-episode-5',{currentTime:0,duration:600,readyState:1});
   assert.strictEqual(otherEpisode.readPlaybackSession(),null,'another episode must not inherit this episode position');
 });
+test('orchestrator emits a stable provider-independent session identity',function(){
+  var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({season:2,episode:4});
+  orchestrator.selected={id:901,malId:902,title:'Session Identity Series'};
+  assert.strictEqual(orchestrator.getPlaybackSessionId(),'anilist-901-season-2-episode-4');
+});
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
   assert.ok(sdk.indexOf('rootWindow.Artplayer')!==-1);
