@@ -22,6 +22,7 @@ Load scripts in this order:
 <script src="src/core/hls-engine.js"></script>
 <script src="src/yozora-playback.js"></script>
 <script src="src/provider-health.js"></script>
+<script src="src/identity/anizip-resolver.js"></script>
 <script src="src/yozora-stream.js"></script>
 ```
 
@@ -106,6 +107,21 @@ Staging deployments are manual and must preserve existing bindings and routes. D
 ## Version
 
 Version `0.6.0` focuses on playback reliability: provider resolver cleanup, media-network and watchdog failover, stale subtitle request protection, and expanded regression coverage. See [CHANGELOG.md](CHANGELOG.md).
+
+
+## Canonical anime identity and provider adapters
+
+Yozora owns the canonical identity contract; AniZip is an upstream mapping source, not the schema consumed directly by every provider. The resolver exports `normalizeCanonicalIdentity()` and `projectProviderIdentity(provider, selected)`. The canonical record keeps typed cross-database IDs, multilingual titles and aliases, episode metadata, provider-specific IDs, provenance, and a stable key (`anilist:<id>` when AniList is available, otherwise `mal:<id>`).
+
+Provider projections are deliberately allow-listed and report missing required fields without mutating the selected title:
+- MegaPlay: AniList ID, MAL ID, and title.
+- Xanime: AniList ID, MAL ID, title, and selected provider series path.
+- AnimeDunya: MAL ID.
+- AnimeGG: title and its provider-specific series ID.
+- AniZone: AniList ID, title, and its provider-specific series ID.
+- AnimeParadise: title and its provider-specific series ID.
+
+These projections describe the current orchestrator/Worker request contracts. They do not imply that every provider requires every field to be present; existing provider fallback behavior remains in charge. Unrecognized external IDs stay in the canonical record and are never sprayed into provider requests. Episode metadata is retained as identity context; the user's selected episode remains authoritative.
 
 ## AniZip identity enrichment experiment
 
