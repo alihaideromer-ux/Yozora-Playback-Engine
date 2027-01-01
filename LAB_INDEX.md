@@ -68,6 +68,10 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 - [M1_PLAN.md](M1_PLAN.md) — first vertical slice, record model, feasibility probe, and exit criteria.
 - [M3_PLAN.md](M3_PLAN.md) — first structured-analysis slice, parser reuse, validation gates, and exact next action.
 
+## Engineering learnings
+
+- [MEGAVID_PROVIDER_INTEGRATION_LEARNINGS.md](docs/MEGAVID_PROVIDER_INTEGRATION_LEARNINGS.md) — lessons from integrating an AniList-ID-based MP4 resolver into shared provider orchestration, plus concrete Lab improvement opportunities and a reusable provider checklist.
+
 ## Change log
 
 - 2026-12-28: Initial index created on `feat/lab-investigation-workspace-v1`.
@@ -75,3 +79,4 @@ Do not compare Episode 2 SUB against Episode 1 DUB as if episode were a controll
 - 2026-12-29: M1 capture workflow verified end-to-end, including import of the downloaded workspace JSON in Incognito and recovery of both raw parts with complete integrity status.
 - 2026-12-29: Added and verified the Investigation Lab entry inside the HLS Lab navigation and Engineering tools grid; M2 complete.
 - 2026-12-29: M3 feasibility review found an existing reusable HLS playlist parser and regression tests; real Anixio playlist analysis awaits importing the actual playlist body as raw evidence.
+- 2027-01-02: Added MegaVid provider integration learnings and a reusable provider/Lab improvement checklist.
