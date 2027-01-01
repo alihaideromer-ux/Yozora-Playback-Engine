@@ -61,6 +61,33 @@ FlixCloud and Vidstream are embed-host extractors, not catalogue discovery provi
 - Vidstream currently supports the legacy Gogo-Stream/Vidstreaming `server.php` → `ajax.php` source payload, including primary and backup source arrays. The newer encrypted-player variant is explicitly reported as unsupported rather than guessed.
 - Keep these routes opt-in until live Lab playback passes manifest, segment, subtitle, seek, and recovery checks. Do not add them to the automatic fallback order merely because extraction returns a URL.
 
+## MegaVid checkpoint — 2027-01-02
+
+### Reference-site evidence supplied by the user
+
+- MegaVid's episode source endpoint is `GET /ani/{anilistId}/{episode}/{sub-or-dub}/source?refresh=1`.
+- The endpoint returned JSON with `status: "ok"`, `type: "mp4"`, a signed `source` URL, provider flags, `tracks`, and `chapters`.
+- The observed signed media host is `cdn.anihoshi.tv`, with `exp` and `sig` query parameters.
+- The observed media response was HTTP 206 with `Content-Type: video/mp4`, byte-range support, and CORS headers exposing range metadata.
+- The media request used `https://megavid.buzz/` as its Referer.
+- The user confirmed the path uses AniList IDs directly. Sub source resolution and MP4 playback were observed. Dub route construction is supported by the adapter but still requires a live request check.
+
+### Implemented on PR #52 feature branch
+
+- Added isolated `workers/yozora-proxy/src/megavid.mjs` and `GET /provider/megavid`.
+- Resolver accepts AniList ID, episode number, and Sub/Dub mode, calls the observed source endpoint with `refresh=1`, validates the returned signed MP4 URL against the observed CDN host/path/query shape, and normalizes it through the shared source normalizer.
+- Preserves subtitle track metadata in normalized subtitle fields and returns provider track/chapter metadata.
+- Added exact host-policy entries for `megavid.buzz` and `cdn.anihoshi.tv`; no wildcard host rule.
+- Added Worker regression tests for endpoint construction, MP4 normalization, subtitle tracks, invalid identity, unsupported media URLs, API errors, and exact host policy.
+- Added MegaVid controls to the HLS Lab Host Extractor panel. MegaVid remains opt-in and is not part of catalogue discovery or automatic provider fallback.
+
+### Verification boundary
+
+- Tests are added to the Worker test command; CI execution and live staging Worker verification are pending.
+- The observed Sub request and direct MP4 delivery are user-confirmed. The adapter's automatic Worker extraction and playback have not yet been verified against the live service.
+- Do not deploy the staging or production Worker automatically. Use the existing manual staging workflow after CI and review.
+- Do not promote MegaVid to automatic fallback or change Tsukiro/consumer integration in this checkpoint.
+
 ## FlixCloud / Vidstream checkpoint — 2027-01-01
 
 This checkpoint records the current stopping point on PR #52. Further extractor changes are intentionally paused until reference-site analysis is resumed.
