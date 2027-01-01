@@ -420,17 +420,33 @@ function renderProviderStatus(){
 function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready||$('providerSelect').value==='All';$('retryProvider').disabled=!ready;}
 function syncProviderChips(){var selected=$('providerSelect').value;document.querySelectorAll('#providerChips [data-provider]').forEach(function(chip){var active=chip.getAttribute('data-provider')===selected;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active?'true':'false');});}
 $('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();setProviderButtons();});
+function resolveAniListSelection(item,source){
+ if(!item||item.provider!=='AniList'||aniListResolveBusy)return;
+ if(!ensureOrchestrator())return;
+ aniListResolveBusy=true;
+ $('providerSelect').value='All';syncProviderChips();
+ stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
+ setProviderButtons();
+ beginDeliveryTrace('All providers · AniList direct identity');
+ status('AniList title selected · resolving episode '+stream.episode+' directly across providers…','');
+ log('AniList direct-resolution started',{source:source||'selection',title:item.title,anilistId:item.id,malId:item.malId,episode:stream.episode,mode:stream.mode});
+ Promise.resolve().then(function(){return stream.resolve();})
+  .then(function(result){if(result&&result.error)status(result.error.message,'bad');})
+  .catch(function(error){status(error.message||String(error),'bad');log('AniList direct-resolution failed',error.message||String(error));})
+  .finally(function(){aniListResolveBusy=false;setProviderButtons();});
+}
 function renderResults(items){
  var host=$('results');host.innerHTML='';
  if(!items||!items.length){var empty=document.createElement('p');empty.className='small';empty.textContent='No title matches returned.';host.appendChild(empty);return;}
  items.forEach(function(item){
+  var isAniList=item.provider==='AniList';
   var button=document.createElement('button');button.type='button';button.className='result'+(selectedResult&&selectedResult.title===item.title&&selectedResult.id===item.id?' selected':'');
   var left=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');
   title.className='result-title';title.textContent=item.title;
   meta.className='result-meta';meta.textContent=(item.provider||'Unknown source')+' · score '+(item.score||0)+(item.id?' · AniList '+item.id:'')+(item.format?' · '+item.format:'')+(item.year?' · '+item.year:'')+(item.episodes?' · '+item.episodes+' eps':'');
   left.appendChild(title);left.appendChild(meta);button.appendChild(left);
-  var choose=document.createElement('span');choose.className='small';choose.textContent='Select';button.appendChild(choose);
-  button.onclick=function(){try{selectedResult=stream.select(item);rememberAniListTitle(item);renderResults(items);setProviderButtons();status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}catch(e){status(e.message,'bad');}};
+  var choose=document.createElement('span');choose.className='small';choose.textContent=isAniList?'Play':'Select';button.appendChild(choose);
+  button.onclick=function(){try{selectedResult=stream.select(item);rememberAniListTitle(item);renderResults(items);setProviderButtons();if(isAniList){status('Selected '+selectedResult.title+'. Starting direct provider resolution…','good');log('AniList result selected',{title:selectedResult.title,id:selectedResult.id,malId:selectedResult.malId});resolveAniListSelection(item,'AniList search result');}else{status('Selected '+selectedResult.title+'. Ready to resolve episode.','good');log('Title selected',{title:selectedResult.title,id:selectedResult.id,provider:selectedResult.provider});}}catch(e){status(e.message,'bad');}};
   host.appendChild(button);
  });
 }
@@ -456,7 +472,7 @@ function renderAniListRecent(){
   var button=document.createElement('button');button.type='button';button.textContent=item.title||('AniList '+item.id);
   button.onclick=function(){
    if(!ensureOrchestrator())return;
-   try{selectedResult=stream.select(item);renderResults([item]);rememberAniListTitle(item);setProviderButtons();status('Selected '+selectedResult.title+' from recent AniList titles. Choose a provider and resolve an episode.','good');log('Recent AniList title selected',{title:item.title,id:item.id,malId:item.malId});}
+   try{selectedResult=stream.select(item);renderResults([item]);rememberAniListTitle(item);setProviderButtons();log('Recent AniList title selected',{title:item.title,id:item.id,malId:item.malId});resolveAniListSelection(item,'recent AniList title');}
    catch(error){status(error.message,'bad');}
   };
   host.appendChild(button);
@@ -483,8 +499,9 @@ function searchAniList(query,quickPick){
    renderResults(items);
    if(quickPick){
     var chosen=items[0];selectedResult=stream.select(chosen);rememberAniListTitle(chosen);renderResults(items);setProviderButtons();
-    status('Quick pick selected '+chosen.title+'. Choose a provider and resolve an episode.','good');
+    status('Quick pick selected '+chosen.title+'. Starting direct provider resolution…','good');
     log('AniList quick pick selected',{title:chosen.title,id:chosen.id,malId:chosen.malId,format:chosen.format,year:chosen.year,episodes:chosen.episodes});
+    resolveAniListSelection(chosen,'AniList quick pick');
    }else{
     status(items.length+' AniList match(es). Select the correct series.','good');
     log('AniList results received',{query:query,count:items.length,top:items.slice(0,4).map(function(item){return {title:item.title,id:item.id,malId:item.malId,format:item.format,year:item.year,episodes:item.episodes};})});
