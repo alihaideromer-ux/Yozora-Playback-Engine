@@ -8,6 +8,7 @@ import { resolveAnimeDunya } from "./animedunya.mjs";
 import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
 import { resolveFlixCloud } from "./flixcloud.mjs";
 import { resolveVidstream } from "./vidstream.mjs";
+import { resolveMegaVid } from "./megavid.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost, isAllowedCustomPort } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
@@ -268,6 +269,19 @@ async function handle(request, env) {
     } catch (error) {
       const failure = describeProviderError("MegaPlay", error);
       return Response.json(failure, { status: failure.status, headers:cors });
+    }
+  }
+  if (url.pathname === "/provider/megavid" && request.method === "GET") {
+    try {
+      const result = await resolveMegaVid({
+        anilistId: url.searchParams.get("anilistId"),
+        ep: url.searchParams.get("ep"),
+        type: url.searchParams.get("type") || "sub"
+      });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const failure = describeProviderError("MegaVid", error);
+      return Response.json(failure, { status:failure.status, headers:cors });
     }
   }
   if (url.pathname === "/provider/flixcloud" && request.method === "GET") {
