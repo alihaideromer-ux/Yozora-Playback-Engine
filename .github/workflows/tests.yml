@@ -22,8 +22,9 @@ jobs:
         if: matrix.node-version == 22
         run: |
           sh scripts/fetch-yozora-watch-runtime-vendor.sh
-          node scripts/build-yozora-watch-runtime-release.js --version 0.1.1 --out /tmp/yozora-watch-runtime-release --vendor-dir vendor/watch-runtime
-          node -e 'const fs=require("fs");const p="/tmp/yozora-watch-runtime-release/releases/0.1.1/manifest.json";const m=JSON.parse(fs.readFileSync(p,"utf8"));if(m.assets.length!==11||!m.licenses||m.vendor.hlsJs!=="1.5.15"||m.vendor.artPlayer!=="5.2.5")process.exit(1);'
+          VERSION="$(node -e 'const s=require("fs").readFileSync("src/yozora-watch-runtime.js","utf8");const m=s.match(/RUNTIME_VERSION\\s*=\\s*[\"\\x27]([^\"\\x27]+)[\"\\x27]/);if(!m)process.exit(1);process.stdout.write(m[1]);')"
+          node scripts/build-yozora-watch-runtime-release.js --version "$VERSION" --out /tmp/yozora-watch-runtime-release --vendor-dir vendor/watch-runtime
+          VERSION="$VERSION" node -e 'const fs=require("fs");const p="/tmp/yozora-watch-runtime-release/releases/"+process.env.VERSION+"/manifest.json";const m=JSON.parse(fs.readFileSync(p,"utf8"));if(m.version!==process.env.VERSION||m.assets.length!==11||!m.licenses||m.vendor.hlsJs!=="1.5.15"||m.vendor.artPlayer!=="5.2.5")process.exit(1);'
       - name: Check STX Probe JavaScript
         if: matrix.node-version == 22
         run: |
