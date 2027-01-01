@@ -70,6 +70,7 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           RELEASE_VERSION: ${{ inputs.version }}
           FALLBACK_VERSION: ${{ inputs.fallback_version }}
+          YOZORA_STABLE_WORKER_BASE: ${{ vars.YOZORA_STABLE_WORKER_BASE }}
         shell: bash
         run: |
           set -euo pipefail
