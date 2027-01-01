@@ -2,6 +2,9 @@
 
 ## 0.7.0 - Unreleased
 
+- Add an isolated AniZip identity adapter that normalizes cross-database IDs while preserving multilingual titles, episode metadata, and the raw upstream response; keep it out of the live provider flow pending validation.
+- Add offline mocked tests for successful mapping, invalid IDs, malformed/empty responses, and HTTP failures.
+
 - Return the first useful title-discovery result without waiting for the slowest provider; continue remaining searches in the background and progressively refresh results.
 - Add a bounded in-memory discovery cache, shorter title-search budgets for fast indexes, and conditional alias expansion when initial catalogue matches are weak or empty.
 - Preserve canonical AniList/MAL identity, alternate title aliases, and provider-specific paths while merging discovery results.
