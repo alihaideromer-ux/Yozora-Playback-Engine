@@ -5,7 +5,7 @@ import { resolveAniZone, searchAniZone } from "./anizone.mjs";
 import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
 import { resolveAnimeDunya } from "./animedunya.mjs";
-import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
+import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";\nimport { resolveFlixCloud } from "./flixcloud.mjs";\nimport { resolveVidstream } from "./vidstream.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost, isAllowedCustomPort } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
@@ -266,6 +266,24 @@ async function handle(request, env) {
     } catch (error) {
       const failure = describeProviderError("MegaPlay", error);
       return Response.json(failure, { status: failure.status, headers:cors });
+    }
+  }
+  if (url.pathname === "/provider/flixcloud" && request.method === "GET") {
+    try {
+      const result = await resolveFlixCloud({ embedUrl:url.searchParams.get("embedUrl"), referer:url.searchParams.get("referer") || "" });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const failure = describeProviderError("FlixCloud", error);
+      return Response.json(failure, { status:failure.status, headers:cors });
+    }
+  }
+  if (url.pathname === "/provider/vidstream" && request.method === "GET") {
+    try {
+      const result = await resolveVidstream({ embedUrl:url.searchParams.get("embedUrl") });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const failure = describeProviderError("Vidstream", error);
+      return Response.json(failure, { status:failure.status, headers:cors });
     }
   }
   if (url.pathname === "/provider/xanime" && request.method === "GET") {
