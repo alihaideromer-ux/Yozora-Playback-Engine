@@ -70,6 +70,30 @@ test('provider intro and outro intervals normalize from arrays, objects and cloc
   assert.strictEqual(intro.start,90);assert.strictEqual(intro.end,132);
   assert.strictEqual(outro.start,1280);assert.strictEqual(outro.end,1335);
 });
+test('skip overlay appears only while playback is inside a valid intro or outro interval',function(){
+  var context={window:{},document:{}};
+  vm.runInNewContext(sdk,context);
+  var Player=context.window.YozoraPlayback,player=Object.create(Player.prototype);
+  var attrs={};
+  player.engine={sequence:1,source:{intro:{start:90,end:132},outro:{start:1280,end:1335}}};
+  player.video={currentTime:100};
+  player.skipButton={hidden:true,textContent:'',setAttribute:function(k,v){attrs[k]=v;},removeAttribute:function(k){delete attrs[k];}};
+  player.skipSequence=null;player.skipApplied={};
+  player.refreshSkipControls(false);
+  assert.strictEqual(player.skipButton.hidden,false);
+  assert.strictEqual(player.skipButton.textContent,'Skip Intro');
+  player.video.currentTime=200;
+  player.refreshSkipControls(false);
+  assert.strictEqual(player.skipButton.hidden,true);
+  player.video.currentTime=1300;
+  player.refreshSkipControls(false);
+  assert.strictEqual(player.skipButton.hidden,false);
+  assert.strictEqual(player.skipButton.textContent,'Skip Outro');
+  player.skipApplied.intro=true;
+  player.engine.sequence=2;
+  player.refreshSkipControls(false);
+  assert.strictEqual(player.skipApplied.intro,undefined,'a new source load resets per-source skip state');
+});
 test('skip button seeks to the end of the active interval and emits a skip event',function(){
   var context={window:{},document:{}};
   vm.runInNewContext(sdk,context);
