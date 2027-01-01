@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Yozora Watch Runtime — Staging Loader Fixture</title>
+  <style>
+    :root{color-scheme:dark;background:#101114;color:#f2f2f3;font:15px/1.5 system-ui,sans-serif}
+    body{max-width:1120px;margin:0 auto;padding:24px}
+    .fixture-note{color:#a5a7ad;font-size:13px;margin:0 0 18px}
+    #fixture-status{padding:10px 12px;margin:0 0 16px;border:1px solid #41434a;border-radius:8px}
+    #fixture-status[data-state="error"]{border-color:#a44}
+    code{color:#fff}
+  </style>
+</head>
+<body>
+  <p class="fixture-note">Staging acceptance fixture. Loads the published staging channel through the real Runtime release loader. The loader-integrity metadata bootstrap below is for this diagnostic fixture only; a production host must pin the bootstrap SHA-384 value directly in its HTML.</p>
+  <p id="fixture-status" role="status" aria-live="polite">Loading the staging bootstrap…</p>
+  <main id="yozora-watch-root"></main>
+  <script>
+    (function(){
+      'use strict';
+      var DISTRIBUTION_BASE='https://yozora-watch-runtime-staging.alihaideromer.workers.dev';
+      var PROXY_BASE='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
+      var status=document.getElementById('fixture-status');
+      var target=document.getElementById('yozora-watch-root');
+      var context={
+        contractVersion:1,
+        media:{
+          title:'Frieren: Beyond Journey\u0027s End',
+          seriesId:'fixture-series-frieren',
+          episodeId:'fixture-frieren-episode-1',
+          season:1,episode:1,episodeTitle:'The Journey Begins',
+          identities:{anilistId:'154587',malId:'52991',tmdbId:null}
+        },
+        playback:{resumeAt:0,mode:'sub'}
+      };
+      function fail(error){
+        status.setAttribute('data-state','error');
+        status.textContent='Staging loader failed: '+(error&&error.message||String(error));
+        console.error('[Yozora staging fixture]',error);
+      }
+      fetch(DISTRIBUTION_BASE+'/bootstrap/loader-integrity.json',{cache:'no-store',credentials:'omit'})
+        .then(function(response){
+          if(!response.ok)throw new Error('Could not fetch bootstrap integrity metadata (HTTP '+response.status+').');
+          return response.json();
+        })
+        .then(function(metadata){
+          if(!metadata||metadata.loaderVersion!=='1.0.0'||metadata.path!=='/bootstrap/yozora-watch-loader.js'||!/^sha384-[A-Za-z0-9+/=]+$/.test(String(metadata.integrity||''))){
+            throw new Error('Bootstrap integrity metadata is invalid.');
+          }
+          return new Promise(function(resolve,reject){
+            var script=document.createElement('script');
+            script.src=DISTRIBUTION_BASE+metadata.path;
+            script.integrity=metadata.integrity;
+            script.crossOrigin='anonymous';
+            script.referrerPolicy='no-referrer';
+            script.onload=resolve;
+            script.onerror=function(){reject(new Error('Bootstrap script failed its integrity/load check.'));};
+            document.head.appendChild(script);
+          });
+        })
+        .then(function(){
+          if(!window.YozoraWatchRuntimeLoader)throw new Error('Release loader did not register.');
+          status.textContent='Bootstrap integrity verified. Resolving staging channel and loading Runtime 0.1.0…';
+          return window.YozoraWatchRuntimeLoader.mount({
+            target:target,
+            channel:'staging',
+            manifestUrl:DISTRIBUTION_BASE+'/channels/staging.json',
+            workerBase:PROXY_BASE,
+            context:context,
+            onEvent:function(event){
+              if(event.type==='episode.navigation-requested')console.info('[Host route adapter required]',event.data);
+              if(event.type==='playback.progress')console.debug('[Host progress adapter]',event.data);
+              console.info('[Yozora host event]',event.type,event.data||{});
+            }
+          });
+        })
+        .then(function(runtime){
+          window.yozoraRuntime=runtime;
+          status.textContent='Staging Runtime mounted. Inspect the version panel and browser console; playback acceptance still requires an actual episode playback check.';
+          console.info('[Yozora staging Runtime mounted]',runtime.getRuntimeInfo());
+        })
+        .catch(fail);
+    })();
+  </script>
+</body>
+</html>
