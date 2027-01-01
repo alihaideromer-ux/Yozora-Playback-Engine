@@ -64,7 +64,6 @@ export async function resolveMegaVid({ anilistId, ep, type = "sub" } = {}, deps 
   if (!normalized.sources.length) throw new Error("MegaVid MP4 source did not pass Yozora source validation.");
 
   const tracks = Array.isArray(payload.tracks) ? payload.tracks.slice(0, 16) : [];
-  const trackSources = normalizeProviderSources([], { provider: "MegaVid" });
   const subtitles = [];
   const seen = new Set();
   for (const track of tracks) {
