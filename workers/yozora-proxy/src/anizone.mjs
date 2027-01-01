@@ -280,7 +280,8 @@ export async function resolveAniZone({ anilistId, title, providerId, ep, type = 
     const watch = await scrapeWatch(series.slug, episode.sourceNumber, controller.signal);
     if (!/^https?:\/\//i.test(watch.url)) throw new Error("AniZone returned an invalid HLS URL");
     const normalized = normalizeProviderSources({
-      url:watch.url, type:"hls", referer:REFERER, provider:"AniZone", subtitles:watch.subtitles
+      url:watch.url, type:"hls", referer:REFERER, provider:"AniZone", subtitles:watch.subtitles,
+      intro:watch.intro, outro:watch.outro, skip_data:watch.skip_data
     });
     if (!normalized.sources.length) {
       throw new Error("AniZone source failed shared validation: " +
