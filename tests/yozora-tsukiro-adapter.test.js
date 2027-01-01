@@ -22,9 +22,9 @@ const art={
   setting:{add(setting){settings.push(setting)}},
   toggle(){this.toggled=true}
 };
-let loadArgs=null,destroyed=false,ended=0,timeValue=null,subtitleKey=null;
+let loadArgs=null,destroyed=false,ended=0,timeValue=null,subtitleKey=null,playbackOptions=null;
 function Playback(options){
-  this.options=options;this.art=art;this.video=video;
+  this.options=options;playbackOptions=options;this.art=art;this.video=video;
 }
 Playback.prototype.mount=function(){return this};
 Playback.prototype.getVideo=function(){return video};
@@ -36,9 +36,13 @@ const window={YozoraPlayback:Playback,Artplayer:{utils:{isMobile:false}}};
 vm.runInNewContext(source,{window});
 assert.strictEqual(typeof window.YozoraTsukiroPlayer,'function');
 const player=new window.YozoraTsukiroPlayer({
-  title:'Episode 3',onTime:function(f){timeValue=f},onEnded:function(){ended++}
+  title:'Episode 3',proxyBase:'https://worker.test/proxy/stream',onTime:function(f){timeValue=f},onEnded:function(){ended++}
 }).mount({});
 assert.strictEqual(titleNode.textContent,'Episode 3');
+assert.strictEqual(playbackOptions.proxyBase,'https://worker.test/proxy/stream');
+assert.strictEqual(typeof player.getVideo,'function');
+assert.strictEqual(player.getVideo(),video);
+player.setTitle('Episode 4');assert.strictEqual(titleNode.textContent,'Episode 4');
 assert.strictEqual(skipButton.style.display,'none');
 assert.ok(controlsByName['tsukiro-cc'],'Caption toggle is present');
 assert.strictEqual(settings[0].name,'tsukiro-captions');
@@ -51,6 +55,10 @@ player.load('https://example.test/master.m3u8',{progress:.25,sessionId:'tsukiro-
 assert.strictEqual(loadArgs.source,'https://example.test/master.m3u8');
 fire('loadedmetadata');
 assert.strictEqual(video.currentTime,30);
+player.load([{url:'https://example.test/one.m3u8'},{url:'https://example.test/two.m3u8'}],{startTime:47,sessionId:'tsukiro-0-3'});
+assert.ok(Array.isArray(loadArgs.source));
+assert.strictEqual(loadArgs.options.startTime,47);
+assert.strictEqual(loadArgs.options.sessionId,'tsukiro-0-3');
 video.currentTime=60;fire('timeupdate');
 assert.strictEqual(timeValue,.5);
 fire('ended');assert.strictEqual(ended,1);
