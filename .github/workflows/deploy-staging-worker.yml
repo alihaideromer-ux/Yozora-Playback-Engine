@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - lab-flixcloud-vidstream-v1
+          - feat/megavid-latest-hls-lab-v1
 
 permissions:
   contents: read
