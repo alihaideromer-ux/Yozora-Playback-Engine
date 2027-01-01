@@ -59,6 +59,17 @@ await stream.resolveAlternate();
 
 The orchestrator rejects blank and placeholder titles such as "Unknown anime". Title discovery queries Xanime, AnimeParadise, Kitsu identity mapping and AniList concurrently, ranks and deduplicates matches, and auto-selects only a unique high-confidence match; ambiguous matches remain available for manual selection. Playback resolution follows MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise, while the provider-health circuit breaker temporarily skips providers that are repeatedly failing. MegaPlay has a 35-second budget for its multi-step catalogue lookup, and AnimeParadise has a 35-second budget because its REST resolver requires three sequential API requests. If a provider returns a source but playback later fails, report the failure and advance: `stream.reportPlaybackFailure(stream.getCurrentProvider(), error); await stream.resolveNextProvider('playback source candidates exhausted');`. On confirmed playback, call `stream.reportPlaybackSuccess(stream.getCurrentProvider())`. `stream.getProviderHealth()` returns each provider's status, consecutive failures, and cooldown. The registry persists in local storage when available, expires old records, and can be reset with `stream.providerHealth.reset()`. New searches invalidate older in-flight results.
 
+## Canonical identity
+
+The orchestrator exposes the selected title's normalized cross-database identity independently of any provider request:
+
+- `stream.getCanonicalIdentity()` returns the canonical identity record (or `null` before a title is selected).
+- `stream.getProviderIdentity(provider)` projects that identity through the provider's allow-listed adapter and reports missing required fields.
+- `stream.getIdentityCacheStats()` reports AniZip cache usage; `stream.clearIdentityCache()` clears all cached mappings, while `stream.clearIdentityCache(anilistId)` clears one mapping.
+- Playback-session persistence stores the canonical identity, external IDs, aliases, provider IDs, and AniZip resolution state. Restore reuses that identity and resolves fresh stream URLs; expiring media URLs are never persisted.
+
+AniZip enriches the Yozora identity registry. Consumers should read the canonical record or request a provider projection rather than calling AniZip or constructing provider-specific ID payloads themselves. The provider adapter allow-lists remain the contract boundary.
+
 ## Provider health and circuit breaker
 
 The health registry distinguishes `healthy`, `degraded`, `open`, `blocked`, `rate-limited`, and `half-open`. Three consecutive ordinary failures open a circuit; cooldown grows exponentially up to 15 minutes. HTTP 401/403/410 responses receive a 5-minute blocked cooldown, and HTTP 429 receives a 2-minute rate-limit cooldown. Expired circuits become half-open and are retried. If every remaining provider is cooling down, orchestration returns a retryable error instead of hammering upstreams. Resolution success is recorded separately from playback success, so apps can feed actual player outcomes back into the registry.\n\nThe registry is instance-local with optional local-storage persistence. It does not change provider order or remove any provider; it only avoids repeatedly hitting unhealthy routes.
