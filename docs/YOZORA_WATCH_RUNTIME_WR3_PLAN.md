@@ -183,4 +183,4 @@ A release audit identified that the workflow built the active and fallback tags 
 - The release workflow packages the shared bootstrap once, after all active/fallback release assets have been built.
 - tests/yozora-watch-release.test.js verifies that an older fallback build cannot overwrite the current bootstrap and that the final loader metadata matches the packaged bytes.
 
-The new release-packaging hardening is awaiting CI on the updated WR-3 branch. It must pass before creating the 0.1.1 tag or running the staging publication workflow.
+The new release-packaging hardening passed full CI on the updated WR-3 branch head `58fbf56e09e8bc55a0c37345e1f02e5b7cc8bd95`: run `53064692582` passed Node 13.14.0, Node 22 and Worker tests. The code is release-ready for the tag-creation gate. Runtime 0.1.1 remains untagged and staging publication has not run.
