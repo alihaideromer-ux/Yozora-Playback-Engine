@@ -96,6 +96,8 @@ test('tagged fallback builds cannot overwrite the current bootstrap loader',func
  write(path.join(out,'bootstrap/loader-integrity.json'),JSON.stringify({loaderVersion:'1.0.0'}));
  run(build,['--version','0.1.1','--out',out,'--vendor-dir',vendor,'--commit','test-sha','--skip-bootstrap','true']);
  assert.strictEqual(fs.readFileSync(bootstrap,'utf8'),'legacy-loader','release asset build must leave shared bootstrap untouched');
+ write(bootstrap,'legacy-fallback-loader');
+ write(path.join(out,'bootstrap/loader-integrity.json'),JSON.stringify({loaderVersion:'1.0.0'}));
  run(packageLoader,['--out',out]);
  var bytes=fs.readFileSync(bootstrap);
  var metadata=JSON.parse(fs.readFileSync(path.join(out,'bootstrap/loader-integrity.json'),'utf8'));
