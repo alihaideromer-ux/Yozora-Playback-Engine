@@ -12,9 +12,9 @@ var promote=path.join(root,'scripts/promote-yozora-watch-runtime-channel.js');
 var packageLoader=path.join(root,'scripts/package-yozora-watch-runtime-loader.js');
 var loader=fs.readFileSync(path.join(root,'src/yozora-watch-loader.js'),'utf8');
 var runtimeSource=fs.readFileSync(path.join(root,'src/yozora-watch-runtime.js'),'utf8');
-var runtimeVersionMatch=runtimeSource.match(/RUNTIME_VERSION\\s*=\\s*['\"]([^'\"]+)['\"]/);
-if(!runtimeVersionMatch)throw new Error('Could not read Runtime version for release tests.');
-var currentRuntimeVersion=runtimeVersionMatch[1];
+var runtimeVersionLine=runtimeSource.split(/\r?\n/).filter(function(line){return line.indexOf('RUNTIME_VERSION=')>=0;})[0];
+if(!runtimeVersionLine)throw new Error('Could not read Runtime version for release tests.');
+var currentRuntimeVersion=runtimeVersionLine.split('=')[1].split(';')[0].replace(/["']/g,'').trim();
 var pending=[];
 function mkdir(dir){fs.mkdirSync(dir,{recursive:true});}
 function write(file,value){mkdir(path.dirname(file));fs.writeFileSync(file,value);}
