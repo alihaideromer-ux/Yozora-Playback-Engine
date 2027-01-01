@@ -9,6 +9,7 @@ var vm=require('vm');
 var root=path.resolve(__dirname,'..');
 var build=path.join(root,'scripts/build-yozora-watch-runtime-release.js');
 var promote=path.join(root,'scripts/promote-yozora-watch-runtime-channel.js');
+var packageLoader=path.join(root,'scripts/package-yozora-watch-runtime-loader.js');
 var loader=fs.readFileSync(path.join(root,'src/yozora-watch-loader.js'),'utf8');
 var pending=[];
 function mkdir(dir){fs.mkdirSync(dir,{recursive:true});}
@@ -85,6 +86,22 @@ test('release packaging computes SRI over exact bytes and preserves script order
  assert.strictEqual(loaderInfo.integrity,digest(loaderBytes));
  assert.strictEqual(loaderInfo.loaderVersion,'1.1.0');
  assert.ok(fs.existsSync(path.join(out,'releases/0.1.1/licenses/hls.js-LICENSE')));
+});
+test('tagged fallback builds cannot overwrite the current bootstrap loader',function(){
+ var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-bootstrap-')),vendor=path.join(temp,'vendor'),out=path.join(temp,'out');
+ ['hls.min.js','artplayer.js'].forEach(function(name){write(path.join(vendor,name),'vendor:'+name);});
+ ['hls.js-LICENSE','artplayer-LICENSE'].forEach(function(name){write(path.join(vendor,'licenses',name),'license:'+name);});
+ var bootstrap=path.join(out,'bootstrap/yozora-watch-loader.js');
+ write(bootstrap,'legacy-loader');
+ write(path.join(out,'bootstrap/loader-integrity.json'),JSON.stringify({loaderVersion:'1.0.0'}));
+ run(build,['--version','0.1.1','--out',out,'--vendor-dir',vendor,'--commit','test-sha','--skip-bootstrap','true']);
+ assert.strictEqual(fs.readFileSync(bootstrap,'utf8'),'legacy-loader','release asset build must leave shared bootstrap untouched');
+ run(packageLoader,['--out',out]);
+ var bytes=fs.readFileSync(bootstrap);
+ var metadata=JSON.parse(fs.readFileSync(path.join(out,'bootstrap/loader-integrity.json'),'utf8'));
+ assert.strictEqual(bytes.toString('utf8'),loader);
+ assert.strictEqual(metadata.loaderVersion,'1.1.0');
+ assert.strictEqual(metadata.integrity,digest(bytes));
 });
 test('release build refuses version/source mismatch',function(){
  var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-release-invalid-'));
