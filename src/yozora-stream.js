@@ -566,8 +566,10 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
     while(self.providerCursor<self.providerOrder.length-1){
       self.providerCursor++;
       if(!self.current(seq))return {stale:true};
-      var identityResult=await self.enrichSelectedIdentity(seq);
-      if(identityResult&&identityResult.stale)return {stale:true};
+      if(self.aniZipEnabled&&self.aniZipResolver&&self.selected&&self.selected.id){
+        var identityResult=await self.enrichSelectedIdentity(seq);
+        if(identityResult&&identityResult.stale)return {stale:true};
+      }
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
       try{
