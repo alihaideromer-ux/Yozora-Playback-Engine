@@ -202,3 +202,8 @@ Runtime 0.1.3 was successfully published to the dedicated staging distribution W
 ## Runtime-version-aware packaging regression — 2027-01-01
 
 The first CI run after the status refresh exposed a stale hardcoded 0.1.1 in the packaging test and CI packaging smoke step. The source is now Runtime 0.1.3, so both checks derive the active version from `src/yozora-watch-runtime.js`; the release asset test also verifies the manifest uses that current version while preserving the `--skip-bootstrap` invariant. The fix is in commit `c35a23e9f7233e0b74a51c5aba720743483b8a8e`. Full Playback Engine Tests run [53121174931](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53121174931) passed all three jobs: Node 13.14.0, Node 22 (including vendor packaging validation), and Worker tests.
+
+
+## Provider-independent player session integration — 2027-01-01
+
+Runtime `0.1.4` connects the player-owned session API to the live Watch Runtime source path. The Stream Orchestrator derives a stable session ID from the canonical AniList/MAL identity (or normalized title) plus season and episode, and includes it in `onSources` metadata. Runtime passes that ID into every `YozoraPlayback.load()` call, including provider fallback. The player persists timestamps under that stable ID and restores only after media metadata/seekability is available. Runtime translates `session-resume-applied` into the host-facing `playback.resume-applied` event and surfaces deferred/storage failures as diagnostics. Regression coverage verifies session ID propagation, season isolation, player persistence and provider-independent restore. Staging publication and browser refresh verification remain pending; no stable promotion or production deployment is included.
