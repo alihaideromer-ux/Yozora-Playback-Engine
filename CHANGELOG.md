@@ -4,6 +4,9 @@
 
 - Add an isolated AniZip identity adapter that normalizes cross-database IDs while preserving multilingual titles, episode metadata, and the raw upstream response; keep it out of the live provider flow pending validation.
 - Add offline mocked tests for successful mapping, invalid IDs, malformed/empty responses, and HTTP failures.
+- Integrate AniZip identity enrichment into the Stream Orchestrator before provider resolution, preserving the MegaPlay → Xanime → AnimeParadise order and provider-specific IDs.
+- Preserve cross-database IDs, multilingual titles, episode metadata, and raw AniZip data on the selected identity; continue playback when enrichment fails.
+- Add orchestrator integration tests for successful enrichment, graceful API failure, and explicit opt-out.
 
 - Return the first useful title-discovery result without waiting for the slowest provider; continue remaining searches in the background and progressively refresh results.
 - Add a bounded in-memory discovery cache, shorter title-search budgets for fast indexes, and conditional alias expansion when initial catalogue matches are weak or empty.
