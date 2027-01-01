@@ -12,7 +12,7 @@ function makeTarget(){
 function makeHarness(){
   var streams=[],players=[],windowListeners={};
   function Stream(options){
-    this.options=options;this.episode=options.episode;this.mode=options.mode;this.resumeAt=options.resumeAt;this.selected=null;this.cancelled=0;this.provider='Xanime';streams.push(this);
+    this.options=options;this.season=options.season;this.episode=options.episode;this.mode=options.mode;this.resumeAt=options.resumeAt;this.selected=null;this.cancelled=0;this.provider='Xanime';streams.push(this);
   }
   Stream.prototype.search=async function(query){
     var results=[{id:42,title:'Example Anime',provider:'Xanime',score:99,providerId:'internal-id'}];
@@ -22,7 +22,7 @@ function makeHarness(){
   Stream.prototype.select=function(item){this.selected=item;this.options.onSelected(item);return item;};
   Stream.prototype.resolve=async function(){
     var sources=[{url:'https://cdn.example/master.m3u8?token=secret-value',provider:'Xanime'}];
-    this.options.onSources(sources,{provider:'Xanime',mode:this.mode,resumeAt:this.resumeAt});
+    this.options.onSources(sources,{provider:'Xanime',mode:this.mode,resumeAt:this.resumeAt,sessionId:'anilist-42-season-'+(this.season||1)+'-episode-'+this.episode});
     return {provider:'Xanime',sources:sources};
   };
   Stream.prototype.resolveAlternate=Stream.prototype.resolve;
@@ -94,7 +94,9 @@ testCase('resolution delegates to the existing playback SDK and host events neve
   assert.strictEqual(result.provider,'Xanime');
   assert.strictEqual(result.sourceCount,1);
   assert.strictEqual(h.players[0].loaded.length,1);
-  assert.strictEqual(h.players[0].loaded[0].options.startTime,12);
+  assert.strictEqual(h.players[0].loaded[0].options.fallbackStartTime,12,'host resume position is a fallback, not the player session authority');
+  assert.strictEqual(h.players[0].loaded[0].options.sessionId,'anilist-42-season-1-episode-1','Runtime must pass the provider-independent session identity into the player');
+  assert.strictEqual(h.streams[0].season,1,'Runtime must pass season identity into the orchestrator');
   assert.ok(events.some(function(e){return e.type==='playback.source-ready';}));
   assert.ok(!JSON.stringify(events).includes('master.m3u8'));
   assert.ok(!JSON.stringify(events).includes('secret-value'));
@@ -102,11 +104,11 @@ testCase('resolution delegates to the existing playback SDK and host events neve
 testCase('resume restoration is exposed as a normalized host event',async function(){
   var h=makeHarness(),events=[];
   await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
-  h.players[0].options.onEvent('resume-applied',{actual:42,target:40});
+  h.players[0].options.onEvent('session-resume-applied',{position:42,duration:600,sessionId:'anilist-42-season-1-episode-1'});
   var resumed=events.filter(function(e){return e.type==='playback.resume-applied';})[0];
   assert.ok(resumed);
   assert.strictEqual(resumed.data.position,42);
-  assert.strictEqual(resumed.data.target,40);
+  assert.strictEqual(resumed.data.target,42,'the player confirms the actual restored position as the applied target');
   h.players[0].options.onEvent('resume-failed',{actual:0,target:40});
   assert.ok(events.some(function(e){return e.type==='diagnostic.summary'&&e.data.code==='resume-failed';}));
 });

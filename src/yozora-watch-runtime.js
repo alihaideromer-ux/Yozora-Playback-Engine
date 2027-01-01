@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-var RUNTIME_VERSION='0.1.3';
+var RUNTIME_VERSION='0.1.4';
 var HOST_CONTRACT_VERSION=1;
 var instances=typeof WeakMap==='function'?new WeakMap():null;
 var sessionSequence=0;
@@ -145,6 +145,12 @@ Runtime.prototype._newPlayback=function(generation){
     detail=detail||{};
     if(type==='playback-started'){
       self.emit('playback.started',{provider:text(detail.source&&detail.source.provider||''),position:finite(detail.currentTime,0)},generation);
+    }else if(type==='session-resume-applied'){
+      self.emit('playback.resume-applied',{position:finite(detail.position,0),target:finite(detail.position,0),sessionId:text(detail.sessionId||'')},generation);
+    }else if(type==='session-resume-deferred'){
+      self.emit('diagnostic.summary',{category:'resume',code:'resume-deferred',target:finite(detail.position,0),message:safeText(detail.message||'')},generation);
+    }else if(type==='session-storage-error'){
+      self.emit('diagnostic.summary',{category:'resume',code:'session-storage-error',operation:text(detail.operation||'')},generation);
     }else if(type==='resume-applied'){
       self.emit('playback.resume-applied',{position:finite(detail.actual,0),target:finite(detail.target,0)},generation);
     }else if(type==='resume-failed'){
@@ -175,6 +181,7 @@ Runtime.prototype._newStream=function(generation){
   Object.keys(engine).forEach(function(key){streamOptions[key]=engine[key];});
   streamOptions.workerBase=this.workerBase;
   streamOptions.proxyBase=this.proxyBase;
+  streamOptions.season=this.context.media.season||1;
   streamOptions.episode=this.context.media.episode||1;
   streamOptions.mode=this.context.playback.mode;
   streamOptions.resumeAt=this.context.playback.resumeAt;
@@ -191,7 +198,7 @@ Runtime.prototype._newStream=function(generation){
   streamOptions.onSources=function(sources,meta){
     if(generation!==self.generation||self.destroyed)return;
     try{
-      self.playback.load(sources,{startTime:finite(meta&&meta.resumeAt,self.context.playback.resumeAt)});
+      self.playback.load(sources,{fallbackStartTime:finite(meta&&meta.resumeAt,self.context.playback.resumeAt),sessionId:text(meta&&meta.sessionId||'')});
       self.emit('playback.source-ready',{provider:text(meta&&meta.provider||''),sourceCount:Array.isArray(sources)?sources.length:0,mode:text(meta&&meta.mode||self.context.playback.mode)},generation);
     }catch(error){self.emitError(error,generation,'source-load');}
   };
