@@ -3,10 +3,12 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+var identitySource=fs.readFileSync(__dirname+'/../src/identity/anizip-resolver.js','utf8');
 
 function makeStream(options){
   var TestAbortController=function(){this.signal={aborted:false};this.abort=function(){this.signal.aborted=true;};};
   var context={window:{},URLSearchParams:URLSearchParams,URL:URL,AbortController:TestAbortController,setTimeout:setTimeout,clearTimeout:clearTimeout,console:console,Date:Date};
+  vm.runInNewContext(identitySource,context);
   vm.runInNewContext(source,context);
   return new context.window.YozoraStreamOrchestrator(options);
 }
