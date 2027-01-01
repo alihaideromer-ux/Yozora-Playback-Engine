@@ -34,7 +34,7 @@ async function testMegaPlayUsesKitsuIdentityBeforeTitleLookup() {
     }
   });
   stream.selected = { title:'Attack on Titan' };
-  const result = await stream.resolveMegaPlay(1);
+  const result = await stream.resolveMegaPlay(stream.sequence);
   assert.strictEqual(result.provider,'MegaPlay');
   assert.strictEqual(stream.selected.id,16498);
   assert.strictEqual(stream.selected.malId,16498);
