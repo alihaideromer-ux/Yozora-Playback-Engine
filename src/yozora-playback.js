@@ -168,7 +168,7 @@ YozoraPlayback.prototype.mount=function(target){
   }
   this.engine=new rootWindow.YozoraHLSPlayer({
     video:this.video,proxyBase:this.options.proxyBase||'',
-    onEvent:function(type,detail){if(type==='source-loading')self.refreshSkipControls(true);self.emit(type,detail);},
+    onEvent:function(type,detail){if(type==='source-loading'){self.refreshSkipControls(true);if(self.skipButton){self.skipButton.hidden=true;self.skipButton.removeAttribute('data-kind');}}self.emit(type,detail);},
     onState:function(message,kind){self.setStatus(message,kind);},
     onLevels:function(levels){
       self.updateArtControl('yozora-quality',[[-1,'Auto']].concat((levels||[]).map(function(x){return [x.index,x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps'];})),-1);
