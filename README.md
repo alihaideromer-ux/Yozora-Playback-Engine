@@ -97,3 +97,22 @@ npm test
 ## Version
 
 Version `0.6.0` focuses on playback reliability: provider resolver cleanup, media-network and watchdog failover, stale subtitle request protection, and expanded regression coverage. See [CHANGELOG.md](CHANGELOG.md).
+
+
+## AniZip ID-mapping experiment
+
+The isolated `feature/anizip-id-mapping-test-v1` branch adds an optional live contract probe for the public AniZip mapping endpoint. It checks the response shape and confirms that at least one cross-database ID is returned without changing the orchestrator or playback-provider flow.
+
+Run with Node.js 13+:
+
+```sh
+npm run test:anizip
+```
+
+The default probe uses AniList ID `21`. Supply another AniList ID as an argument:
+
+```sh
+node tests/anizip-mapping.test.cjs 166240
+```
+
+This is an opt-in network test; it is deliberately excluded from `npm test` so offline regression tests remain deterministic. The experiment is a first step toward deciding whether AniZip should enrich Yozora's canonical identity with MAL, AniDB, Kitsu, TVDB/TMDB/IMDb IDs and episode metadata. No production lookup behavior is changed in this branch.
