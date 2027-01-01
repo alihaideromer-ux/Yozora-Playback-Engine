@@ -89,6 +89,11 @@ async function run(){
   assert.strictEqual(existingMalCalls,1,'AniZip should complete the cross-database identity even when MAL is already known');
   assert.strictEqual(existingMal.selected.malId,21,'an existing MAL ID must survive when AniZip has no MAL mapping');
   assert.ok(existingMal.selected.identity,'the full AniZip identity should be attached when MAL already exists');
+  var exposedIdentity=existingMal.getCanonicalIdentity();
+  assert.strictEqual(exposedIdentity.canonicalId,'anilist:21');
+  assert.strictEqual(exposedIdentity.ids.anidb_id,23);
+  assert.ok(existingMal.getProviderIdentity('AnimeDunya').ready,'provider projections should consume the exposed canonical identity');
+
 
   var failureCalls=0,gracefulWorkerCalls=[];
   var graceful=makeStream({
