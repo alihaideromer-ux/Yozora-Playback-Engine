@@ -27,7 +27,7 @@ function main(){
  var workerUrl;
  try{workerUrl=new URL(workerBase);}catch(error){throw new Error('Invalid --worker-base URL.');}
  if(workerUrl.protocol!=='https:'||workerUrl.username||workerUrl.password||workerUrl.pathname!=='/'||workerUrl.search||workerUrl.hash)throw new Error('--worker-base must be a credential-free HTTPS Worker origin.');
- if(!/^(?:yozora-hls-proxy-staging|yozora-hls-proxy|multi-provider-title-discovery-v1-yozora-hls-proxy)\\.[a-z0-9-]+\\.workers\\.dev$/i.test(workerUrl.hostname))throw new Error('--worker-base is not an approved Yozora Proxy Worker host.');
+ if(!/^(?:yozora-hls-proxy-staging|yozora-hls-proxy|multi-provider-title-discovery-v1-yozora-hls-proxy)\.[a-z0-9-]+\.workers\.dev$/i.test(workerUrl.hostname))throw new Error('--worker-base is not an approved Yozora Proxy Worker host.');
  if(channel==='staging'&&workerUrl.hostname.indexOf('yozora-hls-proxy-staging.')!==0)throw new Error('Staging must use the staging Yozora Proxy Worker.');
  if(channel==='stable'&&workerUrl.hostname.indexOf('yozora-hls-proxy-staging.')===0)throw new Error('Stable cannot use the staging Yozora Proxy Worker.');
  var pointer={
