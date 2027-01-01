@@ -75,3 +75,15 @@ test("normalizes nested skip_data and ignores invalid placeholders", () => {
   assert.deepEqual(result.sources[0].intro,{start:62.5,end:130});
   assert.equal(result.sources[0].outro,undefined);
 });
+
+
+test("accepts provider intro_data and outro_data aliases with snake-case timestamps", () => {
+  const result = normalizeProviderSources([{
+    url:"https://cdn.example/episode.m3u8",
+    type:"hls",
+    intro_data:{start_seconds:90,end_seconds:132},
+    outro_data:{start:"21:20",end:"22:15"}
+  }]);
+  assert.deepEqual(result.sources[0].intro,{start:90,end:132});
+  assert.deepEqual(result.sources[0].outro,{start:1280,end:1335});
+});
