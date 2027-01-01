@@ -2,7 +2,8 @@
 var assert=require('assert');
 var Resolver=require('../src/identity/anizip-resolver.js').AniZipIdentityResolver;
 var WORKER=String(process.env.YOZORA_STAGING_WORKER||'https://yozora-hls-proxy-staging.alihaideromer.workers.dev').replace(/\/+$/,'');
-var IDS=[21,166240,207674];
+// BLEACH (AniList/MAL 269) is included as a historical AnimeDunya success control.
+var IDS=[21,166240,207674,269];
 
 function pickTitle(titles,id){
   if(!titles||typeof titles!=='object')return 'AniList '+id;
