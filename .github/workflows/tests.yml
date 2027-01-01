@@ -22,6 +22,9 @@ jobs:
       - name: Live AniZip mapping contract
         if: matrix.node-version == 22
         run: npm run test:anizip
+      - name: Compare AniZip identities against staging providers
+        if: matrix.node-version == 22
+        run: node tests/anizip-staging-smoke.test.cjs
 
   worker-test:
     runs-on: ubuntu-latest
