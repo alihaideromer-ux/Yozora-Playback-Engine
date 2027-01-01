@@ -518,4 +518,55 @@ async function runProviderIdentityFastPathTests(){
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
 }
 
-runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(runProviderIdentityFastPathTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
+var streamSource=stream;
+async function runAniZipOrchestratorIntegrationTests(){
+  var calls=[],selectedUpdates=[];
+  var resolver={resolveByAniListId:async function(id){
+    assert.strictEqual(id,321,'AniZip should receive the selected canonical AniList ID');
+    return {anilistId:321,malId:654,ids:{anilist_id:321,mal_id:654,anidb_id:987,kitsu_id:111,thetvdb_id:222,imdb_id:'tt1234567'},
+      titles:{en:'AniZip English Title',ja:'アニジップ'},episodes:{'1':{title:'Episode One'}},raw:{mappings:{anilist_id:321}}};
+  }};
+  var stream=new (function(){
+    var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
+    vm.runInNewContext(streamSource,context);
+    return context.window.YozoraStreamOrchestrator;
+  })();
+  var integrated=new stream({workerBase:'https://worker.test',identityResolver:resolver,fetch:async function(url){
+    calls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/ani-zip.m3u8'}]});}};
+  },onSelected:function(item){selectedUpdates.push(item);}});
+  integrated.select({id:321,title:'Original Catalogue Title',malId:0,provider:'Xanime',path:'/original-path'});
+  var result=await integrated.resolve();
+  assert.strictEqual(result.provider,'MegaPlay','identity enrichment must preserve the existing primary provider order');
+  assert.strictEqual(integrated.selected.malId,654,'AniZip MAL ID should fill a missing MAL identity');
+  assert.strictEqual(integrated.selected.externalIds.anidb_id,987,'all cross-database IDs should be retained');
+  assert.strictEqual(integrated.selected.identity.titles.en,'AniZip English Title','multilingual title metadata should be retained');
+  assert.strictEqual(integrated.selected.identity.episodes['1'].title,'Episode One','episode metadata should be retained');
+  assert.ok(selectedUpdates.length>=2,'consumer selection callback should receive the enriched identity');
+  var query=new URL(calls[0]);
+  assert.strictEqual(query.pathname,'/provider/megaplay');
+  assert.strictEqual(query.searchParams.get('anilistId'),'321');
+  assert.strictEqual(query.searchParams.get('malId'),'654','the enriched MAL ID should reach the existing MegaPlay lookup');
+  assert.strictEqual(integrated.selected.providerId||'','', 'AniZip IDs must not overwrite provider-specific IDs');
+
+  var fallbackCalls=[];
+  var fallback=new stream({workerBase:'https://worker.test',identityResolver:{resolveByAniListId:async function(){throw new Error('AniZip offline');}},
+    fetch:async function(url){fallbackCalls.push(url);return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/fallback.m3u8'}]});}};}});
+  fallback.select({id:777,malId:888,title:'Fallback Anime',provider:'Xanime'});
+  var fallbackResult=await fallback.resolve();
+  assert.strictEqual(fallbackResult.provider,'MegaPlay','AniZip failure must not block the existing provider chain');
+  assert.strictEqual(fallback.selected.aniZipStatus,'unavailable');
+  assert.ok(fallback.selected.aniZipError.indexOf('AniZip offline')!==-1);
+  assert.strictEqual(fallbackCalls.length,1,'provider lookup should proceed immediately after enrichment failure');
+
+  var disabledCalls=0;
+  var disabled=new stream({workerBase:'https://worker.test',aniZip:false,identityResolver:resolver,fetch:async function(url){
+    disabledCalls++;return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/disabled.m3u8'}]});}};
+  }});
+  disabled.select({id:321,title:'Disabled Anime'});
+  await disabled.resolve();
+  assert.strictEqual(disabled.selected.identity,undefined,'AniZip can be explicitly disabled for controlled comparisons');
+  assert.strictEqual(disabledCalls,1);
+}
+
+runOrchestratorTests().then(runBilingualTitleTests).then(runProgressiveDiscoveryTests).then(runFastAutoSelectTests).then(runProviderIdentityFastPathTests).then(runAniZipOrchestratorIntegrationTests).then(function(){process.stdout.write('✓ orchestrator guards unknown titles, empty results and selected identity handoff\\n');}).catch(function(error){process.stderr.write('✗ orchestrator tests\\n'+error.stack+'\\n');process.exitCode=1;});
