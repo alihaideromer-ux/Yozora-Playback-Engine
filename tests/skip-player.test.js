@@ -3,7 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
-var context={console:console};context.window=context;
+var context={console:console,document:{createElement:function(){return {className:'',attrs:{},parentNode:null,innerHTML:'',setAttribute:function(k,v){this.attrs[k]=v;}};}}};context.window=context;
 vm.runInNewContext(source,context);
 var YozoraPlayback=context.YozoraPlayback;
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
@@ -61,4 +61,15 @@ test('a new source sequence resets the per-source skip state',function(){
   player.refreshSkipControls(false);
   assert.strictEqual(player.skipApplied.intro,undefined);
   assert.strictEqual(player.skipButton.hidden,false);
+});
+
+test('renders intro and outro ranges as timeline markers using media duration',function(){
+  var player=makePlayer({intro:[60,120],outro:[1380,1440]},90);
+  var track={children:[],getBoundingClientRect:function(){return {width:500};},appendChild:function(node){node.parentNode=this;this.children.push(node);},removeChild:function(node){this.children=this.children.filter(function(item){return item!==node;});node.parentNode=null;}};
+  player.video.duration=1500;
+  player.art={query:function(selector){return selector==='.art-progress'?track:null;}};
+  assert.strictEqual(player.refreshSkipTimeline(),true);
+  assert.strictEqual(track.children.length,1);
+  assert.ok(track.children[0].innerHTML.indexOf('left:4%;width:4%')!==-1,'intro marker should map 60–120 seconds to 4–8%');
+  assert.ok(track.children[0].innerHTML.indexOf('left:92%;width:4%')!==-1,'outro marker should map 1380–1440 seconds to 92–96%');
 });
