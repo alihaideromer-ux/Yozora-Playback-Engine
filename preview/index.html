@@ -167,20 +167,23 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 </section>
 
 <section class="panel inspector-panel" id="host-extractor-panel">
- <div class="panel-head"><div class="panel-title"><span class="panel-index">07</span> Host Extractor Lab</div><span class="panel-hint">FlixCloud · Vidstream</span></div>
+ <div class="panel-head"><div class="panel-title"><span class="panel-index">07</span> Host Extractor Lab</div><span class="panel-hint">MegaVid · FlixCloud · Vidstream</span></div>
  <p class="small">Resolve a provider embed URL into normalized media sources. These are host extractors, not catalogue search providers. The resolved source is loaded through the Yozora playback SDK and staging Worker.</p>
  <div class="inspector-inputs">
-  <div class="field"><label for="hostExtractorProvider">Host</label><select id="hostExtractorProvider"><option value="flixcloud">FlixCloud</option><option value="vidstream">Vidstream / Gogo-Stream</option></select></div>
-  <div class="field"><label for="hostEmbedUrl">Embed URL</label><input id="hostEmbedUrl" type="url" placeholder="https://flixcloud.cc/e/... or https://gogo-stream.com/..."></div>
+  <div class="field"><label for="hostExtractorProvider">Host</label><select id="hostExtractorProvider"><option value="flixcloud">FlixCloud</option><option value="vidstream">Vidstream / Gogo-Stream</option><option value="megavid">MegaVid · AniList ID</option></select></div>
+  <div class="field" id="hostEmbedField"><label for="hostEmbedUrl">Embed URL</label><input id="hostEmbedUrl" type="url" placeholder="https://flixcloud.cc/e/... or https://gogo-stream.com/..."></div>
+  <div class="field" id="hostAniListField" hidden><label for="hostAniListId">AniList ID</label><input id="hostAniListId" type="number" min="1" step="1" placeholder="e.g. 21"></div>
+  <div class="field" id="hostEpisodeField" hidden><label for="hostEpisode">Episode</label><input id="hostEpisode" type="number" min="1" step="1" value="1"></div>
+  <div class="field" id="hostModeField" hidden><label for="hostAudioMode">Audio mode</label><select id="hostAudioMode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
  </div>
  <div class="actions"><button id="resolveHostEmbed" class="primary">Resolve host source</button><button id="playHostSource" disabled>Play selected source</button></div>
- <div id="hostExtractorStatus" class="inspector-status" aria-live="polite">Ready. Paste a FlixCloud or Vidstream embed URL.</div>
+ <div id="hostExtractorStatus" class="inspector-status" aria-live="polite">Ready. Choose MegaVid by AniList ID or paste a FlixCloud/Vidstream embed URL.</div>
  <div class="field"><label for="hostSourceSelect">Resolved source candidates</label><select id="hostSourceSelect" disabled><option value="">No sources resolved</option></select></div>
  <div class="grid2">
   <div class="field"><label>Intro chapter</label><div id="hostIntroInfo" class="inspector-status">Not available</div><button id="skipHostIntro" disabled>Skip intro</button></div>
   <div class="field"><label>Outro chapter</label><div id="hostOutroInfo" class="inspector-status">Not available</div><button id="skipHostOutro" disabled>Skip outro</button></div>
  </div>
- <p class="small">Chapter markers are displayed when the provider supplies them. Skip buttons seek to the chapter end manually. FlixCloud currently depends on the external enc-dec.app decoder; Vidstream currently supports the legacy Gogo-Stream AJAX variant. Unknown media CDN hosts may need an exact staging allowlist entry after the first real resolution.</p>
+ <p class="small">Chapter markers are displayed when the provider supplies them. Skip buttons seek to the chapter end manually. MegaVid resolves signed MP4 sources from its AniList-ID API; Dub routing is implemented but still needs live verification. FlixCloud currently depends on the external enc-dec.app decoder; Vidstream currently supports the legacy Gogo-Stream AJAX variant. Unknown media CDN hosts may need an exact staging allowlist entry after the first real resolution.</p>
 </section>
 
 <div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
@@ -260,15 +263,25 @@ function seekPastChapter(chapter,label){
  try{video.currentTime=Number(chapter.end);status('Skipped '+label.toLowerCase()+'.','good');log('Chapter skip',{chapter:label,end:chapter.end});}
  catch(error){status('Could not seek past '+label.toLowerCase()+' · '+error.message,'bad');}
 }
+function syncHostExtractorFields(){
+ var isMega=$('hostExtractorProvider').value==='megavid';
+ $('hostEmbedField').hidden=isMega;
+ $('hostAniListField').hidden=!isMega;
+ $('hostEpisodeField').hidden=!isMega;
+ $('hostModeField').hidden=!isMega;
+}
+$('hostExtractorProvider').onchange=syncHostExtractorFields;
+syncHostExtractorFields();
 $('resolveHostEmbed').onclick=async function(){
- var base=workerBase(),provider=$('hostExtractorProvider').value,embedUrl=$('hostEmbedUrl').value.trim();
+ var base=workerBase(),provider=$('hostExtractorProvider').value,embedUrl=$('hostEmbedUrl').value.trim(),anilistId=$('hostAniListId').value.trim(),episode=$('hostEpisode').value.trim(),audioMode=$('hostAudioMode').value;
  if(!base){$('hostExtractorStatus').textContent='Set the HLS Proxy Worker base URL first.';$('hostExtractorStatus').dataset.state='bad';return;}
- if(!embedUrl){$('hostExtractorStatus').textContent='Paste a provider embed URL first.';$('hostExtractorStatus').dataset.state='bad';return;}
+ if(provider==='megavid'&&(!/^\d+$/.test(anilistId)||Number(anilistId)<1||!/^\d+$/.test(episode)||Number(episode)<1)){$('hostExtractorStatus').textContent='Enter a valid AniList ID and episode number.';$('hostExtractorStatus').dataset.state='bad';return;}
+ if(provider!=='megavid'&&!embedUrl){$('hostExtractorStatus').textContent='Paste a provider embed URL first.';$('hostExtractorStatus').dataset.state='bad';return;}
  $('resolveHostEmbed').disabled=true;$('hostExtractorStatus').textContent='Resolving '+provider+' embed…';$('hostExtractorStatus').dataset.state='';
  $('hostSourceSelect').innerHTML='<option value="">Resolving…</option>';$('hostSourceSelect').disabled=true;$('playHostSource').disabled=true;
  $('hostIntroInfo').textContent='Not available';$('hostOutroInfo').textContent='Not available';$('skipHostIntro').disabled=true;$('skipHostOutro').disabled=true;
  try{
-  var endpoint=base+'/provider/'+provider+'?embedUrl='+encodeURIComponent(embedUrl);
+  var endpoint=base+'/provider/'+provider+(provider==='megavid'?'?anilistId='+encodeURIComponent(anilistId)+'&ep='+encodeURIComponent(episode)+'&type='+encodeURIComponent(audioMode):'?embedUrl='+encodeURIComponent(embedUrl));
   var response=await fetch(endpoint,{headers:{Accept:'application/json'}});
   var result=await response.json();
   if(!response.ok||!result.found)throw new Error(result.error||result.message||('Worker returned HTTP '+response.status));
