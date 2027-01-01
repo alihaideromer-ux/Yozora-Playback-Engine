@@ -10,7 +10,7 @@ export function isAllowedCustomPort(hostname, port) {
 export function isAllowedHost(hostname, env) {
   const allowed = (env.ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
   const host = String(hostname || "").toLowerCase().replace(/\.$/, "");
-  // AnimeDunya serves its HLS media and subtitles from subdomains.
+  // FlixCloud embed and decoder endpoints are explicit trusted provider dependencies.\n  if (host === "flixcloud.cc" || host.endsWith(".flixcloud.cc") || host === "enc-dec.app") return true;\n  // Vidstream legacy embed/AJAX host (also historically named Vidstreaming).\n  if (host === "gogo-stream.com" || host.endsWith(".gogo-stream.com") || host === "vidstreaming.io" || host.endsWith(".vidstreaming.io")) return true;\n  // AnimeDunya serves its HLS media and subtitles from subdomains.
   if (host === "anime-dunya.com" || host.endsWith(".anime-dunya.com")) return true;
   // Xanime rotates media across xanivsrcN.org hosts. Trust only this exact
   // numbered hostname family; do not allow arbitrary suffixes or subdomains.
