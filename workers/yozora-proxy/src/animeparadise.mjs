@@ -117,7 +117,10 @@ export async function resolveAnimeParadise({ title, ep, type = "sub", providerId
     const streamUrl = STREAM_BASE + "/m3u8?url=" + encodeURIComponent(streamLink);
     const normalized = normalizeProviderSources({
       url:streamUrl, type:"hls", referer:REFERER, provider:"AnimeParadise",
-      subtitles:normalizeSubtitles(resolved?.data?.episode?.subData)
+      subtitles:normalizeSubtitles(resolved?.data?.episode?.subData),
+      intro:resolved?.data?.episode?.intro||resolved?.data?.episode?.intro_data||null,
+      outro:resolved?.data?.episode?.outro||resolved?.data?.episode?.outro_data||null,
+      skip_data:resolved?.data?.episode?.skip_data||resolved?.data?.episode?.skipData||null
     });
     if (!normalized.sources.length) {
       throw new Error("AnimeParadise source failed shared validation: " +
