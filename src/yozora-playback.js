@@ -25,6 +25,70 @@ YozoraPlayback.prototype.makeSelector=function(items,defaultValue){
     return {value:item[0],html:item[1],default:String(item[0])===String(defaultValue)};
   });
 };
+YozoraPlayback.prototype.normalizeSkipInterval=function(value){
+  if(!value)return null;
+  var start,end;
+  if(Array.isArray(value)){start=value[0];end=value[1];}
+  else if(typeof value==='object'){
+    start=value.start!=null?value.start:(value.from!=null?value.from:(value.startTime!=null?value.startTime:(value.start_time!=null?value.start_time:value.startSeconds)));
+    end=value.end!=null?value.end:(value.to!=null?value.to:(value.endTime!=null?value.endTime:(value.end_time!=null?value.end_time:value.endSeconds)));
+  }
+  function time(input){
+    if(typeof input==='string'&&/^\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$/.test(input.trim())){
+      var parts=input.trim().split(':').map(Number);
+      return parts.length===2?parts[0]*60+parts[1]:parts[0]*3600+parts[1]*60+parts[2];
+    }
+    return Number(input);
+  }
+  var a=time(start),b=time(end);
+  return isFinite(a)&&isFinite(b)&&a>=0&&b>a?{start:a,end:b}:null;
+};
+YozoraPlayback.prototype.getSkipInterval=function(kind){
+  var source=this.engine&&this.engine.source||{};
+  var direct=this.normalizeSkipInterval(source[kind]);
+  if(direct)return direct;
+  var keys=['skip_data','skipData','skip','skipTimes'];
+  for(var i=0;i<keys.length;i++){
+    var data=source[keys[i]];
+    var nested=this.normalizeSkipInterval(data&&typeof data==='object'?data[kind]:null);
+    if(nested)return nested;
+  }
+  return null;
+};
+YozoraPlayback.prototype.refreshSkipControls=function(reset){
+  if(!this.skipButton||!this.video)return;
+  var sequence=this.engine&&this.engine.sequence||0;
+  if(reset||sequence!==this.skipSequence){this.skipSequence=sequence;this.skipApplied={};}
+  var current=Number(this.video.currentTime)||0,active=null,self=this;
+  ['intro','outro'].some(function(kind){
+    var interval=self.getSkipInterval(kind);
+    if(interval&&!self.skipApplied[kind]&&current>=interval.start&&current<interval.end){
+      active={kind:kind,interval:interval};return true;
+    }
+    return false;
+  });
+  if(!active){this.skipButton.hidden=true;this.skipButton.removeAttribute('data-kind');return;}
+  this.skipButton.hidden=false;
+  this.skipButton.setAttribute('data-kind',active.kind);
+  this.skipButton.textContent=active.kind==='intro'?'Skip Intro':'Skip Outro';
+  this.skipButton.setAttribute('aria-label',this.skipButton.textContent);
+};
+YozoraPlayback.prototype.applySkip=function(){
+  if(!this.video||!this.skipButton)return false;
+  var kind=this.skipButton.getAttribute('data-kind'),interval=kind&&this.getSkipInterval(kind);
+  if(!interval)return false;
+  try{
+    this.video.currentTime=interval.end;
+    if(Math.abs(Number(this.video.currentTime)-interval.end)>1.25){
+      this.emit('skip-error',{kind:kind,reason:'seek-not-applied',target:interval.end});
+      return false;
+    }
+  }catch(error){this.emit('skip-error',{kind:kind,message:error.message});return false;}
+  this.skipApplied[kind]=true;
+  this.skipButton.hidden=true;
+  this.emit('skip-applied',{kind:kind,start:interval.start,end:interval.end,currentTime:Number(this.video.currentTime)||interval.end,source:this.engine&&this.engine.source||null});
+  return true;
+};
 YozoraPlayback.prototype.makeArtControls=function(){
   var self=this;
   return [
@@ -78,11 +142,14 @@ YozoraPlayback.prototype.mount=function(target){
   if(this.options.injectStyles!==false)this.injectStyles();
   container.appendChild(rootNode);this.root=rootNode;
   var self=this;
+  this.skipButton=doc.createElement('button');this.skipButton.type='button';this.skipButton.className='yozora-playback__skip';this.skipButton.hidden=true;this.skipButton.textContent='Skip Intro';this.skipButton.setAttribute('aria-label','Skip Intro');
+  this._skipClickHandler=function(){self.applySkip();};this._skipTimeHandler=function(){self.refreshSkipControls(false);};
+  this.skipButton.addEventListener('click',this._skipClickHandler);screen.appendChild(this.skipButton);
   this._playingHandler=function(){self.emitPlaybackStarted();};
-  if(this.video&&typeof this.video.addEventListener==='function')this.video.addEventListener('playing',this._playingHandler);
+  if(this.video&&typeof this.video.addEventListener==='function'){this.video.addEventListener('playing',this._playingHandler);this.video.addEventListener('timeupdate',this._skipTimeHandler);this.video.addEventListener('seeked',this._skipTimeHandler);}
   this.engine=new rootWindow.YozoraHLSPlayer({
     video:this.video,proxyBase:this.options.proxyBase||'',
-    onEvent:function(type,detail){self.emit(type,detail);},
+    onEvent:function(type,detail){if(type==='source-loading')self.refreshSkipControls(true);self.emit(type,detail);},
     onState:function(message,kind){self.setStatus(message,kind);},
     onLevels:function(levels){
       self.updateArtControl('yozora-quality',[[-1,'Auto']].concat((levels||[]).map(function(x){return [x.index,x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps'];})),-1);
@@ -121,7 +188,7 @@ YozoraPlayback.prototype.updateArtControl=function(name,items,defaultValue){
 YozoraPlayback.prototype.injectStyles=function(){
   if(document.getElementById('yozora-playback-styles'))return;
   var style=document.createElement('style');style.id='yozora-playback-styles';
-  style.textContent='.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
+  style.textContent='.yozora-playback__skip{position:absolute;right:5%;bottom:18%;z-index:30;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 16px;background:rgba(20,20,20,.88);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35)}.yozora-playback__skip[hidden]{display:none}.yozora-playback__skip:focus-visible{outline:2px solid #fff;outline-offset:3px}.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
   document.head.appendChild(style);
 };
 YozoraPlayback.prototype.load=function(source,options){
@@ -138,7 +205,7 @@ YozoraPlayback.prototype.reload=function(){if(this.engine)this.engine.reload();r
 YozoraPlayback.prototype.getVideo=function(){return this.video;};
 YozoraPlayback.prototype.getPlayer=function(){return this.art;};
 YozoraPlayback.prototype.destroy=function(){
-  if(this.video&&this._playingHandler&&typeof this.video.removeEventListener==='function')this.video.removeEventListener('playing',this._playingHandler);
+  if(this.video&&typeof this.video.removeEventListener==='function'){if(this._playingHandler)this.video.removeEventListener('playing',this._playingHandler);if(this._skipTimeHandler){this.video.removeEventListener('timeupdate',this._skipTimeHandler);this.video.removeEventListener('seeked',this._skipTimeHandler);}}if(this.skipButton&&this._skipClickHandler)this.skipButton.removeEventListener('click',this._skipClickHandler);this._skipTimeHandler=null;this._skipClickHandler=null;this.skipButton=null;this.skipApplied={};
   this._playingHandler=null;
   if(this.engine){this.engine.destroyAll();this.engine=null;}
   if(this.art){try{this.art.destroy(false);}catch(error){this.emit('destroy-error',{message:error.message});}this.art=null;}
