@@ -129,3 +129,22 @@ The reviewed preview was the successful deployment for commit `cd32b50`:
 `https://c4edf0e5.yozora-engine-pr-preview.pages.dev`
 
 **Next gate:** obtain explicit approval before publishing the Runtime distribution Worker to the Cloudflare staging account. After staging publication, perform release-loader and host-fixture acceptance against the actual staging channel. Stable promotion remains a separate approval gate.
+
+
+## Staging publication — 2027-01-01
+
+The user published GitHub Release tag `yozora-runtime-v0.1.0`. The tag was verified to resolve directly to commit `da0b45ff905bd89faec29a396835a32f083ad133`, the WR-3 release tooling commit.
+
+The tag-based staging workflow was retried after the initial attempt failed because the tag did not yet exist. Retry run [53059322509](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53059322509), attempt 2, completed successfully:
+- Deployment credentials and release inputs validated.
+- Pinned vendor dependencies fetched.
+- Active and fallback immutable release packages built.
+- Runtime distribution Worker tooling installed.
+- Staging distribution deployed successfully.
+- Stable/production deployment skipped.
+
+Cloudflare API inspection confirmed the deployed Worker `yozora-watch-runtime-staging` has a successful deployment, with version `10a458dc-3dd1-4d38-8f28-804bf30301c8` receiving 100% traffic. Its workers.dev endpoint is `https://yozora-watch-runtime-staging.alihaideromer.workers.dev`; the deployment-specific preview endpoint is `https://10a458dc-yozora-watch-runtime-staging.alihaideromer.workers.dev`.
+
+**Acceptance boundary:** publication and Cloudflare deployment are verified. End-to-end release-loader acceptance against the live staging channel and unchanged host fixture is still pending. No stable/production deployment, stable promotion, PR #44 merge, Tsukiro change, HLS Proxy change, Lab change or Android change was performed.
+
+**Next gate:** run browser acceptance against the staging distribution and host fixture, verifying channel pointer resolution, manifest compatibility, SRI asset loading, Runtime version-panel metadata and playback integration. Stable promotion remains a separate explicit approval gate.
