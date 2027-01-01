@@ -39,7 +39,7 @@ function makeLoaderHarness(failActive){
   engineCompatibility:{min:'0.6.0',maxExclusive:'1.0.0'},hostContract:{min:1,max:1},
   assets:[{name:'fallback.js',path:'/releases/0.0.9/assets/fallback.js',type:'script',order:1,integrity:'sha384-CCCC='},
    {name:'fallback.css',path:'/releases/0.0.9/assets/fallback.css',type:'style',order:2,integrity:'sha384-DDDD='}]};
- var pointer={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
+ var pointer={manifestVersion:1,channel:'staging',engine:{workerBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev',proxyPath:'/proxy/stream'},active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
   fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
  var store={};
  var win={location:{href:'https://runtime.example/'},localStorage:{getItem:function(key){return store[key]||null;},setItem:function(key,value){store[key]=value;}},fetch:function(url){
@@ -69,8 +69,9 @@ test('release packaging computes SRI over exact bytes and preserves script order
  var temp=fs.mkdtempSync(path.join(os.tmpdir(),'yozora-release-')),vendor=path.join(temp,'vendor'),out=path.join(temp,'out');
  ['hls.min.js','artplayer.js'].forEach(function(name){write(path.join(vendor,name),'vendor:'+name);});
  ['hls.js-LICENSE','artplayer-LICENSE'].forEach(function(name){write(path.join(vendor,'licenses',name),'license:'+name);});
- run(build,['--version','0.1.0','--out',out,'--vendor-dir',vendor,'--commit','test-sha']);
- var manifest=JSON.parse(fs.readFileSync(path.join(out,'releases/0.1.0/manifest.json'),'utf8'));
+ run(build,['--version','0.1.1','--out',out,'--vendor-dir',vendor,'--commit','test-sha']);
+ var manifest=JSON.parse(fs.readFileSync(path.join(out,'releases/0.1.1/manifest.json'),'utf8'));
+ assert.strictEqual(manifest.version,'0.1.1');
  assert.strictEqual(manifest.assets.length,11);
  assert.strictEqual(manifest.assets[0].name,'hls.min.js');
  assert.strictEqual(manifest.assets[1].name,'artplayer.js');
@@ -82,6 +83,7 @@ test('release packaging computes SRI over exact bytes and preserves script order
  var loaderBytes=fs.readFileSync(path.join(out,'bootstrap/yozora-watch-loader.js'));
  var loaderInfo=JSON.parse(fs.readFileSync(path.join(out,'bootstrap/loader-integrity.json'),'utf8'));
  assert.strictEqual(loaderInfo.integrity,digest(loaderBytes));
+ assert.strictEqual(loaderInfo.loaderVersion,'1.1.0');
  assert.ok(fs.existsSync(path.join(out,'releases/0.1.0/licenses/hls.js-LICENSE')));
 });
 test('release build refuses version/source mismatch',function(){
@@ -94,7 +96,9 @@ test('channel promotion creates active and last-known-good pointers',function(){
  run(promote,['--channel','staging','--version','0.1.0','--fallback','0.0.9','--out',out]);
  var pointer=JSON.parse(fs.readFileSync(path.join(out,'channels/staging.json'),'utf8'));
  assert.strictEqual(pointer.channel,'staging');assert.strictEqual(pointer.active.version,'0.1.0');assert.strictEqual(pointer.fallback.version,'0.0.9');
- run(promote,['--channel','stable','--version','0.1.0','--out',out]);
+ assert.strictEqual(pointer.engine.workerBase,'https://yozora-hls-proxy-staging.alihaideromer.workers.dev');
+ assert.strictEqual(pointer.engine.proxyPath,'/proxy/stream');
+ run(promote,['--channel','stable','--version','0.1.0','--worker-base','https://yozora-hls-proxy.alihaideromer.workers.dev','--out',out]);
  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(out,'channels/stable.json'),'utf8')).fallback,null);
  run(promote,['--channel','stable','--version','0.1.0','--fallback','8.8.8','--out',out],true);
 });
@@ -107,9 +111,23 @@ test('loader loads same-origin SRI assets and mounts the selected Runtime',async
  assert.strictEqual(runtime.releaseInfo.channel,'staging');
  assert.strictEqual(runtime.releaseInfo.engineVersion,'0.6.0');
  assert.strictEqual(runtime.releaseInfo.fallbackUsed,false);
+ assert.strictEqual(runtime.options.workerBase,'https://yozora-hls-proxy-staging.alihaideromer.workers.dev');
+ assert.strictEqual(runtime.options.proxyBase,'https://yozora-hls-proxy-staging.alihaideromer.workers.dev/proxy/stream');
  assert.deepStrictEqual(h.loaded.map(function(x){return x.tag;}),['link','script']);
  assert.strictEqual(h.loaded[0].src,'https://runtime.example/releases/0.1.0/assets/style.css');
  assert.strictEqual(h.loaded[1].src,'https://runtime.example/releases/0.1.0/assets/one.js');
+});
+test('loader rejects a Worker endpoint outside the Yozora allowlist',async function(){
+ var h=makeLoaderHarness(false),response=h.window.fetch;
+ h.window.fetch=function(url){
+  if(url.indexOf('/channels/staging.json')>=0)return Promise.resolve({ok:true,json:function(){return Promise.resolve({
+   manifestVersion:1,channel:'staging',engine:{workerBase:'https://evil.example',proxyPath:'/proxy/stream'},
+   active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},fallback:null});}});
+  return response(url);
+ };
+ await assert.rejects(h.window.YozoraWatchRuntimeLoader.mount({target:h.target,channel:'staging',
+  manifestUrl:'https://runtime.example/channels/staging.json',context:{contractVersion:1}}),/unapproved Yozora Worker host/);
+ assert.strictEqual(h.loaded.length,0);
 });
 test('loader falls back to the last-known-good release when active asset loading fails',async function(){
  var h=makeLoaderHarness(true);
@@ -122,7 +140,7 @@ test('loader falls back to the last-known-good release when active asset loading
 });
 test('loader uses a cached valid channel pointer when the channel endpoint returns malformed data',async function(){
  var h=makeLoaderHarness(false);
- var cached={manifestVersion:1,channel:'staging',active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
+ var cached={manifestVersion:1,channel:'staging',engine:{workerBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev',proxyPath:'/proxy/stream'},active:{version:'0.1.0',manifest:'/releases/0.1.0/manifest.json'},
   fallback:{version:'0.0.9',manifest:'/releases/0.0.9/manifest.json'}};
  h.window.localStorage.setItem('yozora-watch-runtime:staging:https://runtime.example',JSON.stringify(cached));
  h.window.fetch=function(url){
