@@ -123,6 +123,22 @@ testCase('host progress events are throttled and pause checkpoints are emitted',
   assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';}).length,2,'pause must checkpoint progress');
   assert.strictEqual(events.filter(function(e){return e.type==='playback.progress';})[1].data.checkpoint,true);
 });
+testCase('episode context change preserves selected discovery identity for direct provider resolution',async function(){
+  var h=makeHarness(),runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),autoSearch:false});
+  await runtime.search('Example Anime');
+  runtime.selectResult(0);
+  var oldStream=h.streams[0];
+  runtime.updateContext(context('2'));
+  assert.strictEqual(oldStream.cancelled,1);
+  assert.strictEqual(h.streams.length,2);
+  assert.strictEqual(h.streams[1].selected.title,'Example Anime');
+  assert.strictEqual(h.streams[1].selected.providerId,'internal-id');
+  assert.strictEqual(runtime.selected.title,'Example Anime');
+  assert.strictEqual(runtime.getDiscoveryResults()[0].title,'Example Anime');
+  var result=await runtime.resolve();
+  assert.strictEqual(result.provider,'Xanime');
+  assert.strictEqual(h.players[1].loaded.length,1);
+});
 testCase('episode context change cancels old work, destroys old player and isolates stale callbacks',async function(){
   var h=makeHarness(),events=[];
   var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),onEvent:function(e){events.push(e);}});
