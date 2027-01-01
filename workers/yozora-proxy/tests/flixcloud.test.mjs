@@ -11,19 +11,23 @@ test("FlixCloud resolves HLS, subtitles and intro/outro chapters", async () => {
   const html = '<script>type: "data", data: {id: "abc", subtitles: [{url: "https://subs.example/en.vtt", language: "English"}]}, uses: []</script> intro_chapter:{start:90,end:110} outro_chapter:{start:1200,end:1320}';
   const fetch = async (url, options = {}) => {
     calls.push({ url, options });
-    if (url === "https://flixcloud.cc/e/abc") return response(html);
+    if (url.startsWith("https://flixcloud.cc/e/abc")) return response(html);
     if (url.includes("dec-flixcloud?type=token")) return response({ status: 200, result: { token: "tok", context: { seed: "ctx" } } });
     if (url.includes("/api/m3u8/tok")) return response({ encrypted: "blob" });
     if (url.includes("dec-flixcloud?type=stream")) return response({ status: 200, result: { stream: "https://cdn.example/encrypted.m3u8", context: { w_payload: "payload" } } });
     throw new Error("Unexpected URL " + url);
   };
-  const result = await resolveFlixCloud({ embedUrl: "https://flixcloud.cc/e/abc" }, { fetch });
+  const embedUrl = "https://flixcloud.cc/e/abc?v=2&autoPlay=true&skI=false&skO=false&project_r_ts=1798827976542";
+  const result = await resolveFlixCloud({ embedUrl }, { fetch });
   assert.equal(result.sources[0].type, "hls");
   assert.equal(result.subtitles[0].label, "English");
   assert.deepEqual(result.intro, { start: 90, end: 110 });
   assert.deepEqual(result.outro, { start: 1200, end: 1320 });
   assert.ok(result.sources[0].url.includes("/parse-flixcloud?"));
   assert.ok(result.sources[0].url.includes("w_payload"));
+  assert.equal(result.sources[0].referer, embedUrl);
+  const mediaCall = calls.find(call => call.url.includes("/api/m3u8/tok"));
+  assert.equal(mediaCall.options.headers.Referer, embedUrl);
 });
 
 test("FlixCloud rejects unrelated embed hosts before fetching", async () => {
