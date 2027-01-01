@@ -63,10 +63,11 @@ The orchestrator rejects blank and placeholder titles such as "Unknown anime". T
 
 Title discovery candidates now receive a provisional canonical identity as soon as their first source result is normalized. When catalogue and identity sources merge the same anime, their external IDs, aliases, and provider-specific IDs accumulate on that candidate; AniZip later enriches the same record after selection. Consumers can therefore read one identity shape before and after playback resolution, while provider adapters still decide which fields each provider receives.
 
-The orchestrator exposes the selected title's normalized cross-database identity independently of any provider request:
+The orchestrator exposes the normalized cross-database identity independently of any provider request:
 
-- `stream.getCanonicalIdentity()` returns the canonical identity record (or `null` before a title is selected).
-- `stream.getProviderIdentity(provider)` projects that identity through the provider's allow-listed adapter and reports missing required fields.
+- `stream.getCanonicalIdentity(item)` returns a candidate's canonical identity before selection when passed a discovery result; omit `item` after selection to read the active title.
+- `stream.getProviderIdentity(provider, item)` projects either a discovery candidate or the active title through the provider's allow-listed adapter and reports missing required fields.
+- The same candidate identity is carried through `onResults`, `select()`, and `onSelected`; catalogue and watch-page consumers do not need to reconstruct IDs during handoff.
 - `stream.getIdentityCacheStats()` reports AniZip cache usage; `stream.clearIdentityCache()` clears all cached mappings, while `stream.clearIdentityCache(anilistId)` clears one mapping.
 - Playback-session persistence stores the canonical identity, external IDs, aliases, provider IDs, and AniZip resolution state. Restore reuses that identity and resolves fresh stream URLs; expiring media URLs are never persisted.
 
