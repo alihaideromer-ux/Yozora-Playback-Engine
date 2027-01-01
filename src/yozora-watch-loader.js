@@ -37,7 +37,8 @@ function validPointer(pointer,channel){
     if(!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(String(item.version||''))||typeof item.manifest!=='string')fail('Invalid release pointer.');
   });
   if(pointer.fallback&&pointer.fallback.version===pointer.active.version)fail('Fallback must be a different release.');
-  if(pointer.engine)validEngineConfig(pointer.engine,channel);
+  if(!pointer.engine)fail('Channel manifest must define Yozora Worker configuration.');
+  validEngineConfig(pointer.engine,channel);
 }
 function compare(a,b){
   var aa=String(a).split(/[.-]/),bb=String(b).split(/[.-]/);
