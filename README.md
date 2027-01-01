@@ -61,6 +61,8 @@ The orchestrator rejects blank and placeholder titles such as "Unknown anime". T
 
 ## Canonical identity
 
+Title discovery candidates now receive a provisional canonical identity as soon as their first source result is normalized. When catalogue and identity sources merge the same anime, their external IDs, aliases, and provider-specific IDs accumulate on that candidate; AniZip later enriches the same record after selection. Consumers can therefore read one identity shape before and after playback resolution, while provider adapters still decide which fields each provider receives.
+
 The orchestrator exposes the selected title's normalized cross-database identity independently of any provider request:
 
 - `stream.getCanonicalIdentity()` returns the canonical identity record (or `null` before a title is selected).
