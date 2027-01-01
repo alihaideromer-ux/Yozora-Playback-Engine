@@ -33,7 +33,9 @@ function summarize(result){
   var body=result.body||{};
   return {http:result.status,found:body.found===true,available:body.available===true,
     reason:body.reason||body.error||body.message||result.error||'',sources:Array.isArray(body.sources)?body.sources.length:0,
-    returnedMalId:body.malId||null,provider:body.provider||''};
+    returnedMalId:body.malId||null,provider:body.provider||'',
+    providerError:body.error||'',stage:body.stage||'',
+    diagnosticStages:Array.isArray(body.diagnostics&&body.diagnostics.stages)?body.diagnostics.stages.map(function(stage){return {name:stage.name,status:stage.status,error:stage.error||''};}):[]};
 }
 async function run(){
   var health=await getJson(WORKER+'/health',10000);
