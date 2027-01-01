@@ -183,6 +183,8 @@ test('orchestrator preserves provider intro and outro metadata on normalized sou
   assert.strictEqual(sources[0].subtitles[0].file,'https://cdn.test/en.vtt');
   var anixio=orchestrator.normalizeSources({source:{url:'https://cdn.test/anixio.m3u8',intro:{start:90,end:132},outro:{start:1280,end:1335}}},'Anixio','https://anixio.test/');
   assert.strictEqual(anixio[0].intro.end,132);assert.strictEqual(anixio[0].outro.start,1280);
+  var nested=orchestrator.normalizeSources({result:{url:'https://cdn.test/aniwaves.m3u8',outro:[1200,1250]},tracks:[]},'AniWaves','https://aniwaves.test/');
+  assert.strictEqual(nested.length,1);assert.strictEqual(nested[0].outro[0],1200);assert.strictEqual(nested[0].outro[1],1250);
 });
 test('MegaPlay source profile uses the measured HLS configuration only for MegaPlay',function(){
   var context={window:{},URLSearchParams:URLSearchParams};
