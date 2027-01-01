@@ -578,7 +578,7 @@ function providerAvailabilityError(message,code){
 }
 StreamOrchestrator.prototype.resolveMegaPlay=async function(sequence,reason){
   this.onState('Checking MegaPlay…','');
-  this.onLog('Provider attempt 1/5 · MegaPlay · '+(reason||'primary provider'));
+  this.onLog('Provider attempt 1/7 · MegaPlay · '+(reason||'primary provider'));
   var media=this.selected;
   var q=new URLSearchParams({
     anilistId:String(media.id||''),malId:String(media.malId||''),title:media.title,
@@ -620,7 +620,7 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
     item.id=Number(mapped.id)||0;item.malId=Number(mapped.malId)||item.malId||0;
   }
   this.onState('Checking Xanime…','');
-  this.onLog('Provider attempt 2/5 · Xanime · '+(reason||'MegaPlay unavailable'));
+  this.onLog('Provider attempt 3/7 · Xanime · '+(reason||'MegaPlay unavailable'));
   if(item.path)this.onLog('Xanime identity fast path · reusing selected provider series path · skipping catalogue search.');
   var q=new URLSearchParams({anilistId:String(item.id),malId:String(item.malId||''),title:item.title,
     ep:String(this.episode),type:this.mode,seriesPath:item.path||''});
@@ -637,7 +637,7 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
     throw noIdentity;
   }
   this.onState('Checking AnimeDunya…','');
-  this.onLog('Provider attempt 3/6 · AnimeDunya · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 4/7 · AnimeDunya · '+(reason||'Xanime unavailable'));
   var malId=Number(this.selected.malId)||0;
   if(!malId){
     this.onLog('AnimeDunya identity · resolving MAL ID through Kitsu mapping; AniList GraphQL is not used by the provider Worker.');
@@ -673,7 +673,7 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
 };
 StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
   this.onState('Checking AnimeGG…','');
-  this.onLog('Provider attempt 4/6 · AnimeGG · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 5/7 · AnimeGG · '+(reason||'Xanime unavailable'));
   var animeGGId=this.selected.providerIds&&this.selected.providerIds.animegg||
     (String(this.selected.provider||'').toLowerCase()==='animegg'?this.selected.providerId:'');
   if(animeGGId)this.onLog('AnimeGG identity fast path · reusing its provider-specific series slug · skipping catalogue search.');
@@ -686,7 +686,7 @@ StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AniZone supports Sub only.');
   this.onState('Checking AniZone…','');
-  this.onLog('Provider attempt 5/6 · AniZone · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 6/7 · AniZone · '+(reason||'Xanime unavailable'));
   var aniZoneId=this.selected.providerIds&&this.selected.providerIds.anizone||
     (String(this.selected.provider||'').toLowerCase()==='anizone'?this.selected.providerId:'');
   if(aniZoneId)this.onLog('AniZone identity fast path · reusing selected provider series slug · skipping catalogue search.');
@@ -706,7 +706,7 @@ StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
-  this.onLog('Provider attempt 6/6 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
+  this.onLog('Provider attempt 7/7 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
   var animeParadiseId=this.selected.animeParadiseId||
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
@@ -777,7 +777,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
     if(!self.current(seq))return {stale:true};
     var error=new Error('All configured providers failed · '+failures.join(' · '));
     self.onState('All providers exhausted. No playable source was found.','bad');
-    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise.');
+    self.onLog('Provider chain exhausted · MegaPlay → MegaVid → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise.');
     self.onError(error);
     return {error:error,failures:failures};
   })().finally(function(){
