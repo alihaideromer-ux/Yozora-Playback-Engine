@@ -538,7 +538,11 @@ StreamOrchestrator.prototype.enrichSelectedIdentity=async function(sequence){
       };
       if(!item.malId&&mapped.malId)item.malId=Number(mapped.malId)||0;
       item.aniZipStatus='resolved';
-      var aliases=titleVariants(mapped.titles||{});
+      var aliases=[];
+      Object.keys(mapped.titles||{}).forEach(function(language){
+        var value=mapped.titles[language];
+        if(typeof value==='string'&&value.trim()&&aliases.indexOf(value.trim())===-1)aliases.push(value.trim());
+      });
       item.aliases=Array.isArray(item.aliases)?item.aliases.slice():[];
       aliases.forEach(function(alias){if(item.aliases.indexOf(alias)===-1)item.aliases.push(alias);});
       self.onSelected(item);
