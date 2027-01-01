@@ -98,24 +98,25 @@ StreamOrchestrator.prototype.getIdentityCacheStats=function(){
 StreamOrchestrator.prototype.clearIdentityCache=function(anilistId){
   return this.identityResolver&&typeof this.identityResolver.clearCache==='function'?this.identityResolver.clearCache(anilistId):{entries:0,inflight:0,enabled:false};
 };
-StreamOrchestrator.prototype.getCanonicalIdentity=function(){
-  if(!this.selected)return null;
+StreamOrchestrator.prototype.getCanonicalIdentity=function(item){
+  var target=item||this.selected;
+  if(!target)return null;
   var registry=root.YozoraAniZipIdentityResolver;
   if(!registry||typeof registry.normalizeCanonicalIdentity!=='function')return null;
-  var identity=this.selected.identity||{};
+  var identity=target.identity||{};
   return registry.normalizeCanonicalIdentity(identity.canonical||{
-    id:this.selected.id,malId:this.selected.malId,
-    ids:Object.assign({},this.selected.externalIds||{}),
+    id:target.id,malId:target.malId,
+    ids:Object.assign({},target.externalIds||{}),
     titles:identity.titles||{},episodes:identity.episodes||{},
-    aliases:this.selected.aliases||[],providerIds:this.selected.providerIds||{},
-    provenance:identity.provenance||{source:identity.source||'selected-title'},
+    aliases:target.aliases||[],providerIds:target.providerIds||{},
+    provenance:identity.provenance||{source:identity.source||'title-discovery'},
     resolvedAt:identity.resolvedAt||0
   });
 };
-StreamOrchestrator.prototype.getProviderIdentity=function(provider){
+StreamOrchestrator.prototype.getProviderIdentity=function(provider,item){
   var registry=root.YozoraAniZipIdentityResolver;
   if(!registry||typeof registry.projectProviderIdentity!=='function')return null;
-  return registry.projectProviderIdentity(provider,this.selected);
+  return registry.projectProviderIdentity(provider,item||this.selected);
 };
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
 StreamOrchestrator.prototype.getProviderHealth=function(){
