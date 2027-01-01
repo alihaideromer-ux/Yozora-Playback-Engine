@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - run: npm test
+      - name: Live AniZip mapping contract
+        if: matrix.node-version == 22
+        run: npm run test:anizip
 
   worker-test:
     runs-on: ubuntu-latest
