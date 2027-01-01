@@ -197,3 +197,8 @@ The new release-packaging hardening passed full CI on the updated WR-3 branch he
 ## Runtime 0.1.3 staging publication — 2027-01-01
 
 Runtime 0.1.3 was successfully published to the dedicated staging distribution Worker through the manual release workflow. GitHub Actions workflow [53118439079](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53118439079) completed successfully; Cloudflare deployment `07dae855-a3e2-41f9-894c-d134c64560ad` created Worker version `fa86e685-7531-4c35-a455-cb3dc13ecdd3`, serving 100% of staging traffic. Stable workflow was skipped. The user has since confirmed the latest version is displayed in the Tsukiro host-adapter fixture and episode navigation works normally. This does not constitute stable/production promotion or PR #44 merge. Continue Watching resume/progress and broader browser playback regression remain outstanding.
+
+
+## Runtime-version-aware packaging regression — 2027-01-01
+
+The first CI run after the status refresh exposed a stale hardcoded 0.1.1 in the packaging test and CI packaging smoke step. The source is now Runtime 0.1.3, so both checks derive the active version from `src/yozora-watch-runtime.js`; the release asset test also verifies the manifest uses that current version while preserving the `--skip-bootstrap` invariant. The fix is in commit `c35a23e9f7233e0b74a51c5aba720743483b8a8e`. Full Playback Engine Tests run [53121174931](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53121174931) passed all three jobs: Node 13.14.0, Node 22 (including vendor packaging validation), and Worker tests.
