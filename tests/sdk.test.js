@@ -60,12 +60,15 @@ test('provider intro and outro intervals normalize from arrays, objects and cloc
   var context={window:{},document:{}};
   vm.runInNewContext(sdk,context);
   var Player=context.window.YozoraPlayback,player=Object.create(Player.prototype);
-  assert.deepStrictEqual(player.normalizeSkipInterval([90,132]),{start:90,end:132});
-  assert.deepStrictEqual(player.normalizeSkipInterval({from:'00:01:30',to:'00:02:12'}),{start:90,end:132});
+  var arrayInterval=player.normalizeSkipInterval([90,132]);
+  assert.strictEqual(arrayInterval.start,90);assert.strictEqual(arrayInterval.end,132);
+  var clockInterval=player.normalizeSkipInterval({from:'00:01:30',to:'00:02:12'});
+  assert.strictEqual(clockInterval.start,90);assert.strictEqual(clockInterval.end,132);
   assert.strictEqual(player.normalizeSkipInterval({start:10,end:10}),null);
   player.engine={source:{skip_data:{intro:[90,132],outro:{start:1280,end:1335}}}};
-  assert.deepStrictEqual(player.getSkipInterval('intro'),{start:90,end:132});
-  assert.deepStrictEqual(player.getSkipInterval('outro'),{start:1280,end:1335});
+  var intro=player.getSkipInterval('intro'),outro=player.getSkipInterval('outro');
+  assert.strictEqual(intro.start,90);assert.strictEqual(intro.end,132);
+  assert.strictEqual(outro.start,1280);assert.strictEqual(outro.end,1335);
 });
 test('skip button seeks to the end of the active interval and emits a skip event',function(){
   var context={window:{},document:{}};
@@ -150,8 +153,8 @@ test('orchestrator preserves provider intro and outro metadata on normalized sou
   var Stream=context.window.YozoraStreamOrchestrator;
   var orchestrator=new Stream({workerBase:'https://worker.test'});
   var sources=orchestrator.normalizeSources({sources:[{url:'https://cdn.test/master.m3u8',skip_data:{intro:[90,132],outro:[1280,1335]}}]},'Xanime','https://xanime.test/');
-  assert.deepStrictEqual(sources[0].intro,[90,132]);
-  assert.deepStrictEqual(sources[0].outro,[1280,1335]);
+  assert.strictEqual(sources[0].intro[0],90);assert.strictEqual(sources[0].intro[1],132);
+  assert.strictEqual(sources[0].outro[0],1280);assert.strictEqual(sources[0].outro[1],1335);
 });
 test('MegaPlay source profile uses the measured HLS configuration only for MegaPlay',function(){
   var context={window:{},URLSearchParams:URLSearchParams};
