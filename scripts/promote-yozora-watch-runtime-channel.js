@@ -22,9 +22,18 @@ function main(){
   if(fallbackData.version!==fallback)throw new Error('Fallback manifest version mismatch.');
   fallbackPointer={version:fallback,manifest:'/releases/'+fallback+'/manifest.json'};
  }
+ var workerBase=arg('worker-base')||(channel==='staging'?'https://yozora-hls-proxy-staging.alihaideromer.workers.dev':null);
+ if(!workerBase)throw new Error('Stable promotion requires an explicit --worker-base for the approved production Yozora Proxy Worker.');
+ var workerUrl;
+ try{workerUrl=new URL(workerBase);}catch(error){throw new Error('Invalid --worker-base URL.');}
+ if(workerUrl.protocol!=='https:'||workerUrl.username||workerUrl.password||workerUrl.pathname!=='/'||workerUrl.search||workerUrl.hash)throw new Error('--worker-base must be a credential-free HTTPS Worker origin.');
+ if(!/^(?:yozora-hls-proxy-staging|yozora-hls-proxy|multi-provider-title-discovery-v1-yozora-hls-proxy)\\.[a-z0-9-]+\\.workers\\.dev$/i.test(workerUrl.hostname))throw new Error('--worker-base is not an approved Yozora Proxy Worker host.');
+ if(channel==='staging'&&workerUrl.hostname.indexOf('yozora-hls-proxy-staging.')!==0)throw new Error('Staging must use the staging Yozora Proxy Worker.');
+ if(channel==='stable'&&workerUrl.hostname.indexOf('yozora-hls-proxy-staging.')===0)throw new Error('Stable cannot use the staging Yozora Proxy Worker.');
  var pointer={
   manifestVersion:1,
   channel:channel,
+  engine:{workerBase:workerUrl.origin,proxyPath:'/proxy/stream'},
   active:{version:version,manifest:'/releases/'+version+'/manifest.json'},
   fallback:fallbackPointer
  };
