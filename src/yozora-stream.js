@@ -563,10 +563,11 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   var self=this;
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
-    var identityResult=await self.enrichSelectedIdentity(seq);
-    if(identityResult&&identityResult.stale)return {stale:true};
     while(self.providerCursor<self.providerOrder.length-1){
       self.providerCursor++;
+      if(!self.current(seq))return {stale:true};
+      var identityResult=await self.enrichSelectedIdentity(seq);
+      if(identityResult&&identityResult.stale)return {stale:true};
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
       try{
