@@ -54,3 +54,11 @@ Staging Worker changes require explicit approval and must preserve existing bind
 - Regression coverage should assert canonical media type, HLS flag, provider/server identity, referer where required, subtitle URL/language fields, and unsafe media URL rejection where the adapter can expose such candidates.
 - Pass extracted media candidates through \`workers/yozora-proxy/src/source-normalizer.mjs\` before returning them from an adapter. Use the canonical \`url\`, \`type\`, \`isM3U8\`, \`quality\`, \`server\`, optional \`referer\`, and normalized \`subtitles\` fields.
 - Reject unsafe/non-HTTP URLs, unknown media types, URL credentials, malformed subtitle URLs, and duplicate sources/tracks. This validates metadata only; actual stream availability must still be verified through Worker transport and Lab playback.
+
+## Host extractor adapters
+
+FlixCloud and Vidstream are embed-host extractors, not catalogue discovery providers. They are exposed through the Lab-only focused routes `/provider/flixcloud?embedUrl=...` and `/provider/vidstream?embedUrl=...`; they are intentionally excluded from the title-search and automatic fallback order.
+
+- FlixCloud currently uses the upstream `enc-dec.app` token/stream decoder and returns normalized HLS, subtitle tracks, and optional intro/outro chapter timestamps. The decoder is an external dependency, not a self-hosted implementation. Actual playback still requires verifying the decoder's manifest and each returned segment host through the Worker.
+- Vidstream currently supports the legacy Gogo-Stream/Vidstreaming `server.php` → `ajax.php` source payload, including primary and backup source arrays. The newer encrypted-player variant is explicitly reported as unsupported rather than guessed.
+- Keep these routes opt-in until live Lab playback passes manifest, segment, subtitle, seek, and recovery checks. Do not add them to the automatic fallback order merely because extraction returns a URL.
