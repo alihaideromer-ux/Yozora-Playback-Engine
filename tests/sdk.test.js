@@ -541,6 +541,7 @@ async function runAniZipOrchestratorIntegrationTests(){
   assert.strictEqual(integrated.selected.malId,654,'AniZip MAL ID should fill a missing MAL identity');
   assert.strictEqual(integrated.selected.externalIds.anidb_id,987,'all cross-database IDs should be retained');
   assert.strictEqual(integrated.selected.identity.titles.en,'AniZip English Title','multilingual title metadata should be retained');
+  assert.ok(integrated.selected.aliases.indexOf('AniZip English Title')!==-1,'AniZip multilingual titles should become searchable aliases');
   assert.strictEqual(integrated.selected.identity.episodes['1'].title,'Episode One','episode metadata should be retained');
   assert.ok(selectedUpdates.length>=2,'consumer selection callback should receive the enriched identity');
   var query=new URL(calls[0]);
