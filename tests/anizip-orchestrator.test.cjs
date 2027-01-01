@@ -81,7 +81,7 @@ async function run(){
   var existingMalCalls=0;
   var existingMal=makeStream({
     workerBase:'https://worker.test',storage:null,restoreSession:false,
-    identityResolver:{resolveByAniListId:async function(){existingMalCalls++;return {malId:0,ids:{}};}},
+    identityResolver:{resolveByAniListId:async function(){existingMalCalls++;return {malId:0,ids:{anilist_id:21,mal_id:21,anidb_id:23},titles:{en:'Existing MAL Identity'},episodes:{}};}},
     fetch:async function(url){return response({provider:'MegaPlay',found:true,available:true,sources:[{url:'https://media.test/existing-mal.m3u8'}]});}
   });
   existingMal.select({id:21,malId:21,title:'Existing MAL Identity'});
