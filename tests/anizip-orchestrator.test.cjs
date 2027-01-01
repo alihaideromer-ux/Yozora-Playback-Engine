@@ -44,7 +44,7 @@ async function testDiscoveryIdentity(){
   assert.ok(candidate.identity&&candidate.identity.canonical,'discovery candidates should carry a provisional canonical record');
   assert.strictEqual(candidate.identity.canonical.canonicalId,'anilist:21');
   assert.ok(candidate.identity.canonical.aliases.indexOf('One Piece')!==-1);
-  assert.strictEqual(candidate.identity.provenance.source,'title-discovery');
+  assert.strictEqual(candidate.identity.canonical.provenance.source,'title-discovery');
 }
 async function run(){
   await testDiscoveryIdentity();
