@@ -85,6 +85,10 @@ test('player-owned playback sessions persist position and restore across provide
   assert.ok(events.some(function(event){return event.type==='session-resume-applied'&&event.detail.position===128;}));
   var otherEpisode=makePlayer('anilist-901-episode-5',{currentTime:0,duration:600,readyState:1});
   assert.strictEqual(otherEpisode.readPlaybackSession(),null,'another episode must not inherit this episode position');
+  var fallback=makePlayer('anilist-901-episode-6',{currentTime:0,duration:600,readyState:1}),fallbackLoad=null;
+  fallback.mounted=true;fallback.engine={load:function(source,options){fallbackLoad=options;}};
+  fallback.load('https://provider-c.test/episode.m3u8',{sessionId:'anilist-901-episode-6',fallbackStartTime:44});
+  assert.strictEqual(fallbackLoad.startTime,44,'host progress should be used when the player has no saved session');
 });
 test('orchestrator emits a stable provider-independent session identity',function(){
   var context={window:{},URLSearchParams:URLSearchParams,encodeURIComponent:encodeURIComponent};
