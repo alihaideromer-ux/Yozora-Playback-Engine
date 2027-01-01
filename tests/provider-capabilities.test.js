@@ -87,6 +87,15 @@ async function run(){
  assert.strictEqual(status.capabilities.observed.audioMode,'dub');
  assert.strictEqual(status.health.status,'healthy');
 
+ var signedUrl='https://cdn.anihoshi.tv/55/1/sub/video.mp4?exp=1798833709&sig=private-signature';
+ var diagnosticResponse=null;
+ var signedStream=new Stream({workerBase:'https://worker.example',fetch:async function(){
+  return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'MegaVid',found:true,sources:[{url:signedUrl,type:'mp4'}]});}};
+ },onResponse:function(detail){diagnosticResponse=detail;}});
+ var resolvedMega=await signedStream.requestJson('/provider/megavid?anilistId=21&ep=1&type=sub','MegaVid provider');
+ assert.strictEqual(resolvedMega.sources[0].url,signedUrl,'the signed URL must remain available in memory for playback');
+ assert.ok(diagnosticResponse.body.indexOf(signedUrl)===-1,'signed MegaVid URLs must not enter response diagnostics');
+ assert.ok(diagnosticResponse.body.indexOf('[signed media URL]')!==-1,'diagnostics should retain a redacted source marker');
  var httpStream=new Stream({workerBase:'https://worker.example',fetch:async function(){
   return {ok:false,status:403,text:async function(){return JSON.stringify({
    provider:'AnimeGG',error:'upstream forbidden',stage:'stream_object_extraction',
