@@ -31,7 +31,7 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   var Player=context.window.YozoraPlayback,Stream=context.window.YozoraStreamOrchestrator;
   assert.strictEqual(typeof Player,'function');
   assert.strictEqual(typeof Stream,'function');
-  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
+  ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','getSkipInterval','normalizeSkipInterval','refreshSkipControls','applySkip','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
   ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','getProviderCapabilities','getProviderStatus','supportsProviderMode','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
 test('direct MP4 startup timing initializes its load clock before reporting source assignment',function(){
@@ -55,6 +55,37 @@ test('playback-started is emitted once per source load despite repeated playing 
   player.engine.sequence=2;
   assert.strictEqual(player.emitPlaybackStarted(),true,'a new source load should report its own successful start');
   assert.strictEqual(events.length,2,'a different source load should create a new event');
+});
+test('provider intro and outro intervals normalize from arrays, objects and clock timestamps',function(){
+  var context={window:{},document:{}};
+  vm.runInNewContext(sdk,context);
+  var Player=context.window.YozoraPlayback,player=Object.create(Player.prototype);
+  assert.deepStrictEqual(player.normalizeSkipInterval([90,132]),{start:90,end:132});
+  assert.deepStrictEqual(player.normalizeSkipInterval({from:'00:01:30',to:'00:02:12'}),{start:90,end:132});
+  assert.strictEqual(player.normalizeSkipInterval({start:10,end:10}),null);
+  player.engine={source:{skip_data:{intro:[90,132],outro:{start:1280,end:1335}}}};
+  assert.deepStrictEqual(player.getSkipInterval('intro'),{start:90,end:132});
+  assert.deepStrictEqual(player.getSkipInterval('outro'),{start:1280,end:1335});
+});
+test('skip button seeks to the end of the active interval and emits a skip event',function(){
+  var context={window:{},document:{}};
+  vm.runInNewContext(sdk,context);
+  var Player=context.window.YozoraPlayback,events=[],player=Object.create(Player.prototype);
+  player.engine={source:{intro:{start:90,end:132}}};
+  player.video={currentTime:100};
+  player.skipButton={hidden:false,getAttribute:function(){return 'intro';}};
+  player.skipApplied={};
+  player.emit=function(type,detail){events.push({type:type,detail:detail});};
+  assert.strictEqual(player.applySkip(),true);
+  assert.strictEqual(player.video.currentTime,132);
+  assert.strictEqual(player.skipApplied.intro,true);
+  assert.ok(events.some(function(item){return item.type==='skip-applied'&&item.detail.kind==='intro';}));
+});
+test('SDK includes a shared overlay skip control for ArtPlayer and headless playback',function(){
+  assert.ok(sdk.indexOf('yozora-playback__skip')!==-1);
+  assert.ok(sdk.indexOf('Skip Intro')!==-1);
+  assert.ok(sdk.indexOf('Skip Outro')!==-1);
+  assert.ok(sdk.indexOf("addEventListener('timeupdate',this._skipTimeHandler)")!==-1);
 });
 test('ArtPlayer remains the default UI adapter and headless mode remains available',function(){
   assert.ok(sdk.indexOf('this.options.ui!==false')!==-1);
@@ -112,6 +143,15 @@ test('provider resolvers are defined once and AnimeParadise keeps its extended t
 });
 test('core exposes HLS capabilities required by integrations',function(){
   ['loadCandidates','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','destroyAll'].forEach(function(method){assert.ok(engine.indexOf('YozoraHLSPlayer.prototype.'+method)!==-1,method+' should exist');});
+});
+test('orchestrator preserves provider intro and outro metadata on normalized sources',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator;
+  var orchestrator=new Stream({workerBase:'https://worker.test'});
+  var sources=orchestrator.normalizeSources({sources:[{url:'https://cdn.test/master.m3u8',skip_data:{intro:[90,132],outro:[1280,1335]}}]},'Xanime','https://xanime.test/');
+  assert.deepStrictEqual(sources[0].intro,[90,132]);
+  assert.deepStrictEqual(sources[0].outro,[1280,1335]);
 });
 test('MegaPlay source profile uses the measured HLS configuration only for MegaPlay',function(){
   var context={window:{},URLSearchParams:URLSearchParams};
