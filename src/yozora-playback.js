@@ -63,9 +63,17 @@ YozoraPlayback.prototype.getSkipInterval=function(kind,source){
 };
 YozoraPlayback.prototype.findSkipTimelineTrack=function(){
   if(!this.art)return null;
-  var selectors=['.art-progress','.art-control-progress .art-progress','.art-control-progress'];
+  var template=this.art.template||{};
+  var direct=[template.$progress,template.$progressBar,template.$controls&&template.$controls.querySelector&&template.$controls.querySelector('.art-progress')];
+  for(var d=0;d<direct.length;d++){
+    var candidate=direct[d];
+    if(candidate&&candidate.getBoundingClientRect&&candidate.getBoundingClientRect().width>0)return candidate;
+  }
+  var selectors=['.art-control-progress .art-progress','.art-progress','.art-control-progress'];
   for(var i=0;i<selectors.length;i++){
-    var node=this.art.query?this.art.query(selectors[i]):(this.screen&&this.screen.querySelector(selectors[i]));
+    var node=null;
+    if(this.screen&&this.screen.querySelector)node=this.screen.querySelector(selectors[i]);
+    if(!node&&this.art.query)node=this.art.query(selectors[i]);
     if(node&&node.getBoundingClientRect&&node.getBoundingClientRect().width>0)return node;
   }
   return null;
@@ -188,6 +196,9 @@ YozoraPlayback.prototype.mount=function(target){
   if(this.video&&typeof this.video.addEventListener==='function'){
     this.video.addEventListener('playing',this._playingHandler);
     this.video.addEventListener('timeupdate',this._skipTimeHandler);this.video.addEventListener('seeked',this._skipTimeHandler);this.video.addEventListener('loadedmetadata',this._skipTimeHandler);this.video.addEventListener('durationchange',this._skipTimeHandler);
+    this._skipReadyHandler=function(){self.refreshSkipControls(false);};
+    if(this.art&&typeof this.art.on==='function')this.art.on('ready',this._skipReadyHandler);
+    if(root&&typeof root.setTimeout==='function')root.setTimeout(function(){self.refreshSkipControls(false);},0);
     this._sessionProbeHandler=function(){self.applySavedPosition();};
     this._sessionProgressHandler=function(){self.savePlaybackSession(false);};
     this._sessionPauseHandler=function(){self.savePlaybackSession(true);};
