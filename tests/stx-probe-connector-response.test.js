@@ -68,6 +68,19 @@ async function run() {
   assert.strictEqual(analysis.renderError, null);
   assert.ok(source.indexOf('await analyzeImportedBatch(repo,workspaceId,result,batch)') !== -1,
     'polling runs evidence intelligence through the non-blocking post-import boundary');
+  const isolatedWindow = {};
+  const isolatedDocument = { readyState: 'loading', addEventListener() {} };
+  vm.runInNewContext(source, { window: isolatedWindow, document: isolatedDocument }, { filename: connectorPath });
+  const isolated = isolatedWindow.STXProbeConnector;
+  assert.strictEqual(isolated.sessionSet('probe-key', 'abc123'), false, 'blocked session storage falls back to in-memory session state');
+  assert.strictEqual(isolated.sessionGet('probe-key'), 'abc123', 'in-memory session fallback reads the saved value');
+  isolated.sessionRemove('probe-key');
+  assert.strictEqual(isolated.sessionGet('probe-key'), '', 'in-memory session fallback clears values');
+  const fallbackHashA = await isolated.sha256Text('stable fingerprint');
+  const fallbackHashB = await isolated.sha256Text('stable fingerprint');
+  const fallbackHashC = await isolated.sha256Text('different fingerprint');
+  assert.strictEqual(fallbackHashA, fallbackHashB, 'fallback fingerprint is deterministic without Web Crypto');
+  assert.notStrictEqual(fallbackHashA, fallbackHashC, 'fallback fingerprint distinguishes different evidence');
   console.log('STX probe connector response tests passed.');
 }
 
