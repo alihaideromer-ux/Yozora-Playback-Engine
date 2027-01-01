@@ -46,7 +46,7 @@
           return response.json();
         })
         .then(function(metadata){
-          if(!metadata||metadata.loaderVersion!=='1.0.0'||metadata.path!=='/bootstrap/yozora-watch-loader.js'||!/^sha384-[A-Za-z0-9+/=]+$/.test(String(metadata.integrity||''))){
+          if(!metadata||metadata.loaderVersion!=='1.1.0'||metadata.path!=='/bootstrap/yozora-watch-loader.js'||!/^sha384-[A-Za-z0-9+/=]+$/.test(String(metadata.integrity||''))){
             throw new Error('Bootstrap integrity metadata is invalid.');
           }
           return new Promise(function(resolve,reject){
