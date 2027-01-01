@@ -53,3 +53,25 @@ test("does not preserve URL credentials or invalid referers", () => {
   const safe = normalizeProviderSources([{url:"https://cdn.example/master.m3u8",type:"hls",referer:"file:///etc/passwd"}]);
   assert.equal(safe.sources[0].referer,undefined);
 });
+
+
+test("preserves valid intro and outro timing in normalized provider sources", () => {
+  const result = normalizeProviderSources([{
+    url:"https://cdn.example/episode.m3u8",
+    type:"hls",
+    intro:[12, 88],
+    outro:{start:"22:10",end:"22:42"}
+  }]);
+  assert.deepEqual(result.sources[0].intro,{start:12,end:88});
+  assert.deepEqual(result.sources[0].outro,{start:1330,end:1362});
+});
+
+test("normalizes nested skip_data and ignores empty placeholders", () => {
+  const result = normalizeProviderSources([{
+    url:"https://cdn.example/episode.mp4",
+    type:"mp4",
+    skip_data:{intro:["00:01:02.5","00:02:10"],outro:[0,0]}
+  }]);
+  assert.deepEqual(result.sources[0].intro,{start:62.5,end:130});
+  assert.equal(result.sources[0].outro,undefined);
+});
