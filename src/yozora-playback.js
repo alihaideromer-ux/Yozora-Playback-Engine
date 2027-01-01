@@ -34,7 +34,7 @@ YozoraPlayback.prototype.normalizeSkipInterval=function(value){
     end=value.end!=null?value.end:(value.to!=null?value.to:(value.endTime!=null?value.endTime:(value.end_time!=null?value.end_time:value.endSeconds)));
   }
   function time(input){
-    if(typeof input==='string'&&/^\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$/.test(input.trim())){
+    if(typeof input==='string'&&/^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(input.trim())){
       var parts=input.trim().split(':').map(Number);
       return parts.length===2?parts[0]*60+parts[1]:parts[0]*3600+parts[1]*60+parts[2];
     }
