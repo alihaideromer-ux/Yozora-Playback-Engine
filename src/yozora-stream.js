@@ -545,7 +545,11 @@ StreamOrchestrator.prototype.saveSession=function(provider){
       providerIds:this.selected.providerIds&&typeof this.selected.providerIds==='object'?Object.assign({},this.selected.providerIds):{},
       animeParadiseId:this.selected.animeParadiseId||
         (this.selected.providerIds&&this.selected.providerIds.animeparadise)||'',
-      anikotoId:this.selected.anikotoId||''
+      anikotoId:this.selected.anikotoId||'',
+      aliases:Array.isArray(this.selected.aliases)?this.selected.aliases.slice():[],
+      externalIds:this.selected.externalIds&&typeof this.selected.externalIds==='object'?Object.assign({},this.selected.externalIds):{},
+      identity:this.selected.identity&&typeof this.selected.identity==='object'?this.selected.identity:null,
+      aniZipStatus:this.selected.aniZipStatus||''
     }
   };
   try{this.storage.setItem(this.sessionKey,JSON.stringify(session));return true;}
@@ -568,7 +572,11 @@ StreamOrchestrator.prototype.restoreSession=async function(){
     providerIds:session.selected.providerIds&&typeof session.selected.providerIds==='object'?Object.assign({},session.selected.providerIds):{},
     animeParadiseId:session.selected.animeParadiseId||
       (session.selected.providerIds&&session.selected.providerIds.animeparadise)||'',
-    anikotoId:session.selected.anikotoId||''
+    anikotoId:session.selected.anikotoId||'',
+    aliases:Array.isArray(session.selected.aliases)?session.selected.aliases.slice():[],
+    externalIds:session.selected.externalIds&&typeof session.selected.externalIds==='object'?Object.assign({},session.selected.externalIds):{},
+    identity:session.selected.identity&&typeof session.selected.identity==='object'?session.selected.identity:null,
+    aniZipStatus:session.selected.aniZipStatus||''
   };
   this.onSelected(this.selected);
   this.onLog('Saved playback session found · '+this.selected.title+' · '+session.provider+' · episode '+this.episode+'.');
