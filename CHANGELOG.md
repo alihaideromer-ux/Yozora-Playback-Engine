@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Add optional AniZip identity enrichment to the current provider platform. Only a missing MAL ID is promoted into existing provider requests; other mappings and episode metadata remain preserved without changing provider contracts or episode numbering.
+
 ## 0.6.0 - Unreleased
 
 - Remove duplicate provider resolver definitions and restore AnimeParadise's 35-second resolution timeout.
