@@ -15,7 +15,7 @@ test("MegaVid resolves a signed MP4 from the AniList-ID source API and preserves
     return response({
       status: "ok", type: "mp4", source: signedSource,
       hoshi: true, mega: true, animex: false, providers: [],
-      chapters: [],
+      chapters: [{ type: "intro", start: 10, end: 90 }, { type: "outro", start: 1200, end: 1290 }],
       tracks: [{ file: "https://megavid.buzz/subtitles/en.vtt", label: "English", lang: "en", default: true }]
     });
   };
@@ -27,6 +27,8 @@ test("MegaVid resolves a signed MP4 from the AniList-ID source API and preserves
   assert.equal(result.sources[0].type, "mp4");
   assert.equal(result.sources[0].isM3U8, false);
   assert.equal(result.sources[0].referer, "https://megavid.buzz/");
+  assert.deepEqual(result.sources[0].intro, { start: 10, end: 90 });
+  assert.deepEqual(result.sources[0].outro, { start: 1200, end: 1290 });
   assert.equal(result.subtitles[0].label, "English");
   assert.equal(result.subtitles[0].srclang, "en");
   assert.equal(result.subtitles[0].default, true);
