@@ -16,7 +16,38 @@ function response(payload){
   return {ok:true,status:200,text:async function(){return JSON.stringify(payload);}};
 }
 
+async function testDiscoveryIdentity(){
+  var calls=[];
+  var stream=makeStream({
+    workerBase:'https://worker.test',storage:null,restoreSession:false,
+    aniZip:false,
+    fetch:async function(url){
+      var parsed=new URL(url);calls.push(parsed.pathname);
+      if(parsed.pathname==='/provider/anime-search?q=One%20Piece'||parsed.pathname==='/provider/anime-search?q=One%20Piece'){
+        return response({results:[{title:'One Piece',anilistId:21,malId:21,ids:{anidb_id:23},providerId:'xanime-one-piece',path:'/one-piece'}]});
+      }
+      if(parsed.pathname==='/provider/animegg-search')return response({results:[{title:'One Piece',anilistId:21,malId:21,providerId:'animegg-one-piece'}]});
+      if(parsed.pathname==='/provider/anizone-search')return response({results:[]});
+      if(parsed.pathname==='/provider/animeparadise-search')return response({results:[]});
+      if(parsed.pathname==='/provider/anime-identity')return response({results:[]});
+      if(parsed.pathname==='/provider/anilist-search')return response({results:[]});
+      return response({results:[]});
+    }
+  });
+  var result=await stream.search('One Piece');
+  assert.ok(result.results.length,'discovery should return the catalogue candidate');
+  var candidate=result.results[0];
+  assert.strictEqual(candidate.id,21);
+  assert.strictEqual(candidate.externalIds.anidb_id,23,'discovery should retain external IDs returned by a source');
+  assert.strictEqual(candidate.providerIds.xanime,'xanime-one-piece');
+  assert.strictEqual(candidate.providerIds.animegg,'animegg-one-piece','merged provider identities should accumulate');
+  assert.ok(candidate.identity&&candidate.identity.canonical,'discovery candidates should carry a provisional canonical record');
+  assert.strictEqual(candidate.identity.canonical.canonicalId,'anilist:21');
+  assert.ok(candidate.identity.canonical.aliases.indexOf('One Piece')!==-1);
+  assert.strictEqual(candidate.identity.provenance.source,'title-discovery');
+}
 async function run(){
+  await testDiscoveryIdentity();
   var identityCalls=[],workerCalls=[],selectedUpdates=[];
   var stream=makeStream({
     workerBase:'https://worker.test',
