@@ -6,11 +6,12 @@ else root.YozoraProviderCapabilities=factory();
 'use strict';
 var DEFINITIONS=[
  {provider:'MegaPlay',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:1},
- {provider:'Xanime',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:2},
- {provider:'AnimeDunya',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:3},
- {provider:'AnimeGG',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:4},
- {provider:'AniZone',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:5},
- {provider:'AnimeParadise',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:6},
+ {provider:'MegaVid',audio:['sub','dub'],mediaTypes:['mp4'],subtitles:'dynamic',automaticFallback:true,priority:2},
+ {provider:'Xanime',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:3},
+ {provider:'AnimeDunya',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:4},
+ {provider:'AnimeGG',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:5},
+ {provider:'AniZone',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:6},
+ {provider:'AnimeParadise',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:7},
  {provider:'AniNeko',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:false,priority:null}
 ];
 function clone(value){return JSON.parse(JSON.stringify(value));}
