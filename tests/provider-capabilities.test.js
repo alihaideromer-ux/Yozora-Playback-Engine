@@ -15,8 +15,11 @@ function createContext(){
 async function run(){
  var context=createContext(),Capabilities=context.window.YozoraProviderCapabilities;
  var capabilities=new Capabilities({now:function(){return 12345;}});
- assert.strictEqual(capabilities.list().length,7);
+ assert.strictEqual(capabilities.list().length,8);
  assert.strictEqual(capabilities.supports('MegaPlay','dub'),true);
+ assert.strictEqual(capabilities.supports('MegaVid','dub'),true);
+ assert.strictEqual(capabilities.get('MegaVid').mediaTypes.indexOf('mp4')!==-1,true);
+ assert.strictEqual(capabilities.get('MegaVid').automaticFallback,true);
  assert.strictEqual(capabilities.supports('Xanime','dub'),true);
  assert.strictEqual(capabilities.supports('AnimeDunya','dub'),false);
  assert.strictEqual(capabilities.supports('AniZone','dub'),false);
