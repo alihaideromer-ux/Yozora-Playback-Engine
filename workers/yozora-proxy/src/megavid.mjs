@@ -83,13 +83,25 @@ export async function resolveMegaVid({ anilistId, ep, type = "sub" } = {}, deps 
   }
 
   normalized.sources[0].subtitles = subtitles;
+  const chapters = Array.isArray(payload.chapters) ? payload.chapters : [];
+  const chapterRange = kind => {
+    const item = chapters.find(chapter => String(chapter?.type || chapter?.name || chapter?.label || "").toLowerCase().includes(kind));
+    if (!item) return null;
+    const start = Number(item.start !== undefined ? item.start : item.startTime);
+    const end = Number(item.end !== undefined ? item.end : item.endTime);
+    return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start ? { start, end } : null;
+  };
+  const intro = chapterRange("intro");
+  const outro = chapterRange("outro");
+  if (intro) normalized.sources[0].intro = intro;
+  if (outro) normalized.sources[0].outro = outro;
   return {
     provider: "MegaVid",
     found: true,
     sources: normalized.sources,
     subtitles,
     tracks,
-    chapters: Array.isArray(payload.chapters) ? payload.chapters : [],
+    chapters,
     capabilities: { type: "mp4", rangeRequestsObserved: true, audioMode: mode },
     diagnostics: {
       ...diagnostics.snapshot(),
