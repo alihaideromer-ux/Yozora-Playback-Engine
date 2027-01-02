@@ -33,18 +33,6 @@ function mount(options){
  if(!check.valid)throw new TypeError('Invalid YouTube player descriptor: '+check.errors.join('; '));
  if(!container||typeof container.appendChild!=='function')throw new TypeError('A player container element is required.');
  var callback=options.onEvent,player=null,destroyed=false;
- container.textContent='';
- emit(callback,'loading',{videoId:descriptor.external.videoId});
- return loadApi().then(function(YT){
-  if(destroyed)return null;
-  player=new YT.Player(container,{width:'100%',height:'100%',videoId:descriptor.external.videoId,playerVars:{playsinline:1,rel:0,origin:root.location&&root.location.origin||''},events:{
-   onReady:function(event){emit(callback,'ready',{videoId:descriptor.external.videoId});if(options.autoplay)event.target.playVideo();},
-   onStateChange:function(event){var names={ '-1':'unstarted',0:'ended',1:'playing',2:'paused',3:'buffering',5:'cued'};emit(callback,'statechange',{state:names[String(event.data)]||'unknown',stateCode:event.data,currentTime:event.target.getCurrentTime(),duration:event.target.getDuration()});},
-   onError:function(event){emit(callback,'error',{code:event.data,message:'YouTube player error'});}
-  }});
-  emit(callback,'mounted',{playerType:'youtube-embed'});
-  return controller;
- }).catch(function(error){emit(callback,'error',{message:error.message});throw error;});
  var controller={
   play:function(){if(player)player.playVideo();},
   pause:function(){if(player)player.pauseVideo();},
@@ -57,7 +45,18 @@ function mount(options){
   getState:function(){return player?player.getPlayerState():-1;},
   destroy:function(){destroyed=true;if(player){player.destroy();player=null;}container.textContent='';emit(callback,'destroyed');}
  };
- return controller;
+ container.textContent='';
+ emit(callback,'loading',{videoId:descriptor.external.videoId});
+ return loadApi().then(function(YT){
+  if(destroyed)return controller;
+  player=new YT.Player(container,{width:'100%',height:'100%',videoId:descriptor.external.videoId,playerVars:{playsinline:1,rel:0,origin:root.location&&root.location.origin||''},events:{
+   onReady:function(event){emit(callback,'ready',{videoId:descriptor.external.videoId});if(options.autoplay)event.target.playVideo();},
+   onStateChange:function(event){var names={'-1':'unstarted',0:'ended',1:'playing',2:'paused',3:'buffering',5:'cued'};emit(callback,'statechange',{state:names[String(event.data)]||'unknown',stateCode:event.data,currentTime:event.target.getCurrentTime(),duration:event.target.getDuration()});},
+   onError:function(event){emit(callback,'error',{code:event.data,message:'YouTube player error'});}
+  }});
+  emit(callback,'mounted',{playerType:'youtube-embed'});
+  return controller;
+ }).catch(function(error){emit(callback,'error',{message:error.message});throw error;});
 }
 return {mount:mount,validate:validate,loadApi:loadApi};
 });
