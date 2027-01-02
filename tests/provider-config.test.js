@@ -28,5 +28,16 @@ const runtimeStorage={value:store.value,getItem:function(){return this.value;},s
 const runtime=new Stream({workerBase:'https://worker.example',storage:runtimeStorage});
 assert.deepStrictEqual(Array.from(runtime.providerOrder),['AnimeGG','Xanime','AnimeDunya','MegaVid','MegaPlay','AniZone','AnimeParadise']);
 assert.deepStrictEqual(Array.from(runtime.automaticFallbackExcludedProviders),['AniZone','AnimeParadise']);
+const rootPage=fs.readFileSync(path.join(__dirname,'../preview/index.html'),'utf8');
+const playerPage=fs.readFileSync(path.join(__dirname,'../preview/player-only.html'),'utf8');
+const managerPage=fs.readFileSync(path.join(__dirname,'../preview/provider-manager.html'),'utf8');
+assert.ok(rootPage.indexOf('provider-config.js')<rootPage.indexOf('yozora-stream.js'),'Provider Lab must load settings before the resolver');
+assert.ok(playerPage.indexOf('provider-config.js')<playerPage.indexOf('yozora-stream.js'),'player-only page must load settings before the resolver');
+assert.ok(rootPage.includes('./provider-manager.html'),'Provider Manager must be reachable from the HLS Lab');
+const inlineScripts=managerPage.match(/<script>([\\s\\S]*?)<\\/script>/g)||[];
+assert.strictEqual(inlineScripts.length,1,'Provider Manager must have one inline controller script');
+new vm.Script(inlineScripts[0].replace(/^<script>|<\\/script>$/g,''));
+assert.ok(managerPage.includes('Include in stream lookup'),'Provider Manager must expose stream lookup participation');
+assert.ok(managerPage.includes('Reset defaults'),'Provider Manager must expose reset behavior');
 console.log('Provider manager settings are applied to the playback resolver.');
 console.log('Provider runtime configuration tests passed.');
