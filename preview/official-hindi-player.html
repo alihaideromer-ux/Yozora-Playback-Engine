@@ -28,12 +28,13 @@ button{background:#e7e9ed;color:#101216;border:0;border-radius:8px;padding:10px 
 <section class="intro"><div class="eyebrow">External player integration · test 01</div><h2>Muse India · SPY×FAMILY Season 1</h2><p>Playback through the official YouTube embed player. This test deliberately does not extract media URLs or route YouTube streams through the HLS proxy.</p></section>
 <div class="player"><div id="yt" aria-label="Official YouTube player"></div></div>
 <div class="meta"><span class="tag">Publisher: Muse India · verified channel</span><span class="tag">Audio: Hindi Dub · publisher-labelled</span><span class="tag">Delivery: YouTube iframe</span></div>
-<div class="form"><input id="video" value="1AQtGDYVs7k" aria-label="YouTube video ID or URL" placeholder="Paste an official YouTube video URL or ID"><button id="load" type="button">Load video</button></div>
+<div class="form"><select id="episode" aria-label="Select episode" style="flex:1;min-width:220px;background:#12161d;color:#edf0f5;border:1px solid #353c47;border-radius:8px;padding:11px 12px"></select><button id="play-episode" type="button">Play episode</button></div><div class="form"><input id="video" value="1AQtGDYVs7k" aria-label="YouTube video ID or URL" placeholder="Paste an official YouTube video ID or URL"><button id="load" type="button">Load custom video</button></div>
 <div class="status" id="status" role="status">Preparing official YouTube player…</div><div class="status" id="lifecycle" aria-live="polite">Player lifecycle: waiting</div>
 <div class="note"><strong>Integration boundary:</strong> YouTube uses a separate external-player adapter. Video IDs and playlist IDs are accepted; YouTube media is never extracted or sent through the HLS/MP4 normalizer. Custom IDs are marked language-unknown until verified. The sample is a publisher-labelled season compilation, not an episode-level mapping.</div>
 </main>
 <script src="../src/unified-player-contract.js"></script>
 <script src="../src/external/youtube-embed-adapter.js"></script>
+<script src="../src/catalog/official-youtube-catalogue.js"></script>
 <script>
 (function(){
 'use strict';
@@ -47,10 +48,10 @@ function parseRef(value){
  if(m)return {videoId:m[1],playlistId:playlist||undefined};
  return playlist?{playlistId:playlist}:{};
 }
-function mount(ref,isSample){
+function mount(ref,isSample,startSeconds,descriptorOverride){
  var token=++mountToken;
  if(active){active.destroy();active=null;}
- var descriptor=window.YozoraPlayerContract.create({
+ var descriptor=descriptorOverride||window.YozoraPlayerContract.create({
   id:'youtube-'+(ref.videoId||ref.playlistId),
   playerType:'youtube-embed',
   identity:isSample?{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1}:{canonicalId:'unmapped:youtube:'+String(ref.videoId||ref.playlistId),title:'Unmapped YouTube item',scope:'series'},
@@ -60,17 +61,21 @@ function mount(ref,isSample){
  });
  status.textContent=isSample?'Publisher-labelled Hindi-dub season compilation. Individual episode mapping is not asserted.':'Custom YouTube reference loaded. Audio language and title/episode identity remain unverified.';
  lifecycle.textContent='Player lifecycle: loading YouTube IFrame API…';
- window.YozoraYouTubeAdapter.mount({container:frame,descriptor:descriptor,contract:window.YozoraPlayerContract,onEvent:function(event){
+ window.YozoraYouTubeAdapter.mount({container:frame,descriptor:descriptor,contract:window.YozoraPlayerContract,startSeconds:startSeconds,onEvent:function(event){
   lifecycle.textContent='Player lifecycle: '+event.type+(event.detail&&event.detail.state?' · '+event.detail.state:'');
   if(event.type==='error')status.textContent='YouTube player error: '+(event.detail.message||event.detail.code||'unknown');
  }}).then(function(controller){if(token!==mountToken){controller.destroy();return;}active=controller;}).catch(function(error){if(token!==mountToken)return;lifecycle.textContent='Player lifecycle: error';status.textContent=error.message||String(error);});
 }
+var episodeSelect=document.getElementById('episode');
+window.YozoraOfficialYoutubeCatalogue.chapters.forEach(function(chapter){var option=document.createElement('option');option.value=String(chapter.episode);option.textContent='Episode '+String(chapter.episode).padStart(2,'0')+' · '+chapter.title+' · '+formatTime(chapter.startSeconds);episodeSelect.appendChild(option);});
+function formatTime(seconds){var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+document.getElementById('play-episode').addEventListener('click',function(){var entry=window.YozoraOfficialYoutubeCatalogue.resolveEpisode(Number(episodeSelect.value));if(!entry)return;mount(entry.external,true,entry.startSeconds,window.YozoraPlayerContract.create(entry));});
 document.getElementById('load').addEventListener('click',function(){
  var ref=parseRef(field.value);
  if(!ref.videoId&&!ref.playlistId){status.textContent='Enter a valid YouTube video ID, playlist ID, or YouTube URL.';return;}
  mount(ref,false);
 });
-mount({videoId:'1AQtGDYVs7k'},true);
+mount({videoId:'1AQtGDYVs7k'},true,0);
 })();
 </script>
 </body></html>
