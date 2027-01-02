@@ -5,7 +5,7 @@ A reusable browser streaming engine for Yozora, Tsukiro, and future projects. It
 ## Ownership
 
 - **Consumer apps** own catalogue browsing, app-specific watch UI, the selected catalogue item, episode/season identity, and continue-watching storage.
-- **Yozora Stream Orchestrator** owns title discovery through the retained Xanime catalogue adapter plus Kitsu identity mapping and AniList; title identity handoff; automatic provider resolution in the order MegaPlay → Xanime → AnimeDunya → MegaVid; playback-triggered provider fallback; request sequencing; and normalized source output. AnimeGG, AniZone, and AnimeParadise remain available for direct Lab investigation but are parked from automatic discovery and fallback while unreliable.
+- **Yozora Stream Orchestrator** owns title discovery through the retained Xanime catalogue adapter plus Kitsu identity mapping; title identity handoff; automatic provider resolution in the order MegaPlay → Xanime → AnimeDunya → MegaVid; playback-triggered provider fallback; request sequencing; and normalized source output. AnimeGG, AniZone, and AnimeParadise remain available for direct Lab investigation but are parked from automatic discovery and fallback while unreliable.
 - **Yozora Playback SDK** owns ArtPlayer, the video element, hls.js/native HLS playback, quality/audio/subtitle controls, source failover, recovery, and playback diagnostics.
 - **Yozora HLS Proxy Worker** owns upstream provider requests, provider extraction, playlist rewriting, host policy, and stream proxying.
 
