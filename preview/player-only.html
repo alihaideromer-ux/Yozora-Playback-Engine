@@ -288,7 +288,12 @@ function handlePlaybackEvent(type,detail){
  detail=detail||{};
  if(type==='engine')indicator('ind-engine',detail.name||'—');
  if(type==='level-switched')indicator('ind-quality',detail.height?detail.height+'p':'Level '+detail.index);
- if(type==='manifest-parsed')indicator('ind-health','Manifest ready');
+ if(type==='manifest-parsed'){
+  indicator('ind-health','Manifest ready · '+Number(detail.levels||0)+' level(s)');
+  var available=Array.isArray(detail.availableLevels)?detail.availableLevels:[];
+  var labels=available.map(function(level){return level.height?level.height+'p':Math.round((level.bitrate||0)/1000)+' kbps';});
+  logEvent('HLS variants received · '+(labels.length?labels.join(', '):'none advertised'),labels.length>1?'success':'warn');
+ }
  if(type==='source-loading')indicator('ind-health','Loading source');
  if(type==='source-failover')indicator('ind-health','Switching source '+detail.index+'/'+detail.total);
  if(type==='source-failed')indicator('ind-health','Source failed · trying next');
