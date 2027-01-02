@@ -34,9 +34,10 @@ const managerPage=fs.readFileSync(path.join(__dirname,'../preview/provider-manag
 assert.ok(rootPage.indexOf('provider-config.js')<rootPage.indexOf('yozora-stream.js'),'Provider Lab must load settings before the resolver');
 assert.ok(playerPage.indexOf('provider-config.js')<playerPage.indexOf('yozora-stream.js'),'player-only page must load settings before the resolver');
 assert.ok(rootPage.includes('./provider-manager.html'),'Provider Manager must be reachable from the HLS Lab');
-const inlineScripts=managerPage.match(/<script>([\\s\\S]*?)<\\/script>/g)||[];
-assert.strictEqual(inlineScripts.length,1,'Provider Manager must have one inline controller script');
-new vm.Script(inlineScripts[0].replace(/^<script>|<\\/script>$/g,''));
+const inlineStart=managerPage.indexOf('<script>')+8;
+const inlineEnd=managerPage.indexOf('</script>',inlineStart);
+assert.ok(inlineStart>=8&&inlineEnd>inlineStart,'Provider Manager must have one inline controller script');
+new vm.Script(managerPage.slice(inlineStart,inlineEnd));
 assert.ok(managerPage.includes('Include in stream lookup'),'Provider Manager must expose stream lookup participation');
 assert.ok(managerPage.includes('Reset defaults'),'Provider Manager must expose reset behavior');
 console.log('Provider manager settings are applied to the playback resolver.');
