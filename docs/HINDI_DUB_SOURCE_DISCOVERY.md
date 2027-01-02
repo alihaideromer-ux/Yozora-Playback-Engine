@@ -169,3 +169,18 @@ Validate the official YouTube player test page in the deployed Lab preview, then
 
 - 2027-01-02: Added the Hindi Dub Sources research page to the HLS Lab. The page is discovery-only; runtime resolution, provider order, Worker behavior, Tsukiro and production remain unchanged.
 - 2027-01-02: Recorded the source inventory, evidence standards, architecture boundaries, and H0–H4 integration gates in this document.
+
+
+## Unified player contract — v1
+
+The shared descriptor and validator are implemented in `src/unified-player-contract.js`, with regression coverage in `tests/unified-player-contract.test.js`. This is an additive boundary; provider resolution and the existing HLS/MP4 playback runtime are unchanged.
+
+Every descriptor carries canonical title/season/episode identity, explicit audio mode and language, evidence state, availability state, and player type. Supported player types are `hls`, `progressive`, and `youtube-embed`.
+
+- HLS uses `source.type: hls` and a credential-free HTTP(S) media URL.
+- Progressive playback uses `source.type: mp4` and a credential-free HTTP(S) media URL.
+- Official YouTube playback uses `external.platform: youtube` and an 11-character `external.videoId`. It must not include `source`, so it cannot enter the HLS/MP4 normalizer.
+- Hindi is represented explicitly as `audio.mode: hi` with Hindi language metadata. A generic Dub flag is not sufficient.
+- `catalogue-declared`, `track-observed`, and `playback-verified` remain separate evidence states. Playback-verified records require a timestamp.
+
+The contract is a validated handoff model, not a YouTube resolver or complete external iframe lifecycle adapter. Automatic episode resolution, region verification, and Hindi playback verification remain future integration work.
