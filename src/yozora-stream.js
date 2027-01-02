@@ -49,6 +49,7 @@ function StreamOrchestrator(options){
   this.activeProvider=null;
   this.query='';
   this.sequence=0;
+  this.discoveryController=null;
   this.restoringSession=false;
   this.restoringProvider=null;
   this.providerResolutionPromise=null;
@@ -120,13 +121,18 @@ StreamOrchestrator.prototype.reportPlaybackFailure=function(provider,error){
 StreamOrchestrator.prototype.reportPlaybackSuccess=function(provider){
   return this.reportProviderSuccess(provider,'playback');
 };
-StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
+StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs,externalSignal){
   if(typeof this.fetch!=='function')throw new Error('Fetch is unavailable in this browser.');
   var timeout=Number(timeoutMs)||15000;
   var requestPath=String(path).split('?')[0];
   for(var attempt=0;attempt<2;attempt++){
     var attemptStartedAt=Date.now();
     var controller=typeof AbortController==='function'?new AbortController():null;
+    var abortFromExternal=function(){if(controller)controller.abort();};
+    if(externalSignal){
+      if(externalSignal.aborted){var alreadyAborted=new Error('Discovery request cancelled.');alreadyAborted.name='AbortError';throw alreadyAborted;}
+      externalSignal.addEventListener('abort',abortFromExternal,{once:true});
+    }
     var timer=controller?setTimeout(function(){controller.abort();},timeout):null;
     var response,raw;
     try{
@@ -163,6 +169,7 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
       }
       return data;
     }catch(error){
+      if(externalSignal&&externalSignal.aborted){var cancelled=new Error('Discovery request cancelled.');cancelled.name='AbortError';throw cancelled;}
       if(error&&error.name==='AbortError')throw new Error(label+' timed out after '+Math.round(timeout/1000)+' seconds · '+requestPath);
       var message=String(error&&error.message||'network error');
       var transient=!!error&&(error.name==='TypeError'||error.name==='NetworkError'||/failed to fetch|networkerror|load failed|network request failed|connection reset/i.test(message));
@@ -170,6 +177,7 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
         var elapsed=Date.now()-attemptStartedAt;
         this.onLog(label+' transport failure · '+requestPath+' · attempt '+(attempt+1)+'/2 · '+elapsed+'ms · '+(error.name||'Error')+' · '+message);
         if(attempt===0){
+          if(externalSignal&&externalSignal.aborted){var retryCancelled=new Error('Discovery request cancelled.');retryCancelled.name='AbortError';throw retryCancelled;}
           this.onLog(label+' transient connection failure · retrying once…');
           await new Promise(function(resolve){setTimeout(resolve,250);});
           continue;
@@ -177,13 +185,19 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs){
         throw new Error(label+' connection failed after retry · '+message+' · '+requestPath+' · '+elapsed+'ms');
       }
       throw error;
-    }finally{if(timer)clearTimeout(timer);}
+    }finally{
+      if(timer)clearTimeout(timer);
+      if(externalSignal)externalSignal.removeEventListener('abort',abortFromExternal);
+    }
   }
   throw new Error(label+' connection failed · network error');
 };
 StreamOrchestrator.prototype.setMode=function(mode){this.mode=mode==='dub'?'dub':'sub';return this.mode;};
 StreamOrchestrator.prototype.search=async function(query,options){
   options=options||{};
+  if(this.discoveryController){this.discoveryController.abort();this.discoveryController=null;}
+  var discoveryController=typeof AbortController==='function'?new AbortController():null;
+  this.discoveryController=discoveryController;
   var value=String(query||'').trim(),seq=++this.sequence,self=this;
   var selectedProvider=String(options.provider||'All'),allProviders=selectedProvider==='All';
   var normalizedQuery=normalize(value),cacheKey=normalizedQuery+'|'+selectedProvider.toLowerCase();
@@ -339,7 +353,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
   var initialTasks=providers.map(function(provider){
     return (async function(){
       try{
-        var data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout);
+        var data=await self.requestJson(provider.path+encodeURIComponent(value),provider.label,provider.timeout,discoveryController&&discoveryController.signal);
         var outcome={provider:provider,data:data,query:value};mergeOutcome(outcome);return outcome;
       }catch(error){
         var failed={provider:provider,error:error,query:value};mergeOutcome(failed);return failed;
@@ -377,7 +391,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
           aliasProviders.forEach(function(provider){
             aliasTasks.push((async function(){
               try{
-                var data=await self.requestJson(provider.path+encodeURIComponent(alias),provider.label+' alias search',provider.timeout);
+                var data=await self.requestJson(provider.path+encodeURIComponent(alias),provider.label+' alias search',provider.timeout,discoveryController&&discoveryController.signal);
                 var outcome={provider:provider,data:data,query:alias};mergeOutcome(outcome);return outcome;
               }catch(error){
                 var failed={provider:provider,error:error,query:alias};mergeOutcome(failed);return failed;
@@ -454,6 +468,7 @@ StreamOrchestrator.prototype.select=function(item){
   if(!item||!item.title||!isUsableTitle(item.title)){
     throw new Error('A valid matched anime title is required before resolving an episode.');
   }
+  if(this.discoveryController){this.discoveryController.abort();this.discoveryController=null;}
   this.sequence++;
   this.providerCursor=-1;
   this.selected={
