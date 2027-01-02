@@ -199,3 +199,20 @@ The isolated browser adapter is implemented at `src/external/youtube-embed-adapt
 The browser page still requires a deployed preview and an actual browser playback check. Provider-side automatic discovery and episode-to-video mapping remain future work.
 
 - 2027-01-02: Added the unified external YouTube adapter, video/playlist support, player lifecycle controls/events, and season-level identity support. Browser playback still requires preview validation.
+
+
+## Official YouTube episode catalogue — Muse India SPY×FAMILY S1
+
+A first verified chapter map is now stored in `src/catalog/official-youtube-catalogue.js`, with regression tests in `tests/official-youtube-catalogue.test.js`.
+
+- Publisher: Muse India (verified YouTube channel).
+- Source video: [SPY×FAMILY Season 1 Hindi Dub complete compilation](https://www.youtube.com/watch?v=1AQtGDYVs7k).
+- The official video description lists 25 chapter entries, each with an episode label and chapter start timestamp.
+- The catalogue preserves the compilation as one YouTube video and resolves each episode to the same video plus its chapter start offset. It does not fabricate 25 separate video IDs.
+- Episodes 1–12 map to AniList entry `140960`; episodes 13–25 map to the separate Cour 2 entry `142838`. The source's season-wide numbering is retained in `chapter.episode`; the canonical episode number is stored separately in `identity.episode`.
+- The player test page now exposes an episode selector and seeks to the selected chapter after the YouTube player is ready.
+- Audio remains `catalogue-declared`, not track-observed or playback-verified. Availability remains `unknown`; this mapping does not assert regional playback access.
+
+Evidence: [Muse India official video and chapter list](https://www.youtube.com/watch?v=1AQtGDYVs7k), [AniList SPY×FAMILY (Cour 1)](https://anilist.co/anime/140960/), [AniList SPY×FAMILY Cour 2](https://anilist.co/anime/142838/).
+
+This is a source-specific catalogue fixture, not a general-purpose YouTube resolver. Other titles still require their own verified source and identity mappings.
