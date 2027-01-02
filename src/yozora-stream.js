@@ -60,7 +60,18 @@ function StreamOrchestrator(options){
   this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
   this.providerCapabilities=options.providerCapabilities||(root.YozoraProviderCapabilities?new root.YozoraProviderCapabilities({storage:options.capabilityStorage||this.storage,storageKey:options.capabilityStorageKey||'yozora_provider_capabilities_v1'}):null);
   this.sourceHealth=options.sourceHealth||(root.YozoraSourceHealth?new root.YozoraSourceHealth({storage:options.sourceHealthStorage||this.storage,storageKey:options.sourceHealthStorageKey||'yozora_source_health_v1'}):null);
+  this.providerConfiguration=null;
+  this.applyProviderConfiguration(options.providerConfig);
 }
+StreamOrchestrator.prototype.applyProviderConfiguration=function(input){
+  var api=root.YozoraProviderConfig;
+  if(!input&&api&&typeof api.load==='function')input=api.load({storage:this.storage});
+  if(!api||!input)return null;
+  this.providerConfiguration=api.normalize(input);
+  this.providerOrder=api.ordered(this.providerConfiguration);
+  this.automaticFallbackExcludedProviders=api.excluded(this.providerConfiguration);
+  return this.providerConfiguration;
+};
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
 StreamOrchestrator.prototype.getProviderHealth=function(){
@@ -827,6 +838,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
 StreamOrchestrator.prototype.resolve=async function(options){
   options=options||{};
   if(!this.selected)throw new Error('Search and select a valid anime title before resolving an episode.');
+  this.applyProviderConfiguration();
   if(this.providerResolutionPromise)return this.providerResolutionPromise;
   this.providerCursor=-1;
   this.onState('Resolving '+this.mode.toUpperCase()+' · episode '+this.episode+'…','');
@@ -834,10 +846,12 @@ StreamOrchestrator.prototype.resolve=async function(options){
 };
 StreamOrchestrator.prototype.resolveAlternate=function(){
   if(!this.selected)throw new Error('Select a valid anime title before trying alternate providers.');
+  this.applyProviderConfiguration();
   return this.resolveNextProvider('manual alternate provider requested');
 };
 StreamOrchestrator.prototype.resolveProvider=function(providerName,reason){
   if(!this.selected)throw new Error('Select a valid anime title before choosing a provider.');
+  this.applyProviderConfiguration();
   var provider=this.providerOrder.find(function(name){return name.toLowerCase()===String(providerName||'').toLowerCase();});
   if(!provider)throw new Error('Unknown playback provider: '+providerName);
   if(!this.supportsProviderMode(provider,this.mode))throw new Error(provider+' does not support '+this.mode.toUpperCase()+'.');
