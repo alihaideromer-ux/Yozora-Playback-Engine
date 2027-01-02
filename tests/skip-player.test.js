@@ -91,8 +91,8 @@ test('prefers the inner seek track over the taller progress control wrapper',fun
   player.art={template:{$progress:wrapper},query:function(selector){return selector==='.art-control-progress .art-progress'?track:null;}};
   assert.strictEqual(player.findSkipTimelineTrack(),track,'markers should attach to the visible seek line, not its outer control wrapper');
 });
-test('positions translucent markers using the measured seek-line center',function(){
-  assert.ok(source.indexOf('trackRect.top)+(Number(trackRect.height)||0)/2-(Number(hostRect.top)||0')!==-1,'marker vertical position should come from the visible seek line geometry');
-  assert.ok(source.indexOf('.yozora-playback__timeline-marker{position:absolute;height:4px;')!==-1,'markers should be a thin overlay');
+test('fills the visible seek track with translucent intro and outro markers',function(){
+  assert.ok(source.indexOf('track.appendChild(this.skipTimeline)')!==-1,'marker layer should be a direct child of the visible seek track');
+  assert.ok(source.indexOf('.yozora-playback__timeline-marker{position:absolute;top:0;bottom:0;')!==-1,'markers should occupy the exact vertical bounds of the timeline');
   assert.ok(source.indexOf('opacity:.48')!==-1,'timeline markers should use reduced opacity');
 });
