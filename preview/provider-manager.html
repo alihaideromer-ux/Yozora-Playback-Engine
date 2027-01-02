@@ -15,7 +15,7 @@
 .notice{padding:11px 13px;border:1px solid #343b47;border-radius:9px;background:#10141b;color:#b8c0cc;font-size:11px;line-height:1.6;margin:14px 0}
 .provider-list{display:grid;gap:9px;margin-top:13px}.provider{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
 .order{display:grid;gap:5px}.order button{padding:5px 8px;min-width:30px}.identity{min-width:0}.name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.name{font-size:13px;font-weight:750}.priority{font:10px ui-monospace,monospace;color:#929aa7}.health{font-size:10px;color:#9da6b3;margin-top:5px}
-.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.toggle{display:flex;gap:7px;align-items:center;font-size:10px;color:#c8ced8;white-space:nowrap}.toggle input{accent-color:#dce2ec;width:15px;height:15px}
+.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.test-area{grid-column:2/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}.test-area button{padding:7px 10px}.test-result{font-size:10px;color:#aeb7c4;min-width:140px}.test-result.good{color:#9bd6ad}.test-result.bad{color:#e4a0a0}.test-settings{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:14px 0}.test-settings label{font-size:10px;color:#b8c0cc;display:flex;gap:6px;align-items:center}.test-settings input,.test-settings select{background:#171b23;border:1px solid #424a58;border-radius:7px;color:#eceef2;padding:8px;font:inherit;font-size:11px}.test-settings input[type=number]{width:76px}.test-settings input[type=text]{width:min(300px,65vw)}.toggle{display:flex;gap:7px;align-items:center;font-size:10px;color:#c8ced8;white-space:nowrap}.toggle input{accent-color:#dce2ec;width:15px;height:15px}
 .footer{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}.status{font-size:11px;color:#9ea7b4;min-height:18px}
 @media(max-width:650px){.head{display:block}.head .actions{margin-top:13px}.provider{grid-template-columns:30px minmax(0,1fr)}.controls{grid-column:2;justify-content:flex-start}.identity{grid-column:2}.order{grid-row:1/3}.toggle{font-size:10px}}
 </style>
@@ -23,7 +23,8 @@
 <body><main class="shell">
 <a class="back" href="./index.html">← Back to HLS Lab</a>
 <header class="head"><div><div class="eyebrow">STX Lab · Runtime controls</div><h1>Provider Manager</h1><div class="intro">Control which providers participate in automatic stream lookup and the order Yozora tries them. These settings are read by the player at runtime.</div></div><div class="actions"><button id="reset">Reset defaults</button><button class="primary" id="save">Save configuration</button></div></header>
-<div class="notice">Changes are saved in this browser for the Yozora preview origin. They take effect on the next resolution started by the player. Provider adapters and capabilities remain defined by the engine; this screen controls their runtime participation.</div>
+<div class="notice">Changes are saved in this browser for the Yozora preview origin. They take effect on the next resolution started by the player. Provider adapters and capabilities remain defined by the engine; this screen controls their runtime participation. Direct tests below are isolated: they do not start playback or change the saved lookup configuration.</div>
+<div class="test-settings"><label>Anime title <input id="test-title" type="text" placeholder="e.g. One Piece"></label><label>Episode <input id="test-episode" type="number" min="1" step="1" value="1"></label><label>Language <select id="test-mode"><option value="sub">SUB</option><option value="dub">DUB</option></select></label></div>
 <section id="providers" class="provider-list" aria-label="Provider priority and participation"></section>
 <footer class="footer"><div class="status" id="status" role="status" aria-live="polite">Loading saved provider settings…</div><div class="actions"><button id="reload">Reload saved settings</button><button class="primary" id="saveBottom">Save changes</button></div></footer>
 </main>
@@ -54,8 +55,52 @@ function render(){
   [['enabled','Enabled',provider.enabled],['streamLookup','Include in stream lookup',provider.streamLookup]].forEach(function(spec){
    var label=document.createElement('label');label.className='toggle';var input=document.createElement('input');input.type='checkbox';input.checked=spec[2];input.addEventListener('change',function(){provider[spec[0]]=input.checked;setStatus('Unsaved changes');});var text=document.createElement('span');text.textContent=spec[1];label.append(input,text);controls.append(label);
   });
-  card.append(order,identity,controls);list.append(card);
+  var testArea=document.createElement('div');testArea.className='test-area';
+  var testButton=document.createElement('button');testButton.type='button';testButton.textContent='Test provider';testButton.addEventListener('click',function(){testProvider(provider.id,testButton,result);});
+  var result=document.createElement('span');result.className='test-result';result.textContent='Not tested in this session';
+  testArea.append(testButton,result);
+  card.append(order,identity,controls,testArea);list.append(card);
  });
+}
+async function testProvider(providerId,button,resultNode){
+ var title=document.getElementById('test-title').value.trim();
+ var episode=Math.max(1,Number(document.getElementById('test-episode').value)||1);
+ var mode=document.getElementById('test-mode').value==='dub'?'dub':'sub';
+ if(!title){setStatus('Enter an anime title before testing a provider.');document.getElementById('test-title').focus();return;}
+ if(button.disabled)return;
+ button.disabled=true;button.textContent='Testing…';resultNode.className='test-result';resultNode.textContent='Discovering title identity…';
+ setStatus('Testing '+api.definition(providerId).name+' · '+title+' · '+mode.toUpperCase()+' episode '+episode+'.');
+ var events=[],sourceCount=0,selectedTitle='';
+ var memory={data:Object.create(null),getItem:function(key){return this.data[key]||null;},setItem:function(key,value){this.data[key]=value;},removeItem:function(key){delete this.data[key];}};
+ var config=api.load();
+ var orchestrator;
+ try{
+  if(typeof window.YozoraStreamOrchestrator!=='function')throw new Error('Playback resolver is unavailable on this page.');
+  orchestrator=new window.YozoraStreamOrchestrator({
+   workerBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev',
+   proxyBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev/proxy/stream',
+   episode:episode,mode:mode,storage:memory,providerConfig:config,restoreSession:false,
+   onState:function(message){events.push(message);},
+   onLog:function(message){events.push(message);},
+   onSources:function(sources,detail){sourceCount=Array.isArray(sources)?sources.length:0;events.push('Source list received · '+detail.provider+' · '+sourceCount+' source(s).');},
+   onError:function(error){events.push('Error · '+(error.message||String(error)));}
+  });
+  var discovery=await orchestrator.search(title,{provider:'All',autoSelect:false,waitForAll:true});
+  if(!discovery||!Array.isArray(discovery.results)||!discovery.results.length)throw new Error('No title match found. Check the title or discovery sources.');
+  var match=discovery.results[0];selectedTitle=match.title||title;orchestrator.select(match);
+  resultNode.textContent='Resolving '+selectedTitle+'…';
+  var outcome=await orchestrator.resolveProvider(api.definition(providerId).name,'isolated Provider Manager test');
+  if(outcome&&outcome.stale)throw new Error('Test was interrupted.');
+  if(outcome&&outcome.error)throw outcome.error;
+  if(!outcome||!Array.isArray(outcome.sources)||!outcome.sources.length)throw new Error('Provider returned no playable sources.');
+  resultNode.className='test-result good';resultNode.textContent='Success · '+outcome.sources.length+' source(s)';
+  setStatus(api.definition(providerId).name+' succeeded for '+selectedTitle+' · '+mode.toUpperCase()+' episode '+episode+'. No playback was started.');
+ }catch(error){
+  resultNode.className='test-result bad';resultNode.textContent='Failed · '+(error.message||String(error));
+  setStatus(api.definition(providerId).name+' test failed · '+(error.message||String(error)));
+ }finally{
+  button.disabled=false;button.textContent='Test provider';
+ }
 }
 function save(){
  try{draft=api.save(draft);render();setStatus('Saved · '+new Date(draft.updatedAt).toLocaleString()+' · applies to the next player resolution.');}
