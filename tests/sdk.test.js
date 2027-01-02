@@ -330,7 +330,7 @@ async function runOrchestratorTests(){
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
-  assert.strictEqual(nativeFetchCalls.length,3,'native window.fetch should query Xanime plus the two identity sources concurrently');
+  assert.strictEqual(nativeFetchCalls.length,2,'native window.fetch should query the retained Xanime catalogue and Kitsu identity sources concurrently');
   var transientCalls=0,transientLogs=[];
   var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
     transientCalls++;
