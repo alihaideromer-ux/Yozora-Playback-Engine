@@ -25,6 +25,26 @@ Load scripts in this order:
 <script src="src/yozora-stream.js"></script>
 ```
 
+## Default automatic playback
+
+Use the shared one-call pipeline whenever a consumer wants playback from a title:
+
+```js
+var result = await stream.play("Fullmetal Alchemist", {
+  episode: 1,
+  season: 1,
+  mode: "sub"
+});
+
+if (result.needsSelection) {
+  // The title identity was ambiguous; ask the user to choose from result.results.
+} else if (result.provider) {
+  // Normalized sources have already been handed to the Playback SDK.
+}
+```
+
+The orchestrator performs title discovery, confidence-gated identity selection, provider-specific identity handoff, provider resolution, and automatic provider fallback. Ambiguous matches stop for confirmation rather than risking playback of the wrong title. The Watch Runtime uses this pipeline by default for its initial host title and its built-in search UI. Use `search()` only when a consumer intentionally wants discovery results without starting playback. See [the automatic playback pipeline contract](docs/AUTOMATIC_PLAYBACK_PIPELINE.md).
+
 ## Stream orchestration
 
 ```js
