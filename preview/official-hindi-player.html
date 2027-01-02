@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090b">
+<title>Yozora · Official Hindi Player Test</title>
+<style>
+:root{color-scheme:dark;font:14px Inter,system-ui,sans-serif;background:#08090b;color:#eef0f4}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#20232b,transparent 55%),#08090b}
+main{max-width:1080px;margin:auto;padding:24px clamp(14px,3vw,36px) 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #292e37;padding-bottom:18px}
+.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#8d95a2}
+h1{font-size:19px;margin:5px 0}a{color:#cbd3df;text-decoration:none}
+.intro{padding:22px 0 16px}.intro h2{font-size:25px;margin:0 0 8px}.intro p,.note{font-size:12px;line-height:1.65;color:#9ba3b0}
+.player{aspect-ratio:16/9;background:#000;border:1px solid #303640;border-radius:12px;overflow:hidden}
+iframe{width:100%;height:100%;border:0}
+.form{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+input{flex:1;min-width:230px;background:#12161d;color:#edf0f5;border:1px solid #353c47;border-radius:8px;padding:11px 12px}
+button{background:#e7e9ed;color:#101216;border:0;border-radius:8px;padding:10px 15px;font-weight:600;cursor:pointer}
+.note{margin-top:16px;border:1px solid #343a45;background:#101319;border-radius:10px;padding:13px 15px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tag{font-size:10px;border:1px solid #3b424d;border-radius:20px;padding:5px 8px;color:#c5ccd6}
+.status{font-size:11px;color:#aab2bf;margin-top:9px;min-height:16px}
+@media(max-width:560px){header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">Yozora · Official source test</div><h1>Hindi Dub · YouTube Player</h1></div><a href="./hindi-dub-sources.html">← Hindi Dub Sources</a></header>
+<section class="intro"><div class="eyebrow">External player integration · test 01</div><h2>Muse India · SPY×FAMILY Season 1</h2><p>Playback through the official YouTube embed player. This test deliberately does not extract media URLs or route YouTube streams through the HLS proxy.</p></section>
+<div class="player"><iframe id="yt" src="https://www.youtube-nocookie.com/embed/1AQtGDYVs7k?rel=0&playsinline=1" title="Muse India SPY×FAMILY Season 1 Hindi Dub" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+<div class="meta"><span class="tag">Publisher: Muse India · verified channel</span><span class="tag">Audio: Hindi Dub · publisher-labelled</span><span class="tag">Delivery: YouTube iframe</span></div>
+<div class="form"><input id="video" value="1AQtGDYVs7k" aria-label="YouTube video ID or URL" placeholder="Paste an official YouTube video URL or ID"><button id="load" type="button">Load video</button></div>
+<div class="status" id="status" role="status">Loaded sample: official Muse India Hindi-dub compilation.</div>
+<div class="note"><strong>Integration boundary:</strong> YouTube embeds are not HLS or MP4 sources. The existing Yozora HLS source normalizer and HLS player remain unchanged. A future unified player integration needs a separate external-player contract, title/episode mapping, region/availability handling, and publisher-authorized playback.</div>
+</main>
+<script>
+(function(){
+'use strict';
+var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status');
+function getId(value){
+ var s=String(value||'').trim(),m;
+ if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;
+ m=s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/i);
+ return m?m[1]:'';
+}
+document.getElementById('load').addEventListener('click',function(){
+ var id=getId(field.value);
+ if(!id){status.textContent='Enter a valid YouTube video ID or URL.';return;}
+ frame.src='https://www.youtube-nocookie.com/embed/'+id+'?rel=0&playsinline=1';
+ status.textContent='Loaded YouTube video '+id+'. Audio language depends on the selected official upload.';
+});
+})();
+</script>
+</body></html>
