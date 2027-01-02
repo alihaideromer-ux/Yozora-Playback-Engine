@@ -114,6 +114,7 @@ button:disabled{opacity:.5;cursor:wait}
 .log-panel.is-collapsed .log-output{display:none}
 @media(max-width:680px){.log-panel{margin:0 10px 13px;border-radius:10px}.log-toolbar{padding:9px}.log-actions{gap:4px}.log-control{padding:6px 7px;font-size:9px}.log-output{height:100px;padding:8px 9px;font-size:9px}}
 
+ .yozora-cc-icon{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:17px;padding:0 3px;border:1px solid currentColor;border-radius:3px;font-size:10px;font-weight:800;line-height:1;letter-spacing:-.04em}.art-control-yozora-cc-toggle.is-active .yozora-cc-icon{background:#e5e5e5;color:#101216;border-color:#e5e5e5}
 </style>
 </head>
 <body>
@@ -187,11 +188,53 @@ function logEvent(message,level){
  host.scrollTop=host.scrollHeight;
 }
 function say(message,bad){$('status').textContent=message;$('status').style.color=bad?'#ff9292':'#aeb4c0';logEvent(message,bad?'error':'info');}
+var subtitleTrackKey='-1',subtitleEnabled=false,subtitleSettingAdded=false;
+function setupPlayerSubtitleControls(){
+ var art=playback&&playback.getPlayer&&playback.getPlayer();
+ if(!art)return;
+ try{
+  if(art.controls&&typeof art.controls.remove==='function'){
+   art.controls.remove('yozora-audio');
+   art.controls.remove('yozora-subtitles');
+  }
+  if(!subtitleSettingAdded&&art.setting&&typeof art.setting.add==='function'){
+   art.setting.add({name:'yozora-subtitle-settings',html:'Subtitles',tooltip:'Choose subtitle track',selector:[{value:'-1',html:'Off',default:true}],onSelect:function(item){
+    subtitleTrackKey=String(item&&item.value!==undefined?item.value:'-1');
+    subtitleEnabled=subtitleTrackKey!=='-1';
+    playback.setSubtitleTrack(subtitleTrackKey);
+    return 'Subtitles';
+   }});
+   subtitleSettingAdded=true;
+  }
+  if(!art.controls||typeof art.controls.add!=='function'||art.controls.__yozoraCcAdded)return;
+  art.controls.__yozoraCcAdded=true;
+  art.controls.add({name:'yozora-cc-toggle',position:'right',index:11,html:'<span class="yozora-cc-icon" aria-hidden="true">CC</span>',tooltip:'Toggle subtitles',click:function(){
+   if(subtitleEnabled){playback.setSubtitleTrack('-1');subtitleEnabled=false;}
+   else if(subtitleTrackKey!=='-1'){playback.setSubtitleTrack(subtitleTrackKey);subtitleEnabled=true;}
+   else{say('Choose a subtitle track in Player Settings first.');}
+   var node=art.controls&&art.controls['yozora-cc-toggle'];
+   if(node&&node.classList)node.classList.toggle('is-active',subtitleEnabled);
+  }});
+ }catch(error){logEvent('Player subtitle controls · '+error.message,'warn');}
+}
+function updateSubtitleSettings(tracks){
+ var art=playback&&playback.getPlayer&&playback.getPlayer();
+ var list=[{value:'-1',html:'Off',default:subtitleTrackKey==='-1'}];
+ (tracks&&tracks.subtitles||[]).forEach(function(track){
+  var key=String(track.key||('hls:'+track.index));
+  list.push({value:key,html:track.name||track.lang||('Subtitle '+(track.index+1)),default:key===subtitleTrackKey});
+ });
+ if(art&&art.setting&&typeof art.setting.update==='function'){
+  try{art.setting.update({name:'yozora-subtitle-settings',selector:list});}catch(error){logEvent('Subtitle settings update · '+error.message,'warn');}
+ }
+}
 function mountPlayer(){
  if(playback)return true;
  if(typeof YozoraPlayback!=='function'){say('Playback SDK unavailable.',true);return false;}
- playback=new YozoraPlayback({container:$('player'),proxyBase:workerBase+'/proxy/stream',artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true}});
- playback.mount();return true;
+ playback=new YozoraPlayback({container:$('player'),proxyBase:workerBase+'/proxy/stream',
+  onTracks:function(tracks){updateSubtitleSettings(tracks);},
+  artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true}});
+ playback.mount();setupPlayerSubtitleControls();return true;
 }
 function ensureStream(){
  if(stream)return true;
