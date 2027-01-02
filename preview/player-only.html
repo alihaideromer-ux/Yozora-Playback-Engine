@@ -401,7 +401,7 @@ $('search').addEventListener('click',async function(){
  finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
 });
 function normalizeQuickTitle(value){
- return String(value||'').normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ return String(value||'').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
 async function playQuickTitle(button){
  if(busy)return;
