@@ -852,6 +852,18 @@ StreamOrchestrator.prototype.play=async function(query,options){
   if(discovery&&discovery.error)return {error:discovery.error,discovery:discovery,results:discovery.results||[],needsSelection:false};
   if(discovery&&discovery.cancelled)return {stale:true,discovery:discovery,results:discovery.results||[]};
   if(!this.selected&&discovery&&discovery.selected)this.selected=discovery.selected;
+  // Explicit quick-title requests may auto-select only a normalized exact title
+  // match. Ordinary search keeps its ambiguity confirmation behavior.
+  if(!this.selected&&options.exactTitleMatch&&discovery&&Array.isArray(discovery.results)){
+    var requestedTitle=normalize(title);
+    var exactMatches=discovery.results.filter(function(item){
+      return normalize(item&&item.title)===requestedTitle;
+    });
+    if(exactMatches.length===1){
+      this.select(exactMatches[0]);
+      this.onLog('Exact title identity selected · '+this.selected.title+' · requested quick title match.');
+    }
+  }
   if(!this.selected){
     this.onState('Title identity needs confirmation · choose the correct match to continue.','');
     return {needsSelection:true,discovery:discovery,results:discovery&&discovery.results||[]};
