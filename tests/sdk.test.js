@@ -574,13 +574,13 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
   assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
   assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
-  assert.strictEqual(pending.length,5,'the other five discovery sources should already be running concurrently');
+  assert.strictEqual(pending.length,2,'the two identity sources should already be running concurrently');
   assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
   pending.forEach(function(task){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
   });
   await new Promise(function(resolve){setTimeout(resolve,20);});
-  assert.strictEqual(calls.length,6,'a fast selected catalogue match must prevent a second alias-search round');
+  assert.strictEqual(calls.length,3,'a fast selected catalogue match must prevent a second alias-search round');
 
   var kitsuPending=[];
   var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
@@ -592,7 +592,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,4,'the other four discovery sources may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,1,'only AniList should remain pending when Kitsu fast-selects');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
@@ -619,7 +619,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
   paradise.providerCursor=4;
-  var pResult=await paradise.resolveAlternate();
+  var pResult=await paradise.resolveProvider('AnimeParadise','manual Lab identity test');
   assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
   var pUrl=new URL(paradiseCalls[0]);
   assert.strictEqual(pUrl.pathname,'/provider/animeparadise');
@@ -632,7 +632,7 @@ async function runProviderIdentityFastPathTests(){
   merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
     providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
   merged.providerCursor=4;
-  await merged.resolveAlternate();
+  await merged.resolveProvider('AnimeParadise','manual Lab identity test');
   assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
     'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
 
@@ -642,7 +642,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
   noParadise.providerCursor=4;
-  await noParadise.resolveAlternate();
+  await noParadise.resolveProvider('AnimeParadise','manual Lab identity test');
   assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
 
