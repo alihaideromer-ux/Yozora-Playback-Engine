@@ -67,7 +67,7 @@ button:disabled{opacity:.5;cursor:wait}
 'use strict';
 var $=function(id){return document.getElementById(id);};
 var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
-var playback=null,stream=null,busy=false,aniZipBusy=false;
+var playback=null,stream=null,busy=false,aniZipBusy=false,quickAutoResolve=false;
 function say(message,bad){$('status').textContent=message;$('status').style.color=bad?'#ff9292':'#aeb4c0';}
 function mountPlayer(){
  if(playback)return true;
@@ -134,24 +134,25 @@ async function searchAniZip(query){
  return (payload.data&&payload.data.Page&&payload.data.Page.media||[]).map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
 }
 $('search').addEventListener('click',async function(){
- if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
+ if(busy)return;var query=$('query').value.trim(),autoResolve=quickAutoResolve;quickAutoResolve=false;if(!query){say('Enter an anime title first.',true);return;}
  if(!ensureStream())return;
  busy=true;$('search').disabled=true;$('search').textContent='Searching…';$('results').innerHTML='';
  try{
   if($('discoveryMode').value==='anizip'){
    say('Searching AniList…');var items=await searchAniZip(query);
-   render(items,function(item){if(aniZipBusy)return;aniZipBusy=true;(async function(){try{say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();});
-   if(items.length)say(items.length+' AniList title(s). Tap a title to resolve through the selected provider.');
+   if(autoResolve&&items.length){var chosen=items[0];render([chosen]);aniZipBusy=true;(async function(){try{say('Quick title matched · enriching AniZip identity…');await enrichAniZip(chosen);stream.select(chosen);render([chosen]);resolveSelected($('provider').value,'Quick test title · AniZip identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();}
+   else{render(items,function(item){if(aniZipBusy)return;aniZipBusy=true;(async function(){try{say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();});if(items.length)say(items.length+' AniList title(s). Tap a title to resolve through the selected provider.');}
   }else{
    say('Searching '+$('provider').value+'…');
-   var result=await stream.search(query,{provider:$('provider').value});
+   var result=await stream.search(query,{provider:$('provider').value,autoSelect:autoResolve,waitForAll:autoResolve});
    if(result&&result.failures&&result.failures.length)console.warn('[Yozora] Discovery failures',result.failures);
+   if(autoResolve&&result&&result.autoSelected&&stream.selected){render([stream.selected]);resolveSelected($('provider').value,'Quick test title · automatic match');}
    if(result&&result.results&&result.results.length)say(result.results.length+' title(s). Tap a title to resolve automatically.');
   }
  }catch(error){say(error.message||String(error),true);}
  finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
 });
-document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title'); $('search').click(); });});
+document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title');quickAutoResolve=true;$('search').click(); });});
 $('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
 mountPlayer();
 })();
