@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yozora HLS Lab · Hindi Dub Sources</title>
+<style>
+:root{color-scheme:dark;font:14px Inter,system-ui,sans-serif;background:#090a0c;color:#eceef2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#20232b,transparent 50%),#090a0c}.shell{max-width:1180px;margin:auto;padding:24px clamp(14px,3vw,40px) 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #282c35;padding-bottom:18px}.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#858b98}.top h1{font-size:20px;margin:5px 0}.top a,.source a{color:#cbd0d9;text-decoration:none}.intro{padding:24px 0}.intro h2{font-size:28px;margin:0}.intro p,.muted{color:#9298a5;font-size:12px;line-height:1.65}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.controls button,.source button{background:#222731;border:1px solid #3a414d;color:#e8ebf0;padding:9px 12px;border-radius:8px;font-size:11px;cursor:pointer}.controls button.active{background:#e7e9ed;color:#101216;border-color:#e7e9ed}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}.source{background:#12151b;border:1px solid #2a2f39;border-radius:13px;padding:16px;display:grid;gap:10px;align-content:start}.source h3{font-size:14px;margin:0}.source p{font-size:11px;line-height:1.6;color:#a5acb8;margin:0}.meta{display:flex;gap:6px;flex-wrap:wrap}.tag{font:9px ui-monospace,monospace;color:#c7ced9;border:1px solid #343a45;border-radius:20px;padding:4px 7px}.tag.official{border-color:#617d6d;color:#b8ddc5}.tag.pending{border-color:#786b4b;color:#e4d2a5}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.status{font-size:10px;color:#9298a5}.note{margin:18px 0;padding:13px 15px;border:1px solid #343a45;border-radius:10px;background:#0d1015;color:#aeb5c0;font-size:11px;line-height:1.6}.section{margin:26px 0 12px;font-size:12px;color:#c7ccd5}.foot{margin-top:24px;color:#747c89;font-size:10px;line-height:1.6}@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><main class="shell">
+<header class="top"><div><div class="eyebrow">Yozora · Engineering</div><h1>Hindi Dub Source Discovery</h1></div><a href="./index.html">← Back to HLS Lab</a></header>
+<section class="intro"><div class="eyebrow">Language lane · hi-IN</div><h2>Hindi audio sources</h2><p>Separate source discovery lane for Hindi audio. Catalogue presence, episode coverage, and playable media are tracked as different facts.</p></section>
+<div class="note"><strong>Resolver boundary:</strong> These entries are research candidates, not active playback providers. A catalogue listing does not prove that a specific episode has Hindi audio or that its media can be resolved. Only sources with confirmed access rights and a tested, supported playback path should be promoted into automatic resolution.</div>
+<div class="controls" id="filters"><button class="active" data-filter="all">All sources</button><button data-filter="official">Official</button><button data-filter="catalog">Catalogue candidates</button><button data-filter="pending">Needs verification</button></div>
+<div class="section">OFFICIAL DISTRIBUTION</div><div class="grid" id="official"></div>
+<div class="section">CATALOGUE DISCOVERY CANDIDATES</div><div class="grid" id="catalog"></div>
+<div class="foot">Research status is intentionally conservative. Audio language must be verified at season/episode level. The lab must not treat Hindi subtitles, a Hindi catalogue label, or a multi-audio title as proof of a Hindi audio track.</div>
+</main>
+<script>
+(function(){
+'use strict';
+var sources=[
+{id:'muse-india',name:'Muse India',group:'official',status:'Official channel verified · YouTube playback',language:'Hindi releases vary by title',kind:'YouTube channel',url:'https://www.youtube.com/@MuseIndiaChannel',notes:'Official Muse India channel. Check each title and playlist for an actual Hindi audio release; not every upload is Hindi dubbed.'},
+{id:'muse-hindi-dub',name:'Muse Hindi Dub',group:'official',status:'Official channel identified · YouTube playback',language:'Hindi-focused',kind:'YouTube channel',url:'https://www.youtube.com/@Muse_HindiDub',notes:'Dedicated Hindi-dub channel identified. Verify current uploads and per-title availability before adding a resolver.'},
+{id:'anione-india',name:'Ani-One India',group:'official',status:'Official channel verified',language:'Hindi availability varies by title',kind:'YouTube channel',url:'https://www.youtube.com/@AniOneIN',notes:'Verified official Medialink India channel. Confirm Hindi audio per individual release; channel membership or regional rights may affect availability.'},
+{id:'rish-anime',name:'Rish Anime',group:'catalog',status:'Catalogue labels found · rights/resolver unverified',language:'Hindi ORG and FanDub labels',kind:'Discovery catalogue',url:'https://rishanime.com/',notes:'Public catalogue visibly separates Hindi ORG and community FanDub labels and offers audio/server choices on its watch page. These are site claims, not independently verified licensing or playable audio evidence. No adapter is enabled.'},
+{id:'anime-salt',name:'AnimeSalt',group:'catalog',status:'Catalogue verified · resolver untested',language:'Hindi and multi-language tags',kind:'Discovery catalogue',url:'https://animesalt.at/',notes:'Current .at catalogue pages expose Hindi among available languages and season/episode lists. Other AnimeSalt domains show inconsistent episode counts; no rights or playback route is verified. No adapter is enabled.'},
+{id:'desi-dub-anime',name:'DesiDubAnime',group:'pending',status:'Needs current-domain verification',language:'Reported Hindi / regional multi-audio',kind:'Research candidate',url:'https://www.desidubanime.me/',notes:'Previously requested as a Hindi/regional-dub source. Current domain and live catalogue were not verified in this pass.'},
+{id:'deadtoons',name:'DeadToons · AnimeWorld India successor',group:'pending',status:'Needs live verification',language:'Reported Hindi, Tamil and Telugu',kind:'Research candidate',url:'https://deadtoons.org/',notes:'Community announcement describes this as the AnimeWorld India revival. The destination could not be independently opened during this check.'}
+];
+function card(item){
+ var el=document.createElement('article');el.className='source';
+ var h=document.createElement('h3');h.textContent=item.name;el.appendChild(h);
+ var meta=document.createElement('div');meta.className='meta';
+ [item.kind,item.language,item.status].forEach(function(v){var tag=document.createElement('span');tag.className='tag'+(item.group==='official'?' official':item.group==='pending'?' pending':'');tag.textContent=v;meta.appendChild(tag);});el.appendChild(meta);
+ var p=document.createElement('p');p.textContent=item.notes;el.appendChild(p);
+ var actions=document.createElement('div');actions.className='actions';
+ var a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source ↗';a.className='source-link';actions.appendChild(a);
+ var state=document.createElement('span');state.className='status';state.textContent='Discovery only';actions.appendChild(state);el.appendChild(actions);return el;
+}
+sources.forEach(function(item){document.getElementById(item.group==='official'?'official':'catalog').appendChild(card(item));});
+var pending=sources.filter(function(item){return item.group==='pending';});pending.forEach(function(item){document.getElementById('catalog').appendChild(card(item));});
+document.querySelectorAll('#filters button').forEach(function(button){button.addEventListener('click',function(){
+ document.querySelectorAll('#filters button').forEach(function(b){b.classList.remove('active');});button.classList.add('active');
+ var value=button.dataset.filter;
+ document.querySelectorAll('.source').forEach(function(el){var title=el.querySelector('h3').textContent;var item=sources.filter(function(s){return s.name===title;})[0];el.hidden=!!(value!=='all'&&item&&item.group!==value);});
+ document.querySelectorAll('.section').forEach(function(el){el.hidden=value==='official'?!el.textContent.includes('OFFICIAL'):value==='catalog'?!el.textContent.includes('CATALOGUE'):value==='pending';});
+ });});
+})();
+</script></body></html>

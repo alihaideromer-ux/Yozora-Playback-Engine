@@ -10,6 +10,10 @@ Yozora is the single development and ownership location for streaming providers 
 - `preview`: HLS Lab and engine inspection tools.
 - `tests` and `workers/yozora-proxy/tests`: engine and provider/Worker regression coverage.
 
+## Language-specific discovery
+
+- Hindi-dub source research, evidence requirements, capability boundaries, and integration acceptance gates are documented in [Hindi Dub Source Discovery](HINDI_DUB_SOURCE_DISCOVERY.md). The Lab catalogue is discovery-only until a source passes validation, adapter, resolver, transport, and playback gates.
+
 ## Provider workflow
 
 1. **Research in the lab.** Inspect a reference site's title search, episode mapping, server selection, source payload, player behavior, subtitles, and media delivery. Record what is observed; do not infer undocumented endpoints.
