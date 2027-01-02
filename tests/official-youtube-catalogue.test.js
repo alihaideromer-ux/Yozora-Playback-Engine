@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('assert');
 const Catalogue=require('../src/catalog/official-youtube-catalogue.js');
+const Contract=require('../src/unified-player-contract.js');
 assert.strictEqual(Catalogue.videoId,'1AQtGDYVs7k');
 assert.strictEqual(Catalogue.chapters.length,25);
 assert.strictEqual(Catalogue.chapters[0].startSeconds,0);
@@ -20,4 +21,6 @@ assert.strictEqual(Catalogue.resolveEpisode(0),null);
 assert.strictEqual(Catalogue.resolveEpisode(26),null);
 assert.strictEqual(Catalogue.resolveEpisode(3).audio.evidenceState,'catalogue-declared');
 assert.strictEqual(Catalogue.resolveEpisode(3).availability.state,'unknown');
+assert.strictEqual(Contract.create(Catalogue.resolveEpisode(3)).playerType,'youtube-embed');
+assert.strictEqual(Contract.create(Catalogue.resolveEpisode(3)).provider.publisher,'Muse India');
 console.log('Official YouTube catalogue tests passed.');
