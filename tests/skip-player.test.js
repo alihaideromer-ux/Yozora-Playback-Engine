@@ -93,6 +93,6 @@ test('prefers the inner seek track over the taller progress control wrapper',fun
 });
 test('fills the visible seek track with translucent intro and outro markers',function(){
   assert.ok(source.indexOf('track.appendChild(this.skipTimeline)')!==-1,'marker layer should be a direct child of the visible seek track');
-  assert.ok(source.indexOf('.yozora-playback__timeline-marker{position:absolute;top:0;bottom:0;')!==-1,'markers should occupy the exact vertical bounds of the timeline');
+  assert.ok(source.indexOf('.yozora-playback__timeline-marker{position:absolute;top:50%;bottom:auto;height:3px;')!==-1,'markers should be a thin 3px band centered on the seek track');
   assert.ok(source.indexOf('opacity:.48')!==-1,'timeline markers should use reduced opacity');
 });
