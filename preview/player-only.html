@@ -192,6 +192,15 @@ button:disabled{opacity:.5;cursor:wait}
 <section class="discovery-panel" aria-label="Anime discovery">
   <div class="section-heading"><h2>Providers</h2></div>
   
+<section class="discovery" aria-label="Anime discovery">
+<select id="provider" aria-label="Provider">
+<option value="All">All providers</option><option>MegaPlay</option><option>MegaVid</option><option>Xanime</option><option>AnimeDunya</option><option>AnimeGG</option><option>AniZone</option><option>AnimeParadise</option>
+</select>
+<select id="discoveryMode" aria-label="Discovery and resolve method">
+<option value="provider">Provider discovery</option><option value="anizip">AniZip identity</option>
+</select>
+<div class="search-field"><input id="query" type="search" placeholder="Search anime…" autocomplete="off"><button id="search" type="button">Search</button></div>
+</section>
 <section class="quick-tests" aria-label="Quick test titles">
 <h2>Quick test titles</h2>
 <div class="quick-list">
@@ -201,15 +210,6 @@ button:disabled{opacity:.5;cursor:wait}
 <button type="button" class="quick-title" data-title="Naruto">Naruto</button>
 <button type="button" class="quick-title" data-title="One Piece">One Piece</button>
 </div>
-</section>
-<section class="discovery" aria-label="Anime discovery">
-<select id="provider" aria-label="Provider">
-<option value="All">All providers</option><option>MegaPlay</option><option>MegaVid</option><option>Xanime</option><option>AnimeDunya</option><option>AnimeGG</option><option>AniZone</option><option>AnimeParadise</option>
-</select>
-<select id="discoveryMode" aria-label="Discovery and resolve method">
-<option value="provider">Provider discovery</option><option value="anizip">AniZip identity</option>
-</select>
-<div class="search-field"><input id="query" type="search" placeholder="Search anime…" autocomplete="off"><button id="search" type="button">Search</button></div>
 </section>
 </section>
 <div id="status" role="status" aria-live="polite">Choose a provider and search for an anime.</div>
