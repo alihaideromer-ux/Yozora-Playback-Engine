@@ -58,6 +58,28 @@ test("MegaPlay still accepts legacy plaintext source payloads", async () => {
   });
 });
 
+test("MegaPlay preserves multiple quality source candidates", async () => {
+  await withFetch(async input => {
+    const url=new URL(input);
+    if(url.pathname==="/stream/ani/154587/1/sub") return new Response('<div data-id="174608"></div>');
+    if(url.pathname==="/stream/getSourcesNew") return Response.json({sources:[
+      {file:"https://media.example/episode-1080.m3u8",quality:"1080p"},
+      {file:"https://media.example/episode-720.m3u8",quality:"720p"},
+      {file:"https://media.example/episode-480.m3u8",quality:"480p"}
+    ],tracks:[]});
+    throw new Error("Unexpected request "+url.href);
+  },async()=>{
+    const result=await resolveMegaPlay({anilistId:154587,ep:1,type:"sub"});
+    assert.deepEqual(result.sources.map(source=>source.url),[
+      "https://media.example/episode-1080.m3u8",
+      "https://media.example/episode-720.m3u8",
+      "https://media.example/episode-480.m3u8"
+    ]);
+    assert.deepEqual(result.sources.map(source=>source.quality),["1080p","720p","480p"]);
+    assert.ok(result.sources.every(source=>source.provider==="MegaPlay"&&source.isM3U8));
+  });
+});
+
 test("MegaPlay distinguishes an unmapped AniList title", async () => {
   await withFetch(async()=>new Response("<title>Error - MegaPlay</title>"),async()=>{
     const result=await resolveMegaPlay({anilistId:154587,ep:1,type:"dub"});
