@@ -277,7 +277,7 @@ function handlePlaybackEvent(type,detail){
  if(type==='recovery')indicator('ind-health','Recovering · '+(detail.method||'retry'));
  if(type==='media-access-denied')indicator('ind-health','Access denied · HTTP '+detail.status);
  if(type==='fatal'||type==='hls-error'&&detail.fatal)indicator('ind-health','Playback error');
- if(type==='subtitle-selection')indicator('ind-subtitles',detail.kind==='off'?'Off':detail.label||detail.lang||('Track '+detail.trackIndex));
+ if(type==='subtitle-selection')indicator('ind-subtitles',detail.kind==='off'?'Off':detail.name||detail.label||detail.lang||('Track '+detail.trackIndex));
  if(type==='subtitle-selection-error')indicator('ind-subtitles','Selection error');
  if(type==='audio-track-switched')indicator('ind-audio','Audio track '+detail.id);
  if(type==='playing')indicator('ind-playback','Playing');
