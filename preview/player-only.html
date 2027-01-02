@@ -92,6 +92,28 @@ button:disabled{opacity:.5;cursor:wait}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 
+
+.log-panel{margin:0 0 15px;border:1px solid #272d37;border-radius:12px;background:linear-gradient(145deg,#11151b,#0c0f13);overflow:hidden}
+.log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #252b34}
+.log-title{display:flex;align-items:center;gap:9px;min-width:0}
+.log-title strong{display:block;font-size:9px;letter-spacing:.16em;color:#cbd1db}
+.log-title small{display:block;margin-top:3px;font-size:9px;color:#697382}
+.log-live-dot{width:7px;height:7px;border-radius:50%;background:#9aa6b7;box-shadow:0 0 10px #9aa6b766;flex:none}
+.log-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.log-control{padding:6px 9px;border:1px solid #303744;border-radius:7px;background:#171c24;color:#aeb7c5;font-size:10px;font-weight:600}
+.log-control:hover{background:#222936;border-color:#596577;color:#fff}
+.log-output{height:112px;overflow:auto;padding:9px 12px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#aab4c2;scrollbar-width:thin;scrollbar-color:#343c49 transparent}
+.log-line{display:flex;gap:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.log-time{color:#657080;flex:none}
+.log-message{color:#b7c0ce}
+.log-line.error .log-message{color:#ff9999}
+.log-line.warn .log-message{color:#e5c58b}
+.log-line.success .log-message{color:#a8cbb6}
+.log-empty{color:#687382;font-style:italic}
+.log-panel.is-collapsed .log-toolbar{border-bottom:0}
+.log-panel.is-collapsed .log-output{display:none}
+@media(max-width:680px){.log-panel{margin:0 10px 13px;border-radius:10px}.log-toolbar{padding:9px}.log-actions{gap:4px}.log-control{padding:6px 7px;font-size:9px}.log-output{height:100px;padding:8px 9px;font-size:9px}}
+
 </style>
 </head>
 <body>
@@ -100,6 +122,18 @@ button:disabled{opacity:.5;cursor:wait}
   <div class="brand-lockup"><span class="brand-mark">Y</span><div><h1 class="brand">YOZORA</h1><p class="brand-caption">ANIME STREAMING</p></div></div>
   <span class="header-status"><i></i> PLAYER PREVIEW</span>
 </header>
+<section class="log-panel" aria-label="Live player log">
+  <div class="log-toolbar">
+    <div class="log-title"><span class="log-live-dot"></span><div><strong>LIVE LOG</strong><small id="log-count">0 events</small></div></div>
+    <div class="log-actions">
+      <button type="button" id="log-pause" class="log-control" aria-pressed="false">Pause</button>
+      <button type="button" id="log-copy" class="log-control">Copy</button>
+      <button type="button" id="log-clear" class="log-control">Clear</button>
+      <button type="button" id="log-collapse" class="log-control log-collapse" aria-expanded="true">Hide</button>
+    </div>
+  </div>
+  <div id="log-output" class="log-output" role="log" aria-live="off"><div class="log-empty">Waiting for player and discovery events…</div></div>
+</section>
 <section class="player-section" aria-label="Video player">
   <div class="player-heading"><span>NOW PLAYING</span><span class="player-heading-note">Select a title to begin</span></div>
   <div class="player-shell"><div id="player" aria-label="Yozora video player"></div></div>
@@ -135,8 +169,23 @@ button:disabled{opacity:.5;cursor:wait}
 'use strict';
 var $=function(id){return document.getElementById(id);};
 var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
-var playback=null,stream=null,busy=false,aniZipBusy=false,quickAutoResolve=false;
-function say(message,bad){$('status').textContent=message;$('status').style.color=bad?'#ff9292':'#aeb4c0';}
+var playback=null,stream=null,busy=false,aniZipBusy=false,quickAutoResolve=false,logPaused=false,logEntries=[];
+function logEvent(message,level){
+ if(logPaused)return;
+ var now=new Date(),stamp=now.toLocaleTimeString();
+ var line={time:stamp,message:typeof message==='string'?message:JSON.stringify(message),level:level||'info'};
+ logEntries.push(line);if(logEntries.length>300)logEntries.shift();
+ var host=$('log-output');if(!host)return;
+ if(host.querySelector('.log-empty'))host.innerHTML='';
+ var row=document.createElement('div');row.className='log-line '+line.level;
+ var time=document.createElement('span');time.className='log-time';time.textContent=line.time;
+ var body=document.createElement('span');body.className='log-message';body.textContent=line.message;
+ row.appendChild(time);row.appendChild(body);host.appendChild(row);
+ $('log-count').textContent=logEntries.length+' events';
+ while(host.children.length>300)host.removeChild(host.firstChild);
+ host.scrollTop=host.scrollHeight;
+}
+function say(message,bad){$('status').textContent=message;$('status').style.color=bad?'#ff9292':'#aeb4c0';logEvent(message,bad?'error':'info');}
 function mountPlayer(){
  if(playback)return true;
  if(typeof YozoraPlayback!=='function'){say('Playback SDK unavailable.',true);return false;}
@@ -148,11 +197,11 @@ function ensureStream(){
  if(typeof YozoraStreamOrchestrator!=='function'){say('Discovery engine unavailable.',true);return false;}
  stream=new YozoraStreamOrchestrator({workerBase:workerBase,proxyBase:workerBase+'/proxy/stream',episode:1,mode:'sub',restoreSession:false,sessionKey:'yozora_home_provider_v1',
  onState:function(message){say(message);},
- onLog:function(message){console.debug('[Yozora]',message);},
+ onLog:function(message){console.debug('[Yozora]',message);logEvent(message);},
  onResults:function(items){render(items);},
  onSelected:function(){},
- onSources:function(sources,detail){if(!mountPlayer())return;playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
- onError:function(error){say(error.message||String(error),true);}
+ onSources:function(sources,detail){if(!mountPlayer())return;logEvent('Sources received · '+detail.provider+' · '+sources.length+' source(s)','success');playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
+ onError:function(error){say(error.message||String(error),true);logEvent(error.stack||error.message||String(error),'error');}
  });return true;
 }
 function render(items,onPick){
@@ -222,6 +271,11 @@ $('search').addEventListener('click',async function(){
 });
 document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title');quickAutoResolve=true;$('search').click(); });});
 $('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
+$('log-pause').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume':'Pause';this.setAttribute('aria-pressed',String(logPaused));if(!logPaused)logEvent('Log capture resumed','success');});
+$('log-clear').addEventListener('click',function(){logEntries=[];$('log-output').innerHTML='<div class="log-empty">Log cleared. Waiting for new events…</div>';$('log-count').textContent='0 events';});
+$('log-copy').addEventListener('click',function(){var text=logEntries.map(function(entry){return '['+entry.time+'] '+entry.message;}).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){say('Log copied to clipboard.');}).catch(function(){say('Unable to copy log from this browser.',true);});}else{say('Clipboard access is unavailable in this browser.',true);}});
+$('log-collapse').addEventListener('click',function(){var panel=document.querySelector('.log-panel'),collapsed=panel.classList.toggle('is-collapsed');this.textContent=collapsed?'Show':'Hide';this.setAttribute('aria-expanded',String(!collapsed));});
+logEvent('Yozora homepage initialized','success');
 mountPlayer();
 })();
 </script>
