@@ -184,3 +184,16 @@ Every descriptor carries canonical title/season/episode identity, explicit audio
 - `catalogue-declared`, `track-observed`, and `playback-verified` remain separate evidence states. Playback-verified records require a timestamp.
 
 The contract is a validated handoff model, not a YouTube resolver or complete external iframe lifecycle adapter. Automatic episode resolution, region verification, and Hindi playback verification remain future integration work.
+
+
+## External YouTube player adapter — v1
+
+The isolated browser adapter is implemented at `src/external/youtube-embed-adapter.js`. The official-player test page now uses this adapter and the shared descriptor validator instead of constructing a raw iframe URL itself.
+
+- Loads the official YouTube IFrame Player API and mounts a YouTube player independently of the HLS/MP4 runtime.
+- Exposes player lifecycle events (loading, mounted, ready, state changes, errors, destroyed) and controls (play, pause, seek, volume, mute, current time, duration, state).
+- Accepts either a YouTube video ID or playlist ID. The shared identity model supports series-, season-, and episode-scoped references; a season compilation is not mislabelled as an episode.
+- Custom video/playlist IDs remain language-unknown and identity-unmapped until metadata is supplied. The Muse India sample is catalogue-declared Hindi at season scope; this does not claim per-episode mapping or playback-verified Hindi audio.
+- No media URL extraction, HLS proxying, DRM handling, or automatic provider resolution is performed.
+
+The browser page still requires a deployed preview and an actual browser playback check. Provider-side automatic discovery and episode-to-video mapping remain future work.
