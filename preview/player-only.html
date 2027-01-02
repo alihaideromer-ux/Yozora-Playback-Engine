@@ -389,7 +389,7 @@ async function searchAniZip(query){
  var payload=await response.json();if(payload.errors&&payload.errors.length)throw new Error(payload.errors[0].message||'AniList search failed');
  return (payload.data&&payload.data.Page&&payload.data.Page.media||[]).map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
 }
-$('provider').addEventListener('change',function(){if(manualSelected)$('manual-resolve').textContent='Resolve via '+this.value;});
+$('provider').addEventListener('change',function(){if(manualSelected){$('manual-resolve').textContent='Resolve via '+this.value;$('manual-resolve').disabled=this.value==='All';$('manual-hint').textContent=this.value==='All'?'Choose one specific provider to enable direct resolution.':'Selected title is ready for direct resolution through '+this.value+'.';}});
 $('manual-search').addEventListener('click',async function(){
  if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
  if(!ensureStream())return;
@@ -400,7 +400,7 @@ $('manual-search').addEventListener('click',async function(){
   var items=result&&result.results||[];
   render(items,function(item){
    try{stream.select(item);manualSelected=true;stream.season=1;stream.episode=1;stream.setMode('sub');
-    render([item]);$('manual-resolve').disabled=false;$('manual-resolve').textContent='Resolve via '+$('provider').value;
+    render([item]);$('manual-resolve').disabled=$('provider').value==='All';$('manual-resolve').textContent='Resolve via '+$('provider').value;$('manual-hint').textContent=$('provider').value==='All'?'Choose one specific provider to enable direct resolution.':'Selected title is ready for direct resolution through '+$('provider').value+'.';
     say('Selected '+item.title+'. Ready for direct resolution through '+$('provider').value+'.');
    }catch(error){say(error.message||String(error),true);}
   });
@@ -422,7 +422,7 @@ $('manual-resolve').addEventListener('click',async function(){
   else if(result&&result.stale)say('Manual provider request superseded.');
   else if(result&&result.provider)say('Manual source ready · '+result.provider);
  }catch(error){say(error.message||String(error),true);}
- finally{busy=false;this.disabled=false;}
+ finally{busy=false;this.disabled=!manualSelected||$('provider').value==='All';}
 });
 $('search').addEventListener('click',async function(){
  if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
