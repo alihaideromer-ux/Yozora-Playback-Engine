@@ -46,6 +46,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/../src/provider-health.js','utf8'
 vm.runInNewContext(fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8'),context);
 var stream=new context.window.YozoraStreamOrchestrator({workerBase:'https://example.invalid',fetch:function(){}});
 assert.deepStrictEqual(Array.prototype.slice.call(stream.providerOrder),['MegaPlay','Xanime','AnimeDunya','AnimeGG','AniZone','AnimeParadise','MegaVid']);
+assert.deepStrictEqual(Array.prototype.slice.call(stream.automaticFallbackExcludedProviders),['AnimeGG','AniZone','AnimeParadise']);
 stream.reportPlaybackFailure('MegaPlay',new Error('manifest failed'));
 stream.reportPlaybackFailure('MegaPlay',new Error('segment failed'));
 stream.reportPlaybackFailure('MegaPlay',new Error('playback stalled'));
