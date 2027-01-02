@@ -84,3 +84,6 @@ test('falls back to the actual player DOM when ArtPlayer query helper misses the
   assert.strictEqual(player.refreshSkipTimeline(),true);
   assert.ok(track.children[0].innerHTML.indexOf('data-kind="intro"')!==-1);
 });
+test('keeps intro and outro markers aligned to the progress line',function(){
+  assert.ok(source.indexOf('.yozora-playback__timeline-marker{position:absolute;top:50%;height:6px;')!==-1,'markers should be a thin centered overlay on the timeline');
+});
