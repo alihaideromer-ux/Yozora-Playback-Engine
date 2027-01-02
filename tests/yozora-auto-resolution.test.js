@@ -3,7 +3,7 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
-var context={window:{},Promise:Promise,Date:Date,URLSearchParams:URLSearchParams,setTimeout:setTimeout,clearTimeout:clearTimeout};
+var context={window:{},Promise:Promise,Date:Date,URLSearchParams:URLSearchParams,AbortController:AbortController,setTimeout:setTimeout,clearTimeout:clearTimeout};
 vm.runInNewContext(source,context);
 var Stream=context.window.YozoraStreamOrchestrator;
 async function run(){
@@ -37,6 +37,21 @@ async function run(){
  assert.ok(playerPage.includes('stream.play(query,{provider:$('),'homepage searches must use the shared engine pipeline');
  assert.ok(!playerPage.includes('quickAutoResolve'),'homepage must not keep a separate first-result auto-resolution path');
  assert.ok(playerPage.includes('exactTitleMatch:true'),'quick titles must request exact-match selection inside the shared engine');
+ var discoveryCalls=[],discoveryLogs=[];
+ var efficient=new Stream({workerBase:'https://worker.example',storage:null,fetch:async function(url){
+  discoveryCalls.push(new URL(url).pathname);
+  var item={title:'One Piece',id:21,score:100};
+  return {status:200,ok:true,text:async function(){return JSON.stringify({results:[item]});}};
+ }});
+ efficient.onLog=function(message){discoveryLogs.push(message);};
+ var discoveryResult=await efficient.search('One Piece',{provider:'All',autoSelect:true,waitForAll:true});
+ assert.strictEqual(discoveryResult.results.length,1,'matching Xanime and Kitsu identities should deduplicate');
+ assert.deepStrictEqual(discoveryCalls.sort(),['/provider/anime-identity','/provider/anime-search'].sort(),
+  'automatic discovery must call only Xanime catalogue and Kitsu identity; blocked AniList must not be requested');
+ assert.ok(discoveryLogs.some(function(message){return message.indexOf('parallel lookup across 2 sources (Xanime, Kitsu)')!==-1;}),
+  'discovery diagnostics must report the actual source count and names');
+ assert.ok(!discoveryLogs.some(function(message){return /AniList/.test(message);}),
+  'automatic discovery must not log a parked AniList request');
  console.log('Homepage automatic playback pipeline tests passed.');
 }
 run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
