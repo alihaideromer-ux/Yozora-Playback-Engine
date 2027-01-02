@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0c">
+<title>Issue & Feature Tracker · Yozora HLS Lab</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#090a0c;color:#eceef2;--panel:#12151b;--line:#292e38;--muted:#8992a0;--soft:#c3cad4}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 48% -20%,#20232b 0,transparent 48%),#090a0c}button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #cbd3df}
+.shell{width:min(1180px,100%);margin:auto;padding:26px clamp(14px,3vw,38px) 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:18px;border-bottom:1px solid #252a33}.brand{font-size:13px;font-weight:750;letter-spacing:.15em}.back{color:#dce1e9;text-decoration:none;border:1px solid #343b47;background:#141820;border-radius:9px;padding:9px 12px;font-size:11px}.intro{padding:25px 0 18px}.eyebrow{font-size:9px;letter-spacing:.19em;color:#8b95a5;font-weight:750}.intro h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.04em;margin:7px 0}.intro p{font-size:12px;color:var(--muted);line-height:1.6;margin:0;max-width:680px}
+.summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:8px 0 18px}.stat{padding:12px;border:1px solid var(--line);border-radius:10px;background:#11141a}.stat span{display:block;color:#858e9c;font-size:9px;letter-spacing:.1em;text-transform:uppercase}.stat strong{display:block;margin-top:7px;font-size:20px;font-variant-numeric:tabular-nums}
+.panel{border:1px solid var(--line);border-radius:13px;background:linear-gradient(180deg,#15181e,#111318);padding:16px;margin-bottom:15px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}.panel-head h2{font-size:13px;margin:0}.hint{font-size:10px;color:var(--muted)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:grid;gap:6px;min-width:0}.field.full{grid-column:1/-1}label{font-size:10px;color:#aeb6c2;font-weight:600}input,select,textarea{width:100%;min-width:0;border:1px solid #343b47;border-radius:8px;background:#0c0f14;color:#edf0f4;padding:10px 11px;font-size:11px}textarea{min-height:75px;resize:vertical;line-height:1.5}input::placeholder,textarea::placeholder{color:#626c7a}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{border:1px solid #3b4350;background:#202630;color:#e6eaf0;border-radius:8px;padding:9px 12px;font-size:10px;font-weight:650;cursor:pointer}button:hover{background:#2a323e;border-color:#687487}button.primary{background:#e7eaf0;color:#101318;border-color:#e7eaf0}button.quiet{background:transparent;color:#aeb7c4}.filters{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(115px,.7fr));gap:8px}.items{display:grid;gap:8px}.item{border:1px solid #2b313c;border-radius:10px;background:#0e1116;padding:12px}.item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.item-title{display:flex;align-items:center;gap:8px;min-width:0}.item-title strong{font-size:12px;overflow-wrap:anywhere}.kind{font-size:8px;letter-spacing:.08em;padding:4px 6px;border:1px solid #454d5b;border-radius:5px;color:#c5ccd6;white-space:nowrap}.item-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.chip{font-size:9px;color:#9ea8b6;border:1px solid #303743;border-radius:999px;padding:4px 7px}.item-desc,.item-notes{font-size:10px;color:#b0b8c4;line-height:1.55;margin:9px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.item-notes{color:#8994a3}.item-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:11px}.item-actions select{width:auto;min-width:132px;padding:7px 8px;font-size:9px}.item-actions button{padding:7px 9px;font-size:9px}.empty{padding:25px 12px;text-align:center;color:#7f8998;font-size:11px;border:1px dashed #303743;border-radius:9px}.notice{font-size:10px;color:#8590a0;margin:10px 0 0;line-height:1.5}.danger{color:#efaaaa}
+@media(max-width:700px){.summary{grid-template-columns:repeat(3,minmax(0,1fr))}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.shell{padding:17px 12px 35px}}
+@media(max-width:460px){.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.item-top{flex-direction:column}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="top"><div class="brand">YOZORA · HLS LAB</div><a class="back" href="./index.html">← Back to Lab</a></header>
+<section class="intro"><div class="eyebrow">ENGINEERING WORKSPACE</div><h1>Issue & Feature Tracker</h1><p>Keep playback bugs and feature work in one place. Track ownership areas, evidence, notes, and progress from discovery through verification.</p></section>
+<section class="summary" aria-label="Tracker summary">
+ <div class="stat"><span>Total items</span><strong id="count-total">0</strong></div><div class="stat"><span>Open</span><strong id="count-open">0</strong></div><div class="stat"><span>In progress</span><strong id="count-progress">0</strong></div><div class="stat"><span>Fixed</span><strong id="count-fixed">0</strong></div><div class="stat"><span>Verified</span><strong id="count-verified">0</strong></div>
+</section>
+<section class="panel" id="editor-panel">
+ <div class="panel-head"><h2 id="editor-title">Add an item</h2><span class="hint">Saved in this browser</span></div>
+ <form id="item-form">
+  <div class="form-grid">
+   <div class="field"><label for="item-type">Type</label><select id="item-type"><option value="bug">Bug</option><option value="feature">Feature</option></select></div>
+   <div class="field"><label for="item-status">Status</label><select id="item-status"><option>Open</option><option>Investigating</option><option>In Progress</option><option>Fixed</option><option>Verified</option><option>Closed</option></select></div>
+   <div class="field full"><label for="item-title">Title</label><input id="item-title" maxlength="140" required placeholder="Short, recognizable title"></div>
+   <div class="field full"><label for="item-description">Description</label><textarea id="item-description" maxlength="3000" placeholder="What is happening, or what should be added?"></textarea></div>
+   <div class="field"><label for="item-priority">Priority</label><select id="item-priority"><option>Normal</option><option>Low</option><option>High</option><option>Critical</option></select></div>
+   <div class="field"><label for="item-area">Provider / component</label><input id="item-area" maxlength="100" placeholder="e.g. MegaPlay, HLS quality, Player UI"></div>
+   <div class="field full"><label for="item-evidence">Evidence / reference</label><input id="item-evidence" maxlength="1000" placeholder="Log excerpt, URL, test title, or reproduction details"></div>
+   <div class="field full"><label for="item-notes">Notes / updates</label><textarea id="item-notes" maxlength="3000" placeholder="Investigation notes, decisions, or verification results"></textarea></div>
+  </div>
+  <div class="actions"><button class="primary" type="submit" id="save-button">Add item</button><button type="button" class="quiet" id="cancel-edit" hidden>Cancel edit</button></div>
+ </form>
+ <p class="notice">Items are stored locally in this browser profile. They are not automatically synced to GitHub or other devices.</p>
+</section>
+<section class="panel">
+ <div class="panel-head"><h2>Tracked work</h2><span class="hint" id="visible-count">0 shown</span></div>
+ <div class="filters">
+  <input id="filter-search" type="search" placeholder="Search title, notes, evidence…">
+  <select id="filter-type" aria-label="Filter type"><option value="all">All types</option><option value="bug">Bugs</option><option value="feature">Features</option></select>
+  <select id="filter-status" aria-label="Filter status"><option value="all">All statuses</option><option>Open</option><option>Investigating</option><option>In Progress</option><option>Fixed</option><option>Verified</option><option>Closed</option></select>
+  <select id="filter-priority" aria-label="Filter priority"><option value="all">All priorities</option><option>Critical</option><option>High</option><option>Normal</option><option>Low</option></select>
+ </div>
+ <div class="items" id="items" style="margin-top:12px" aria-live="polite"></div>
+</section>
+</main>
+<script>
+(function(){
+ 'use strict';
+ var KEY='yozora_lab_issue_feature_tracker_v1';
+ var statuses=['Open','Investigating','In Progress','Fixed','Verified','Closed'];
+ var items=[],editingId=null;
+ var $=function(id){return document.getElementById(id)};
+ function safeLoad(){try{var parsed=JSON.parse(localStorage.getItem(KEY)||'[]');items=Array.isArray(parsed)?parsed.filter(function(x){return x&&typeof x==='object'&&x.id&&x.title;}):[];}catch(e){items=[];}}
+ function persist(){try{localStorage.setItem(KEY,JSON.stringify(items));return true;}catch(e){alert('Could not save to browser storage. Check available site storage.');return false;}}
+ function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function makeId(){return 'work-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);}
+ function resetForm(){editingId=null;$('item-form').reset();$('item-type').value='bug';$('item-status').value='Open';$('item-priority').value='Normal';$('editor-title').textContent='Add an item';$('save-button').textContent='Add item';$('cancel-edit').hidden=true;}
+ function startEdit(item){editingId=item.id;$('item-type').value=item.type;$('item-status').value=item.status;$('item-title').value=item.title;$('item-description').value=item.description||'';$('item-priority').value=item.priority||'Normal';$('item-area').value=item.area||'';$('item-evidence').value=item.evidence||'';$('item-notes').value=item.notes||'';$('editor-title').textContent='Edit item';$('save-button').textContent='Save changes';$('cancel-edit').hidden=false;$('editor-panel').scrollIntoView({behavior:'smooth',block:'start'});}
+ function updateSummary(){var count=function(fn){return items.filter(fn).length;};$('count-total').textContent=items.length;$('count-open').textContent=count(function(x){return x.status==='Open';});$('count-progress').textContent=count(function(x){return x.status==='In Progress'||x.status==='Investigating';});$('count-fixed').textContent=count(function(x){return x.status==='Fixed';});$('count-verified').textContent=count(function(x){return x.status==='Verified';});}
+ function render(){updateSummary();var q=$('filter-search').value.trim().toLowerCase(),type=$('filter-type').value,status=$('filter-status').value,priority=$('filter-priority').value;
+  var visible=items.filter(function(x){var hay=[x.title,x.description,x.area,x.evidence,x.notes].join(' ').toLowerCase();return(!q||hay.indexOf(q)>=0)&&(type==='all'||x.type===type)&&(status==='all'||x.status===status)&&(priority==='all'||x.priority===priority);});
+  $('visible-count').textContent=visible.length+' shown';
+  if(!visible.length){$('items').innerHTML='<div class="empty">'+(items.length?'No items match these filters.':'No bugs or features tracked yet. Add the first item above.')+'</div>';return;}
+  visible.sort(function(a,b){var order={Critical:0,High:1,Normal:2,Low:3};return (order[a.priority]??2)-(order[b.priority]??2)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''));});
+  $('items').innerHTML=visible.map(function(x){return '<article class="item" data-id="'+esc(x.id)+'"><div class="item-top"><div class="item-title"><span class="kind">'+(x.type==='bug'?'BUG':'FEATURE')+'</span><strong>'+esc(x.title)+'</strong></div><span class="chip">'+esc(x.priority||'Normal')+' priority</span></div>'+
+   (x.description?'<p class="item-desc">'+esc(x.description)+'</p>':'')+'<div class="item-meta">'+(x.area?'<span class="chip">'+esc(x.area)+'</span>':'')+'<span class="chip">Updated '+esc(new Date(x.updatedAt||x.createdAt||Date.now()).toLocaleDateString())+'</span></div>'+
+   (x.evidence?'<p class="item-desc"><b>Evidence:</b> '+esc(x.evidence)+'</p>':'')+(x.notes?'<p class="item-notes"><b>Notes:</b> '+esc(x.notes)+'</p>':'')+
+   '<div class="item-actions"><label for="status-'+esc(x.id)+'">Status</label><select id="status-'+esc(x.id)+'" class="status-change" aria-label="Status for '+esc(x.title)+'">'+statuses.map(function(s){return '<option'+(s===x.status?' selected':'')+'>'+s+'</option>';}).join('')+'</select><button type="button" data-action="edit">Edit</button><button type="button" class="quiet" data-action="delete">Delete</button></div></article>';}).join('');
+ }
+ $('item-form').addEventListener('submit',function(event){event.preventDefault();var title=$('item-title').value.trim();if(!title){$('item-title').focus();return;}var now=new Date().toISOString(),data={type:$('item-type').value,status:$('item-status').value,title:title,description:$('item-description').value.trim(),priority:$('item-priority').value,area:$('item-area').value.trim(),evidence:$('item-evidence').value.trim(),notes:$('item-notes').value.trim(),updatedAt:now};
+  if(editingId){var index=items.findIndex(function(x){return x.id===editingId;});if(index<0){resetForm();return;}data.id=editingId;data.createdAt=items[index].createdAt||now;items[index]=data;}else{data.id=makeId();data.createdAt=now;items.unshift(data);}
+  if(persist()){resetForm();render();}
+ });
+ $('cancel-edit').addEventListener('click',resetForm);
+ ['filter-search','filter-type','filter-status','filter-priority'].forEach(function(id){$(id).addEventListener('input',render);});
+ $('items').addEventListener('change',function(event){if(!event.target.classList.contains('status-change'))return;var card=event.target.closest('.item'),item=items.find(function(x){return x.id===card.dataset.id;});if(!item)return;item.status=event.target.value;item.updatedAt=new Date().toISOString();if(persist())render();});
+ $('items').addEventListener('click',function(event){var button=event.target.closest('button[data-action]');if(!button)return;var card=button.closest('.item'),item=items.find(function(x){return x.id===card.dataset.id;});if(!item)return;if(button.dataset.action==='edit')startEdit(item);if(button.dataset.action==='delete'&&confirm('Delete “'+item.title+'”?')){items=items.filter(function(x){return x.id!==item.id;});if(editingId===item.id)resetForm();if(persist())render();}});
+ safeLoad();render();
+})();
+</script>
+</body>
+</html>
