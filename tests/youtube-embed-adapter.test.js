@@ -2,11 +2,29 @@
 const assert=require('assert');
 const Contract=require('../src/unified-player-contract.js');
 const Adapter=require('../src/external/youtube-embed-adapter.js');
-const descriptor=Contract.create({id:'muse-spy-family-s1',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',season:1,episode:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
+const descriptor=Contract.create({id:'muse-spy-family-s1',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
 assert.strictEqual(Adapter.validate(descriptor,Contract).valid,true);
 const playlist=Contract.create({id:'playlist-test',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'unknown',language:'und',evidenceState:'unknown'},availability:{state:'unknown'},external:{platform:'youtube',playlistId:'PL1234567890'}});
 assert.strictEqual(Adapter.validate(playlist,Contract).valid,true);
 assert.strictEqual(Adapter.validate(Object.assign({},descriptor,{playerType:'hls'}),Contract).valid,false);
 assert.strictEqual(Adapter.validate(descriptor,null).valid,false);
 assert.throws(()=>Adapter.mount({descriptor:Object.assign({},descriptor,{external:{platform:'youtube',videoId:'invalid'}}),container:{appendChild:function(){}},contract:Contract}),/Invalid YouTube player descriptor/);
-console.log('Yozora YouTube adapter tests passed.');
+(async function(){
+ let receivedOptions,played=0,paused=0,destroyed=0,seeked=0,volume=0;
+ global.YT={Player:function(container,options){
+  receivedOptions=options;this.playVideo=function(){played++;};this.pauseVideo=function(){paused++;};this.seekTo=function(){seeked++;};this.setVolume=function(v){volume=v;};this.mute=function(){};this.unMute=function(){};this.getCurrentTime=function(){return 12;};this.getDuration=function(){return 120;};this.getPlayerState=function(){return 1;};this.destroy=function(){destroyed++;};
+  options.events.onReady({target:this});
+ }};
+ const container={textContent:'old',appendChild:function(){}};
+ const events=[];
+ const player=await Adapter.mount({container,descriptor,contract:Contract,onEvent:function(event){events.push(event.type);}});
+ assert.strictEqual(receivedOptions.videoId,'1AQtGDYVs7k');
+ player.play();player.pause();player.seek(30);player.setVolume(140);
+ assert.strictEqual(played,1);assert.strictEqual(paused,1);assert.strictEqual(seeked,1);assert.strictEqual(volume,100);
+ assert.strictEqual(player.getCurrentTime(),12);assert.strictEqual(player.getDuration(),120);assert.strictEqual(player.getState(),1);
+ player.destroy();assert.strictEqual(destroyed,1);assert.ok(events.includes('ready'));assert.ok(events.includes('destroyed'));
+ const playlistContainer={textContent:'',appendChild:function(){}};
+ await Adapter.mount({container:playlistContainer,descriptor:playlist,contract:Contract});
+ assert.strictEqual(receivedOptions.playerVars.listType,'playlist');assert.strictEqual(receivedOptions.playerVars.list,'PL1234567890');
+ console.log('Yozora YouTube adapter tests passed.');
+})().catch(function(error){console.error(error);process.exitCode=1;});
