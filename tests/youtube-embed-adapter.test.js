@@ -2,9 +2,9 @@
 const assert=require('assert');
 const Contract=require('../src/unified-player-contract.js');
 const Adapter=require('../src/external/youtube-embed-adapter.js');
-const descriptor=Contract.create({id:'muse-spy-family-s1',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
+const descriptor=Contract.create({id:'muse-spy-family-s1',playerType:'youtube-embed',identity:{canonicalId:'anilist:140960',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
 assert.strictEqual(Adapter.validate(descriptor,Contract).valid,true);
-const playlist=Contract.create({id:'playlist-test',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'unknown',language:'und',evidenceState:'unknown'},availability:{state:'unknown'},external:{platform:'youtube',playlistId:'PL1234567890'}});
+const playlist=Contract.create({id:'playlist-test',playerType:'youtube-embed',identity:{canonicalId:'anilist:140960',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'unknown',language:'und',evidenceState:'unknown'},availability:{state:'unknown'},external:{platform:'youtube',playlistId:'PL1234567890'}});
 assert.strictEqual(Adapter.validate(playlist,Contract).valid,true);
 assert.strictEqual(Adapter.validate(Object.assign({},descriptor,{playerType:'hls'}),Contract).valid,false);
 assert.strictEqual(Adapter.validate(descriptor,null).valid,false);
@@ -17,10 +17,10 @@ assert.throws(()=>Adapter.mount({descriptor:Object.assign({},descriptor,{externa
  }};
  const container={textContent:'old',appendChild:function(){}};
  const events=[];
- const player=await Adapter.mount({container,descriptor,contract:Contract,onEvent:function(event){events.push(event.type);}});
+ const player=await Adapter.mount({container,descriptor,contract:Contract,startSeconds:30,onEvent:function(event){events.push(event.type);}});
  assert.strictEqual(receivedOptions.videoId,'1AQtGDYVs7k');
  player.play();player.pause();player.seek(30);player.setVolume(140);
- assert.strictEqual(played,1);assert.strictEqual(paused,1);assert.strictEqual(seeked,1);assert.strictEqual(volume,100);
+ assert.strictEqual(played,1);assert.strictEqual(paused,1);assert.strictEqual(seeked,2);assert.strictEqual(volume,100);
  assert.strictEqual(player.getCurrentTime(),12);assert.strictEqual(player.getDuration(),120);assert.strictEqual(player.getState(),1);
  player.destroy();assert.strictEqual(destroyed,1);assert.ok(events.includes('ready'));assert.ok(events.includes('destroyed'));
  const playlistContainer={textContent:'',appendChild:function(){}};
