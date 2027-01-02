@@ -226,16 +226,16 @@ button:disabled{opacity:.5;cursor:wait}
 'use strict';
 var $=function(id){return document.getElementById(id);};
 var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
-var playback=null,stream=null,busy=false,aniZipBusy=false,logPaused=false,logEntries=[],manualSelected=false;
+var playback=null,stream=null,busy=false,aniZipBusy=false,logPaused=false,logEntries=[],manualSelected=false,logSequence=0;
 function logEvent(message,level){
  if(logPaused)return;
  var now=new Date(),stamp=now.toLocaleTimeString();
- var line={time:stamp,message:typeof message==='string'?message:JSON.stringify(message),level:level||'info'};
+ var line={sequence:++logSequence,time:stamp,message:typeof message==='string'?message:JSON.stringify(message),level:level||'info'};
  logEntries.push(line);if(logEntries.length>300)logEntries.shift();
  var host=$('log-output');if(!host)return;
  if(host.querySelector('.log-empty'))host.innerHTML='';
  var row=document.createElement('div');row.className='log-line '+line.level;
- var time=document.createElement('span');time.className='log-time';time.textContent=line.time;
+ var time=document.createElement('span');time.className='log-time';time.textContent='#'+String(line.sequence).padStart(3,'0')+' '+line.time;
  var body=document.createElement('span');body.className='log-message';body.textContent=line.message;
  row.appendChild(time);row.appendChild(body);host.appendChild(row);
  $('log-count').textContent=logEntries.length+' events';
@@ -338,10 +338,11 @@ function ensureStream(){
  stream=new YozoraStreamOrchestrator({workerBase:workerBase,proxyBase:workerBase+'/proxy/stream',episode:1,mode:'sub',restoreSession:false,sessionKey:'yozora_home_provider_v1',
  onState:function(message){say(message);},
  onLog:function(message){console.debug('[Yozora]',message);logEvent(message);},
+ onResponse:function(response){var label=response.label||response.path||'request';var elapsed=Number(response.elapsedMs)||0;var status=response.ok?'HTTP '+response.status:'HTTP '+response.status+' failed';logEvent('Request complete · '+label+' · '+status+' · '+(elapsed>=1000?(elapsed/1000).toFixed(1)+'s':elapsed+'ms'),response.ok?'info':'warn');},
  onResults:function(items){render(items);},
  onSelected:function(){},
  onSources:function(sources,detail){if(!mountPlayer())return;indicator('ind-provider',detail.provider||'Unknown');indicator('ind-health','Source list received');indicator('ind-quality','Auto · loading');logEvent('Sources received · '+detail.provider+' · '+sources.length+' source(s)','success');playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
- onError:function(error){say(error.message||String(error),true);logEvent(error.stack||error.message||String(error),'error');}
+ onError:function(error){say(error.message||String(error),true);}
  });return true;
 }
 function render(items,onPick){
@@ -395,17 +396,19 @@ $('manual-search').addEventListener('click',async function(){
  if(!ensureStream())return;
  busy=true;this.disabled=true;$('manual-resolve').disabled=true;$('results').innerHTML='';manualSelected=false;
  try{
-  say('Manual mode · discovering title candidates without automatic provider resolution…');
+  logEvent('Manual flow · title discovery started · provider scope: '+$('provider').value+'.');
+  say('Manual mode · finding title identity; playback provider will be called only after selection.');
   var result=await stream.search(query,{provider:$('provider').value,autoSelect:false,waitForAll:true});
   var items=result&&result.results||[];
   render(items,function(item){
    try{stream.select(item);manualSelected=true;stream.season=1;stream.episode=1;stream.setMode('sub');
     render([item]);$('manual-resolve').disabled=$('provider').value==='All';$('manual-resolve').textContent='Resolve via '+$('provider').value;$('manual-hint').textContent=$('provider').value==='All'?'Choose one specific provider to enable direct resolution.':'Selected title is ready for direct resolution through '+$('provider').value+'.';
+    logEvent('Manual flow · identity selected · '+item.title+(item.id?' · AniList '+item.id:'')+(item.malId?' · MAL '+item.malId:'' )+'.');
     say('Selected '+item.title+'. Ready for direct resolution through '+$('provider').value+'.');
    }catch(error){say(error.message||String(error),true);}
   });
-  if(items.length)say(items.length+' title candidate(s). Select one, then resolve through the chosen provider.');
-  else say('No title candidates found. Try another title or provider.');
+  if(items.length){logEvent('Manual flow · '+items.length+' title candidate(s) returned · awaiting identity selection.');say(items.length+' title candidate(s). Select one, then resolve through the chosen provider.');}
+  else{logEvent('Manual flow · discovery returned no title candidates.','warn');say('No title candidates found. Try another title or provider.');}
  }catch(error){say(error.message||String(error),true);}
  finally{busy=false;$('manual-search').disabled=false;}
 });
@@ -416,6 +419,7 @@ $('manual-resolve').addEventListener('click',async function(){
  busy=true;this.disabled=true;
  try{
   stream.season=1;stream.episode=1;stream.setMode('sub');
+  logEvent('Manual flow · direct episode lookup started · '+stream.selected.title+' · '+provider+' · '+stream.mode.toUpperCase()+' episode '+stream.episode+'.');
   say('Manual provider resolution · '+stream.selected.title+' via '+provider+'…');
   var result=await stream.resolveProvider(provider,'homepage manual provider selection');
   if(result&&result.error)say(result.error.message||String(result.error),true);
@@ -434,11 +438,12 @@ $('search').addEventListener('click',async function(){
    render(items,function(item){if(aniZipBusy)return;aniZipBusy=true;(async function(){try{say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();});
    if(items.length)say(items.length+' AniList title(s). Choose a title to enrich its identity and resolve playback.');
   }else{
+   logEvent('Automatic flow · title discovery started · provider scope: '+$('provider').value+' · shared playback pipeline.');
    say('Discovering '+$('provider').value+' and resolving automatically…');
    var result=await stream.play(query,{provider:$('provider').value});
    var discovery=result&&result.discovery;
    if(discovery&&discovery.failures&&discovery.failures.length)console.warn('[Yozora] Discovery failures',discovery.failures);
-   if(result&&result.needsSelection){render(result.results);say(result.results.length+' possible title match(es). Choose the correct title to continue.');}
+   if(result&&result.needsSelection){render(result.results);logEvent('Automatic flow · '+result.results.length+' candidate(s) · confidence threshold not met · awaiting title selection.','warn');say(result.results.length+' possible title match(es). Choose the correct title to continue.');}
    else if(result&&result.provider){render(result.selected?[result.selected]:[]);logEvent('Automatic playback pipeline · '+result.selected.title+' · source received from '+result.provider+'.','success');say('Source ready · '+result.provider);}
    else if(result&&result.error){say(result.error.message||String(result.error),true);}
    else if(result&&result.stale){say('Playback request superseded.');}
@@ -488,7 +493,7 @@ async function playQuickTitle(button){
 document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){playQuickTitle(button);});});
 $('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
 $('log-pause').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume':'Pause';this.setAttribute('aria-pressed',String(logPaused));if(!logPaused)logEvent('Log capture resumed','success');});
-$('log-clear').addEventListener('click',function(){logEntries=[];$('log-output').innerHTML='<div class="log-empty">Log cleared. Waiting for new events…</div>';$('log-count').textContent='0 events';});
+$('log-clear').addEventListener('click',function(){logEntries=[];logSequence=0;$('log-output').innerHTML='<div class="log-empty">Log cleared. Waiting for new events…</div>';$('log-count').textContent='0 events';});
 $('log-copy').addEventListener('click',function(){var text=logEntries.map(function(entry){return '['+entry.time+'] '+entry.message;}).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){say('Log copied to clipboard.');}).catch(function(){say('Unable to copy log from this browser.',true);});}else{say('Clipboard access is unavailable in this browser.',true);}});
 $('log-collapse').addEventListener('click',function(){var panel=document.querySelector('.log-panel'),collapsed=panel.classList.toggle('is-collapsed');this.textContent=collapsed?'Show':'Hide';this.setAttribute('aria-expanded',String(!collapsed));});
 logEvent('Yozora homepage initialized','success');
