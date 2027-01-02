@@ -54,7 +54,7 @@ function mount(ref,isSample,startSeconds,descriptorOverride){
  var descriptor=descriptorOverride||window.YozoraPlayerContract.create({
   id:'youtube-'+(ref.videoId||ref.playlistId),
   playerType:'youtube-embed',
-  identity:isSample?{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1}:{canonicalId:'unmapped:youtube:'+String(ref.videoId||ref.playlistId),title:'Unmapped YouTube item',scope:'series'},
+  identity:isSample?{canonicalId:'anilist:140960',title:'SPY×FAMILY',scope:'season',season:1}:{canonicalId:'unmapped:youtube:'+String(ref.videoId||ref.playlistId),title:'Unmapped YouTube item',scope:'series'},
   audio:isSample?{mode:'hi',language:'hi',evidenceState:'catalogue-declared'}:{mode:'unknown',language:'und',evidenceState:'unknown'},
   availability:{state:'unknown'},
   external:Object.assign({platform:'youtube'},ref)
@@ -75,7 +75,7 @@ document.getElementById('load').addEventListener('click',function(){
  if(!ref.videoId&&!ref.playlistId){status.textContent='Enter a valid YouTube video ID, playlist ID, or YouTube URL.';return;}
  mount(ref,false);
 });
-mount({videoId:'1AQtGDYVs7k'},true,0);
+var firstEpisode=window.YozoraOfficialYoutubeCatalogue.resolveEpisode(1);mount(firstEpisode.external,true,firstEpisode.startSeconds,window.YozoraPlayerContract.create(firstEpisode));
 })();
 </script>
 </body></html>
