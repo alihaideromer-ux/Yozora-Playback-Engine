@@ -141,7 +141,7 @@ YozoraPlayback.prototype.makeArtControls=function(){
   return [
     {name:'yozora-quality',index:10,position:'right',html:'Quality',tooltip:'Streaming quality',
       selector:[{value:-1,html:'Auto',default:true}],
-      onSelect:function(item){self.setQuality(Number(item.value));return 'Quality';}},
+      onSelect:function(item){self.setQuality(item.value);return 'Quality';}},
     {name:'yozora-audio',index:11,position:'right',html:'Audio',tooltip:'Audio track',
       selector:[{value:-1,html:'Default',default:true}],
       onSelect:function(item){self.setAudioTrack(Number(item.value));return 'Audio';}},
@@ -215,7 +215,12 @@ YozoraPlayback.prototype.mount=function(target){
     onEvent:function(type,detail){if(type==='source-loading'){self.refreshSkipControls(true);if(self.skipButton){self.skipButton.hidden=true;self.skipButton.removeAttribute('data-kind');}}self.emit(type,detail);},
     onState:function(message,kind){self.setStatus(message,kind);},
     onLevels:function(levels){
-      self.updateArtControl('yozora-quality',[[-1,'Auto']].concat((levels||[]).map(function(x){return [x.index,x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps'];})),-1);
+      var qualityItems=[[-1,'Auto']].concat((levels||[]).map(function(x){return [x.index,x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps'];}));
+       var candidates=self.engine&&Array.isArray(self.engine.candidates)?self.engine.candidates:[];
+       var sourceQualities=candidates.map(function(source,index){return {source:source,index:index,label:String(source&&source.quality||'').trim()};}).filter(function(item){return item.label&&item.label.toLowerCase()!=='auto'&&item.label.toLowerCase()!=='unknown';});
+       var distinctSourceQualities=sourceQualities.filter(function(item,index,all){return all.findIndex(function(other){return other.label.toLowerCase()===item.label.toLowerCase();})===index;});
+       if(distinctSourceQualities.length>1)distinctSourceQualities.forEach(function(item){qualityItems.push(['source:'+item.index,item.label]);});
+       self.updateArtControl('yozora-quality',qualityItems,-1);
       if(typeof self.options.onLevels==='function')self.options.onLevels(levels||[]);
     },
     onTracks:function(tracks){
@@ -239,7 +244,7 @@ YozoraPlayback.prototype.updateArtControl=function(name,items,defaultValue){
       selector:this.makeSelector(items,defaultValue),
       onSelect:function(item){
         var value=item&&item.value!==undefined?item.value:null;
-        if(name==='yozora-quality')self.setQuality(Number(value));
+        if(name==='yozora-quality')self.setQuality(value);
         else if(name==='yozora-audio')self.setAudioTrack(Number(value));
         else if(value!==null)self.setSubtitleTrack(value);
         else self.emit('subtitle-selection-error',{reason:'ArtPlayer did not return the selected subtitle track value.'});
