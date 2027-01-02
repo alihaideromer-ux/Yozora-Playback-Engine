@@ -242,8 +242,9 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     }
     hls.on(Hls.Events.MANIFEST_PARSED,function(event,data){
       if(seq!==self.sequence)return;
-      self.onLevels((data.levels||[]).map(function(level,index){return {index:index,height:level.height||0,bitrate:level.bitrate||0};}));
-      self.emit('manifest-parsed',{levels:(data.levels||[]).length});
+      var manifestLevels=(data.levels||[]).map(function(level,index){return {index:index,height:level.height||0,bitrate:level.bitrate||0};});
+      self.onLevels(manifestLevels);
+      self.emit('manifest-parsed',{levels:manifestLevels.length,availableLevels:manifestLevels});
       publishTracks('manifest-parsed');
       ready();
     });
