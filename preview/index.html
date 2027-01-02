@@ -51,8 +51,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 <div class="status" id="discoveryStatus">Ready. Search a title to discover provider availability.</div>
 <div id="results" aria-live="polite"></div>
-<div class="actions"><button class="primary" id="resolve" disabled>Resolve & play selected title</button><button id="clearResults">Clear results</button></div>
-<p class="small">Search returns the first useful match immediately. Other discovery sources continue in the background and enrich the list as they respond.</p>
+<div class="actions"><span class="tag" id="resolveStatus">Automatic identity + provider resolution enabled</span><button id="clearResults">Clear results</button></div>
+<p class="small">High-confidence unique matches auto-select. Ambiguous matches wait for your title choice; either way, AniZip identity enrichment and provider resolution start automatically.</p>
 </section>
 <section class="panel">
 <h2 class="section-title">2 · Player</h2>
@@ -93,12 +93,12 @@ function renderResults(items){
   button.appendChild(title);button.appendChild(meta);
   button.onclick=function(){
    selectedKey=key;
-   try{stream.select(results[index]);$("resolve").disabled=false;renderResults(results);setDiscoveryStatus("Selected · "+results[index].title);log("Title selected",results[index]);}
+   try{stream.select(results[index]);renderResults(results);log("Title selected",results[index]);resolveSelected();}
    catch(error){log("Selection failed",error.message);}
   };
   host.appendChild(button);
  });
- if(!results.length)$("resolve").disabled=true;
+ 
 }
 function mount(){
  if(playback)return playback;
@@ -127,6 +127,18 @@ function mount(){
  playback.mount();log("Player mounted");
  return playback;
 }
+async function resolveSelected(){
+ if(!stream||!stream.selected)return;
+ stream.episode=Math.max(1,Number($("episode").value)||1);
+ stream.setMode($("mode").value);
+ $("resolveStatus").textContent="Resolving identity + provider…";
+ setDiscoveryStatus("Selected · enriching AniZip identity, then resolving the provider automatically…");
+ try{
+  var result=await stream.resolve();
+  if(result&&result.error){$("resolveStatus").textContent="Resolution needs attention";log("No playable provider",result.failures||result.error.message);}
+  else $("resolveStatus").textContent="Automatic resolution started";
+ }catch(error){$("resolveStatus").textContent="Resolution failed";log("Resolve error",error.message||String(error));}
+}
 function createStream(){
  if(stream)return stream;
  stream=new YozoraStreamOrchestrator({
@@ -151,24 +163,21 @@ $("search").onclick=async function(){
  var query=$("titleQuery").value.trim();
  if(!query){setDiscoveryStatus("Enter an anime title first.");return;}
  try{
-  selectedKey='';$("resolve").disabled=true;
+  selectedKey='';
+  $("resolveStatus").textContent="Searching…";
   var engine=createStream();
-  var result=await engine.search(query);
+  var result=await engine.search(query,{autoSelect:true});
   if(result.error){setDiscoveryStatus(result.error.message);return;}
-  if(result.partial)setDiscoveryStatus("Early result returned · remaining sources are still searching.");
-  else setDiscoveryStatus(result.results.length+" result(s) found.");
+  if(result.autoSelected&&engine.selected){
+   selectedKey=engine.selected.id?"id:"+engine.selected.id:"title:"+engine.selected.title;
+   renderResults(result.results||results);
+   log("Automatic title selection",engine.selected.title+" · starting identity + provider resolution");
+   resolveSelected();
+  }else if(result.partial)setDiscoveryStatus("Early matches returned · choose the correct title; resolution starts automatically.");
+  else setDiscoveryStatus((result.results||[]).length+" result(s) found · choose a title to start automatic resolution.");
  }catch(error){setDiscoveryStatus(error.message||String(error));log("Search error",error.message||String(error));}
 };
 $("titleQuery").addEventListener("keydown",function(event){if(event.key==="Enter")$("search").click();});
-$("resolve").onclick=async function(){
- if(!stream||!stream.selected)return;
- stream.episode=Math.max(1,Number($("episode").value)||1);
- stream.setMode($("mode").value);
- try{
-  var result=await stream.resolve();
-  if(result&&result.error)log("No playable provider",result.failures||result.error.message);
- }catch(error){log("Resolve error",error.message||String(error));}
-};
 $("clearResults").onclick=function(){results=[];selectedKey='';renderResults([]);setDiscoveryStatus("Results cleared.");};
 $("recover").onclick=function(){if(playback)playback.recover();else log("Recover unavailable","Resolve a title first.");};
 $("reload").onclick=function(){if(playback)playback.reload();else log("Reload unavailable","Resolve a title first.");};
