@@ -163,7 +163,7 @@ Only after H0–H3 pass:
 
 ## Current next action
 
-Validate the official YouTube player test page in the deployed Lab preview, then design a separate external-player contract for official YouTube sources (title/episode identity, video/playlist references, language evidence, region/availability and player lifecycle). Do not pass YouTube URLs through the HLS normalizer. Rish Anime and AnimeSalt remain research-only until an authorized integration path is established. No automatic Hindi fallback or Tsukiro integration is authorized by this work.
+Deploy the feature branch to a disposable Lab preview and validate the YouTube IFrame API lifecycle in a real browser: startup, play/pause, seek, playlist load, error handling, and mobile layout. Then add explicit title/episode-to-video/playlist mapping only for official catalogue entries whose identity and Hindi language evidence are established. Rish Anime and AnimeSalt remain research-only until an authorized integration path is established. No automatic Hindi fallback or Tsukiro integration is authorized by this work.
 
 ## Change history
 
@@ -197,3 +197,5 @@ The isolated browser adapter is implemented at `src/external/youtube-embed-adapt
 - No media URL extraction, HLS proxying, DRM handling, or automatic provider resolution is performed.
 
 The browser page still requires a deployed preview and an actual browser playback check. Provider-side automatic discovery and episode-to-video mapping remain future work.
+
+- 2027-01-02: Added the unified external YouTube adapter, video/playlist support, player lifecycle controls/events, and season-level identity support. Browser playback still requires preview validation.
