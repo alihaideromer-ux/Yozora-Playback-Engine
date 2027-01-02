@@ -64,17 +64,23 @@ YozoraPlayback.prototype.getSkipInterval=function(kind,source){
 YozoraPlayback.prototype.findSkipTimelineTrack=function(){
   if(!this.art)return null;
   var template=this.art.template||{};
-  var direct=[template.$progress,template.$progressBar,template.$controls&&template.$controls.querySelector&&template.$controls.querySelector('.art-progress')];
-  for(var d=0;d<direct.length;d++){
-    var candidate=direct[d];
-    if(candidate&&candidate.getBoundingClientRect&&candidate.getBoundingClientRect().width>0)return candidate;
-  }
-  var selectors=['.art-control-progress .art-progress','.art-progress','.art-control-progress'];
+  // Prefer the inner progress track: template.$progress can be the taller control wrapper,
+  // which places timing markers underneath the visible seek line.
+  var selectors=['.art-control-progress .art-progress','.art-progress'];
   for(var i=0;i<selectors.length;i++){
     var node=null;
     if(this.screen&&this.screen.querySelector)node=this.screen.querySelector(selectors[i]);
     if(!node&&this.art.query)node=this.art.query(selectors[i]);
     if(node&&node.getBoundingClientRect&&node.getBoundingClientRect().width>0)return node;
+  }
+  var direct=[template.$progressBar,template.$controls&&template.$controls.querySelector&&template.$controls.querySelector('.art-progress'),template.$progress,template.$controls];
+  for(var d=0;d<direct.length;d++){
+    var candidate=direct[d];
+    if(candidate&&candidate.getBoundingClientRect&&candidate.getBoundingClientRect().width>0)return candidate;
+  }
+  if(this.screen&&this.screen.querySelector){
+    var control=this.screen.querySelector('.art-control-progress');
+    if(control&&control.getBoundingClientRect&&control.getBoundingClientRect().width>0)return control;
   }
   return null;
 };
@@ -256,7 +262,7 @@ YozoraPlayback.prototype.updateArtControl=function(name,items,defaultValue){
 YozoraPlayback.prototype.injectStyles=function(){
   if(document.getElementById('yozora-playback-styles'))return;
   var style=document.createElement('style');style.id='yozora-playback-styles';
-  style.textContent='.yozora-playback__timeline-markers{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}.yozora-playback__timeline-marker{position:absolute;top:50%;height:6px;min-width:3px;transform:translateY(-50%);opacity:.98;border-radius:999px;box-shadow:none}.yozora-playback__timeline-marker--intro{background:#f0b34a}.yozora-playback__timeline-marker--outro{background:#66c7a5}.art-progress{position:relative}.yozora-playback__skip{position:absolute;right:5%;bottom:18%;z-index:30;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 16px;background:rgba(20,20,20,.88);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35)}.yozora-playback__skip[hidden]{display:none}.yozora-playback__skip:focus-visible{outline:2px solid #fff;outline-offset:3px}.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
+  style.textContent='.yozora-playback__timeline-markers{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}.yozora-playback__timeline-marker{position:absolute;top:50%;height:4px;min-width:3px;transform:translateY(-50%);opacity:.48;border-radius:999px;box-shadow:none}.yozora-playback__timeline-marker--intro{background:#f0b34a}.yozora-playback__timeline-marker--outro{background:#66c7a5}.art-progress{position:relative}.yozora-playback__skip{position:absolute;right:5%;bottom:18%;z-index:30;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 16px;background:rgba(20,20,20,.88);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35)}.yozora-playback__skip[hidden]{display:none}.yozora-playback__skip:focus-visible{outline:2px solid #fff;outline-offset:3px}.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
   document.head.appendChild(style);
 };
 YozoraPlayback.prototype.setSessionId=function(sessionId){this.sessionId=String(sessionId||'');this._resumeTarget=0;this._resumeApplied=true;return this;};
