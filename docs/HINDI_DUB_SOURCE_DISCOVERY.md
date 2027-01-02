@@ -78,6 +78,40 @@ The eventual capability record should distinguish at least:
 
 Do not collapse declared capability, runtime observation, provider health, and source playback health into one boolean. Existing capability/health separation in the provider workflow must be preserved.
 
+## H0 research results — 2027-01-02
+
+### Rish Anime
+
+- Current public catalogue page: https://rishanime.com/language/hindi-org/
+- The site separates Hindi ORG and Hindi FanDub catalogue categories.
+- The Re:ZERO Season 4 page displays a selected season/episode, separate audio choices (English Dubbed, English Subbed, Hindi FanDub, Hindi ORG), and server choices.
+- This is evidence that the site exposes language-labelled catalogue/player UI. It is **not independent proof** that the audio track is licensed, nor a verified Yozora-resolvable source.
+- The site describes ORG as licence-holder-produced and FanDub as community-made. These remain site claims, not independently audited rights evidence.
+- No adapter, media extraction, or playback test was performed.
+
+Evidence: [Hindi ORG catalogue](https://rishanime.com/language/hindi-org/), [Re:ZERO Season 4 page](https://rishanime.com/series/rezero-starting-life-in-another-world/), [site explanation of ORG/FanDub](https://rishanime.com/about/).
+
+### AnimeSalt
+
+- Search results currently surface several domains/variants, including `animesalt.at`, `animesalt.me`, and `animesalt.su`; the older `animesalt.cam` address recorded in the first Lab page is not the best current reference.
+- The `.at` Re:ZERO page exposes season/episode ranges and lists Hindi among its languages. The `.me` Re:ZERO page exposes a different episode count for Season 4. This inconsistency means domain identity and catalogue parity are not established.
+- The site pages are evidence of catalogue claims only. No specific Hindi audio track, rights status, stable source, or Yozora-compatible playback route has been independently verified.
+- No adapter, media extraction, or playback test was performed.
+
+Evidence: [AnimeSalt Re:ZERO catalogue (.at)](https://animesalt.at/series/re-zero-starting-life-in-another-world/), [AnimeSalt Re:ZERO catalogue (.me)](https://animesalt.me/tv/rezero-starting-life-in-another-world-season-4/).
+
+### H0 disposition
+
+**Rish Anime and AnimeSalt are not eligible for automatic Yozora provider integration on the evidence currently available.** Their catalogue metadata may inform manual discovery research, but no automated media extraction or playback integration should be implemented unless an authorized integration path is established. Preserve them as unverified research candidates.
+
+### Official-source direction
+
+A verified official distribution route is available through the Muse India YouTube channel, which identifies itself as providing copyrighted/legal anime content. The official channel has published Hindi-dubbed series compilations, including SPY×FAMILY Season 1. Ani-One India is also a verified official channel. Muse Hindi Dub has a dedicated channel identity and public Hindi-dub releases.
+
+These services use YouTube playback, not the current Yozora HLS/MP4 source contract. The next engineering step should therefore evaluate an **official YouTube playback handoff/embedded-player adapter**, not force YouTube videos into the HLS source normalizer.
+
+Evidence: [Muse India verified channel](https://www.youtube.com/@MuseIndiaChannel), [SPY×FAMILY Hindi Dub complete series](https://www.youtube.com/watch?v=1AQtGDYVs7k), [Ani-One India verified channel](https://www.youtube.com/@AniOneIN), [Muse Hindi Dub channel](https://www.youtube.com/@Muse_HindiDub).
+
 ## Integration sequence and acceptance gates
 
 ### H0 — Source validation (next)
