@@ -22,6 +22,12 @@
 select,input,button{font:inherit;color:#eee;background:#14161b;border:1px solid #30343d;border-radius:8px;padding:12px;min-width:0}
 input{width:100%}button{cursor:pointer;background:#e8e9ec;color:#111318;border-color:#e8e9ec;font-weight:650}
 button:disabled{opacity:.5;cursor:wait}
+
+.quick-tests{margin:14px 0 18px}
+.quick-tests h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8e95a2;font-weight:650;margin:0 0 9px}
+.quick-list{display:flex;flex-wrap:wrap;gap:8px}
+.quick-title{background:#111318;color:#dfe2e8;border:1px solid #292e38;padding:9px 12px;font-size:13px;font-weight:550}
+.quick-title:hover{border-color:#747d8d;background:#191c23}
 #status{min-height:22px;color:#aeb4c0;font-size:13px;margin:8px 0 12px}
 #results{display:grid;gap:8px}
 .result{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#111318;color:#eee;border:1px solid #282c35;font-weight:500}
@@ -42,6 +48,16 @@ button:disabled{opacity:.5;cursor:wait}
 </select>
 <input id="query" type="search" placeholder="Search anime…" autocomplete="off">
 <button id="search">Search</button>
+</section>
+<section class="quick-tests" aria-label="Quick test titles">
+<h2>Quick test titles</h2>
+<div class="quick-list">
+<button type="button" class="quick-title" data-title="Re:Zero − Starting Life in Another World">Re:Zero</button>
+<button type="button" class="quick-title" data-title="Demon Slayer: Kimetsu no Yaiba">Demon Slayer</button>
+<button type="button" class="quick-title" data-title="Attack on Titan">Attack on Titan</button>
+<button type="button" class="quick-title" data-title="Naruto">Naruto</button>
+<button type="button" class="quick-title" data-title="One Piece">One Piece</button>
+</div>
 </section>
 <div id="status" role="status" aria-live="polite">Choose a provider and search for an anime.</div>
 <div id="results" aria-live="polite"></div>
@@ -135,6 +151,7 @@ $('search').addEventListener('click',async function(){
  }catch(error){say(error.message||String(error),true);}
  finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
 });
+document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title'); $('search').click(); });});
 $('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
 mountPlayer();
 })();
