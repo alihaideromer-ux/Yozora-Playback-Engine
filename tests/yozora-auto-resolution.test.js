@@ -52,6 +52,24 @@ async function run(){
   'discovery diagnostics must report the actual source count and names');
  assert.ok(!discoveryLogs.some(function(message){return /AniList/.test(message);}),
   'automatic discovery must not log a parked AniList request');
+ var quickLogs=[],identityAborted=false,quick=new Stream({workerBase:'https://worker.example',storage:null,fetch:async function(url,options){
+  var path=new URL(url).pathname;
+  if(path==='/provider/anime-search')return {status:200,ok:true,text:async function(){return JSON.stringify({results:[{title:'One Piece',anilistId:21,score:100}]});}};
+  if(path==='/provider/anime-identity')return new Promise(function(resolve,reject){
+   options.signal.addEventListener('abort',function(){identityAborted=true;var error=new Error('aborted');error.name='AbortError';reject(error);},{once:true});
+  });
+  throw new Error('Unexpected request '+path);
+ }});
+ quick.onLog=function(message){quickLogs.push(message);};
+ quick.resolve=async function(){return {provider:'MegaPlay',sources:[{url:'https://media.example/episode.m3u8'}]};};
+ var quickResult=await Promise.race([quick.play('One Piece',{exactTitleMatch:true,episode:1}),new Promise(function(resolve,reject){setTimeout(function(){reject(new Error('Exact quick-title path waited for the slower discovery source.'));},1200);})]);
+ assert.strictEqual(quickResult.provider,'MegaPlay','an exact quick-title match should start playback as soon as it is found');
+ assert.strictEqual(quick.selected.title,'One Piece');
+ assert.strictEqual(identityAborted,true,'the remaining identity request should be cancelled after exact quick-title selection');
+ assert.ok(quickLogs.some(function(message){return /Fast-path auto-selection/.test(message);}));
+ var attemptProbe=new Stream({workerBase:'https://worker.example',storage:null});
+ assert.strictEqual(attemptProbe.getAutomaticProviderAttempt('MegaPlay'),'1/4',
+  'provider attempt diagnostics should count only the four active automatic providers, not parked providers');
  console.log('Homepage automatic playback pipeline tests passed.');
 }
 run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
