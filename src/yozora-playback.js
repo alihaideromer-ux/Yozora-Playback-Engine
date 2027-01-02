@@ -103,7 +103,7 @@ YozoraPlayback.prototype.refreshSkipTimeline=function(){
     this.skipTimeline.setAttribute('aria-hidden','true');
     host.appendChild(this.skipTimeline);
   }
-  var lineCenter=trackRect.top+trackRect.height/2-hostRect.top;
+  var lineCenter=(Number(trackRect.top)||0)+(Number(trackRect.height)||0)/2-(Number(hostRect.top)||0);
   var self=this,html=[];
   ['intro','outro'].forEach(function(kind){
     var interval=self.getSkipInterval(kind);
