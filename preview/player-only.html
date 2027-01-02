@@ -33,13 +33,80 @@ button:disabled{opacity:.5;cursor:wait}
 .result{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#111318;color:#eee;border:1px solid #282c35;font-weight:500}
 .result small{color:#969daa}
 @media(max-width:680px){.home{padding:16px}.discovery{grid-template-columns:1fr 1fr}.discovery input{grid-column:1/-1}.discovery button{grid-column:1/-1}#player{border-radius:0}.home{padding-left:0;padding-right:0}.brand,.discovery,#status,#results{margin-left:14px;margin-right:14px}.brand{margin-top:8px}}
+
+/* Homepage player UI refinement */
+:root{--bg:#08090b;--panel:#111318;--panel-raised:#171a20;--line:#292e38;--muted:#8d95a3;--soft:#c7cbd3;--white:#f4f5f7}
+body{background:radial-gradient(ellipse at 50% -24%,rgba(112,121,140,.18),transparent 48%),linear-gradient(180deg,#0b0d11 0%,#08090b 58%);color:var(--white)}
+.home{width:min(1160px,100%);padding:clamp(20px,4vw,48px)}
+.home-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.brand-lockup{display:flex;align-items:center;gap:12px}
+.brand-mark{width:38px;height:38px;display:grid;place-items:center;border:1px solid #596170;border-radius:11px;background:linear-gradient(145deg,#252a33,#111318);font-size:20px;font-weight:800;letter-spacing:-.08em}
+.brand{font-size:19px;letter-spacing:.2em;margin:0;line-height:1.15}
+.brand-caption{font-size:9px;letter-spacing:.2em;color:#777f8d;margin:5px 0 0}
+.header-status{display:flex;align-items:center;gap:8px;color:#8f98a6;font-size:10px;letter-spacing:.13em;font-weight:650}
+.header-status i{width:7px;height:7px;border-radius:50%;background:#aeb7c5;box-shadow:0 0 12px #aeb7c566}
+.player-section{margin-bottom:22px}
+.player-heading{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;font-size:10px;letter-spacing:.14em;color:#aab1bd;font-weight:700}
+.player-heading-note{font-size:11px;letter-spacing:0;text-transform:none;color:#737c8a;font-weight:450}
+.player-shell{position:relative;padding:1px;border:1px solid #343a46;border-radius:16px;background:linear-gradient(135deg,#454c59,#1b1f27 45%,#303642);box-shadow:0 24px 70px #0008,0 2px 10px #0006}
+#player{width:100%;aspect-ratio:16/9;background:#030405;overflow:hidden;border-radius:15px}
+#player .art-video-player{border-radius:15px!important}
+.discovery-panel{padding:20px;border:1px solid #252a33;border-radius:16px;background:linear-gradient(145deg,rgba(23,26,32,.96),rgba(14,16,20,.96));box-shadow:0 14px 42px #0003}
+.section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 16px}
+.eyebrow{font-size:9px;letter-spacing:.2em;color:#8e98a8;font-weight:750}
+.section-heading h2{font-size:17px;letter-spacing:-.025em;margin:5px 0 0;font-weight:650}
+.section-index{font-size:9px;letter-spacing:.13em;color:#67707e}
+.discovery{grid-template-columns:minmax(150px,.72fr) minmax(180px,.85fr) minmax(220px,1.8fr) auto;gap:9px;margin:0}
+select,input,button{font:inherit;color:#e9ebef;background:#101319;border:1px solid #303641;border-radius:9px;padding:12px 13px;min-width:0;transition:border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease}
+select{cursor:pointer;color:#d8dce4}
+input{width:100%;background:#0c0f13}
+input::placeholder{color:#68717e}
+select:focus,input:focus-visible,button:focus-visible{outline:2px solid #aab4c4;outline-offset:2px;border-color:#929cac}
+#search{background:#e9ebef;color:#111318;border-color:#e9ebef;font-weight:700;padding-inline:22px}
+#search:hover{background:#fff;transform:translateY(-1px);box-shadow:0 5px 18px #fff2}
+button:disabled{opacity:.5;cursor:wait}
+.quick-tests{margin:20px 0 0;padding-top:17px;border-top:1px solid #252a33}
+.quick-tests h2{font-size:9px;letter-spacing:.17em;color:#858e9d;font-weight:750;margin:0 0 11px}
+.quick-list{display:flex;flex-wrap:wrap;gap:8px}
+.quick-title{background:#14171d;color:#cbd0d9;border:1px solid #303641;padding:9px 13px;font-size:12px;font-weight:550;border-radius:999px}
+.quick-title:hover{border-color:#778294;background:#20242c;color:#fff;transform:translateY(-1px)}
+#status{min-height:20px;color:#929ba9;font-size:12px;margin:13px 3px 10px}
+#results{display:grid;gap:7px}
+.result{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#11151b;color:#e9ebef;border:1px solid #282e38;font-weight:550;border-radius:10px;padding:13px 15px}
+.result:hover{background:#191e26;border-color:#596474}
+.result small{color:#8993a2;font-size:11px}
+@media(max-width:760px){.discovery{grid-template-columns:1fr 1fr}.discovery input{grid-column:1/-1}.discovery button{grid-column:1/-1}}
+@media(max-width:680px){
+ .home{padding:16px}.home-header{margin:6px 14px 22px}.brand-mark{width:34px;height:34px}
+ .player-section{margin-bottom:17px}.player-heading{margin-left:14px;margin-right:14px}
+ .player-shell{border-radius:0;border-left:0;border-right:0;padding:1px 0}
+ #player{border-radius:0}#player .art-video-player{border-radius:0!important}
+ .discovery-panel{margin:0 10px;padding:15px 13px;border-radius:13px}
+ .section-heading h2{font-size:15px}.section-index{font-size:8px}
+ .discovery{grid-template-columns:1fr 1fr;gap:8px}
+ .discovery select{font-size:12px;padding:11px 9px}
+ .discovery input,.discovery button{grid-column:1/-1}
+ .quick-tests{margin-top:16px;padding-top:14px}
+ .quick-list{gap:7px}.quick-title{padding:9px 11px}
+ #status,#results{margin-left:14px;margin-right:14px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
 </style>
 </head>
 <body>
 <main class="home">
-<h1 class="brand">YOZORA</h1>
-<div id="player" aria-label="Yozora video player"></div>
-<section class="discovery" aria-label="Anime discovery">
+<header class="home-header">
+  <div class="brand-lockup"><span class="brand-mark">Y</span><div><h1 class="brand">YOZORA</h1><p class="brand-caption">ANIME STREAMING</p></div></div>
+  <span class="header-status"><i></i> PLAYER PREVIEW</span>
+</header>
+<section class="player-section" aria-label="Video player">
+  <div class="player-heading"><span>NOW PLAYING</span><span class="player-heading-note">Select a title to begin</span></div>
+  <div class="player-shell"><div id="player" aria-label="Yozora video player"></div></div>
+</section>
+<section class="discovery-panel" aria-label="Anime discovery">
+  <div class="section-heading"><div><span class="eyebrow">DISCOVER</span><h2>Find something to watch</h2></div><span class="section-index">01 / SEARCH</span></div>
+  <section class="discovery" aria-label="Anime discovery">
 <select id="provider" aria-label="Provider">
 <option value="All">All providers</option><option>MegaPlay</option><option>MegaVid</option><option>Xanime</option><option>AnimeDunya</option><option>AnimeGG</option><option>AniZone</option><option>AnimeParadise</option>
 </select>
