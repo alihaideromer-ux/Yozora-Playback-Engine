@@ -115,6 +115,18 @@ button:disabled{opacity:.5;cursor:wait}
 @media(max-width:680px){.log-panel{margin:0 10px 13px;border-radius:10px}.log-toolbar{padding:9px}.log-actions{gap:4px}.log-control{padding:6px 7px;font-size:9px}.log-output{height:100px;padding:8px 9px;font-size:9px}}
 
  .yozora-cc-icon{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:17px;padding:0 3px;border:1px solid currentColor;border-radius:3px;font-size:10px;font-weight:800;line-height:1;letter-spacing:-.04em}.art-control-yozora-cc-toggle.is-active .yozora-cc-icon{background:#e5e5e5;color:#101216;border-color:#e5e5e5}
+
+.telemetry{margin:10px 2px 0;border:1px solid #252b34;border-radius:11px;background:#101319;overflow:hidden}
+.telemetry-main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.telemetry-item,.telemetry-tech>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 12px}
+.telemetry-item+ .telemetry-item{border-left:1px solid #252b34}
+.telemetry-item span,.telemetry-tech span{font-size:8px;letter-spacing:.13em;color:#788292;font-weight:750}
+.telemetry-item strong,.telemetry-tech strong{font-size:11px;font-weight:650;color:#dce1e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.telemetry-details{border-top:1px solid #252b34}
+.telemetry-details summary{padding:8px 12px;color:#8f99a8;font-size:10px;cursor:pointer;list-style-position:inside}
+.telemetry-tech{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #202630}
+.telemetry-tech>div+div{border-left:1px solid #252b34}
+@media(max-width:600px){.telemetry{margin:9px 10px 0;border-radius:9px}.telemetry-main{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-item:nth-child(3){border-left:0;border-top:1px solid #252b34}.telemetry-item:nth-child(4){border-top:1px solid #252b34}.telemetry-tech{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-tech>div:nth-child(3){border-left:0;border-top:1px solid #252b34}.telemetry-tech>div:nth-child(4){border-top:1px solid #252b34}}
 </style>
 </head>
 <body>
@@ -134,6 +146,23 @@ button:disabled{opacity:.5;cursor:wait}
     </div>
   </div>
   <div id="log-output" class="log-output" role="log" aria-live="off"><div class="log-empty">Waiting for player and discovery events…</div></div>
+</section>
+
+<section class="telemetry" aria-label="Playback indicators">
+  <div class="telemetry-main">
+    <div class="telemetry-item"><span>PLAYBACK</span><strong id="ind-playback">Idle</strong></div>
+    <div class="telemetry-item"><span>QUALITY</span><strong id="ind-quality">Auto · waiting</strong></div>
+    <div class="telemetry-item"><span>SUBTITLES</span><strong id="ind-subtitles">Off</strong></div>
+    <div class="telemetry-item"><span>PROVIDER</span><strong id="ind-provider">—</strong></div>
+  </div>
+  <details class="telemetry-details"><summary>Technical details</summary>
+    <div class="telemetry-tech">
+      <div><span>BUFFER AHEAD</span><strong id="ind-buffer">—</strong></div>
+      <div><span>CONNECTION</span><strong id="ind-connection">Waiting</strong></div>
+      <div><span>ENGINE</span><strong id="ind-engine">—</strong></div>
+      <div><span>SOURCE HEALTH</span><strong id="ind-health">Waiting</strong></div>
+    </div>
+  </details>
 </section>
 <section class="player-section" aria-label="Video player">
   <div class="player-heading"><span>NOW PLAYING</span><span class="player-heading-note">Select a title to begin</span></div>
@@ -228,13 +257,49 @@ function updateSubtitleSettings(tracks){
   try{art.setting.update({name:'yozora-subtitle-settings',selector:list});}catch(error){logEvent('Subtitle settings update · '+error.message,'warn');}
  }
 }
+function indicator(id,value){var node=$(id);if(node)node.textContent=value==null||value===''?'—':String(value);}
+function updateBuffer(){
+ var video=playback&&playback.getVideo&&playback.getVideo();if(!video)return;
+ var ahead=0,time=Number(video.currentTime)||0;
+ try{for(var i=0;i<video.buffered.length;i++){var start=video.buffered.start(i),end=video.buffered.end(i);if(time>=start-.15&&time<=end+.15){ahead=Math.max(0,end-time);break;}}}catch(error){}
+ indicator('ind-buffer',ahead.toFixed(1)+' s');
+ indicator('ind-connection',video.error?'Media error '+video.error.code:video.seeking?'Seeking':video.readyState>=3?'Ready':video.readyState>=2?'Can play':video.networkState===3?'Disconnected':'Loading');
+}
+function handlePlaybackEvent(type,detail){
+ detail=detail||{};
+ if(type==='engine')indicator('ind-engine',detail.name||'—');
+ if(type==='level-switched')indicator('ind-quality',detail.height?detail.height+'p':'Level '+detail.index);
+ if(type==='manifest-parsed')indicator('ind-health','Manifest ready');
+ if(type==='source-loading')indicator('ind-health','Loading source');
+ if(type==='source-failover')indicator('ind-health','Switching source '+detail.index+'/'+detail.total);
+ if(type==='source-failed')indicator('ind-health','Source failed · trying next');
+ if(type==='failover-exhausted')indicator('ind-health','All sources failed');
+ if(type==='recovery')indicator('ind-health','Recovering · '+(detail.method||'retry'));
+ if(type==='media-access-denied')indicator('ind-health','Access denied · HTTP '+detail.status);
+ if(type==='fatal'||type==='hls-error'&&detail.fatal)indicator('ind-health','Playback error');
+ if(type==='subtitle-selection')indicator('ind-subtitles',detail.kind==='off'?'Off':detail.label||detail.lang||('Track '+detail.trackIndex));
+ if(type==='subtitle-selection-error')indicator('ind-subtitles','Selection error');
+ if(type==='audio-track-switched')indicator('ind-audio','Audio track '+detail.id);
+ if(type==='playing')indicator('ind-playback','Playing');
+ updateBuffer();
+}
+function bindVideoIndicators(){
+ var video=playback&&playback.getVideo&&playback.getVideo();if(!video||video.__yozoraIndicators)return;
+ video.__yozoraIndicators=true;
+ ['playing','pause','waiting','stalled','ended','error','loadedmetadata','canplay','progress','timeupdate','seeking','seeked'].forEach(function(type){video.addEventListener(type,function(){
+  var state=video.error?'Error':video.ended?'Ended':video.paused?(video.currentTime>0?'Paused':'Ready'):video.readyState<3?'Buffering':'Playing';
+  indicator('ind-playback',state);updateBuffer();
+ });});
+}
 function mountPlayer(){
  if(playback)return true;
  if(typeof YozoraPlayback!=='function'){say('Playback SDK unavailable.',true);return false;}
  playback=new YozoraPlayback({container:$('player'),proxyBase:workerBase+'/proxy/stream',
   onTracks:function(tracks){updateSubtitleSettings(tracks);},
+  onEvent:function(type,detail){handlePlaybackEvent(type,detail);},
+  onLevels:function(levels){indicator('ind-quality',levels&&levels.length?'Auto · '+levels.length+' levels':'Auto');},
   hideSubtitleControl:true,artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:false,fullscreen:true,fullscreenWeb:false}});
- playback.mount();setupPlayerSubtitleControls();return true;
+ playback.mount();setupPlayerSubtitleControls();bindVideoIndicators();return true;
 }
 function ensureStream(){
  if(stream)return true;
@@ -253,7 +318,7 @@ function ensureStream(){
   render(items);
  },
  onSelected:function(){},
- onSources:function(sources,detail){if(!mountPlayer())return;logEvent('Sources received · '+detail.provider+' · '+sources.length+' source(s)','success');playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
+ onSources:function(sources,detail){if(!mountPlayer())return;indicator('ind-provider',detail.provider||'Unknown');indicator('ind-health','Source list received');indicator('ind-quality','Auto · loading');logEvent('Sources received · '+detail.provider+' · '+sources.length+' source(s)','success');playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
  onError:function(error){say(error.message||String(error),true);logEvent(error.stack||error.message||String(error),'error');}
  });return true;
 }
