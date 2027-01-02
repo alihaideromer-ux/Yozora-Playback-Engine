@@ -400,7 +400,45 @@ $('search').addEventListener('click',async function(){
  }catch(error){say(error.message||String(error),true);}
  finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
 });
-document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title');$('search').click(); });});
+function normalizeQuickTitle(value){
+ return String(value||'').normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+}
+async function playQuickTitle(button){
+ if(busy)return;
+ var title=button.getAttribute('data-title')||button.textContent.trim();
+ if(!title||!ensureStream())return;
+ busy=true;button.disabled=true;$('results').innerHTML='';
+ try{
+  $('query').value=title;
+  say('Starting '+title+' · Season 1, Episode 1…');
+  var result=await stream.play(title,{provider:$('provider').value,season:1,episode:1,mode:'sub'});
+  if(result&&result.needsSelection){
+   var matches=result.results||result.discovery&&result.discovery.results||[];
+   var exact=matches.filter(function(item){return normalizeQuickTitle(item.title)===normalizeQuickTitle(title);});
+   if(exact.length===1){
+    stream.select(exact[0]);
+    stream.season=1;stream.episode=1;stream.setMode('sub');
+    render([exact[0]]);
+    say('Exact title match · resolving Season 1, Episode 1…');
+    var resolution=await stream.resolve({reason:'quick test · exact title · Season 1 Episode 1'});
+    if(resolution&&resolution.error)say(resolution.error.message||String(resolution.error),true);
+    else if(resolution&&resolution.stale)say('Playback request superseded.');
+    else if(resolution&&resolution.provider)say('Season 1, Episode 1 · source ready · '+resolution.provider);
+   }else{
+    render(matches);
+    say(matches.length+' possible matches for '+title+'. No single exact title match was available to select automatically.');
+   }
+  }else if(result&&result.error){say(result.error.message||String(result.error),true);}
+  else if(result&&result.stale){say('Playback request superseded.');}
+  else if(result&&result.provider){
+   render(result.selected?[result.selected]:[]);
+   logEvent('Quick test · Season 1 Episode 1 · '+result.selected.title+' · '+result.provider,'success');
+   say('Season 1, Episode 1 · source ready · '+result.provider);
+  }else if(!result||!result.provider){say('No playable source was found for Season 1, Episode 1.');}
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;button.disabled=false;}
+}
+document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){playQuickTitle(button);});});
 $('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
 $('log-pause').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume':'Pause';this.setAttribute('aria-pressed',String(logPaused));if(!logPaused)logEvent('Log capture resumed','success');});
 $('log-clear').addEventListener('click',function(){logEntries=[];$('log-output').innerHTML='<div class="log-empty">Log cleared. Waiting for new events…</div>';$('log-count').textContent='0 events';});
