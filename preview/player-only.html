@@ -4,38 +4,144 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#08090b">
-<title>Yozora · Player</title>
+<title>Yozora</title>
 <link rel="stylesheet" href="../src/yozora-playback.css">
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
 <script src="../src/core/hls-engine.js"></script>
 <script src="../src/yozora-playback.js"></script>
+<script src="../src/identity/anizip-resolver.js"></script>
+<script src="../src/yozora-stream.js"></script>
 <style>
-:root{color-scheme:dark;background:#08090b}
-*{box-sizing:border-box}
-html,body{width:100%;min-height:100%;margin:0;background:#08090b}
-body{min-height:100vh;display:grid;place-items:center;padding:24px}
-#player{width:min(1100px,100%);aspect-ratio:16/9;max-height:calc(100vh - 48px);background:#000;overflow:hidden}
-@media(max-width:600px){body{padding:0;align-content:center}#player{width:100%;max-height:none}}
+:root{color-scheme:dark;background:#08090b;color:#eee;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#20232b 0,transparent 50%),#08090b}
+.home{width:min(1120px,100%);margin:auto;padding:clamp(18px,4vw,44px)}
+.brand{font-size:22px;font-weight:750;letter-spacing:.16em;margin:0 0 26px}
+#player{width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;border-radius:12px}
+.discovery{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(180px,.8fr) minmax(220px,1.8fr) auto;gap:10px;margin:22px 0 12px}
+select,input,button{font:inherit;color:#eee;background:#14161b;border:1px solid #30343d;border-radius:8px;padding:12px;min-width:0}
+input{width:100%}button{cursor:pointer;background:#e8e9ec;color:#111318;border-color:#e8e9ec;font-weight:650}
+button:disabled{opacity:.5;cursor:wait}
+#status{min-height:22px;color:#aeb4c0;font-size:13px;margin:8px 0 12px}
+#results{display:grid;gap:8px}
+.result{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#111318;color:#eee;border:1px solid #282c35;font-weight:500}
+.result small{color:#969daa}
+@media(max-width:680px){.home{padding:16px}.discovery{grid-template-columns:1fr 1fr}.discovery input{grid-column:1/-1}.discovery button{grid-column:1/-1}#player{border-radius:0}.home{padding-left:0;padding-right:0}.brand,.discovery,#status,#results{margin-left:14px;margin-right:14px}.brand{margin-top:8px}}
 </style>
 </head>
 <body>
+<main class="home">
+<h1 class="brand">YOZORA</h1>
 <div id="player" aria-label="Yozora video player"></div>
+<section class="discovery" aria-label="Anime discovery">
+<select id="provider" aria-label="Provider">
+<option value="All">All providers</option><option>MegaPlay</option><option>MegaVid</option><option>Xanime</option><option>AnimeDunya</option><option>AnimeGG</option><option>AniZone</option><option>AnimeParadise</option>
+</select>
+<select id="discoveryMode" aria-label="Discovery and resolve method">
+<option value="provider">Provider discovery</option><option value="anizip">AniZip identity</option>
+</select>
+<input id="query" type="search" placeholder="Search anime…" autocomplete="off">
+<button id="search">Search</button>
+</section>
+<div id="status" role="status" aria-live="polite">Choose a provider and search for an anime.</div>
+<div id="results" aria-live="polite"></div>
+</main>
 <script>
 (function(){
 'use strict';
-var container=document.getElementById('player');
-if(typeof YozoraPlayback!=='function'){
- container.textContent='Playback SDK unavailable.';
- return;
+var $=function(id){return document.getElementById(id);};
+var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
+var playback=null,stream=null,busy=false,aniZipBusy=false;
+function say(message,bad){$('status').textContent=message;$('status').style.color=bad?'#ff9292':'#aeb4c0';}
+function mountPlayer(){
+ if(playback)return true;
+ if(typeof YozoraPlayback!=='function'){say('Playback SDK unavailable.',true);return false;}
+ playback=new YozoraPlayback({container:$('player'),proxyBase:workerBase+'/proxy/stream',artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true}});
+ playback.mount();return true;
 }
-var playback=new YozoraPlayback({
- container:container,
- proxyBase:'https://yozora-hls-proxy-staging.alihaideromer.workers.dev/proxy/stream',
- artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true}
+function ensureStream(){
+ if(stream)return true;
+ if(typeof YozoraStreamOrchestrator!=='function'){say('Discovery engine unavailable.',true);return false;}
+ stream=new YozoraStreamOrchestrator({workerBase:workerBase,proxyBase:workerBase+'/proxy/stream',episode:1,mode:'sub',restoreSession:false,sessionKey:'yozora_home_provider_v1',
+ onState:function(message){say(message);},
+ onLog:function(message){console.debug('[Yozora]',message);},
+ onResults:function(items){render(items);},
+ onSelected:function(){},
+ onSources:function(sources,detail){if(!mountPlayer())return;playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
+ onError:function(error){say(error.message||String(error),true);}
+ });return true;
+}
+function render(items){
+ var host=$('results');host.innerHTML='';
+ (items||[]).forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.className='result';
+  var name=document.createElement('span');name.textContent=item.title||'Untitled';button.appendChild(name);
+  var meta=document.createElement('small');meta.textContent=(item.provider||'')+(item.year?' · '+item.year:'')+' · Play';button.appendChild(meta);
+  button.addEventListener('click',function(){selectAndResolve(item,'provider result');});host.appendChild(button);
+ });
+ if(!items||!items.length)say('No titles found. Try another provider or discovery method.');
+}
+function resolveSelected(provider,source){
+ if(!stream||!stream.selected)return;
+ stream.episode=1;stream.setMode('sub');
+ say('Resolving '+stream.selected.title+' via '+(provider==='All'?'all providers':provider)+'…');
+ try{
+  var task=provider==='All'?stream.resolve():stream.resolveProvider(provider,source||'homepage selection');
+  Promise.resolve(task).then(function(result){if(result&&result.error)say(result.error.message,true);}).catch(function(error){say(error.message||String(error),true);});
+ }catch(error){say(error.message||String(error),true);}
+}
+function selectAndResolve(item,source){
+ if(!ensureStream())return;
+ try{stream.select(item);render([item]);resolveSelected($('provider').value,source);}
+ catch(error){say(error.message||String(error),true);}
+}
+function mapAniListMedia(media){
+ return {id:Number(media.id)||0,malId:Number(media.idMal)||0,title:(media.title&&(media.title.english||media.title.romaji))||'',provider:'AniList',providerId:'',providerIds:{},score:100,format:media.format||'',year:Number(media.seasonYear)||0,episodes:Number(media.episodes)||0,synonyms:Array.isArray(media.synonyms)?media.synonyms.slice(0,8):[]};
+}
+async function enrichAniZip(item){
+ var api=window.YozoraAniZipIdentityResolver;
+ if(!api||!api.AniZipIdentityResolver)throw new Error('AniZip identity resolver unavailable.');
+ var resolver=window.__yozoraAniZipResolver||(window.__yozoraAniZipResolver=new api.AniZipIdentityResolver({storage:window.localStorage}));
+ var mapping=await resolver.resolveByAniListId(item.id);
+ var canonical=api.normalizeCanonicalIdentity({id:item.id,malId:mapping.malId,ids:mapping.ids,titles:mapping.titles,episodes:mapping.episodes,aliases:item.synonyms||[],provenance:{source:'AniZip',resolvedAt:Date.now()}});
+ item.malId=canonical.ids.mal_id||item.malId||0;
+ item.externalIds=Object.assign({},item.externalIds||{},mapping.ids||{});
+ item.identity={canonical:canonical,titles:mapping.titles||{},episodes:mapping.episodes||{},provenance:{source:'AniZip',resolvedAt:Date.now()}};
+ item.providerIds=item.providerIds||{};
+ return item;
+}
+async function searchAniZip(query){
+ var gql='query($s:String){Page(perPage:10){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english} synonyms format episodes seasonYear}}}';
+ var response=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:gql,variables:{s:query}})});
+ if(!response.ok)throw new Error('AniList HTTP '+response.status);
+ var payload=await response.json();if(payload.errors&&payload.errors.length)throw new Error(payload.errors[0].message||'AniList search failed');
+ return (payload.data&&payload.data.Page&&payload.data.Page.media||[]).map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
+}
+$('search').addEventListener('click',async function(){
+ if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
+ if(!ensureStream())return;
+ busy=true;$('search').disabled=true;$('search').textContent='Searching…';$('results').innerHTML='';
+ try{
+  if($('discoveryMode').value==='anizip'){
+   say('Searching AniList…');var items=await searchAniZip(query);
+   render(items);
+   Array.prototype.forEach.call($('results').children,function(button,index){button.addEventListener('click',async function(){
+    if(aniZipBusy)return;aniZipBusy=true;
+    try{var item=items[index];say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}
+    catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}
+   });});
+   if(items.length)say(items.length+' AniList title(s). Tap a title to resolve through the selected provider.');
+  }else{
+   say('Searching '+$('provider').value+'…');
+   var result=await stream.search(query,{provider:$('provider').value});
+   if(result&&result.failures&&result.failures.length)console.warn('[Yozora] Discovery failures',result.failures);
+   if(result&&result.results&&result.results.length)say(result.results.length+' title(s). Tap a title to resolve automatically.');
+  }
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
 });
-playback.mount();
-window.yozoraPlayer=playback;
+$('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
+mountPlayer();
 })();
 </script>
 </body>
