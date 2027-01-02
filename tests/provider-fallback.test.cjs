@@ -37,7 +37,7 @@ async function testFullProviderFallbackOrder() {
 
   const result = await stream.resolve();
   assert.strictEqual(result.provider, 'MegaVid');
-  assert.deepStrictEqual(attempts, ['MegaPlay', 'Xanime', 'AnimeDunya', 'AnimeGG', 'AniZone', 'AnimeParadise', 'MegaVid']);
+  assert.deepStrictEqual(attempts, ['MegaPlay', 'Xanime', 'AnimeDunya', 'MegaVid'], 'unstable providers must be skipped by automatic fallback');
 }
 
 (async () => {
