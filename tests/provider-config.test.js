@@ -13,7 +13,7 @@ let config=Config.load({storage:store});
 assert.deepStrictEqual(Array.from(Config.ordered(config)),['MegaPlay','Xanime','AnimeDunya','MegaVid','AnimeGG','AniZone','AnimeParadise']);
 assert.deepStrictEqual(Array.from(Config.lookupOrder(config)),['MegaPlay','Xanime','AnimeDunya','MegaVid']);
 config.providers.find(p=>p.id==='animegg').streamLookup=true;
-config.providers.find(p=>p.id==='megaplay').priority=4;
+config.providers.find(p=>p.id==='megaplay').priority=5;
 config.providers.find(p=>p.id==='animegg').priority=1;
 config=Config.save(config,{storage:store});
 assert.strictEqual(store.key,Config.STORAGE_KEY);
