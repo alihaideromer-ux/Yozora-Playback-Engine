@@ -152,6 +152,30 @@ function contextlessEnginePrototype(){
   vm.runInNewContext(engine,context);
   return context.window.YozoraHLSPlayer.prototype;
 }
+test('manual quality selection switches explicitly labelled provider renditions and preserves position',function(){
+  var events=[],loaded=[],proto=contextlessEnginePrototype(),player=Object.create(proto);
+  player.candidates=[
+    {url:'https://cdn.test/episode-1080.m3u8',quality:'1080p'},
+    {url:'https://cdn.test/episode-720.m3u8',quality:'720p'},
+    {url:'https://cdn.test/episode-480.m3u8',quality:'480p'}
+  ];
+  player.candidateIndex=0;player.video={currentTime:84.5};
+  player.emit=function(type,detail){events.push({type:type,detail:detail});};
+  player.load=function(source,options,keepCandidates){loaded.push({source:source,options:options,keepCandidates:keepCandidates});};
+  player.setQuality('source:1');
+  assert.strictEqual(player.candidateIndex,1);
+  assert.strictEqual(loaded[0].source.quality,'720p');
+  assert.strictEqual(loaded[0].options.startTime,84.5);
+  assert.strictEqual(loaded[0].keepCandidates,true);
+  assert.ok(events.some(function(event){return event.type==='source-quality-selected'&&event.detail.quality==='720p';}));
+  player.setQuality('source:99');
+  assert.strictEqual(loaded.length,1,'invalid source quality indices must be ignored');
+});
+test('quality menu includes explicitly labelled provider variants without treating fallback sources as qualities',function(){
+  assert.ok(playback.indexOf("distinctSourceQualities.length>1")!==-1,'multiple distinct explicit source qualities should be exposed');
+  assert.ok(playback.indexOf("['source:'+item.index,item.label]")!==-1,'source quality menu entries should retain their candidate index');
+  assert.ok(playback.indexOf("self.setQuality(value)")!==-1,'quality selection must preserve source: index values');
+});
 test('external WebVTT parser extracts valid timed cues and ignores metadata blocks',function(){
   var proto=contextlessEnginePrototype();
   var cues=proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'WEBVTT\n\nNOTE sample\nignored\n\n00:00:01.000 --> 00:00:03.500\nHello world\n\n00:00:01.020 --> 00:00:02.040\nSecond cue');
