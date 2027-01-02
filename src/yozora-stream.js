@@ -20,6 +20,10 @@ function titleVariants(item){
   });
   return values.filter(function(value,index){return values.indexOf(value)===index;});
 }
+function matchesTitleVariant(item,query){
+  var wanted=normalize(query);
+  return !!wanted&&titleVariants(item).some(function(alias){return normalize(alias)===wanted;});
+}
 function isUsableTitle(value){
   var title=normalize(value);
   return !!title && title!=='unknown' && title!=='unknown anime' && title!=='untitled';
@@ -289,7 +293,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     if(options.autoSelect&&cachedResults.length){
       var cachedCandidate=null;
       if(options.exactTitleMatch){
-        var cachedExact=cachedResults.filter(function(item){return normalize(item.title)===normalizedQuery;});
+        var cachedExact=cachedResults.filter(function(item){return matchesTitleVariant(item,value);});
         if(cachedExact.length===1)cachedCandidate=cachedExact[0];
       }else{
         var cachedTop=cachedResults[0],cachedSecond=cachedResults[1];
@@ -451,10 +455,11 @@ StreamOrchestrator.prototype.search=async function(query,options){
     // Identity sources provide English, romaji and native aliases. Only expand
     // catalogue searches when the first pass is weak or empty, keeping the
     // common path to five configured sources instead of multiplying every search.
-    var hasStrongCatalogue=unique.some(function(item){
-      return item.providers.indexOf('Xanime')!==-1||item.providers.indexOf('AnimeGG')!==-1||item.providers.indexOf('AniZone')!==-1||item.providers.indexOf('AnimeParadise')!==-1;
-    })&&unique.some(function(item){return item.score>=84;});
-    if(!hasStrongCatalogue){
+    var hasExactCatalogueIdentity=unique.some(function(item){
+      var fromCatalogue=item.providers.indexOf('Xanime')!==-1||item.providers.indexOf('AnimeGG')!==-1||item.providers.indexOf('AniZone')!==-1||item.providers.indexOf('AnimeParadise')!==-1;
+      return fromCatalogue&&item.score>=100&&matchesTitleVariant(item,value);
+    });
+    if(!hasExactCatalogueIdentity){
       outcomes.forEach(function(outcome){
         if(outcome.error||!outcome.data||!Array.isArray(outcome.data.results))return;
         if(outcome.provider.name!=='Kitsu'&&outcome.provider.name!=='AniList')return;
@@ -509,11 +514,15 @@ StreamOrchestrator.prototype.search=async function(query,options){
         self.onLog('Title discovery complete · no matches.');
       }
     }
-    if(options.autoSelect&&!options.exactTitleMatch&&finalResults.length){
-      var top=finalResults[0],second=finalResults[1];
-      if(top.score>=90&&(!second||top.score-second.score>=12)){
-        self.select(top);self.rememberIdentity(value,top);result.selected=self.selected;result.autoSelected=true;
-        if(self.current(self.sequence))self.onLog('High-confidence title identity selected · '+top.title+' · score '+top.score+'.');
+    if(options.autoSelect&&finalResults.length){
+      var top=finalResults[0],second=finalResults[1],candidate=null;
+      if(options.exactTitleMatch){
+        var exactAliases=finalResults.filter(function(item){return matchesTitleVariant(item,value);});
+        if(exactAliases.length===1)candidate=exactAliases[0];
+      }else if(top.score>=90&&(!second||top.score-second.score>=12))candidate=top;
+      if(candidate){
+        self.select(candidate);self.rememberIdentity(value,candidate);result.selected=self.selected;result.autoSelected=true;
+        if(self.current(self.sequence))self.onLog('High-confidence title identity selected · '+candidate.title+' · score '+candidate.score+' · '+(options.exactTitleMatch?'exact alternate-title match':'confidence match')+'.');
       }
     }
     return result;
