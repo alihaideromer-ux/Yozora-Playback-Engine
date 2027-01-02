@@ -74,19 +74,3 @@ mount({videoId:'1AQtGDYVs7k'},true);
 })();
 </script>
 </body></html>
-var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status');
-function getId(value){
- var s=String(value||'').trim(),m;
- if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;
- m=s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/i);
- return m?m[1]:'';
-}
-document.getElementById('load').addEventListener('click',function(){
- var id=getId(field.value);
- if(!id){status.textContent='Enter a valid YouTube video ID or URL.';return;}
- frame.src='https://www.youtube-nocookie.com/embed/'+id+'?rel=0&playsinline=1';
- status.textContent='Loaded YouTube video '+id+'. Audio language depends on the selected official upload.';
-});
-})();
-</script>
-</body></html>
