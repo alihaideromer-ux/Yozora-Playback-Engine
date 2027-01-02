@@ -835,6 +835,31 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   this.providerResolutionPromise=operation;
   return operation;
 };
+// Shared one-call playback path used by consumer interfaces.
+StreamOrchestrator.prototype.play=async function(query,options){
+  options=options||{};
+  var title=String(query||'').trim();
+  if(!isUsableTitle(title)){
+    var invalid=new Error('Enter an anime title before starting playback.');
+    this.onState(invalid.message,'bad');this.onError(invalid);
+    return {error:invalid,needsSelection:false,results:[]};
+  }
+  if(options.mode)this.setMode(options.mode);
+  if(options.episode!=null){var episode=Number(options.episode);if(Number.isFinite(episode)&&episode>0)this.episode=Math.floor(episode);}
+  if(options.season!=null){var season=Number(options.season);if(Number.isFinite(season)&&season>0)this.season=Math.floor(season);}
+  this.onState('Discovering title identity · preparing automatic playback…','');
+  var discovery=await this.search(title,{provider:options.provider||'All',autoSelect:true,waitForAll:false});
+  if(discovery&&discovery.error)return {error:discovery.error,discovery:discovery,results:discovery.results||[],needsSelection:false};
+  if(discovery&&discovery.cancelled)return {stale:true,discovery:discovery,results:discovery.results||[]};
+  if(!this.selected&&discovery&&discovery.selected)this.selected=discovery.selected;
+  if(!this.selected){
+    this.onState('Title identity needs confirmation · choose the correct match to continue.','');
+    return {needsSelection:true,discovery:discovery,results:discovery&&discovery.results||[]};
+  }
+  this.onLog('Automatic playback pipeline · title identity selected · '+this.selected.title+' · starting shared provider resolution.');
+  var resolution=await this.resolve({reason:'automatic title-to-playback pipeline'});
+  return {stale:!!(resolution&&resolution.stale),error:resolution&&resolution.error||null,selected:this.selected,discovery:discovery,resolution:resolution,provider:resolution&&resolution.provider||null,sources:resolution&&resolution.sources||[]};
+};
 StreamOrchestrator.prototype.resolve=async function(options){
   options=options||{};
   if(!this.selected)throw new Error('Search and select a valid anime title before resolving an episode.');
