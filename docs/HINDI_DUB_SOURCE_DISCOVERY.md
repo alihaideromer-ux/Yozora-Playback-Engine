@@ -108,7 +108,7 @@ Evidence: [AnimeSalt Re:ZERO catalogue (.at)](https://animesalt.at/series/re-zer
 
 A verified official distribution route is available through the Muse India YouTube channel, which identifies itself as providing copyrighted/legal anime content. The official channel has published Hindi-dubbed series compilations, including SPY×FAMILY Season 1. Ani-One India is also a verified official channel. Muse Hindi Dub has a dedicated channel identity and public Hindi-dub releases.
 
-These services use YouTube playback, not the current Yozora HLS/MP4 source contract. The next engineering step should therefore evaluate an **official YouTube playback handoff/embedded-player adapter**, not force YouTube videos into the HLS source normalizer.
+These services use YouTube playback, not the current Yozora HLS/MP4 source contract. The first isolated step is now available at `preview/official-hindi-player.html`: it embeds a verified Muse India Hindi-dub compilation using YouTube's privacy-enhanced iframe host. It deliberately does not extract media URLs or pass YouTube content through the HLS source normalizer. This is a browser handoff/embedding prototype, not yet a unified Yozora provider adapter.
 
 Evidence: [Muse India verified channel](https://www.youtube.com/@MuseIndiaChannel), [SPY×FAMILY Hindi Dub complete series](https://www.youtube.com/watch?v=1AQtGDYVs7k), [Ani-One India verified channel](https://www.youtube.com/@AniOneIN), [Muse Hindi Dub channel](https://www.youtube.com/@Muse_HindiDub).
 
@@ -163,7 +163,7 @@ Only after H0–H3 pass:
 
 ## Current next action
 
-Begin H0 with Rish Anime and AnimeSalt. No provider adapter, automatic Hindi resolver, fallback-order change, or Tsukiro integration is authorized by the current research-page work.
+Validate the official YouTube player test page in the deployed Lab preview, then design a separate external-player contract for official YouTube sources (title/episode identity, video/playlist references, language evidence, region/availability and player lifecycle). Do not pass YouTube URLs through the HLS normalizer. Rish Anime and AnimeSalt remain research-only until an authorized integration path is established. No automatic Hindi fallback or Tsukiro integration is authorized by this work.
 
 ## Change history
 
