@@ -56,6 +56,9 @@ function StreamOrchestrator(options){
   this.automaticFallbackExcludedProviders=Array.isArray(options.automaticFallbackExcludedProviders)?options.automaticFallbackExcludedProviders.slice():['AnimeGG','AniZone','AnimeParadise'];
   this.discoveryCache=Object.create(null);
   this.discoveryCacheTtlMs=Math.max(30000,Number(options.discoveryCacheTtlMs)||10*60*1000);
+  this.identityCacheKey=String(options.identityCacheKey||'yozora_title_identity_cache_v1');
+  this.identityCacheTtlMs=Math.max(60000,Number(options.identityCacheTtlMs)||24*60*60*1000);
+  this.identityCacheLimit=Math.max(10,Number(options.identityCacheLimit)||120);
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
   this.providerHealth=options.providerHealth||(root.YozoraProviderHealth?new root.YozoraProviderHealth({storage:options.healthStorage||this.storage,storageKey:options.healthStorageKey||'yozora_provider_health_v1'}):null);
   this.providerCapabilities=options.providerCapabilities||(root.YozoraProviderCapabilities?new root.YozoraProviderCapabilities({storage:options.capabilityStorage||this.storage,storageKey:options.capabilityStorageKey||'yozora_provider_capabilities_v1'}):null);
@@ -71,6 +74,43 @@ StreamOrchestrator.prototype.applyProviderConfiguration=function(input){
   this.providerOrder=api.ordered(this.providerConfiguration);
   this.automaticFallbackExcludedProviders=api.excluded(this.providerConfiguration);
   return this.providerConfiguration;
+};
+StreamOrchestrator.prototype.readRememberedIdentity=function(query){
+  if(!this.storage||typeof this.storage.getItem!=='function')return null;
+  var key=normalize(query),now=Date.now();
+  if(!key)return null;
+  try{
+    var cache=JSON.parse(this.storage.getItem(this.identityCacheKey)||'{}');
+    var row=cache&&cache[key];
+    if(!row||!row.savedAt||now-Number(row.savedAt)>this.identityCacheTtlMs)return null;
+    if(!row.item||!row.item.title||!isUsableTitle(row.item.title))return null;
+    return row.item;
+  }catch(ignore){return null;}
+};
+StreamOrchestrator.prototype.rememberIdentity=function(query,item){
+  if(!this.storage||typeof this.storage.getItem!=='function'||typeof this.storage.setItem!=='function'||!item)return false;
+  var key=normalize(query),title=String(item.title||'');
+  if(!key||!isUsableTitle(title)||!(Number(item.id)>0||Number(item.malId)>0))return false;
+  try{
+    var cache=JSON.parse(this.storage.getItem(this.identityCacheKey)||'{}');
+    if(!cache||typeof cache!=='object'||Array.isArray(cache))cache={};
+    var safeItem={
+      id:Number(item.id)||0,malId:Number(item.malId)||0,title:title,
+      aliases:Array.isArray(item.aliases)?item.aliases.slice(0,30):[],
+      path:String(item.path||''),provider:String(item.provider||''),
+      providerId:String(item.providerId||''),
+      providerIds:item.providerIds&&typeof item.providerIds==='object'?Object.assign({},item.providerIds):{},
+      animeParadiseId:String(item.animeParadiseId||''),
+      providers:Array.isArray(item.providers)?item.providers.slice(0,12):[],
+      score:Number(item.score)||0
+    };
+    cache[key]={savedAt:Date.now(),item:safeItem};
+    var keys=Object.keys(cache);
+    keys.sort(function(a,b){return Number(cache[a].savedAt)-Number(cache[b].savedAt);});
+    while(keys.length>this.identityCacheLimit)delete cache[keys.shift()];
+    this.storage.setItem(this.identityCacheKey,JSON.stringify(cache));
+    return true;
+  }catch(ignore){return false;}
 };
 StreamOrchestrator.prototype.current=function(sequence){return sequence===this.sequence;};
 StreamOrchestrator.prototype.getCurrentProvider=function(){return this.providerOrder[this.providerCursor]||null;};
@@ -214,6 +254,16 @@ StreamOrchestrator.prototype.search=async function(query,options){
   var selectedProvider=String(options.provider||'All'),allProviders=selectedProvider==='All';
   var normalizedQuery=normalize(value),cacheKey=normalizedQuery+'|'+selectedProvider.toLowerCase();
   this.query=value;
+  if(options.autoSelect){
+    var rememberedIdentity=this.readRememberedIdentity(value);
+    if(rememberedIdentity){
+      this.onResults([rememberedIdentity],value);
+      this.select(rememberedIdentity);
+      this.onLog('Identity cache hit · '+rememberedIdentity.title+' · canonical title mapping reused · 0 discovery requests.');
+      this.onState('Remembered title identity restored · '+rememberedIdentity.title+'.','good');
+      return {results:[rememberedIdentity],query:value,selected:this.selected,autoSelected:true,cachedIdentity:true,pending:false,failures:[],variants:[value]};
+    }
+  }
   this.selected=null;
   this.onResults([],value);
   if(!isUsableTitle(value)){
@@ -459,7 +509,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     if(options.autoSelect&&!options.exactTitleMatch&&finalResults.length){
       var top=finalResults[0],second=finalResults[1];
       if(top.score>=90&&(!second||top.score-second.score>=12)){
-        self.select(top);result.selected=self.selected;result.autoSelected=true;
+        self.select(top);self.rememberIdentity(value,top);result.selected=self.selected;result.autoSelected=true;
         if(self.current(self.sequence))self.onLog('High-confidence title identity selected · '+top.title+' · score '+top.score+'.');
       }
     }
@@ -477,6 +527,8 @@ StreamOrchestrator.prototype.search=async function(query,options){
   if(options.autoSelect){
     var automatic=await Promise.race([firstConfident,allPromise]);
     if(automatic&&automatic.fastAuto&&this.current(seq)){
+      this.select(automatic.candidate);
+      this.rememberIdentity(value,automatic.candidate);
       this.select(automatic.candidate);
       this.onLog('High-confidence title identity selected · '+this.selected.title+' · score '+automatic.candidate.score+' · fast '+(automatic.matchSource||'match')+'.');
       this.onLog('Fast-path auto-selection · starting playback while remaining discovery requests are discarded.');
@@ -882,6 +934,7 @@ StreamOrchestrator.prototype.play=async function(query,options){
     });
     if(exactMatches.length===1){
       this.select(exactMatches[0]);
+      this.rememberIdentity(title,exactMatches[0]);
       this.onLog('Exact title identity selected · '+this.selected.title+' · requested quick title match.');
     }
   }
