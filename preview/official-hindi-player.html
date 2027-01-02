@@ -26,14 +26,52 @@ button{background:#e7e9ed;color:#101216;border:0;border-radius:8px;padding:10px 
 <body><main>
 <header><div><div class="eyebrow">Yozora · Official source test</div><h1>Hindi Dub · YouTube Player</h1></div><a href="./hindi-dub-sources.html">← Hindi Dub Sources</a></header>
 <section class="intro"><div class="eyebrow">External player integration · test 01</div><h2>Muse India · SPY×FAMILY Season 1</h2><p>Playback through the official YouTube embed player. This test deliberately does not extract media URLs or route YouTube streams through the HLS proxy.</p></section>
-<div class="player"><iframe id="yt" src="https://www.youtube-nocookie.com/embed/1AQtGDYVs7k?rel=0&playsinline=1" title="Muse India SPY×FAMILY Season 1 Hindi Dub" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+<div class="player"><div id="yt" aria-label="Official YouTube player"></div></div>
 <div class="meta"><span class="tag">Publisher: Muse India · verified channel</span><span class="tag">Audio: Hindi Dub · publisher-labelled</span><span class="tag">Delivery: YouTube iframe</span></div>
 <div class="form"><input id="video" value="1AQtGDYVs7k" aria-label="YouTube video ID or URL" placeholder="Paste an official YouTube video URL or ID"><button id="load" type="button">Load video</button></div>
-<div class="status" id="status" role="status">Loaded sample: official Muse India Hindi-dub compilation.</div>
-<div class="note"><strong>Integration boundary:</strong> YouTube embeds are not HLS or MP4 sources. The existing Yozora HLS source normalizer and HLS player remain unchanged. A future unified player integration needs a separate external-player contract, title/episode mapping, region/availability handling, and publisher-authorized playback.</div>
+<div class="status" id="status" role="status">Preparing official YouTube player…</div><div class="status" id="lifecycle" aria-live="polite">Player lifecycle: waiting</div>
+<div class="note"><strong>Integration boundary:</strong> YouTube uses a separate external-player adapter. Video IDs and playlist IDs are accepted; YouTube media is never extracted or sent through the HLS/MP4 normalizer. Custom IDs are marked language-unknown until verified. The sample is a publisher-labelled season compilation, not an episode-level mapping.</div>
 </main>
+<script src="../src/unified-player-contract.js"></script>
+<script src="../src/external/youtube-embed-adapter.js"></script>
 <script>
 (function(){
+'use strict';
+var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status'),lifecycle=document.getElementById('lifecycle'),active=null;
+function parseRef(value){
+ var s=String(value||'').trim(),m,playlist='';
+ if(/^[A-Za-z0-9_-]{11}$/.test(s))return {videoId:s};
+ if(/^[A-Za-z0-9_-]{10,}$/.test(s))return {playlistId:s};
+ m=s.match(/[?&]list=([A-Za-z0-9_-]{10,})/i);if(m)playlist=m[1];
+ m=s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/i);
+ if(m)return {videoId:m[1],playlistId:playlist||undefined};
+ return playlist?{playlistId:playlist}:{};
+}
+function mount(ref,isSample){
+ if(active){active.destroy();active=null;}
+ var descriptor=window.YozoraPlayerContract.create({
+  id:'youtube-'+(ref.videoId||ref.playlistId),
+  playerType:'youtube-embed',
+  identity:isSample?{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1}:{canonicalId:'unmapped:youtube:'+String(ref.videoId||ref.playlistId),title:'Unmapped YouTube item',scope:'series'},
+  audio:isSample?{mode:'hi',language:'hi',evidenceState:'catalogue-declared'}:{mode:'unknown',language:'und',evidenceState:'unknown'},
+  availability:{state:'unknown'},
+  external:Object.assign({platform:'youtube'},ref)
+ });
+ status.textContent=isSample?'Publisher-labelled Hindi-dub season compilation. Individual episode mapping is not asserted.':'Custom YouTube reference loaded. Audio language and title/episode identity remain unverified.';
+ lifecycle.textContent='Player lifecycle: loading YouTube IFrame API…';
+ window.YozoraYouTubeAdapter.mount({container:frame,descriptor:descriptor,contract:window.YozoraPlayerContract,onEvent:function(event){
+  lifecycle.textContent='Player lifecycle: '+event.type+(event.detail&&event.detail.state?' · '+event.detail.state:'');
+  if(event.type==='error')status.textContent='YouTube player error: '+(event.detail.message||event.detail.code||'unknown');
+ }}).then(function(controller){active=controller;}).catch(function(error){lifecycle.textContent='Player lifecycle: error';status.textContent=error.message||String(error);});
+}
+document.getElementById('load').addEventListener('click',function(){
+ var ref=parseRef(field.value);
+ if(!ref.videoId&&!ref.playlistId){status.textContent='Enter a valid YouTube video ID, playlist ID, or YouTube URL.';return;}
+ mount(ref,false);
+});
+mount({videoId:'1AQtGDYVs7k'},true);
+})();
+</script>
 'use strict';
 var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status');
 function getId(value){
