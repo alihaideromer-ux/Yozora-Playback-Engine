@@ -43,7 +43,7 @@ URLs currently displayed by the Lab page:
 - Muse Hindi Dub: https://www.youtube.com/@Muse_HindiDub
 - Ani-One India: https://www.youtube.com/@AniOneIN
 - Rish Anime: https://rishanime.com/
-- AnimeSalt: https://animesalt.cam/
+- AnimeSalt: https://animesalt.at/
 - DesiDubAnime: https://www.desidubanime.me/
 - DeadToons: https://deadtoons.org/
 
