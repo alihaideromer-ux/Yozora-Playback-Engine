@@ -73,6 +73,28 @@ async function run(){
  assert.strictEqual(quick.selected.title,'One Piece');
  assert.strictEqual(identityAborted,true,'the remaining identity request should be cancelled after exact quick-title selection');
  assert.ok(quickLogs.some(function(message){return /Fast-path auto-selection/.test(message);}));
+ var rezeroQueries=[],rezeroIdentity={id:21355,anilistId:21355,malId:31240,title:'Re:Zero − Starting Life in Another World',romaji:'Re:Zero kara Hajimeru Isekai Seikatsu',english:'Re:Zero − Starting Life in Another World',score:72,provider:'Kitsu'};
+ var rezeroItems=[rezeroIdentity,
+  {id:39587,anilistId:39587,title:'Re:Zero − Starting Life in Another World 2nd Season',romaji:'Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season',score:72,provider:'Kitsu'},
+  {id:42203,anilistId:42203,title:'Re:Zero − Starting Life in Another World: Memory Snow',romaji:'Re:Zero kara Hajimeru Isekai Seikatsu: Memory Snow',score:70,provider:'Kitsu'},
+  {id:38414,anilistId:38414,title:'Re:Zero − Starting Life in Another World: The Frozen Bond',romaji:'Re:Zero kara Hajimeru Isekai Seikatsu: Hyouketsu no Kizuna',score:70,provider:'Kitsu'},
+  {id:54857,anilistId:54857,title:'Re:Zero − Starting Life in Another World 3rd Season',romaji:'Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season',score:70,provider:'Kitsu'},
+  {id:100000,anilistId:100000,title:'Re:Zero related special',romaji:'Re:Zero related special',score:60,provider:'Kitsu'}];
+ var rezero=new Stream({workerBase:'https://worker.example',storage:null,fetch:async function(url){
+  var parsed=new URL(url);rezeroQueries.push(parsed.searchParams.get('q')||'');
+  if(parsed.pathname==='/provider/anime-search')return {status:200,ok:true,text:async function(){return JSON.stringify({results:[]});}};
+  if(parsed.pathname==='/provider/anime-identity')return {status:200,ok:true,text:async function(){return JSON.stringify({provider:'Kitsu',results:rezeroItems});}};
+  throw new Error('Unexpected Re:Zero request '+parsed.pathname);
+ }});
+ rezero.resolve=async function(){return {provider:'MegaPlay',sources:[{url:'https://media.example/rezero.m3u8'}]};};
+ var rezeroResult=await rezero.play('Re:Zero kara Hajimeru Isekai Seikatsu',{exactTitleMatch:true,episode:1});
+ assert.strictEqual(rezeroResult.needsSelection,undefined,'an exact romaji alias should not leave title selection pending');
+ assert.strictEqual(rezeroResult.selected.id,21355,'the unique exact alias should select the matching canonical anime identity');
+ assert.strictEqual(rezeroResult.provider,'MegaPlay','the selected alias identity should continue through shared provider resolution');
+ assert.ok(rezeroResult.discovery.results[0].aliases.indexOf('Re:Zero kara Hajimeru Isekai Seikatsu')!==-1,
+  'the canonical candidate should retain its romanized title alias');
+ assert.ok(rezeroQueries.indexOf('Re:Zero kara Hajimeru Isekai Seikatsu')!==-1,
+  'Kitsu alternate-title variants should be sent back through the catalogue search when no exact catalogue identity exists');
  var attemptProbe=new Stream({workerBase:'https://worker.example',storage:null});
  assert.strictEqual(attemptProbe.getAutomaticProviderAttempt('MegaPlay'),'1/4',
   'provider attempt diagnostics should count only the four active automatic providers, not parked providers');
