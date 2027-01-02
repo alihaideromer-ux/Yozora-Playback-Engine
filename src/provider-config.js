@@ -1,8 +1,8 @@
 (function(root,factory){
 'use strict';
-if(typeof module==='object'&&module.exports)module.exports=factory();
-else root.YozoraProviderConfig=factory();
-})(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this),function(){
+if(typeof module==='object'&&module.exports)module.exports=factory(typeof globalThis!=='undefined'?globalThis:this);
+else root.YozoraProviderConfig=factory(root);
+})(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this),function(root){
 'use strict';
 var STORAGE_KEY='yozora_provider_runtime_config_v1';
 var DEFINITIONS=[
