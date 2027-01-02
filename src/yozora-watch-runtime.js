@@ -257,6 +257,31 @@ Runtime.prototype.selectResult=function(index){
   this.emit('discovery.selected',{title:text(item.title),provider:text(item.provider||'')});
   return {title:text(item.title),provider:text(item.provider||'')};
 };
+Runtime.prototype.play=async function(query,options){
+  if(this.destroyed||!this.stream)throw new Error('Yozora Watch Runtime is not mounted.');
+  var generation=this.generation;
+  this.selected=null;
+  var result=await this.stream.play(query||this.context.media.title,options||{});
+  if(generation!==this.generation||this.destroyed)return {stale:true};
+  if(result&&result.selected){
+    this.selected=result.selected;
+    this.emit('discovery.selected',{title:text(result.selected.title),provider:text(result.selected.provider||'')},generation);
+  }
+  if(result&&result.needsSelection){
+    this.emit('discovery.selection-required',{query:text(query||this.context.media.title),count:Array.isArray(result.results)?result.results.length:0},generation);
+  }
+  if(result&&result.error)this.emitError(result.error,generation,'automatic-playback');
+  var resolution=result&&result.resolution;
+  return {
+    stale:!!(result&&result.stale),
+    needsSelection:!!(result&&result.needsSelection),
+    title:text(result&&result.selected&&result.selected.title||''),
+    provider:text(result&&result.provider||resolution&&resolution.provider||''),
+    sourceCount:Array.isArray(result&&result.sources)?result.sources.length:Array.isArray(resolution&&resolution.sources)?resolution.sources.length:0,
+    results:this.getDiscoveryResults(),
+    error:result&&result.error?safeText(result.error.message):null
+  };
+};
 Runtime.prototype.resolve=function(){
   if(this.destroyed||!this.stream)throw new Error('Yozora Watch Runtime is not mounted.');
   var generation=this.generation,self=this;

@@ -40,7 +40,7 @@ function makeHarness(){
     selected:null,
     getProviderOptions:function(){return this.stream.providerOrder.slice();},
     retryLookup:function(){calls.push('retry');return Promise.resolve({});},
-    search:function(query){calls.push(['search',query]);return Promise.resolve({count:1,results:[{index:0,title:'Example Anime',provider:'Xanime',score:99}]});},
+    play:function(query){calls.push(['play',query]);return Promise.resolve({title:'Example Anime',provider:'Xanime',sourceCount:1,results:[{index:0,title:'Example Anime',provider:'Xanime',score:99}]});},
     selectResult:function(index){calls.push(['select',index]);this.selected={title:'Example Anime'};return {title:'Example Anime'};},
     resolve:function(){calls.push('resolve');return Promise.resolve({provider:'Xanime'});},
     resolveProvider:function(provider){calls.push(['provider',provider]);return Promise.resolve({provider:provider});},
@@ -83,17 +83,17 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
   ui.setStatus('Searching','good');
   assert.strictEqual(ui.statusNode.textContent,'Searching');
   var pendingAction;
-  h.runtime.search=function(query){h.calls.push(['search-busy',query]);return new Promise(function(resolve){pendingAction=resolve;});};
+  h.runtime.play=function(query){h.calls.push(['play-busy',query]);return new Promise(function(resolve){pendingAction=resolve;});};
   var busySearch=ui.search();
   await Promise.resolve();
   assert.strictEqual(ui.busy,true);
   assert.strictEqual(ui.subButton.disabled,true,'mode changes must be disabled during an active operation');
   assert.strictEqual(ui.providerSelect.disabled,true,'provider changes must be disabled during an active operation');
-  pendingAction({count:1,results:[{index:0,title:'Example Anime',provider:'Xanime'}]});
+  pendingAction({provider:'Xanime',sourceCount:1,results:[{index:0,title:'Example Anime',provider:'Xanime'}]});
   await busySearch;
   assert.strictEqual(ui.subButton.disabled,false);
   assert.strictEqual(ui.providerSelect.disabled,false);
-  assert.deepStrictEqual(h.calls[0],['search-busy','Example Anime']);
+  assert.deepStrictEqual(h.calls[0],['play-busy','Example Anime']);
   await ui.selectResult(0);
   assert.ok(h.calls.includes('resolve'));
   await ui.changeMode('dub');
@@ -104,12 +104,12 @@ function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\n');}catch(er
   ui.updateContext({media:{title:'Next Anime',episode:3,episodeTitle:'Next'},playback:{mode:'sub'}});
   assert.strictEqual(ui.searchInput.value,'Next Anime');
   var pendingResolve;
-  h.runtime.search=function(query){h.calls.push(['search-pending',query]);return new Promise(function(resolve){pendingResolve=resolve;});};
+  h.runtime.play=function(query){h.calls.push(['play-pending',query]);return new Promise(function(resolve){pendingResolve=resolve;});};
   ui.searchInput.value='Old episode title';
   var staleSearch=ui.search();
   await Promise.resolve();
   ui.updateContext({media:{title:'New Episode',episode:4,episodeTitle:'Fresh context'},playback:{mode:'sub'}});
-  pendingResolve({count:1,results:[{index:0,title:'Stale result',provider:'OldProvider'}]});
+  pendingResolve({needsSelection:true,results:[{index:0,title:'Stale result',provider:'OldProvider'}]});
   await staleSearch;
   assert.strictEqual(ui.searchInput.value,'New Episode');
   assert.strictEqual(ui.results.length,0,'late results from the previous episode must not replace current results');

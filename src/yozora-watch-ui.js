@@ -181,10 +181,15 @@ WatchUI.prototype.run=function(action){
 };
 WatchUI.prototype.search=function(){
   var query=this.searchInput.value.trim(),self=this;
-  this.setStatus('Searching catalogue…');
-  return this.run(function(current){return self.runtime.search(query).then(function(result){
+  this.setStatus('Discovering title · resolving playback automatically…');
+  return this.run(function(current){return self.runtime.play(query).then(function(result){
     if(!current())return;
-    self.renderResults(result.results);self.setStatus(result.count+' title match(es) found'+(result.partial?' · more results may follow':''));
+    self.renderResults(result.results);
+    if(result.needsSelection)self.setStatus(result.results.length+' possible title match(es) · choose the correct identity to continue.');
+    else if(result.provider)self.setStatus('Source ready · '+result.provider);
+    else if(result.error)self.setStatus('Automatic playback could not complete.');
+    else if(result.stale)self.setStatus('Playback request superseded.');
+    else self.setStatus('Title discovery finished · no confident match found.');
   });});
 };
 WatchUI.prototype.selectResult=function(index){
