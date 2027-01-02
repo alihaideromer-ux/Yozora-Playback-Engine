@@ -6,6 +6,9 @@ import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
 import { resolveAnimeDunya } from "./animedunya.mjs";
 import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
+import { resolveFlixCloud } from "./flixcloud.mjs";
+import { resolveVidstream } from "./vidstream.mjs";
+import { resolveMegaVid } from "./megavid.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost, isAllowedCustomPort } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
@@ -266,6 +269,37 @@ async function handle(request, env) {
     } catch (error) {
       const failure = describeProviderError("MegaPlay", error);
       return Response.json(failure, { status: failure.status, headers:cors });
+    }
+  }
+  if (url.pathname === "/provider/megavid" && request.method === "GET") {
+    try {
+      const result = await resolveMegaVid({
+        anilistId: url.searchParams.get("anilistId"),
+        ep: url.searchParams.get("ep"),
+        type: url.searchParams.get("type") || "sub"
+      });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const failure = describeProviderError("MegaVid", error);
+      return Response.json(failure, { status:failure.status, headers:cors });
+    }
+  }
+  if (url.pathname === "/provider/flixcloud" && request.method === "GET") {
+    try {
+      const result = await resolveFlixCloud({ embedUrl:url.searchParams.get("embedUrl"), referer:url.searchParams.get("referer") || "" });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const failure = describeProviderError("FlixCloud", error);
+      return Response.json(failure, { status:failure.status, headers:cors });
+    }
+  }
+  if (url.pathname === "/provider/vidstream" && request.method === "GET") {
+    try {
+      const result = await resolveVidstream({ embedUrl:url.searchParams.get("embedUrl") });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const failure = describeProviderError("Vidstream", error);
+      return Response.json(failure, { status:failure.status, headers:cors });
     }
   }
   if (url.pathname === "/provider/xanime" && request.method === "GET") {

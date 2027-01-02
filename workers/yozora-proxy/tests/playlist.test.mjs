@@ -3,7 +3,7 @@ import { rewritePlaylist } from "../src/playlist.mjs";
 
 const base = "https://cdn.example.test/anime/episode/master.m3u8";
 const proxy = "https://proxy.example.test";
-const referer = "https://watch.example.test/";
+const referer = "https://flixcloud.cc/e/0ln1z7ooqnc2?v=2&autoPlay=true&skI=false&skO=false&project_r_ts=1798827976542";
 
 function upstream(proxyUrl) {
   const parsed = new URL(proxyUrl);

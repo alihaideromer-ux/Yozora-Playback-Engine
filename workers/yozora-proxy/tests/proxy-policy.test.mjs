@@ -56,3 +56,21 @@ test("allows only AnimeGG Vidcache custom-port delivery endpoints", async () => 
   assert.equal(isAllowedCustomPort("s113.vidcache.net.evil.test", "8166"), false);
   assert.equal(isAllowedCustomPort("example.com", "8161"), false);
 });
+
+test("allows the explicit FlixCloud decoder/embed and Vidstream legacy hosts", () => {
+  for (const host of ["flixcloud.cc", "player.flixcloud.cc", "enc-dec.app", "gogo-stream.com", "www.gogo-stream.com", "vidstreaming.io"]) {
+    assert.equal(isAllowedHost(host, env), true, host + " should be allowed");
+  }
+  for (const host of ["fake-flixcloud.cc", "flixcloud.cc.evil.test", "enc-dec.app.evil.test", "gogo-stream.com.evil.test", "fake-vidstreaming.io"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
+});
+
+test("allows only the observed MegaVid API and signed MP4 CDN hosts", () => {
+  for (const host of ["megavid.buzz", "cdn.anihoshi.tv"]) {
+    assert.equal(isAllowedHost(host, env), true, host + " should be allowed");
+  }
+  for (const host of ["fake-megavid.buzz", "megavid.buzz.evil.test", "anihoshi.tv", "cdn.anihoshi.tv.evil.test"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
+});
