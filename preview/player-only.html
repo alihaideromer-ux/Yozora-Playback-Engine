@@ -233,7 +233,7 @@ function mountPlayer(){
  if(typeof YozoraPlayback!=='function'){say('Playback SDK unavailable.',true);return false;}
  playback=new YozoraPlayback({container:$('player'),proxyBase:workerBase+'/proxy/stream',
   onTracks:function(tracks){updateSubtitleSettings(tracks);},
-  artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:true,fullscreen:true,fullscreenWeb:true}});
+  artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:false,fullscreen:true,fullscreenWeb:true}});
  playback.mount();setupPlayerSubtitleControls();return true;
 }
 function ensureStream(){
