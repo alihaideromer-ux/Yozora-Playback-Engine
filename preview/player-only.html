@@ -64,6 +64,8 @@ input{width:100%;background:#0c0f13}
 input::placeholder{color:#68717e}
 select:focus,input:focus-visible,button:focus-visible{outline:2px solid #aab4c4;outline-offset:2px;border-color:#929cac}
 .search-field{position:relative;min-width:0;width:100%}.search-field input{width:100%;height:44px;padding:10px 76px 10px 13px}.search-field #search{position:absolute;right:5px;top:50%;transform:translateY(-50%);padding:7px 11px;border-radius:7px;background:#e9ebef;color:#111318;border-color:#e9ebef;font-size:11px;line-height:1;font-weight:750}.search-field #search:hover{background:#fff;box-shadow:0 3px 12px #fff2}.search-field #search:disabled{transform:translateY(-50%)}
+.manual-actions{display:flex;align-items:center;gap:8px;margin:10px 0 0}.manual-action{padding:9px 12px;background:#171d27;color:#dce3ee;border:1px solid #465164;font-size:11px;font-weight:700}.manual-action.primary{background:#dfe5ed;color:#111720;border-color:#dfe5ed}.manual-action:disabled{opacity:.4;cursor:not-allowed}.manual-hint{font-size:10px;color:#778292}
+@media(max-width:680px){.manual-actions{margin-top:8px;flex-wrap:wrap}.manual-hint{flex-basis:100%}}
 button:disabled{opacity:.5;cursor:wait}
 .quick-tests{margin:12px 0 8px;padding:0 0 8px;border-bottom:1px solid #252a33}
 .quick-tests h2{font-size:9px;letter-spacing:.17em;color:#858e9d;font-weight:750;margin:0 0 11px}
@@ -201,6 +203,11 @@ button:disabled{opacity:.5;cursor:wait}
 </select>
 <div class="search-field"><input id="query" type="search" placeholder="Search anime…" autocomplete="off"><button id="search" type="button">Search</button></div>
 </section>
+<div class="manual-actions" aria-label="Manual provider resolution">
+<button type="button" id="manual-search" class="manual-action">Find title for manual provider</button>
+<button type="button" id="manual-resolve" class="manual-action primary" disabled>Resolve via selected provider</button>
+<span class="manual-hint" id="manual-hint">Choose a provider, find a title, select it, then resolve directly.</span>
+</div>
 <section class="quick-tests" aria-label="Quick test titles">
 <div class="quick-list">
 <button type="button" class="quick-title" data-title="Re:Zero − Starting Life in Another World">Re:Zero</button>
@@ -219,7 +226,7 @@ button:disabled{opacity:.5;cursor:wait}
 'use strict';
 var $=function(id){return document.getElementById(id);};
 var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
-var playback=null,stream=null,busy=false,aniZipBusy=false,logPaused=false,logEntries=[];
+var playback=null,stream=null,busy=false,aniZipBusy=false,logPaused=false,logEntries=[],manualSelected=false;
 function logEvent(message,level){
  if(logPaused)return;
  var now=new Date(),stamp=now.toLocaleTimeString();
@@ -382,6 +389,41 @@ async function searchAniZip(query){
  var payload=await response.json();if(payload.errors&&payload.errors.length)throw new Error(payload.errors[0].message||'AniList search failed');
  return (payload.data&&payload.data.Page&&payload.data.Page.media||[]).map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
 }
+$('provider').addEventListener('change',function(){if(manualSelected)$('manual-resolve').textContent='Resolve via '+this.value;});
+$('manual-search').addEventListener('click',async function(){
+ if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
+ if(!ensureStream())return;
+ busy=true;this.disabled=true;$('manual-resolve').disabled=true;$('results').innerHTML='';manualSelected=false;
+ try{
+  say('Manual mode · discovering title candidates without automatic provider resolution…');
+  var result=await stream.search(query,{provider:$('provider').value,autoSelect:false,waitForAll:true});
+  var items=result&&result.results||[];
+  render(items,function(item){
+   try{stream.select(item);manualSelected=true;stream.season=1;stream.episode=1;stream.setMode('sub');
+    render([item]);$('manual-resolve').disabled=false;$('manual-resolve').textContent='Resolve via '+$('provider').value;
+    say('Selected '+item.title+'. Ready for direct resolution through '+$('provider').value+'.');
+   }catch(error){say(error.message||String(error),true);}
+  });
+  if(items.length)say(items.length+' title candidate(s). Select one, then resolve through the chosen provider.');
+  else say('No title candidates found. Try another title or provider.');
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;$('manual-search').disabled=false;}
+});
+$('manual-resolve').addEventListener('click',async function(){
+ if(busy||!manualSelected||!stream||!stream.selected)return;
+ var provider=$('provider').value;
+ if(provider==='All'){say('Choose one specific provider before manual resolution.',true);return;}
+ busy=true;this.disabled=true;
+ try{
+  stream.season=1;stream.episode=1;stream.setMode('sub');
+  say('Manual provider resolution · '+stream.selected.title+' via '+provider+'…');
+  var result=await stream.resolveProvider(provider,'homepage manual provider selection');
+  if(result&&result.error)say(result.error.message||String(result.error),true);
+  else if(result&&result.stale)say('Manual provider request superseded.');
+  else if(result&&result.provider)say('Manual source ready · '+result.provider);
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;this.disabled=false;}
+});
 $('search').addEventListener('click',async function(){
  if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
  if(!ensureStream())return;
