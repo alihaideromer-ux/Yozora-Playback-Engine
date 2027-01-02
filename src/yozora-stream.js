@@ -235,12 +235,17 @@ StreamOrchestrator.prototype.search=async function(query,options){
   var catalogueProviders=[
     {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index',timeout:12000,catalogue:true}
   ];
+  var parkedCatalogueProviders=[
+    {name:'AnimeGG',path:'/provider/animegg-search?q=',label:'AnimeGG title index',timeout:18000,catalogue:true},
+    {name:'AniZone',path:'/provider/anizone-search?q=',label:'AniZone title index',timeout:18000,catalogue:true},
+    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000,catalogue:true}
+  ];
   var identityProviders=[
     {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search',timeout:12000},
     {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search',timeout:12000}
   ];
   var providers=allProviders?catalogueProviders.concat(identityProviders):
-    catalogueProviders.filter(function(provider){return provider.name===selectedProvider;}).concat(identityProviders);
+    catalogueProviders.concat(parkedCatalogueProviders).filter(function(provider){return provider.name===selectedProvider;}).concat(identityProviders);
   var unique=[],seen=Object.create(null),failures=[],variants=[value],variantSeen=Object.create(null);
   variantSeen[normalizedQuery]=true;
   var firstUsefulResolve,firstConfidentResolve;
