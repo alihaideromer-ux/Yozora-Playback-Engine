@@ -6,6 +6,8 @@ const path=require('path');
 const context={window:{},Date,JSON,Number,String,Array,Object,Math};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/provider-config.js'),'utf8'),context);
 const Config=context.window.YozoraProviderConfig;
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/yozora-stream.js'),'utf8'),context);
+const Stream=context.window.YozoraStreamOrchestrator;
 const store={value:null,getItem:function(){return this.value;},setItem:function(key,value){this.key=key;this.value=value;}};
 let config=Config.load({storage:store});
 assert.deepStrictEqual(Array.from(Config.ordered(config)),['MegaPlay','Xanime','AnimeDunya','MegaVid','AnimeGG','AniZone','AnimeParadise']);
@@ -22,4 +24,9 @@ assert.deepStrictEqual(Array.from(Config.ordered(restored)),['AnimeGG','Xanime',
 restored.providers.find(p=>p.id==='megaplay').enabled=false;
 assert.ok(Config.excluded(restored).includes('MegaPlay'));
 assert.strictEqual(Config.definition('animegg').health,'Unstable');
+const runtimeStorage={value:store.value,getItem:function(){return this.value;},setItem:function(k,v){this.value=v;}};
+const runtime=new Stream({workerBase:'https://worker.example',storage:runtimeStorage});
+assert.deepStrictEqual(Array.from(runtime.providerOrder),['AnimeGG','Xanime','AnimeDunya','MegaVid','MegaPlay','AniZone','AnimeParadise']);
+assert.deepStrictEqual(Array.from(runtime.automaticFallbackExcludedProviders),['AniZone','AnimeParadise']);
+console.log('Provider manager settings are applied to the playback resolver.');
 console.log('Provider runtime configuration tests passed.');
