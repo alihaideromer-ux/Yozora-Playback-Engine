@@ -220,7 +220,7 @@ YozoraPlayback.prototype.mount=function(target){
     },
     onTracks:function(tracks){
       self.updateArtControl('yozora-audio',[[-1,'Default']].concat((tracks.audio||[]).map(function(x){return [x.index,x.name||x.lang||('Audio '+(x.index+1))];})),-1);
-      self.updateArtControl('yozora-subtitles',[['-1','Off']].concat((tracks.subtitles||[]).map(function(x){return [x.key||('hls:'+x.index),x.name||x.lang||('Subtitle '+(x.index+1))];})),'-1');
+      if(!self.options.hideSubtitleControl)self.updateArtControl('yozora-subtitles',[['-1','Off']].concat((tracks.subtitles||[]).map(function(x){return [x.key||('hls:'+x.index),x.name||x.lang||('Subtitle '+(x.index+1))];})),'-1');
       if(typeof self.options.onTracks==='function')self.options.onTracks(tracks);
     }
   });
