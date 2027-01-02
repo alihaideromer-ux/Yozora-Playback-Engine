@@ -22,9 +22,21 @@ async function run(){
  var pending=await ambiguous.play('Ambiguous Title');
  assert.strictEqual(pending.needsSelection,true);
  assert.strictEqual(resolved,false);
+ var exact=new Stream({workerBase:'https://worker.example',storage:null}),states=[],exactResolved=false;
+ exact.onState=function(message){states.push(message);};
+ exact.select=function(item){this.selected=item;};
+ exact.search=async function(){return {results:[{title:'One Piece',score:92},{title:'One Piece: Episode of East Blue',score:91}]};};
+ exact.resolve=async function(){exactResolved=true;return {provider:'MegaPlay',sources:[{url:'https://media.example/episode.m3u8'}]};};
+ var exactResult=await exact.play('One Piece',{exactTitleMatch:true,season:1,episode:1});
+ assert.strictEqual(exactResult.provider,'MegaPlay');
+ assert.strictEqual(exact.selected.title,'One Piece');
+ assert.strictEqual(exactResolved,true);
+ assert.ok(!states.some(function(message){return /needs confirmation|choose the correct match/i.test(message);}),
+  'an exact quick-title match must be selected before any confirmation state is emitted');
  var playerPage=fs.readFileSync(__dirname+'/../preview/player-only.html','utf8');
  assert.ok(playerPage.includes('stream.play(query,{provider:$('),'homepage searches must use the shared engine pipeline');
  assert.ok(!playerPage.includes('quickAutoResolve'),'homepage must not keep a separate first-result auto-resolution path');
+ assert.ok(playerPage.includes('exactTitleMatch:true'),'quick titles must request exact-match selection inside the shared engine');
  console.log('Homepage automatic playback pipeline tests passed.');
 }
 run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
