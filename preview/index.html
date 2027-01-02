@@ -180,14 +180,15 @@ $("search").onclick=async function(){
 };
 $("presetTitles").addEventListener("click",function(event){
  var button=event.target.closest("button[data-anilist]");
- if(!button||!stream)return;
+ if(!button)return;
+ var engine=createStream();
  var title=button.getAttribute("data-title"),id=Number(button.getAttribute("data-anilist"));
  selectedKey="id:"+id;
  $("titleQuery").value=title;
  renderResults([{id:id,title:title,provider:"Preset identity",score:100,providers:["Preset identity"]}]);
  try{
-  stream.cancel();
-  stream.select({id:id,title:title,provider:"Preset identity"});
+  engine.cancel();
+  engine.select({id:id,title:title,provider:"Preset identity"});
   log("Preset selected",title+" · AniList "+id+" · discovery bypassed");
   log("Preset workflow","Starting AniZip enrichment → canonical identity → provider projection → provider resolution");
   resolveSelected();
