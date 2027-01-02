@@ -53,6 +53,7 @@ function StreamOrchestrator(options){
   this.restoringSession=false;
   this.restoringProvider=null;
   this.providerResolutionPromise=null;
+  this.automaticFallbackExcludedProviders=Array.isArray(options.automaticFallbackExcludedProviders)?options.automaticFallbackExcludedProviders.slice():['AnimeGG','AniZone','AnimeParadise'];
   this.discoveryCache=Object.create(null);
   this.discoveryCacheTtlMs=Math.max(30000,Number(options.discoveryCacheTtlMs)||10*60*1000);
   this.discoveryCacheLimit=Math.max(10,Number(options.discoveryCacheLimit)||60);
