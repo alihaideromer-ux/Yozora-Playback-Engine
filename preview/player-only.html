@@ -93,7 +93,7 @@ button:disabled{opacity:.5;cursor:wait}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 
 
-.log-panel{margin:0 0 15px;border:1px solid #272d37;border-radius:12px;background:linear-gradient(145deg,#11151b,#0c0f13);overflow:hidden}
+.log-panel{display:block!important;visibility:visible!important;opacity:1!important;position:relative;z-index:2;width:100%;min-height:44px;margin:0 0 15px;border:1px solid #272d37;border-radius:12px;background:linear-gradient(145deg,#11151b,#0c0f13);overflow:hidden}
 .log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #252b34}
 .log-title{display:flex;align-items:center;gap:9px;min-width:0}
 .log-title strong{display:block;font-size:9px;letter-spacing:.16em;color:#cbd1db}
@@ -102,7 +102,7 @@ button:disabled{opacity:.5;cursor:wait}
 .log-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .log-control{padding:6px 9px;border:1px solid #303744;border-radius:7px;background:#171c24;color:#aeb7c5;font-size:10px;font-weight:600}
 .log-control:hover{background:#222936;border-color:#596577;color:#fff}
-.log-output{height:112px;overflow:auto;padding:9px 12px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#aab4c2;scrollbar-width:thin;scrollbar-color:#343c49 transparent}
+.log-output{display:block;height:132px;min-height:72px;overflow:auto;padding:9px 12px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#aab4c2;scrollbar-width:thin;scrollbar-color:#343c49 transparent}
 .log-line{display:flex;gap:9px;white-space:pre-wrap;overflow-wrap:anywhere}
 .log-time{color:#657080;flex:none}
 .log-message{color:#b7c0ce}
@@ -276,7 +276,7 @@ $('log-clear').addEventListener('click',function(){logEntries=[];$('log-output')
 $('log-copy').addEventListener('click',function(){var text=logEntries.map(function(entry){return '['+entry.time+'] '+entry.message;}).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){say('Log copied to clipboard.');}).catch(function(){say('Unable to copy log from this browser.',true);});}else{say('Clipboard access is unavailable in this browser.',true);}});
 $('log-collapse').addEventListener('click',function(){var panel=document.querySelector('.log-panel'),collapsed=panel.classList.toggle('is-collapsed');this.textContent=collapsed?'Show':'Hide';this.setAttribute('aria-expanded',String(!collapsed));});
 logEvent('Yozora homepage initialized','success');
-mountPlayer();
+try{mountPlayer();}catch(error){say('Player initialization failed: '+(error.message||String(error)),true);}
 })();
 </script>
 </body>
