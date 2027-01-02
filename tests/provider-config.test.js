@@ -33,6 +33,9 @@ const playerPage=fs.readFileSync(path.join(__dirname,'../preview/player-only.htm
 const managerPage=fs.readFileSync(path.join(__dirname,'../preview/provider-manager.html'),'utf8');
 assert.ok(rootPage.indexOf('provider-config.js')<rootPage.indexOf('yozora-stream.js'),'Provider Lab must load settings before the resolver');
 assert.ok(playerPage.indexOf('provider-config.js')<playerPage.indexOf('yozora-stream.js'),'player-only page must load settings before the resolver');
+assert.ok(typeof runtime.play==='function','shared orchestrator must expose automatic title-to-playback');
+assert.ok(playerPage.includes('stream.play(query,{provider:$('),'homepage must use the shared automatic playback pipeline');
+assert.ok(!playerPage.includes('quickAutoResolve'),'homepage must not maintain a separate first-result resolver');
 assert.ok(rootPage.includes('./provider-manager.html'),'Provider Manager must be reachable from the HLS Lab');
 const inlineStart=managerPage.indexOf('<script>')+8;
 const inlineEnd=managerPage.indexOf('</script>',inlineStart);
