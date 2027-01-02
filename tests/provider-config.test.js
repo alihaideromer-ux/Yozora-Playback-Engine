@@ -36,6 +36,9 @@ assert.ok(playerPage.indexOf('provider-config.js')<playerPage.indexOf('yozora-st
 assert.ok(typeof runtime.play==='function','shared orchestrator must expose automatic title-to-playback');
 assert.ok(playerPage.includes('stream.play(query,{provider:$('),'homepage must use the shared automatic playback pipeline');
 assert.ok(!playerPage.includes('quickAutoResolve'),'homepage must not maintain a separate first-result resolver');
+assert.ok(playerPage.includes('class="lab-nav-menu"'),'player homepage must expose the HLS Lab navigation menu');
+['./index.html#workspace-overview','./index.html#stx-lab-entry','./index.html#player-panel','./index.html#provider-panel','./index.html#playlist-inspector-panel','./index.html#embed-explorer-panel','./index.html#diagnostics-panel','./provider-manager.html','./investigation-lab.html','./provider-workspace.html','./source-registry.html','./proxy-compatibility.html','./provider-compatibility.html','./customization-studio.html'].forEach(function(href){assert.ok(playerPage.includes('href="'+href+'"'),'homepage Lab navigation must include '+href);});
+
 assert.ok(rootPage.includes('./provider-manager.html'),'Provider Manager must be reachable from the HLS Lab');
 const inlineStart=managerPage.indexOf('<script>')+8;
 const inlineEnd=managerPage.indexOf('</script>',inlineStart);
