@@ -941,7 +941,7 @@ StreamOrchestrator.prototype.play=async function(query,options){
   if(!this.selected&&options.exactTitleMatch&&discovery&&Array.isArray(discovery.results)){
     var requestedTitle=normalize(title);
     var exactMatches=discovery.results.filter(function(item){
-      return normalize(item&&item.title)===requestedTitle;
+      return matchesTitleVariant(item,title);
     });
     if(exactMatches.length===1){
       this.select(exactMatches[0]);
