@@ -411,7 +411,7 @@ async function playQuickTitle(button){
  try{
   $('query').value=title;
   say('Starting '+title+' · Season 1, Episode 1…');
-  var result=await stream.play(title,{provider:$('provider').value,season:1,episode:1,mode:'sub'});
+  var result=await stream.play(title,{provider:$('provider').value,season:1,episode:1,mode:'sub',exactTitleMatch:true});
   if(result&&result.needsSelection){
    var matches=result.results||result.discovery&&result.discovery.results||[];
    var exact=matches.filter(function(item){return normalizeQuickTitle(item.title)===normalizeQuickTitle(title);});
