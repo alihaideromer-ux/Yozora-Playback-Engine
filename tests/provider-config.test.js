@@ -40,5 +40,8 @@ assert.ok(inlineStart>=8&&inlineEnd>inlineStart,'Provider Manager must have one 
 new vm.Script(managerPage.slice(inlineStart,inlineEnd));
 assert.ok(managerPage.includes('Include in stream lookup'),'Provider Manager must expose stream lookup participation');
 assert.ok(managerPage.includes('Reset defaults'),'Provider Manager must expose reset behavior');
+assert.ok(managerPage.includes('Test provider'),'Provider Manager must expose isolated per-provider tests');
+assert.ok(managerPage.includes('onSources:function(sources,detail){sourceCount='),'Provider tests must collect sources without starting playback');
+assert.ok(managerPage.includes('providerConfig:config'),'Provider tests must use saved config without mutating it');
 console.log('Provider manager settings are applied to the playback resolver.');
 console.log('Provider runtime configuration tests passed.');
