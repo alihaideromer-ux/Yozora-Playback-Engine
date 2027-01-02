@@ -1,0 +1,30 @@
+'use strict';
+var assert=require('assert');
+var fs=require('fs');
+var vm=require('vm');
+var source=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
+var context={window:{},Promise:Promise,Date:Date,URLSearchParams:URLSearchParams,setTimeout:setTimeout,clearTimeout:clearTimeout};
+vm.runInNewContext(source,context);
+var Stream=context.window.YozoraStreamOrchestrator;
+async function run(){
+ var stream=new Stream({workerBase:'https://worker.example',storage:null}),calls=[];
+ stream.search=async function(query,options){calls.push(['search',query,options.autoSelect,options.waitForAll]);this.selected={title:'Automatic Test',id:42};return {results:[this.selected],selected:this.selected,autoSelected:true};};
+ stream.resolve=async function(options){calls.push(['resolve',options.reason]);return {provider:'MegaPlay',sources:[{url:'https://media.example/episode.m3u8'}]};};
+ var result=await stream.play('Automatic Test',{episode:4,mode:'dub'});
+ assert.strictEqual(result.provider,'MegaPlay');
+ assert.strictEqual(result.sources.length,1);
+ assert.strictEqual(stream.episode,4);
+ assert.strictEqual(stream.mode,'dub');
+ assert.deepStrictEqual(calls,[['search','Automatic Test',true,false],['resolve','automatic title-to-playback pipeline']]);
+ var ambiguous=new Stream({workerBase:'https://worker.example',storage:null}),resolved=false;
+ ambiguous.search=async function(query){this.selected=null;return {results:[{title:'A',score:92},{title:'B',score:91}]};};
+ ambiguous.resolve=async function(){resolved=true;return {};};
+ var pending=await ambiguous.play('Ambiguous Title');
+ assert.strictEqual(pending.needsSelection,true);
+ assert.strictEqual(resolved,false);
+ var playerPage=fs.readFileSync(__dirname+'/../preview/player-only.html','utf8');
+ assert.ok(playerPage.includes('stream.play(query,{provider:$('),'homepage searches must use the shared engine pipeline');
+ assert.ok(!playerPage.includes('quickAutoResolve'),'homepage must not keep a separate first-result auto-resolution path');
+ console.log('Homepage automatic playback pipeline tests passed.');
+}
+run().catch(function(error){console.error(error.stack||error);process.exitCode=1;});
