@@ -37,7 +37,7 @@ button{background:#e7e9ed;color:#101216;border:0;border-radius:8px;padding:10px 
 <script>
 (function(){
 'use strict';
-var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status'),lifecycle=document.getElementById('lifecycle'),active=null;
+var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status'),lifecycle=document.getElementById('lifecycle'),active=null,mountToken=0;
 function parseRef(value){
  var s=String(value||'').trim(),m,playlist='';
  if(/^[A-Za-z0-9_-]{11}$/.test(s))return {videoId:s};
@@ -48,6 +48,7 @@ function parseRef(value){
  return playlist?{playlistId:playlist}:{};
 }
 function mount(ref,isSample){
+ var token=++mountToken;
  if(active){active.destroy();active=null;}
  var descriptor=window.YozoraPlayerContract.create({
   id:'youtube-'+(ref.videoId||ref.playlistId),
@@ -62,7 +63,7 @@ function mount(ref,isSample){
  window.YozoraYouTubeAdapter.mount({container:frame,descriptor:descriptor,contract:window.YozoraPlayerContract,onEvent:function(event){
   lifecycle.textContent='Player lifecycle: '+event.type+(event.detail&&event.detail.state?' · '+event.detail.state:'');
   if(event.type==='error')status.textContent='YouTube player error: '+(event.detail.message||event.detail.code||'unknown');
- }}).then(function(controller){active=controller;}).catch(function(error){lifecycle.textContent='Player lifecycle: error';status.textContent=error.message||String(error);});
+ }}).then(function(controller){if(token!==mountToken){controller.destroy();return;}active=controller;}).catch(function(error){if(token!==mountToken)return;lifecycle.textContent='Player lifecycle: error';status.textContent=error.message||String(error);});
 }
 document.getElementById('load').addEventListener('click',function(){
  var ref=parseRef(field.value);
@@ -72,7 +73,7 @@ document.getElementById('load').addEventListener('click',function(){
 mount({videoId:'1AQtGDYVs7k'},true);
 })();
 </script>
-'use strict';
+</body></html>
 var field=document.getElementById('video'),frame=document.getElementById('yt'),status=document.getElementById('status');
 function getId(value){
  var s=String(value||'').trim(),m;
