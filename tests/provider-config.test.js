@@ -37,7 +37,8 @@ assert.ok(typeof runtime.play==='function','shared orchestrator must expose auto
 assert.ok(playerPage.includes('stream.play(query,{provider:$('),'homepage must use the shared automatic playback pipeline');
 assert.ok(!playerPage.includes('quickAutoResolve'),'homepage must not maintain a separate first-result resolver');
 assert.ok(playerPage.includes('class="lab-nav-menu"'),'player homepage must expose the HLS Lab navigation menu');
-assert.ok(playerPage.includes('.discovery input{grid-column:1')&&playerPage.includes('.discovery button{grid-column:2'),'homepage search field and button must stay on one row on narrow screens');
+assert.ok(playerPage.includes('<div class="search-field"><input id="query"')&&playerPage.includes('<button id="search" type="button">Search</button>'),'homepage search button must be nested inside the search field');
+assert.ok(playerPage.includes('.search-field #search{position:absolute;right:5px'),'homepage search button must be compact and positioned inside the search field');
 ['./index.html#workspace-overview','./index.html#stx-lab-entry','./index.html#player-panel','./index.html#provider-panel','./index.html#playlist-inspector-panel','./index.html#embed-explorer-panel','./index.html#diagnostics-panel','./provider-manager.html','./investigation-lab.html','./provider-workspace.html','./source-registry.html','./proxy-compatibility.html','./provider-compatibility.html','./customization-studio.html'].forEach(function(href){assert.ok(playerPage.includes('href="'+href+'"'),'homepage Lab navigation must include '+href);});
 
 assert.ok(rootPage.includes('href="./player-only.html"'),'HLS Lab must provide a direct link back to the player homepage');
