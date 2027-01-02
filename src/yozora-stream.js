@@ -44,6 +44,8 @@ function StreamOrchestrator(options){
   this.onSources=options.onSources||function(){};
   this.onError=options.onError||function(){};
   this.onResponse=options.onResponse||function(){};
+  this.onRequest=options.onRequest||function(){};
+  this.requestSequence=0;
   this.selected=null;
   this.providerCursor=-1;
   this.activeProvider=null;
@@ -178,7 +180,8 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs,ext
   var timeout=Number(timeoutMs)||15000;
   var requestPath=String(path).split('?')[0];
   for(var attempt=0;attempt<2;attempt++){
-    var attemptStartedAt=Date.now();
+    var attemptStartedAt=Date.now(),requestId=++this.requestSequence;
+    try{this.onRequest({requestId:requestId,label:label,path:requestPath,attempt:attempt+1});}catch(ignoreRequestCallback){}
     var controller=typeof AbortController==='function'?new AbortController():null;
     var abortFromExternal=function(){if(controller)controller.abort();};
     if(externalSignal){
@@ -202,7 +205,7 @@ StreamOrchestrator.prototype.requestJson=async function(path,label,timeoutMs,ext
             diagnosticBody=JSON.stringify(diagnosticPayload);
           }catch(ignoreMegaVidDiagnosticParse){}
         }
-        this.onResponse({label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:diagnosticBody});
+        this.onResponse({requestId:requestId,attempt:attempt+1,label:label,path:requestPath,status:response.status,ok:response.ok,elapsedMs:Date.now()-attemptStartedAt,body:diagnosticBody});
       }catch(ignoreResponseCallback){}
       var data;
       try{data=JSON.parse(raw);}catch(error){throw new Error(label+' returned non-JSON HTTP '+response.status+' · '+requestPath+' · '+(Date.now()-attemptStartedAt)+'ms');}
