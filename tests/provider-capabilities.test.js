@@ -47,6 +47,7 @@ async function run(){
   onLog:function(message){logs.push(message);}
  });
  stream.providerOrder=['AnimeDunya','AnimeGG'];
+ stream.automaticFallbackExcludedProviders=[]; // Explicitly exercise the parked adapter's capability behavior.
  stream.mode='dub';
  stream.selected={title:'Capability Test'};
  var called=[];
