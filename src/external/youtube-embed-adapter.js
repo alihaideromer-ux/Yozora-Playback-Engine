@@ -52,7 +52,7 @@ function mount(options){
   var playerVars={playsinline:1,rel:0,origin:root.location&&root.location.origin||''};
   if(descriptor.external.playlistId){playerVars.listType='playlist';playerVars.list=descriptor.external.playlistId;}
   player=new YT.Player(container,{width:'100%',height:'100%',videoId:descriptor.external.videoId,playerVars:playerVars,events:{
-   onReady:function(event){emit(callback,'ready',{videoId:descriptor.external.videoId});if(options.autoplay)event.target.playVideo();},
+   onReady:function(event){if(Number.isFinite(options.startSeconds)&&options.startSeconds>0)event.target.seekTo(options.startSeconds,true);emit(callback,'ready',{videoId:descriptor.external.videoId,startSeconds:Number.isFinite(options.startSeconds)?options.startSeconds:0});if(options.autoplay)event.target.playVideo();},
    onStateChange:function(event){var names={'-1':'unstarted',0:'ended',1:'playing',2:'paused',3:'buffering',5:'cued'};emit(callback,'statechange',{state:names[String(event.data)]||'unknown',stateCode:event.data,currentTime:event.target.getCurrentTime(),duration:event.target.getDuration()});},
    onError:function(event){emit(callback,'error',{code:event.data,message:'YouTube player error'});}
   }});
