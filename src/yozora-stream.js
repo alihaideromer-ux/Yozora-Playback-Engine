@@ -230,11 +230,10 @@ StreamOrchestrator.prototype.search=async function(query,options){
     return cachedResult;
   }
 
+  // Only the currently retained catalogue adapter participates in discovery.
+  // Unreliable playback providers remain available for direct Lab investigation.
   var catalogueProviders=[
-    {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index',timeout:12000,catalogue:true},
-    {name:'AnimeGG',path:'/provider/animegg-search?q=',label:'AnimeGG title index',timeout:18000,catalogue:true},
-    {name:'AniZone',path:'/provider/anizone-search?q=',label:'AniZone title index',timeout:18000,catalogue:true},
-    {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000,catalogue:true}
+    {name:'Xanime',path:'/provider/anime-search?q=',label:'Xanime title index',timeout:12000,catalogue:true}
   ];
   var identityProviders=[
     {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search',timeout:12000},
@@ -751,9 +750,14 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   var self=this;
   var operation=(async function(){
     var seq=++self.sequence,failures=[];
+    self.onLog('Provider policy · AnimeGG, AniZone, and AnimeParadise are parked from automatic fallback; direct Lab testing remains available.');
     while(self.providerCursor<self.providerOrder.length-1){
+      var candidates=self.providerOrder.map(function(name,index){return {provider:name,index:index};}).filter(function(item){
+        return item.index>self.providerCursor&&self.automaticFallbackExcludedProviders.indexOf(item.provider)===-1;
+      });
+      if(!candidates.length)break;
       if(self.providerHealth){
-        var healthChoice=self.providerHealth.nextAvailable(self.providerOrder,self.providerCursor+1);
+        var healthChoice=self.providerHealth.nextAvailable(candidates.map(function(item){return item.provider;}),0);
         if(!healthChoice||healthChoice.remainingMs>0){
           if(healthChoice){
             self.onLog('Provider health · all remaining providers cooling down · next '+healthChoice.provider+' in '+Math.ceil(healthChoice.remainingMs/1000)+'s.');
@@ -761,10 +765,10 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
           }
           break;
         }
-        self.providerCursor=healthChoice.index;
+        self.providerCursor=self.providerOrder.indexOf(healthChoice.provider);
         var healthState=self.providerHealth.get(healthChoice.provider);
         if(healthState.status==='half-open')self.onLog('Provider health · half-open retry · '+healthChoice.provider+'.');
-      }else self.providerCursor++;
+      }else self.providerCursor=candidates[0].index;
       if(!self.current(seq))return {stale:true};
       var provider=self.providerOrder[self.providerCursor],result;
       self.activeProvider=provider;
@@ -805,7 +809,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
     if(!self.current(seq))return {stale:true};
     var error=new Error('All configured providers failed · '+failures.join(' · '));
     self.onState('All providers exhausted. No playable source was found.','bad');
-    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise → MegaVid.');
+    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeDunya → MegaVid (unreliable providers parked).');
     self.onError(error);
     return {error:error,failures:failures};
   })().finally(function(){
