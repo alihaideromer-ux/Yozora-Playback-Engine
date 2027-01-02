@@ -222,7 +222,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
     return {results:[],error:emptyError};
   }
 
-  // A recent completed search is cheaper and more reliable than repeating four
+  // A recent completed search is cheaper and more reliable than repeating
   // upstream requests. Cache is instance-local and bounded to avoid storage growth.
   var cached=this.discoveryCache[cacheKey],now=Date.now();
   if(cached&&now-cached.savedAt<cached.ttl){
@@ -252,9 +252,11 @@ StreamOrchestrator.prototype.search=async function(query,options){
     {name:'AniZone',path:'/provider/anizone-search?q=',label:'AniZone title index',timeout:18000,catalogue:true},
     {name:'AnimeParadise',path:'/provider/animeparadise-search?q=',label:'AnimeParadise title search',timeout:22000,catalogue:true}
   ];
+  // AniList is temporarily excluded from automatic discovery because its
+  // Worker endpoint is currently returning HTTP 502/manual-block responses.
+  // Keep Kitsu as the canonical identity source alongside the Xanime catalogue.
   var identityProviders=[
-    {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search',timeout:12000},
-    {name:'AniList',path:'/provider/anilist-search?q=',label:'AniList title search',timeout:12000}
+    {name:'Kitsu',path:'/provider/anime-identity?q=',label:'Kitsu identity search',timeout:12000}
   ];
   var providers=allProviders?catalogueProviders.concat(identityProviders):
     catalogueProviders.concat(parkedCatalogueProviders).filter(function(provider){return provider.name===selectedProvider;}).concat(identityProviders);
@@ -265,7 +267,7 @@ StreamOrchestrator.prototype.search=async function(query,options){
   var firstConfident=new Promise(function(resolve){firstConfidentResolve=resolve;});
   var earlyResolved=false,confidentResolved=false;
   this.onState('Fast discovery · checking title indexes and identity sources concurrently…','');
-  this.onLog('Title discovery · '+value+' · parallel lookup across 6 sources.');
+  this.onLog('Title discovery · '+value+' · parallel lookup across '+providers.length+' sources ('+providers.map(function(provider){return provider.name;}).join(', ')+').');
 
   function cloneResults(){
     return unique.map(function(item){
