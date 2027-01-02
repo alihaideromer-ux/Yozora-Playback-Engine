@@ -381,7 +381,7 @@ $('search').addEventListener('click',async function(){
    var result=await stream.search(query,{provider:$('provider').value,autoSelect:false,waitForAll:false});
    if(result&&result.failures&&result.failures.length)console.warn('[Yozora] Discovery failures',result.failures);
    if(autoResolve&&!quickResolutionStarted&&result&&result.results&&result.results.length){var quickMatch=result.results[0];quickResolutionStarted=true;quickAutoResolve=false;stream.select(quickMatch);render([quickMatch]);logEvent('First usable title result · '+quickMatch.title+' · starting playback immediately.','success');resolveSelected($('provider').value,'Quick test title · first usable result');}
-   if(result&&result.results&&result.results.length)say(result.results.length+' title(s). Tap a title to resolve automatically.');
+   if(!quickResolutionStarted&&result&&result.results&&result.results.length)say(result.results.length+' title(s). Tap a title to resolve automatically.');
   }
  }catch(error){say(error.message||String(error),true);}
  finally{if(autoResolve&&!quickResolutionStarted)quickAutoResolve=false;busy=false;$('search').disabled=false;$('search').textContent='Search';}
