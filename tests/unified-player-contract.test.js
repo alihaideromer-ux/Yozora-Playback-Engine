@@ -1,13 +1,13 @@
 'use strict';
 const assert=require('assert');
 const Contract=require('../src/unified-player-contract.js');
-const identity={canonicalId:'anilist:123',title:'SPY×FAMILY',season:1,episode:1};
+const identity={canonicalId:'anilist:140960',title:'SPY×FAMILY',season:1,episode:1};
 const youtube=Contract.create({id:'yt-spy-family-s1e1',playerType:'youtube-embed',identity:identity,audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'available',region:'IN'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
 assert.strictEqual(youtube.playerType,'youtube-embed');
 assert.strictEqual(youtube.audio.mode,'hi');
-const seasonCompilation=Contract.create({id:'yt-season-compilation',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
+const seasonCompilation=Contract.create({id:'yt-season-compilation',playerType:'youtube-embed',identity:{canonicalId:'anilist:140960',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
 assert.strictEqual(seasonCompilation.identity.scope,'season');
-const playlist=Contract.create({id:'yt-official-playlist',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'unknown',language:'und',evidenceState:'unknown'},availability:{state:'unknown'},external:{platform:'youtube',playlistId:'PL1234567890'}});
+const playlist=Contract.create({id:'yt-official-playlist',playerType:'youtube-embed',identity:{canonicalId:'anilist:140960',title:'SPY×FAMILY',scope:'season',season:1},audio:{mode:'unknown',language:'und',evidenceState:'unknown'},availability:{state:'unknown'},external:{platform:'youtube',playlistId:'PL1234567890'}});
 assert.strictEqual(playlist.external.playlistId,'PL1234567890');
 assert.strictEqual(Contract.validate(Object.assign({},youtube,{source:{url:'https://example.com/a.m3u8',type:'hls'}})).valid,false);
 assert.strictEqual(Contract.validate(Object.assign({},youtube,{external:{platform:'youtube',videoId:'bad'}})).valid,false);
