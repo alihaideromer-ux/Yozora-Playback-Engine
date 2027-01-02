@@ -259,7 +259,9 @@ Runtime.prototype.selectResult=function(index){
 };
 Runtime.prototype.play=async function(query,options){
   if(this.destroyed||!this.stream)throw new Error('Yozora Watch Runtime is not mounted.');
-  var generation=this.generation,result=await this.stream.play(query||this.context.media.title,options||{});
+  var generation=this.generation;
+  this.selected=null;
+  var result=await this.stream.play(query||this.context.media.title,options||{});
   if(generation!==this.generation||this.destroyed)return {stale:true};
   if(result&&result.selected){
     this.selected=result.selected;
