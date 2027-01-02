@@ -149,25 +149,35 @@ async function resolveEmbed(embedUrl, signal) {
   try { payload = await sourcesResponse.json(); }
   catch { throw new Error("MegaPlay source metadata response was not JSON."); }
   payload = await decodeSourcePayload(payload);
-  const file = payload?.sources?.file;
-  if (typeof file !== "string" || !/^https?:\/\//i.test(file)) {
+  // MegaPlay commonly returns one master-playlist URL, but some responses
+  // expose multiple rendition/server candidates. Preserve every valid entry;
+  // hls.js will enumerate the resolutions inside each master playlist.
+  const rawSources = payload?.sources;
+  let candidates = [];
+  if (Array.isArray(rawSources)) candidates = rawSources;
+  else if (Array.isArray(rawSources?.files)) candidates = rawSources.files;
+  else if (Array.isArray(rawSources?.file)) candidates = rawSources.file;
+  else if (typeof rawSources?.file === "string") candidates = [{ ...rawSources, url:rawSources.file }];
+  else if (typeof payload?.file === "string") candidates = [{ ...payload, url:payload.file }];
+  candidates = candidates.map(item => typeof item === "string" ? { url:item } : item).filter(Boolean);
+  if (!candidates.length) {
     throw new Error("MegaPlay source metadata returned no usable video URL (player data-id " + fileId + ").");
   }
   // MegaPlay's media CDN expects the provider origin as Referer/Origin,
   // not the individual episode embed URL used by getSourcesNew.
-  const normalized = normalizeProviderSources({
-    ...payload,
-    url:file,
-    referer:BASE_URL + "/",
+  const normalized = normalizeProviderSources(candidates.map(source => ({
+    ...source,
+    referer:source.referer || BASE_URL + "/",
     provider:"MegaPlay",
-    subtitles:normalizeTracks(payload.tracks)
-  });
+    subtitles:Array.isArray(source.subtitles) ? source.subtitles : normalizeTracks(payload.tracks)
+  })));
   if (!normalized.sources.length) {
     throw new Error("MegaPlay source failed shared validation: " +
       normalized.diagnostics.rejected.map(item => item.reason).join(", "));
   }
-  // Keep the legacy provider field while exposing the shared canonical fields.
-  return { mapped:true, source:{ ...normalized.sources[0], provider:"MegaPlay" }};
+  // Keep all normalized candidates. Master playlists remain intact so the
+  // playback SDK can expose every resolution advertised by their manifests.
+  return { mapped:true, sources:normalized.sources.map(source => ({ ...source, provider:"MegaPlay" })) };
 }
 
 export async function resolveMegaPlay({ anilistId, malId, anikotoId, title, ep, type = "sub" }) {
@@ -190,7 +200,7 @@ export async function resolveMegaPlay({ anilistId, malId, anikotoId, title, ep, 
       const result = await resolveEmbed(embedUrl,controller.signal);
       if (result.mapped) {
         return {provider:"MegaPlay",found:true,available:true,anilistId:id||null,malId:mal||null,
-          anikotoId:null,episode,type,sources:[result.source]};
+          anikotoId:null,episode,type,sources:result.sources};
       }
       failures.push("mapping not found at " + new URL(embedUrl).pathname);
     }
