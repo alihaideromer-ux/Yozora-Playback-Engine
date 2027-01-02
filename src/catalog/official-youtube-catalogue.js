@@ -191,7 +191,7 @@ function resolveEpisode(episode){
   external:{platform:'youtube',videoId:VIDEO_ID},
   startSeconds:chapter.startSeconds,
   chapter:{episode:chapter.episode,title:chapter.title,startSeconds:chapter.startSeconds},
-  source:{publisher:'Muse India',sourceUrl:SOURCE_URL,sourceScope:'season-compilation',checkedAt:'2027-01-02'}
+  provider:{publisher:'Muse India',sourceUrl:SOURCE_URL,sourceScope:'season-compilation',checkedAt:'2027-01-02'}
  };
 }
 return {id:'muse-india-spy-family-s1-hi',publisher:'Muse India',title:'SPY×FAMILY Season 1',videoId:VIDEO_ID,sourceUrl:SOURCE_URL,scope:'season-compilation',language:'hi',evidenceState:'catalogue-declared',chapters:chapters.map(function(item){return Object.assign({},item);}),resolveEpisode:resolveEpisode};
