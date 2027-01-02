@@ -88,22 +88,16 @@ YozoraPlayback.prototype.refreshSkipTimeline=function(){
   if(!this.art||!this.video)return false;
   var duration=Number(this.video.duration)||0,track=this.findSkipTimelineTrack();
   if(!track||!duration||!isFinite(duration))return false;
-  // Draw against the full progress-control host, but calculate the marker's Y
-  // coordinate from the visible seek line's measured center. This keeps it on
-  // the line even when ArtPlayer's control wrapper is taller than the track.
-  var host=null;
-  if(this.screen&&this.screen.querySelector)host=this.screen.querySelector('.art-control-progress');
-  if(!host)host=track.parentNode||track;
-  if(this.skipTimeline&&this.skipTimeline.parentNode!==host){this.skipTimeline.parentNode&&this.skipTimeline.parentNode.removeChild(this.skipTimeline);this.skipTimeline=null;}
-  var trackRect=track.getBoundingClientRect(),hostRect=host.getBoundingClientRect();
-  if(!trackRect||!hostRect||!trackRect.width||!hostRect.width)return false;
+  // The marker layer is a direct child of the visible seek track. Its bounds
+  // therefore exactly match the timeline's bounds: no wrapper offsets or
+  // separately calculated vertical coordinates.
+  if(this.skipTimeline&&this.skipTimeline.parentNode!==track){this.skipTimeline.parentNode&&this.skipTimeline.parentNode.removeChild(this.skipTimeline);this.skipTimeline=null;}
   if(!this.skipTimeline){
     this.skipTimeline=document.createElement('div');
     this.skipTimeline.className='yozora-playback__timeline-markers';
     this.skipTimeline.setAttribute('aria-hidden','true');
-    host.appendChild(this.skipTimeline);
+    track.appendChild(this.skipTimeline);
   }
-  var lineCenter=(Number(trackRect.top)||0)+(Number(trackRect.height)||0)/2-(Number(hostRect.top)||0);
   var self=this,html=[];
   ['intro','outro'].forEach(function(kind){
     var interval=self.getSkipInterval(kind);
@@ -111,7 +105,7 @@ YozoraPlayback.prototype.refreshSkipTimeline=function(){
     var start=Math.max(0,Math.min(100,interval.start/duration*100));
     var end=Math.max(0,Math.min(100,interval.end/duration*100));
     if(end<=start)return;
-    html.push('<span class="yozora-playback__timeline-marker yozora-playback__timeline-marker--'+kind+'" data-kind="'+kind+'" title="'+(kind==='intro'?'Intro':'Outro')+'" style="left:'+start+'%;width:'+(end-start)+'%;top:'+lineCenter+'px"></span>');
+    html.push('<span class="yozora-playback__timeline-marker yozora-playback__timeline-marker--'+kind+'" data-kind="'+kind+'" title="'+(kind==='intro'?'Intro':'Outro')+'" style="left:'+start+'%;width:'+(end-start)+'%"></span>');
   });
   this.skipTimeline.innerHTML=html.join('');
   return true;
@@ -271,7 +265,7 @@ YozoraPlayback.prototype.updateArtControl=function(name,items,defaultValue){
 YozoraPlayback.prototype.injectStyles=function(){
   if(document.getElementById('yozora-playback-styles'))return;
   var style=document.createElement('style');style.id='yozora-playback-styles';
-  style.textContent='.yozora-playback__timeline-markers{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}.yozora-playback__timeline-marker{position:absolute;height:4px;min-width:3px;transform:translateY(-50%);opacity:.48;border-radius:999px;box-shadow:none}.yozora-playback__timeline-marker--intro{background:#f0b34a}.yozora-playback__timeline-marker--outro{background:#66c7a5}.art-control-progress{position:relative}.art-progress{position:relative}.yozora-playback__skip{position:absolute;right:5%;bottom:18%;z-index:30;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 16px;background:rgba(20,20,20,.88);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35)}.yozora-playback__skip[hidden]{display:none}.yozora-playback__skip:focus-visible{outline:2px solid #fff;outline-offset:3px}.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
+  style.textContent='.yozora-playback__timeline-markers{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}.yozora-playback__timeline-marker{position:absolute;top:0;bottom:0;height:auto;min-width:3px;transform:none;opacity:.48;border-radius:999px;box-shadow:none}.yozora-playback__timeline-marker--intro{background:#f0b34a}.yozora-playback__timeline-marker--outro{background:#66c7a5}.art-control-progress{position:relative}.art-progress{position:relative}.yozora-playback__skip{position:absolute;right:5%;bottom:18%;z-index:30;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 16px;background:rgba(20,20,20,.88);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35)}.yozora-playback__skip[hidden]{display:none}.yozora-playback__skip:focus-visible{outline:2px solid #fff;outline-offset:3px}.yozora-playback{width:100%;color:inherit;font:inherit}.yozora-playback__screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.yozora-playback__screen.artplayer-app{width:100%;height:auto;aspect-ratio:16/9;background:#000}.yozora-playback__screen .art-video-player{width:100%;height:100%}.yozora-playback__video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.yozora-playback__status{min-height:20px;margin-top:8px;font-size:12px;opacity:.8}.yozora-playback__status[data-state="bad"]{color:#ef7777}.yozora-playback__status[data-state="good"]{color:#8bcf9a}';
   document.head.appendChild(style);
 };
 YozoraPlayback.prototype.setSessionId=function(sessionId){this.sessionId=String(sessionId||'');this._resumeTarget=0;this._resumeApplied=true;return this;};
