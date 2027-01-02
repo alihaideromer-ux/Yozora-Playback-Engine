@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090b">
+<title>Yozora</title>
+<link rel="stylesheet" href="../src/yozora-playback.css">
+<script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+<script src="../src/core/hls-engine.js"></script>
+<script src="../src/yozora-playback.js"></script>
+<script src="../src/identity/anizip-resolver.js"></script>
+<script src="../src/provider-config.js"></script>
+<script src="../src/yozora-stream.js"></script>
+<style>
+:root{color-scheme:dark;background:#08090b;color:#eee;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#20232b 0,transparent 50%),#08090b}
+.home{width:min(1120px,100%);margin:auto;padding:clamp(18px,4vw,44px)}
+.brand{font-size:22px;font-weight:750;letter-spacing:.16em;margin:0 0 26px}
+#player{width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;border-radius:12px}
+.discovery{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(180px,.8fr) minmax(220px,1.8fr) auto;gap:10px;margin:22px 0 12px}
+select,input,button{font:inherit;color:#eee;background:#14161b;border:1px solid #30343d;border-radius:8px;padding:12px;min-width:0}
+input{width:100%}button{cursor:pointer;background:#e8e9ec;color:#111318;border-color:#e8e9ec;font-weight:650}
+button:disabled{opacity:.5;cursor:wait}
+
+.quick-tests{margin:14px 0 18px}
+.quick-tests h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8e95a2;font-weight:650;margin:0 0 9px}
+.quick-list{display:flex;flex-wrap:wrap;gap:8px}
+.quick-title{background:#111318;color:#dfe2e8;border:1px solid #292e38;padding:9px 12px;font-size:13px;font-weight:550}
+.quick-title:hover{border-color:#747d8d;background:#191c23}
+#status{min-height:22px;color:#aeb4c0;font-size:13px;margin:8px 0 12px}
+#results{display:grid;gap:8px}
+.result{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#111318;color:#eee;border:1px solid #282c35;font-weight:500}
+.result small{color:#969daa}
+@media(max-width:680px){.home{padding:16px}.discovery{grid-template-columns:1fr 1fr}.discovery input{grid-column:1/-1}.discovery button{grid-column:1/-1}#player{border-radius:0}.home{padding-left:0;padding-right:0}.brand,.discovery,#status,#results{margin-left:14px;margin-right:14px}.brand{margin-top:8px}}
+
+/* Homepage player UI refinement */
+:root{--bg:#08090b;--panel:#111318;--panel-raised:#171a20;--line:#292e38;--muted:#8d95a3;--soft:#c7cbd3;--white:#f4f5f7}
+body{background:radial-gradient(ellipse at 50% -24%,rgba(112,121,140,.18),transparent 48%),linear-gradient(180deg,#0b0d11 0%,#08090b 58%);color:var(--white)}
+.home{width:min(1160px,100%);padding:clamp(20px,4vw,48px)}
+.home-header{position:relative;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.lab-nav{position:relative;z-index:40}.lab-nav summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid #343b47;border-radius:9px;background:#141820;color:#d8dee8;font-size:9px;font-weight:750;letter-spacing:.12em;cursor:pointer}.lab-nav summary::-webkit-details-marker{display:none}.lab-nav summary:after{content:'⌄';font-size:12px;color:#8792a2}.lab-nav[open] summary{border-color:#687487;background:#1a202a}.lab-nav-menu{position:absolute;right:0;top:calc(100% + 8px);display:grid;grid-template-columns:repeat(2,minmax(155px,1fr));gap:4px;width:min(390px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;padding:8px;border:1px solid #343b47;border-radius:12px;background:#11151c;box-shadow:0 18px 48px #000b}.lab-nav-menu a{display:block;padding:10px 11px;border-radius:7px;color:#cbd2de;text-decoration:none;font-size:11px}.lab-nav-menu a:hover,.lab-nav-menu a:focus-visible{background:#222a36;color:#fff;outline:none}.lab-nav-menu a.lab-primary{color:#f1f3f6;background:#202733}.lab-nav-menu a span{display:block;margin-top:3px;color:#7f8998;font-size:9px}@media(max-width:520px){.home-header{align-items:flex-start}.lab-nav-menu{grid-template-columns:1fr 1fr;right:-4px}.lab-nav summary{padding:8px 9px;font-size:8px}}
+.brand-lockup{display:flex;align-items:center;gap:8px}
+.brand-mark{width:27px;height:27px;display:grid;place-items:center;border:1px solid #596170;border-radius:8px;background:linear-gradient(145deg,#252a33,#111318);font-size:14px;font-weight:800;letter-spacing:-.08em}
+.brand{font-size:14px;letter-spacing:.17em;margin:0;line-height:1.05}
+.brand-caption{font-size:7px;letter-spacing:.16em;color:#777f8d;margin:2px 0 0}
+.header-status{display:flex;align-items:center;gap:6px;color:#8f98a6;font-size:8px;letter-spacing:.12em;font-weight:650}
+.header-status i{width:5px;height:5px;border-radius:50%;background:#aeb7c5;box-shadow:0 0 9px #aeb7c566}
+.player-section{position:relative;z-index:1;margin-bottom:22px}
+.player-heading{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;font-size:10px;letter-spacing:.14em;color:#aab1bd;font-weight:700}
+.player-heading-note{font-size:11px;letter-spacing:0;text-transform:none;color:#737c8a;font-weight:450}
+.player-shell{position:relative;padding:1px;border:1px solid #343a46;border-radius:16px;background:linear-gradient(135deg,#454c59,#1b1f27 45%,#303642);box-shadow:0 24px 70px #0008,0 2px 10px #0006}
+#player{width:100%;aspect-ratio:16/9;background:#030405;overflow:hidden;border-radius:15px}
+#player .art-video-player{border-radius:15px!important}
+.discovery-panel{margin-inline:-12px;padding:9px 10px;border:1px solid #252a33;border-radius:16px;background:linear-gradient(145deg,rgba(23,26,32,.96),rgba(14,16,20,.96));box-shadow:0 14px 42px #0003}
+.section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 8px}
+.eyebrow{font-size:9px;letter-spacing:.2em;color:#8e98a8;font-weight:750}
+.section-heading h2{font-size:17px;letter-spacing:-.025em;margin:5px 0 0;font-weight:650}
+.section-index{font-size:9px;letter-spacing:.13em;color:#67707e}
+.discovery{grid-template-columns:minmax(150px,.72fr) minmax(180px,.85fr) minmax(260px,1.8fr);gap:9px;margin:0}
+select,input,button{font:inherit;color:#e9ebef;background:#101319;border:1px solid #303641;border-radius:9px;padding:12px 13px;min-width:0;transition:border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease}
+select{cursor:pointer;color:#d8dce4}
+input{width:100%;background:#0c0f13}
+input::placeholder{color:#68717e}
+select:focus,input:focus-visible,button:focus-visible{outline:2px solid #aab4c4;outline-offset:2px;border-color:#929cac}
+.search-field{position:relative;min-width:0;width:100%}.search-field input{width:100%;height:44px;padding:10px 76px 10px 13px}.search-field #search{position:absolute;right:5px;top:50%;transform:translateY(-50%);padding:7px 11px;border-radius:7px;background:#e9ebef;color:#111318;border-color:#e9ebef;font-size:11px;line-height:1;font-weight:750}.search-field #search:hover{background:#fff;box-shadow:0 3px 12px #fff2}.search-field #search:disabled{transform:translateY(-50%)}
+.manual-actions{display:flex;align-items:center;gap:8px;margin:10px 0 0}.manual-action{padding:9px 12px;background:#171d27;color:#dce3ee;border:1px solid #465164;font-size:11px;font-weight:700}.manual-action.primary{background:#dfe5ed;color:#111720;border-color:#dfe5ed}.manual-action:disabled{opacity:.4;cursor:not-allowed}.manual-hint{font-size:10px;color:#778292}
+@media(max-width:680px){.manual-actions{margin-top:8px;flex-wrap:wrap}.manual-hint{flex-basis:100%}}
+button:disabled{opacity:.5;cursor:wait}
+.quick-tests{margin:12px 0 8px;padding:0 0 8px;border-bottom:1px solid #252a33}
+.quick-tests h2{font-size:9px;letter-spacing:.17em;color:#858e9d;font-weight:750;margin:0 0 11px}
+.quick-list{display:flex;flex-wrap:wrap;gap:8px}
+.quick-title{background:#14171d;color:#cbd0d9;border:1px solid #303641;padding:9px 13px;font-size:12px;font-weight:550;border-radius:999px}
+.quick-title:hover{border-color:#778294;background:#20242c;color:#fff;transform:translateY(-1px)}
+#status{min-height:20px;color:#929ba9;font-size:12px;margin:13px 3px 10px}
+#results{display:grid;gap:7px}
+.result{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#11151b;color:#e9ebef;border:1px solid #282e38;font-weight:550;border-radius:10px;padding:13px 15px}
+.result:hover{background:#191e26;border-color:#596474}
+.result small{color:#8993a2;font-size:11px}
+@media(max-width:760px){.discovery{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.search-field{grid-column:1/-1}}
+@media(max-width:680px){
+ .home{padding:16px}.home-header{margin:2px 14px 10px}.brand-mark{width:25px;height:25px}
+ .player-section{margin-bottom:17px}.player-heading{margin-left:14px;margin-right:14px}
+ .player-shell{border-radius:0;border-left:0;border-right:0;padding:1px 0}
+ #player{border-radius:0}#player .art-video-player{border-radius:0!important}
+ .discovery-panel{margin:0 4px;padding:8px 8px;border-radius:13px}
+ .section-heading h2{font-size:15px}.section-index{font-size:8px}
+ .discovery{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ .discovery select{font-size:12px;padding:11px 9px}
+ .search-field{grid-column:1/-1}
+ .quick-tests{margin:12px 0 7px;padding:0 0 7px}
+ .quick-list{gap:7px}.quick-title{padding:9px 11px}
+ #status,#results{margin-left:14px;margin-right:14px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+
+.log-panel{display:block!important;visibility:visible!important;opacity:1!important;position:relative;z-index:2;width:100%;min-height:44px;margin:0 0 15px;border:1px solid #272d37;border-radius:12px;background:linear-gradient(145deg,#11151b,#0c0f13);overflow:hidden}
+.log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #252b34}
+.log-title{display:flex;align-items:center;gap:9px;min-width:0}
+.log-title strong{display:block;font-size:9px;letter-spacing:.16em;color:#cbd1db}
+.log-title small{display:block;margin-top:3px;font-size:9px;color:#697382}
+.log-live-dot{width:7px;height:7px;border-radius:50%;background:#9aa6b7;box-shadow:0 0 10px #9aa6b766;flex:none}
+.log-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.log-control{padding:6px 9px;border:1px solid #303744;border-radius:7px;background:#171c24;color:#aeb7c5;font-size:10px;font-weight:600}
+.log-control:hover{background:#222936;border-color:#596577;color:#fff}
+.log-output{display:block;height:132px;min-height:72px;overflow:auto;padding:9px 12px;font:10px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#aab4c2;scrollbar-width:thin;scrollbar-color:#343c49 transparent}
+.log-line{display:flex;gap:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.log-time{color:#657080;flex:none}
+.log-message{color:#b7c0ce}
+.log-line.error .log-message{color:#ff9999}
+.log-line.warn .log-message{color:#e5c58b}
+.log-line.success .log-message{color:#a8cbb6}
+.log-empty{color:#687382;font-style:italic}
+.log-panel.is-collapsed .log-toolbar{border-bottom:0}
+.log-panel.is-collapsed .log-output{display:none}
+@media(max-width:680px){.log-panel{margin:0 10px 13px;border-radius:10px}.log-toolbar{padding:9px}.log-actions{gap:4px}.log-control{padding:6px 7px;font-size:9px}.log-output{height:100px;padding:8px 9px;font-size:9px}}
+
+ .yozora-cc-icon{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:17px;padding:0 3px;border:1px solid currentColor;border-radius:3px;font-size:10px;font-weight:800;line-height:1;letter-spacing:-.04em}.art-control-yozora-cc-toggle.is-active .yozora-cc-icon{background:#e5e5e5;color:#101216;border-color:#e5e5e5}
+
+.telemetry{margin:10px 2px 0;border:1px solid #252b34;border-radius:11px;background:#101319;overflow:hidden}
+.telemetry-main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.telemetry-item,.telemetry-tech>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 12px}
+.telemetry-item+ .telemetry-item{border-left:1px solid #252b34}
+.telemetry-item span,.telemetry-tech span{font-size:8px;letter-spacing:.13em;color:#788292;font-weight:750}
+.telemetry-item strong,.telemetry-tech strong{font-size:11px;font-weight:650;color:#dce1e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.telemetry-details{border-top:1px solid #252b34}
+.telemetry-details summary{padding:8px 12px;color:#8f99a8;font-size:10px;cursor:pointer;list-style-position:inside}
+.telemetry-tech{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #202630}
+.telemetry-tech>div+div{border-left:1px solid #252b34}
+@media(max-width:600px){.telemetry{margin:9px 10px 0;border-radius:9px}.telemetry-main{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-item:nth-child(3){border-left:0;border-top:1px solid #252b34}.telemetry-item:nth-child(4){border-top:1px solid #252b34}.telemetry-tech{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-tech>div:nth-child(3){border-left:0;border-top:1px solid #252b34}.telemetry-tech>div:nth-child(4){border-top:1px solid #252b34}}
+</style>
+</head>
+<body>
+<main class="home">
+<header class="home-header">
+  <div class="brand-lockup"><span class="brand-mark">Y</span><div><h1 class="brand">YOZORA</h1><p class="brand-caption">ANIME STREAMING</p></div></div>
+  <div class="header-actions">
+  <span class="header-status"><i></i> PLAYER PREVIEW</span>
+  <details class="lab-nav">
+   <summary>LAB TOOLS</summary>
+   <nav class="lab-nav-menu" aria-label="HLS Lab navigation">
+    <a class="lab-primary" href="./index.html#workspace-overview">Lab workspace<span>All modules and tools</span></a>
+    <a href="./index.html#stx-lab-entry">STX Lab<span>Provider investigation workflow</span></a>
+    <a href="./index.html#player-panel">Playback Studio<span>Test playback and HLS</span></a>
+    <a href="./index.html#provider-panel">Provider Lab<span>Resolve and test providers</span></a>
+    <a href="./index.html#playlist-inspector-panel">Playlist Inspector<span>Inspect manifests and segments</span></a>
+    <a href="./index.html#embed-explorer-panel">Embed Explorer<span>Explore provider embed routes</span></a>
+    <a href="./provider-manager.html">Provider Manager<span>Priority and lookup settings</span></a>
+    <a href="./investigation-lab.html">Investigation Lab<span>Capture and preserve evidence</span></a>
+    <a href="./provider-workspace.html">Provider Workspace<span>Provider profiles and knowledge</span></a>
+    <a href="./source-registry.html">Source Registry<span>Reusable source patterns</span></a>
+    <a href="./proxy-compatibility.html">Proxy Compatibility<span>Compare delivery paths</span></a>
+    <a href="./provider-compatibility.html">Provider Compatibility<span>Classify provider routes</span></a>
+    <a href="./customization-studio.html">Customization Studio<span>Player and integration settings</span></a>
+    <a href="./index.html#diagnostics-panel">Diagnostics<span>Live engine event stream</span></a>
+   </nav>
+  </details>
+ </div>
+</header>
+<section class="log-panel" aria-label="Live player log">
+  <div class="log-toolbar">
+    <div class="log-title"><span class="log-live-dot"></span><div><strong>LIVE LOG</strong><small id="log-count">0 events</small></div></div>
+    <div class="log-actions">
+      <button type="button" id="log-pause" class="log-control" aria-pressed="false">Pause</button>
+      <button type="button" id="log-copy" class="log-control">Copy</button>
+      <button type="button" id="log-clear" class="log-control">Clear</button>
+      <button type="button" id="log-collapse" class="log-control log-collapse" aria-expanded="true">Hide</button>
+    </div>
+  </div>
+  <div id="log-output" class="log-output" role="log" aria-live="off"><div class="log-empty">Waiting for player and discovery events…</div></div>
+</section>
+
+<section class="telemetry" aria-label="Playback indicators">
+  <div class="telemetry-main">
+    <div class="telemetry-item"><span>PLAYBACK</span><strong id="ind-playback">Idle</strong></div>
+    <div class="telemetry-item"><span>QUALITY</span><strong id="ind-quality">Auto · waiting</strong></div>
+    <div class="telemetry-item"><span>SUBTITLES</span><strong id="ind-subtitles">Off</strong></div>
+    <div class="telemetry-item"><span>PROVIDER</span><strong id="ind-provider">—</strong></div>
+  </div>
+  <details class="telemetry-details"><summary>Technical details</summary>
+    <div class="telemetry-tech">
+      <div><span>BUFFER AHEAD</span><strong id="ind-buffer">—</strong></div>
+      <div><span>CONNECTION</span><strong id="ind-connection">Waiting</strong></div>
+      <div><span>ENGINE</span><strong id="ind-engine">—</strong></div>
+      <div><span>SOURCE HEALTH</span><strong id="ind-health">Waiting</strong></div>
+    </div>
+  </details>
+</section>
+<section class="player-section" aria-label="Video player">
+  <div class="player-heading"><span>NOW PLAYING</span><span class="player-heading-note">Select a title to begin</span></div>
+  <div class="player-shell"><div id="player" aria-label="Yozora video player"></div></div>
+</section>
+<section class="discovery-panel" aria-label="Anime discovery">
+  <div class="section-heading"><h2>Providers</h2></div>
+  
+<section class="discovery" aria-label="Anime discovery">
+<select id="provider" aria-label="Provider">
+<option value="All">All providers</option><option>MegaPlay</option><option>MegaVid</option><option>Xanime</option><option>AnimeDunya</option><option>AnimeGG</option><option>AniZone</option><option>AnimeParadise</option>
+</select>
+<select id="discoveryMode" aria-label="Discovery and resolve method">
+<option value="provider">Provider discovery</option><option value="anizip">AniZip identity</option>
+</select>
+<div class="search-field"><input id="query" type="search" placeholder="Search anime…" autocomplete="off"><button id="search" type="button">Search</button></div>
+</section>
+<div class="manual-actions" aria-label="Manual provider resolution">
+<button type="button" id="manual-search" class="manual-action">Find title for manual provider</button>
+<button type="button" id="manual-resolve" class="manual-action primary" disabled>Resolve via selected provider</button>
+<span class="manual-hint" id="manual-hint">Choose a provider, find a title, select it, then resolve directly.</span>
+</div>
+<section class="quick-tests" aria-label="Quick test titles">
+<div class="quick-list">
+<button type="button" class="quick-title" data-title="Re:Zero − Starting Life in Another World">Re:Zero</button>
+<button type="button" class="quick-title" data-title="Demon Slayer: Kimetsu no Yaiba">Demon Slayer</button>
+<button type="button" class="quick-title" data-title="Attack on Titan">Attack on Titan</button>
+<button type="button" class="quick-title" data-title="Naruto">Naruto</button>
+<button type="button" class="quick-title" data-title="One Piece">One Piece</button>
+</div>
+</section>
+</section>
+<div id="status" role="status" aria-live="polite">Choose a provider and search for an anime.</div>
+<div id="results" aria-live="polite"></div>
+</main>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
+var playback=null,stream=null,busy=false,aniZipBusy=false,logPaused=false,logEntries=[],manualSelected=false,logSequence=0;
+function logEvent(message,level){
+ if(logPaused)return;
+ var now=new Date(),stamp=now.toLocaleTimeString();
+ var line={sequence:++logSequence,time:stamp,message:typeof message==='string'?message:JSON.stringify(message),level:level||'info'};
+ logEntries.push(line);if(logEntries.length>300)logEntries.shift();
+ var host=$('log-output');if(!host)return;
+ if(host.querySelector('.log-empty'))host.innerHTML='';
+ var row=document.createElement('div');row.className='log-line '+line.level;
+ var time=document.createElement('span');time.className='log-time';time.textContent='#'+String(line.sequence).padStart(3,'0')+' '+line.time;
+ var body=document.createElement('span');body.className='log-message';body.textContent=line.message;
+ row.appendChild(time);row.appendChild(body);host.appendChild(row);
+ $('log-count').textContent=logEntries.length+' events';
+ while(host.children.length>300)host.removeChild(host.firstChild);
+ host.scrollTop=host.scrollHeight;
+}
+function say(message,bad){$('status').textContent=message;$('status').style.color=bad?'#ff9292':'#aeb4c0';logEvent(message,bad?'error':'info');}
+var subtitleTrackKey='-1',subtitleEnabled=false,subtitleSettingAdded=false;
+function setupPlayerSubtitleControls(){
+ var art=playback&&playback.getPlayer&&playback.getPlayer();
+ if(!art)return;
+ try{
+  if(art.controls&&typeof art.controls.remove==='function'){
+   art.controls.remove('yozora-audio');
+   art.controls.remove('yozora-subtitles');
+  }
+  if(!subtitleSettingAdded&&art.setting&&typeof art.setting.add==='function'){
+   art.setting.add({name:'yozora-subtitle-settings',html:'Subtitles',tooltip:'Choose subtitle track',selector:[{value:'-1',html:'Off',default:true}],onSelect:function(item){
+    subtitleTrackKey=String(item&&item.value!==undefined?item.value:'-1');
+    subtitleEnabled=subtitleTrackKey!=='-1';
+    playback.setSubtitleTrack(subtitleTrackKey);
+    return 'Subtitles';
+   }});
+   subtitleSettingAdded=true;
+  }
+  if(!art.controls||typeof art.controls.add!=='function'||art.controls.__yozoraCcAdded)return;
+  art.controls.__yozoraCcAdded=true;
+  art.controls.add({name:'yozora-cc-toggle',position:'right',index:11,html:'<span class="yozora-cc-icon" aria-hidden="true">CC</span>',tooltip:'Toggle subtitles',click:function(){
+   if(subtitleEnabled){playback.setSubtitleTrack('-1');subtitleEnabled=false;}
+   else if(subtitleTrackKey!=='-1'){playback.setSubtitleTrack(subtitleTrackKey);subtitleEnabled=true;}
+   else{say('Choose a subtitle track in Player Settings first.');}
+   var node=art.controls&&art.controls['yozora-cc-toggle'];
+   if(node&&node.classList)node.classList.toggle('is-active',subtitleEnabled);
+  }});
+ }catch(error){logEvent('Player subtitle controls · '+error.message,'warn');}
+}
+function updateSubtitleSettings(tracks){
+ var art=playback&&playback.getPlayer&&playback.getPlayer();
+ var list=[{value:'-1',html:'Off',default:subtitleTrackKey==='-1'}];
+ (tracks&&tracks.subtitles||[]).forEach(function(track){
+  var key=String(track.key||('hls:'+track.index));
+  list.push({value:key,html:track.name||track.lang||('Subtitle '+(track.index+1)),default:key===subtitleTrackKey});
+ });
+ if(art&&art.setting&&typeof art.setting.update==='function'){
+  try{art.setting.update({name:'yozora-subtitle-settings',selector:list});}catch(error){logEvent('Subtitle settings update · '+error.message,'warn');}
+ }
+}
+function indicator(id,value){var node=$(id);if(node)node.textContent=value==null||value===''?'—':String(value);}
+function updateBuffer(){
+ var video=playback&&playback.getVideo&&playback.getVideo();if(!video)return;
+ var ahead=0,time=Number(video.currentTime)||0;
+ try{for(var i=0;i<video.buffered.length;i++){var start=video.buffered.start(i),end=video.buffered.end(i);if(time>=start-.15&&time<=end+.15){ahead=Math.max(0,end-time);break;}}}catch(error){}
+ indicator('ind-buffer',ahead.toFixed(1)+' s');
+ indicator('ind-connection',video.error?'Media error '+video.error.code:video.seeking?'Seeking':video.readyState>=3?'Ready':video.readyState>=2?'Can play':video.networkState===3?'Disconnected':'Loading');
+}
+function handlePlaybackEvent(type,detail){
+ detail=detail||{};
+ if(type==='engine')indicator('ind-engine',detail.name||'—');
+ if(type==='level-switched')indicator('ind-quality',detail.height?detail.height+'p':'Level '+detail.index);
+ if(type==='manifest-parsed'){
+  indicator('ind-health','Manifest ready · '+Number(detail.levels||0)+' level(s)');
+  var available=Array.isArray(detail.availableLevels)?detail.availableLevels:[];
+  var labels=available.map(function(level){return level.height?level.height+'p':Math.round((level.bitrate||0)/1000)+' kbps';});
+  logEvent('HLS variants received · '+(labels.length?labels.join(', '):'none advertised'),labels.length>1?'success':'warn');
+ }
+ if(type==='source-loading')indicator('ind-health','Loading source');
+ if(type==='source-failover')indicator('ind-health','Switching source '+detail.index+'/'+detail.total);
+ if(type==='source-failed')indicator('ind-health','Source failed · trying next');
+ if(type==='failover-exhausted')indicator('ind-health','All sources failed');
+ if(type==='recovery')indicator('ind-health','Recovering · '+(detail.method||'retry'));
+ if(type==='media-access-denied')indicator('ind-health','Access denied · HTTP '+detail.status);
+ if(type==='fatal'||type==='hls-error'&&detail.fatal)indicator('ind-health','Playback error');
+ if(type==='subtitle-selection')indicator('ind-subtitles',detail.kind==='off'?'Off':detail.name||detail.label||detail.lang||('Track '+detail.trackIndex));
+ if(type==='subtitle-selection-error')indicator('ind-subtitles','Selection error');
+ if(type==='audio-track-switched')indicator('ind-audio','Audio track '+detail.id);
+ if(type==='playing')indicator('ind-playback','Playing');
+ updateBuffer();
+}
+function bindVideoIndicators(){
+ var video=playback&&playback.getVideo&&playback.getVideo();if(!video||video.__yozoraIndicators)return;
+ video.__yozoraIndicators=true;
+ ['playing','pause','waiting','stalled','ended','error','loadedmetadata','canplay','progress','timeupdate','seeking','seeked'].forEach(function(type){video.addEventListener(type,function(){
+  var state=video.error?'Error':video.ended?'Ended':video.paused?(video.currentTime>0?'Paused':'Ready'):video.readyState<3?'Buffering':'Playing';
+  indicator('ind-playback',state);updateBuffer();
+ });});
+}
+function mountPlayer(){
+ if(playback)return true;
+ if(typeof YozoraPlayback!=='function'){say('Playback SDK unavailable.',true);return false;}
+ playback=new YozoraPlayback({container:$('player'),proxyBase:workerBase+'/proxy/stream',
+  onTracks:function(tracks){updateSubtitleSettings(tracks);},
+  onEvent:function(type,detail){handlePlaybackEvent(type,detail);},
+  onLevels:function(levels){indicator('ind-quality',levels&&levels.length?'Auto · '+levels.length+' levels':'Auto');},
+  hideSubtitleControl:true,artplayerOptions:{theme:'#e5e5e5',volume:.7,setting:true,playbackRate:true,pip:false,fullscreen:true,fullscreenWeb:false}});
+ playback.mount();setupPlayerSubtitleControls();bindVideoIndicators();return true;
+}
+function ensureStream(){
+ if(stream)return true;
+ if(typeof YozoraStreamOrchestrator!=='function'){say('Discovery engine unavailable.',true);return false;}
+ stream=new YozoraStreamOrchestrator({workerBase:workerBase,proxyBase:workerBase+'/proxy/stream',episode:1,mode:'sub',restoreSession:false,sessionKey:'yozora_home_provider_v1',
+ onState:function(message){say(message);},
+ onLog:function(message){console.debug('[Yozora]',message);logEvent(message);},
+ onRequest:function(request){logEvent('HTTP #'+String(request.requestId).padStart(3,'0')+' started · '+(request.label||request.path||'request')+' · '+request.path,'info');},
+ onResponse:function(response){var label=response.label||response.path||'request';var elapsed=Number(response.elapsedMs)||0;var status=response.ok?'HTTP '+response.status:'HTTP '+response.status+' failed';logEvent('HTTP #'+String(response.requestId).padStart(3,'0')+' complete · '+label+' · '+status+' · '+(elapsed>=1000?(elapsed/1000).toFixed(1)+'s':elapsed+'ms'),response.ok?'info':'warn');},
+ onResults:function(items){render(items);},
+ onSelected:function(){},
+ onSources:function(sources,detail){if(!mountPlayer())return;indicator('ind-provider',detail.provider||'Unknown');indicator('ind-health','Source list received');indicator('ind-quality','Auto · loading');logEvent('Sources received · '+detail.provider+' · '+sources.length+' source(s)','success');playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
+ onError:function(error){say(error.message||String(error),true);}
+ });return true;
+}
+function render(items,onPick){
+ var host=$('results');host.innerHTML='';
+ (items||[]).forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.className='result';
+  var name=document.createElement('span');name.textContent=item.title||'Untitled';button.appendChild(name);
+  var meta=document.createElement('small');meta.textContent=(item.provider||'')+(item.year?' · '+item.year:'')+' · Play';button.appendChild(meta);
+  button.addEventListener('click',function(){if(onPick)onPick(item);else selectAndResolve(item,'provider result');});host.appendChild(button);
+ });
+}
+function resolveSelected(provider,source){
+ if(!stream||!stream.selected)return;
+ stream.episode=1;stream.setMode('sub');
+ say('Resolving '+stream.selected.title+' via '+(provider==='All'?'all providers':provider)+'…');
+ try{
+  var task=provider==='All'?stream.resolve():stream.resolveProvider(provider,source||'homepage selection');
+  Promise.resolve(task).then(function(result){if(result&&result.error)say(result.error.message,true);}).catch(function(error){say(error.message||String(error),true);});
+ }catch(error){say(error.message||String(error),true);}
+}
+function selectAndResolve(item,source){
+ if(!ensureStream())return;
+ try{stream.select(item);render([item]);resolveSelected($('provider').value,source);}
+ catch(error){say(error.message||String(error),true);}
+}
+function mapAniListMedia(media){
+ return {id:Number(media.id)||0,malId:Number(media.idMal)||0,title:(media.title&&(media.title.english||media.title.romaji))||'',provider:'AniList',providerId:'',providerIds:{},score:100,format:media.format||'',year:Number(media.seasonYear)||0,episodes:Number(media.episodes)||0,synonyms:Array.isArray(media.synonyms)?media.synonyms.slice(0,8):[]};
+}
+async function enrichAniZip(item){
+ var api=window.YozoraAniZipIdentityResolver;
+ if(!api||!api.AniZipIdentityResolver)throw new Error('AniZip identity resolver unavailable.');
+ var resolver=window.__yozoraAniZipResolver||(window.__yozoraAniZipResolver=new api.AniZipIdentityResolver({storage:window.localStorage}));
+ var mapping=await resolver.resolveByAniListId(item.id);
+ var canonical=api.normalizeCanonicalIdentity({id:item.id,malId:mapping.malId,ids:mapping.ids,titles:mapping.titles,episodes:mapping.episodes,aliases:item.synonyms||[],provenance:{source:'AniZip',resolvedAt:Date.now()}});
+ item.malId=canonical.ids.mal_id||item.malId||0;
+ item.externalIds=Object.assign({},item.externalIds||{},mapping.ids||{});
+ item.identity={canonical:canonical,titles:mapping.titles||{},episodes:mapping.episodes||{},provenance:{source:'AniZip',resolvedAt:Date.now()}};
+ item.providerIds=item.providerIds||{};
+ return item;
+}
+async function searchAniZip(query){
+ var gql='query($s:String){Page(perPage:10){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english} synonyms format episodes seasonYear}}}';
+ var response=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:gql,variables:{s:query}})});
+ if(!response.ok)throw new Error('AniList HTTP '+response.status);
+ var payload=await response.json();if(payload.errors&&payload.errors.length)throw new Error(payload.errors[0].message||'AniList search failed');
+ return (payload.data&&payload.data.Page&&payload.data.Page.media||[]).map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
+}
+$('provider').addEventListener('change',function(){if(manualSelected){$('manual-resolve').textContent='Resolve via '+this.value;$('manual-resolve').disabled=this.value==='All';$('manual-hint').textContent=this.value==='All'?'Choose one specific provider to enable direct resolution.':'Selected title is ready for direct resolution through '+this.value+'.';}});
+$('manual-search').addEventListener('click',async function(){
+ if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
+ if(!ensureStream())return;
+ busy=true;this.disabled=true;$('manual-resolve').disabled=true;$('results').innerHTML='';manualSelected=false;
+ try{
+  logEvent('Manual flow · title discovery started · provider scope: '+$('provider').value+'.');
+  say('Manual mode · finding title identity; playback provider will be called only after selection.');
+  var result=await stream.search(query,{provider:$('provider').value,autoSelect:false,waitForAll:true});
+  var items=result&&result.results||[];
+  render(items,function(item){
+   try{stream.select(item);manualSelected=true;stream.season=1;stream.episode=1;stream.setMode('sub');
+    render([item]);$('manual-resolve').disabled=$('provider').value==='All';$('manual-resolve').textContent='Resolve via '+$('provider').value;$('manual-hint').textContent=$('provider').value==='All'?'Choose one specific provider to enable direct resolution.':'Selected title is ready for direct resolution through '+$('provider').value+'.';
+    logEvent('Manual flow · identity selected · '+item.title+(item.id?' · AniList '+item.id:'')+(item.malId?' · MAL '+item.malId:'' )+'.');
+    say('Selected '+item.title+'. Ready for direct resolution through '+$('provider').value+'.');
+   }catch(error){say(error.message||String(error),true);}
+  });
+  if(items.length){logEvent('Manual flow · '+items.length+' title candidate(s) returned · awaiting identity selection.');say(items.length+' title candidate(s). Select one, then resolve through the chosen provider.');}
+  else{logEvent('Manual flow · discovery returned no title candidates.','warn');say('No title candidates found. Try another title or provider.');}
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;$('manual-search').disabled=false;}
+});
+$('manual-resolve').addEventListener('click',async function(){
+ if(busy||!manualSelected||!stream||!stream.selected)return;
+ var provider=$('provider').value;
+ if(provider==='All'){say('Choose one specific provider before manual resolution.',true);return;}
+ busy=true;this.disabled=true;
+ try{
+  stream.season=1;stream.episode=1;stream.setMode('sub');
+  logEvent('Manual flow · direct episode lookup started · '+stream.selected.title+' · '+provider+' · '+stream.mode.toUpperCase()+' episode '+stream.episode+'.');
+  say('Manual provider resolution · '+stream.selected.title+' via '+provider+'…');
+  var result=await stream.resolveProvider(provider,'homepage manual provider selection');
+  if(result&&result.error)say(result.error.message||String(result.error),true);
+  else if(result&&result.stale)say('Manual provider request superseded.');
+  else if(result&&result.provider)say('Manual source ready · '+result.provider);
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;this.disabled=!manualSelected||$('provider').value==='All';}
+});
+$('search').addEventListener('click',async function(){
+ if(busy)return;var query=$('query').value.trim();if(!query){say('Enter an anime title first.',true);return;}
+ if(!ensureStream())return;
+ busy=true;$('search').disabled=true;$('search').textContent='Searching…';$('results').innerHTML='';
+ try{
+  if($('discoveryMode').value==='anizip'){
+   say('Searching AniList…');var items=await searchAniZip(query);
+   render(items,function(item){if(aniZipBusy)return;aniZipBusy=true;(async function(){try{say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();});
+   if(items.length)say(items.length+' AniList title(s). Choose a title to enrich its identity and resolve playback.');
+  }else{
+   logEvent('Automatic flow · title discovery started · provider scope: '+$('provider').value+' · shared playback pipeline.');
+   say('Discovering '+$('provider').value+' and resolving automatically…');
+   var result=await stream.play(query,{provider:$('provider').value});
+   var discovery=result&&result.discovery;
+   if(discovery&&discovery.failures&&discovery.failures.length)console.warn('[Yozora] Discovery failures',discovery.failures);
+   if(result&&result.needsSelection){render(result.results);logEvent('Automatic flow · '+result.results.length+' candidate(s) · confidence threshold not met · awaiting title selection.','warn');say(result.results.length+' possible title match(es). Choose the correct title to continue.');}
+   else if(result&&result.provider){render(result.selected?[result.selected]:[]);logEvent('Automatic playback pipeline · '+result.selected.title+' · source received from '+result.provider+'.','success');say('Source ready · '+result.provider);}
+   else if(result&&result.error){say(result.error.message||String(result.error),true);}
+   else if(result&&result.stale){say('Playback request superseded.');}
+   else{render(discovery&&discovery.results||[]);say('No confident title match was found. Choose the correct result if available.');}
+  }
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
+});
+function normalizeQuickTitle(value){
+ return String(value||'').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+}
+async function playQuickTitle(button){
+ if(busy)return;
+ var title=button.getAttribute('data-title')||button.textContent.trim();
+ if(!title||!ensureStream())return;
+ busy=true;button.disabled=true;$('results').innerHTML='';
+ try{
+  $('query').value=title;
+  say('Starting '+title+' · Season 1, Episode 1…');
+  var result=await stream.play(title,{provider:$('provider').value,season:1,episode:1,mode:'sub',exactTitleMatch:true});
+  if(result&&result.needsSelection){
+   var matches=result.results||result.discovery&&result.discovery.results||[];
+   var exact=matches.filter(function(item){return normalizeQuickTitle(item.title)===normalizeQuickTitle(title);});
+   if(exact.length===1){
+    stream.select(exact[0]);
+    stream.season=1;stream.episode=1;stream.setMode('sub');
+    render([exact[0]]);
+    say('Exact title match · resolving Season 1, Episode 1…');
+    var resolution=await stream.resolve({reason:'quick test · exact title · Season 1 Episode 1'});
+    if(resolution&&resolution.error)say(resolution.error.message||String(resolution.error),true);
+    else if(resolution&&resolution.stale)say('Playback request superseded.');
+    else if(resolution&&resolution.provider)say('Season 1, Episode 1 · source ready · '+resolution.provider);
+   }else{
+    render(matches);
+    say(matches.length+' possible matches for '+title+'. No single exact title match was available to select automatically.');
+   }
+  }else if(result&&result.error){say(result.error.message||String(result.error),true);}
+  else if(result&&result.stale){say('Playback request superseded.');}
+  else if(result&&result.provider){
+   render(result.selected?[result.selected]:[]);
+   logEvent('Quick test · Season 1 Episode 1 · '+result.selected.title+' · '+result.provider,'success');
+   say('Season 1, Episode 1 · source ready · '+result.provider);
+  }else if(!result||!result.provider){say('No playable source was found for Season 1, Episode 1.');}
+ }catch(error){say(error.message||String(error),true);}
+ finally{busy=false;button.disabled=false;}
+}
+document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){playQuickTitle(button);});});
+$('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
+$('log-pause').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume':'Pause';this.setAttribute('aria-pressed',String(logPaused));if(!logPaused)logEvent('Log capture resumed','success');});
+$('log-clear').addEventListener('click',function(){logEntries=[];logSequence=0;$('log-output').innerHTML='<div class="log-empty">Log cleared. Waiting for new events…</div>';$('log-count').textContent='0 events';});
+$('log-copy').addEventListener('click',function(){var text=logEntries.map(function(entry){return '['+entry.time+'] '+entry.message;}).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){say('Log copied to clipboard.');}).catch(function(){say('Unable to copy log from this browser.',true);});}else{say('Clipboard access is unavailable in this browser.',true);}});
+$('log-collapse').addEventListener('click',function(){var panel=document.querySelector('.log-panel'),collapsed=panel.classList.toggle('is-collapsed');this.textContent=collapsed?'Show':'Hide';this.setAttribute('aria-expanded',String(!collapsed));});
+logEvent('Yozora homepage initialized','success');
+try{mountPlayer();}catch(error){say('Player initialization failed: '+(error.message||String(error)),true);}
+})();
+</script>
+</body>
+</html>

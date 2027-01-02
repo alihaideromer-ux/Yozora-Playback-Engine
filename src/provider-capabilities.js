@@ -6,6 +6,7 @@ else root.YozoraProviderCapabilities=factory();
 'use strict';
 var DEFINITIONS=[
  {provider:'MegaPlay',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:1},
+ {provider:'MegaVid',audio:['sub','dub'],mediaTypes:['mp4'],subtitles:'dynamic',automaticFallback:true,priority:7},
  {provider:'Xanime',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:2},
  {provider:'AnimeDunya',audio:['sub'],mediaTypes:['hls'],subtitles:'dynamic',automaticFallback:true,priority:3},
  {provider:'AnimeGG',audio:['sub','dub'],mediaTypes:['hls','mp4'],subtitles:'dynamic',automaticFallback:true,priority:4},

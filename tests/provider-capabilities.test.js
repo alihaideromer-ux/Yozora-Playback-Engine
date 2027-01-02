@@ -15,8 +15,11 @@ function createContext(){
 async function run(){
  var context=createContext(),Capabilities=context.window.YozoraProviderCapabilities;
  var capabilities=new Capabilities({now:function(){return 12345;}});
- assert.strictEqual(capabilities.list().length,7);
+ assert.strictEqual(capabilities.list().length,8);
  assert.strictEqual(capabilities.supports('MegaPlay','dub'),true);
+ assert.strictEqual(capabilities.supports('MegaVid','dub'),true);
+ assert.strictEqual(capabilities.get('MegaVid').mediaTypes.indexOf('mp4')!==-1,true);
+ assert.strictEqual(capabilities.get('MegaVid').automaticFallback,true);
  assert.strictEqual(capabilities.supports('Xanime','dub'),true);
  assert.strictEqual(capabilities.supports('AnimeDunya','dub'),false);
  assert.strictEqual(capabilities.supports('AniZone','dub'),false);
@@ -44,6 +47,7 @@ async function run(){
   onLog:function(message){logs.push(message);}
  });
  stream.providerOrder=['AnimeDunya','AnimeGG'];
+ stream.automaticFallbackExcludedProviders=[]; // Explicitly exercise the parked adapter's capability behavior.
  stream.mode='dub';
  stream.selected={title:'Capability Test'};
  var called=[];
@@ -84,6 +88,15 @@ async function run(){
  assert.strictEqual(status.capabilities.observed.audioMode,'dub');
  assert.strictEqual(status.health.status,'healthy');
 
+ var signedUrl='https://cdn.anihoshi.tv/55/1/sub/video.mp4?exp=1798833709&sig=private-signature';
+ var diagnosticResponse=null;
+ var signedStream=new Stream({workerBase:'https://worker.example',fetch:async function(){
+  return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'MegaVid',found:true,sources:[{url:signedUrl,type:'mp4'}]});}};
+ },onResponse:function(detail){diagnosticResponse=detail;}});
+ var resolvedMega=await signedStream.requestJson('/provider/megavid?anilistId=21&ep=1&type=sub','MegaVid provider');
+ assert.strictEqual(resolvedMega.sources[0].url,signedUrl,'the signed URL must remain available in memory for playback');
+ assert.ok(diagnosticResponse.body.indexOf(signedUrl)===-1,'signed MegaVid URLs must not enter response diagnostics');
+ assert.ok(diagnosticResponse.body.indexOf('[signed media URL]')!==-1,'diagnostics should retain a redacted source marker');
  var httpStream=new Stream({workerBase:'https://worker.example',fetch:async function(){
   return {ok:false,status:403,text:async function(){return JSON.stringify({
    provider:'AnimeGG',error:'upstream forbidden',stage:'stream_object_extraction',

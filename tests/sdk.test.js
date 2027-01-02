@@ -34,6 +34,21 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','getSkipInterval','normalizeSkipInterval','refreshSkipControls','applySkip','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
   ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','getProviderCapabilities','getProviderStatus','supportsProviderMode','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
+test('verified canonical title identities persist and bypass repeat discovery requests',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator,records={},calls=0;
+  var storage={getItem:function(key){return records[key]||null;},setItem:function(key,value){records[key]=value;},removeItem:function(key){delete records[key];}};
+  var first=new Stream({workerBase:'https://worker.test',storage:storage,fetch:function(){calls++;}});
+  var identity={id:16498,malId:16498,title:'Attack on Titan',aliases:['Shingeki no Kyojin'],provider:'Kitsu',providers:['Kitsu'],score:100};
+  assert.strictEqual(first.rememberIdentity('Attack on Titan',identity),true,'a verified canonical identity should be stored');
+  assert.strictEqual(first.rememberIdentity('Unmapped Title',{title:'Unmapped Title',score:100}),false,'an identity without a canonical ID must not be cached');
+  var second=new Stream({workerBase:'https://worker.test',storage:storage,fetch:function(){calls++;}});
+  var pending=second.search('Attack on Titan',{autoSelect:true});
+  assert.strictEqual(typeof pending.then,'function','search should retain its promise interface');
+  assert.strictEqual(second.selected.title,'Attack on Titan','the remembered identity should be selected synchronously');
+  assert.strictEqual(calls,0,'a remembered identity should skip both catalogue and identity discovery requests');
+});
 test('orchestrator preserves skip metadata across legacy provider source envelopes',function(){
   var context={window:{},URLSearchParams:URLSearchParams};
   vm.runInNewContext(stream,context);
@@ -152,6 +167,30 @@ function contextlessEnginePrototype(){
   vm.runInNewContext(engine,context);
   return context.window.YozoraHLSPlayer.prototype;
 }
+test('manual quality selection switches explicitly labelled provider renditions and preserves position',function(){
+  var events=[],loaded=[],proto=contextlessEnginePrototype(),player=Object.create(proto);
+  player.candidates=[
+    {url:'https://cdn.test/episode-1080.m3u8',quality:'1080p'},
+    {url:'https://cdn.test/episode-720.m3u8',quality:'720p'},
+    {url:'https://cdn.test/episode-480.m3u8',quality:'480p'}
+  ];
+  player.candidateIndex=0;player.video={currentTime:84.5};
+  player.emit=function(type,detail){events.push({type:type,detail:detail});};
+  player.load=function(source,options,keepCandidates){loaded.push({source:source,options:options,keepCandidates:keepCandidates});};
+  player.setQuality('source:1');
+  assert.strictEqual(player.candidateIndex,1);
+  assert.strictEqual(loaded[0].source.quality,'720p');
+  assert.strictEqual(loaded[0].options.startTime,84.5);
+  assert.strictEqual(loaded[0].keepCandidates,true);
+  assert.ok(events.some(function(event){return event.type==='source-quality-selected'&&event.detail.quality==='720p';}));
+  player.setQuality('source:99');
+  assert.strictEqual(loaded.length,1,'invalid source quality indices must be ignored');
+});
+test('quality menu includes explicitly labelled provider variants without treating fallback sources as qualities',function(){
+  assert.ok(sdk.indexOf("distinctSourceQualities.length>1")!==-1,'multiple distinct explicit source qualities should be exposed');
+  assert.ok(sdk.indexOf("['source:'+item.index,item.label]")!==-1,'source quality menu entries should retain their candidate index');
+  assert.ok(sdk.indexOf("self.setQuality(value)")!==-1,'quality selection must preserve source: index values');
+});
 test('external WebVTT parser extracts valid timed cues and ignores metadata blocks',function(){
   var proto=contextlessEnginePrototype();
   var cues=proto.parseVttCues.call({parseVttTime:proto.parseVttTime},'WEBVTT\n\nNOTE sample\nignored\n\n00:00:01.000 --> 00:00:03.500\nHello world\n\n00:00:01.020 --> 00:00:02.040\nSecond cue');
@@ -291,7 +330,7 @@ async function runOrchestratorTests(){
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
-  assert.strictEqual(nativeFetchCalls.length,6,'native window.fetch should query all six discovery sources concurrently');
+  assert.strictEqual(nativeFetchCalls.length,2,'native window.fetch should query the retained Xanime catalogue and Kitsu identity sources concurrently');
   var transientCalls=0,transientLogs=[];
   var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
     transientCalls++;
@@ -331,7 +370,8 @@ async function runOrchestratorTests(){
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
   var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
-  assert.strictEqual(calls.length,6,'empty Xanime results must trigger the five remaining provider and identity searches');
+  assert.strictEqual(calls.length,2,'discovery should use the active Xanime catalogue and Kitsu identity sources, not unstable playback providers or parked AniList');
+  assert.ok(!calls.some(function(url){return /animegg-search|anizone-search|animeparadise-search/.test(url);}), 'unstable providers must not participate in title discovery');
   assert.ok(states[states.length-1].indexOf('No title matches found for all providers.')===0,'empty discovery should report the current all-provider no-match state');
   calls=[];
   var orchestrator=new Stream({workerBase:'https://worker.test',episode:3,fetch:async function(url){
@@ -351,35 +391,25 @@ async function runOrchestratorTests(){
   assert.ok(megaRequest.indexOf('title=Selected+Series')!==-1);
   assert.strictEqual(published[0][0].provider,'MegaPlay');
   assert.strictEqual(published[0][0].proxyBase,'https://worker.test/proxy/stream');
-  var fallbackCalls=[],fallbackPublished=[];
+  var fallbackCalls=[];
   var fallback=new Stream({workerBase:'https://worker.test',episode:2,fetch:async function(url){
     fallbackCalls.push(url);
-    if(url.indexOf('/provider/anime-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
-    if(url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'AnimeParadise',results:[{id:0,title:'Rare Series',provider:'AnimeParadise',providerId:'ap-77'}]});}};
-    if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No MegaPlay mapping'});}};
-    if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
-    if(url.indexOf('/provider/xanime?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'No Xanime match'});}};
-    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
     throw new Error('Unexpected request '+url);
-  },onSources:function(sources){fallbackPublished.push(sources);}});
+  }});
   var discovered=await fallback.search('Rare Series',{waitForAll:true});
-  assert.strictEqual(discovered.provider,'AnimeParadise','title discovery should continue after an Xanime miss');
-  assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
-  fallback.select(discovered.results[0]);
-  var apResolved=await fallback.resolve();
-  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should be the sixth provider after the primary and experimental providers');
-  assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
-  assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
+  assert.strictEqual(discovered.results.length,0,'discovery should rely on catalogue/identity sources, not unreliable playback providers');
+  assert.ok(!fallbackCalls.some(function(url){return /animegg-search|anizone-search|animeparadise-search/.test(url);}), 'parked providers must not be queried during discovery');
 
   var kitsuCalls=[];
   var kitsuFallback=new Stream({workerBase:'https://worker.test',fetch:async function(url){
     kitsuCalls.push(url);
-    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
     if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({provider:'Kitsu',results:[{id:88,title:'Mapped Series',provider:'Kitsu'}]});}};
+    if(url.indexOf('/provider/anilist-search?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
     throw new Error('Unexpected request '+url);
   }});
   var mapped=await kitsuFallback.search('Mapped Series',{waitForAll:true});
-  assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should be the next discovery fallback after AnimeParadise');
+  assert.strictEqual(mapped.provider,'Kitsu','Kitsu identity search should supply the canonical title match');
   assert.strictEqual(mapped.results[0].id,88);
 
   var aliasStream=new Stream({workerBase:'https://worker.test',fetch:async function(url){
@@ -407,6 +437,24 @@ async function runOrchestratorTests(){
   var second=await priority.resolveNextProvider('MegaPlay playback failed');
   assert.strictEqual(second.provider,'Xanime','Xanime must be the second provider after a playback-level failure');
   assert.deepStrictEqual(priorityPublished,['MegaPlay','Xanime']);
+  var fallbackPolicyCalls=[];
+  var fallbackPolicy=new Stream({workerBase:'https://worker.test'});
+  fallbackPolicy.select({id:9,malId:9,title:'Fallback Policy Series'});
+  fallbackPolicy.resolveMegaPlay=async function(){fallbackPolicyCalls.push('MegaPlay');throw new Error('MegaPlay unavailable');};
+  fallbackPolicy.resolveXanime=async function(){fallbackPolicyCalls.push('Xanime');throw new Error('Xanime unavailable');};
+  fallbackPolicy.resolveAnimeDunya=async function(){fallbackPolicyCalls.push('AnimeDunya');throw new Error('AnimeDunya unavailable');};
+  fallbackPolicy.resolveAnimeGG=async function(){fallbackPolicyCalls.push('AnimeGG');throw new Error('parked AnimeGG must not run');};
+  fallbackPolicy.resolveAniZone=async function(){fallbackPolicyCalls.push('AniZone');throw new Error('parked AniZone must not run');};
+  fallbackPolicy.resolveAnimeParadise=async function(){fallbackPolicyCalls.push('AnimeParadise');throw new Error('parked AnimeParadise must not run');};
+  fallbackPolicy.resolveMegaVid=async function(){fallbackPolicyCalls.push('MegaVid');return {provider:'MegaVid',sources:[{url:'https://megavid.test/master.m3u8'}]};};
+  var fallbackPolicyResult=await fallbackPolicy.resolve();
+  assert.strictEqual(fallbackPolicyResult.provider,'MegaVid','automatic fallback should skip all three parked providers and continue to MegaVid');
+  assert.deepStrictEqual(fallbackPolicyCalls,['MegaPlay','Xanime','AnimeDunya','MegaVid']);
+  var manualParkedCalls=[];
+  fallbackPolicy.resolveAnimeGG=async function(){manualParkedCalls.push('AnimeGG');return {provider:'AnimeGG',sources:[{url:'https://animegg.test/master.m3u8'}]};};
+  var manualParked=await fallbackPolicy.resolveProvider('AnimeGG','manual Lab check');
+  assert.strictEqual(manualParked.provider,'AnimeGG','parked providers should remain directly testable');
+  assert.deepStrictEqual(manualParkedCalls,['AnimeGG']);
   var sessionData={};
   var fakeStorage={getItem:function(key){return Object.prototype.hasOwnProperty.call(sessionData,key)?sessionData[key]:null;},setItem:function(key,value){sessionData[key]=value;},removeItem:function(key){delete sessionData[key];}};
   var firstSession=new Stream({workerBase:'https://worker.test',episode:4,mode:'sub',sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
@@ -441,7 +489,7 @@ async function runOrchestratorTests(){
     recoveryCalls.push(url);
     if(url.indexOf('/provider/megaplay?')!==-1)return {ok:false,status:503,text:async function(){return JSON.stringify({error:'MegaPlay temporarily unavailable'});}};
     if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/recovered-session.m3u8'}]});}};
-    if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/after-restore.m3u8'}]});}};
+    if(url.indexOf('/provider/megavid?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://megavid.test/after-restore.m3u8'}]});}};
     if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)throw new Error('title discovery must not run before remaining saved-identity providers are attempted');
     throw new Error('Unexpected recovery request '+url);
   },onLog:function(message){recoveryLogs.push(message);},onSources:function(sources,detail){recoveryPublished.push({provider:detail.provider,restored:detail.restored});}});
@@ -455,10 +503,10 @@ async function runOrchestratorTests(){
   assert.ok(recoveryLogs.some(function(message){return message.indexOf('Session recovery · trying next provider · Xanime')===0;}),'the next provider attempt should be explicit in diagnostics');
   assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true}]);
   var nextAfterRestore=await recoveringStream.resolveNextProvider('post-restore manual retry');
-  assert.strictEqual(nextAfterRestore.provider,'AnimeParadise','provider cursor should continue after the recovered provider');
-  var apRecoveryUrl=recoveryCalls[recoveryCalls.length-1];
-  assert.strictEqual(new URL(apRecoveryUrl).searchParams.get('providerId'),'ap-session-456','AnimeParadise fallback after session restore must reuse its persisted provider ID');
-  assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true},{provider:'AnimeParadise',restored:false}],'normal retries must not be mislabeled as session restoration');
+  assert.strictEqual(nextAfterRestore.provider,'MegaVid','provider cursor should skip parked providers after the recovered provider');
+  var megaVidRecoveryUrl=recoveryCalls[recoveryCalls.length-1];
+  assert.ok(megaVidRecoveryUrl.indexOf('/provider/megavid?')!==-1,'the next automatic route after Xanime should be MegaVid');
+  assert.deepStrictEqual(recoveryPublished,[{provider:'Xanime',restored:true},{provider:'MegaVid',restored:false}],'normal retries must not be mislabeled as session restoration');
   var wrongEpisode=new Stream({workerBase:'https://worker.test',episode:5,sessionKey:'session-test',storage:fakeStorage,fetch:async function(){throw new Error('wrong-episode session must not resolve');}});
   var skipped=await wrongEpisode.restoreSession();
   assert.strictEqual(skipped.restored,false,'a session from another episode must not be reused');
@@ -518,9 +566,9 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(early.partial,true,'search should return as soon as a useful provider result is available');
   assert.strictEqual(early.pending,true,'early results must identify that enrichment is still running');
   assert.strictEqual(early.results[0].title,'Fast Path Anime');
-  assert.strictEqual(pending.length,5,'the five remaining discovery sources should continue in the background');
+  assert.strictEqual(pending.length,1,'the active Kitsu identity source should continue enriching Xanime discovery in the background');
   pending.forEach(function(task,index){
-    var name=['AnimeGG','AniZone','AnimeParadise','Kitsu','AniList'][index];
+    var name='Kitsu';
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
       id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
     }]});}});
@@ -565,13 +613,13 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
   assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
   assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
-  assert.strictEqual(pending.length,5,'the other five discovery sources should already be running concurrently');
+  assert.strictEqual(pending.length,1,'the active Kitsu identity source should already be running concurrently');
   assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
   pending.forEach(function(task){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
   });
   await new Promise(function(resolve){setTimeout(resolve,20);});
-  assert.strictEqual(calls.length,6,'a fast selected catalogue match must prevent a second alias-search round');
+  assert.strictEqual(calls.length,2,'a fast selected catalogue match must prevent a second alias-search round and cancel Kitsu');
 
   var kitsuPending=[];
   var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
@@ -583,7 +631,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,4,'the other four discovery sources may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,0,'Kitsu fast-selection should not wait for a parked second identity source');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
@@ -610,7 +658,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
   paradise.providerCursor=4;
-  var pResult=await paradise.resolveAlternate();
+  var pResult=await paradise.resolveProvider('AnimeParadise','manual Lab identity test');
   assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
   var pUrl=new URL(paradiseCalls[0]);
   assert.strictEqual(pUrl.pathname,'/provider/animeparadise');
@@ -623,7 +671,7 @@ async function runProviderIdentityFastPathTests(){
   merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
     providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
   merged.providerCursor=4;
-  await merged.resolveAlternate();
+  await merged.resolveProvider('AnimeParadise','manual Lab identity test');
   assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
     'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
 
@@ -633,7 +681,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
   noParadise.providerCursor=4;
-  await noParadise.resolveAlternate();
+  await noParadise.resolveProvider('AnimeParadise','manual Lab identity test');
   assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
 

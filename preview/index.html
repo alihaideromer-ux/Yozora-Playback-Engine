@@ -14,6 +14,8 @@
 <script src="../src/provider-capabilities.js"></script>
 <script src="../src/source-health.js"></script>
 <script src="../src/provider-delivery-diagnostics.js"></script>
+<script src="../src/identity/anizip-resolver.js"></script>
+<script src="../src/provider-config.js"></script>
 <script src="../src/yozora-stream.js"></script>
 <script src="../src/stx-contracts.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
 <script src="../src/stx-workspace-repository.js" onerror="(window.__STX_SCRIPT_ERRORS=window.__STX_SCRIPT_ERRORS||[]).push(this.src)"></script>
@@ -46,7 +48,7 @@
 button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #d8dbe2;outline-offset:2px}
 .app-shell{width:min(1540px,100%);margin:0 auto;padding:26px clamp(14px,3vw,42px) 42px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 0 22px;border-bottom:1px solid #22252c}
-.brand{display:flex;align-items:center;gap:13px;min-width:0}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border:1px solid #4a4e58;border-radius:12px;background:linear-gradient(145deg,#252932,#101216);font-size:17px;font-weight:800;letter-spacing:-2px}.brand-copy{min-width:0}.eyebrow{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:#858b98;font-weight:700}.brand h1{font-size:17px;letter-spacing:-.035em;margin:3px 0 0;font-weight:650}.top-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #30343e;border-radius:999px;background:#111318;color:#bfc4cd;font-size:11px;white-space:nowrap}.dot{width:6px;height:6px;border-radius:50%;background:#aeb4bf;box-shadow:0 0 0 3px #aeb4bf20}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border:1px solid #4a4e58;border-radius:12px;background:linear-gradient(145deg,#252932,#101216);font-size:17px;font-weight:800;letter-spacing:-2px}.brand-copy{min-width:0}.eyebrow{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:#858b98;font-weight:700}.brand h1{font-size:17px;letter-spacing:-.035em;margin:3px 0 0;font-weight:650}.top-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.lab-home-link{color:#eceef2;text-decoration:none;transition:border-color .15s,background .15s}.lab-home-link:hover{border-color:#737b89;background:#1b1f27}.pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #30343e;border-radius:999px;background:#111318;color:#bfc4cd;font-size:11px;white-space:nowrap}.dot{width:6px;height:6px;border-radius:50%;background:#aeb4bf;box-shadow:0 0 0 3px #aeb4bf20}
 .intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:25px 0 20px}.intro h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.045em;margin:0;font-weight:650}.intro p{margin:7px 0 0;color:var(--muted);font-size:13px;line-height:1.55}.intro-note{font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#858b98;text-align:right}
 .workspace-nav{display:flex;gap:5px;border-bottom:1px solid #242730;margin-bottom:18px;overflow-x:auto}.workspace-nav a{padding:11px 13px;color:#8e94a0;text-decoration:none;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}.workspace-nav a:first-child{color:#f0f1f4;border-color:#d9dce2}
 .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,.92fr);gap:16px;align-items:start}.main-column,.side-column{display:grid;gap:16px;min-width:0}.panel{background:linear-gradient(180deg,#15181e,#111318);border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0;box-shadow:0 12px 35px #00000014}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.panel-title{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650;letter-spacing:-.01em}.panel-index{font:10px ui-monospace,monospace;color:#747b88;border:1px solid #30343d;border-radius:6px;padding:4px 6px}.panel-hint{font-size:10px;color:#818895}
@@ -131,6 +133,10 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 
 .stx-intelligence-panel{margin:0 0 16px;border-color:#3b414d}.stx-intelligence-panel h3{font-size:15px;margin:3px 0 5px}.stx-intel-summary{padding:12px;border:1px solid #303641;border-radius:9px;background:#0d1015;color:#d5dae2;font-size:12px;line-height:1.6}.stx-intel-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:10px}.stx-intel-details>.stx-provider-profile{grid-column:1/-1}.stx-intel-stat{padding:9px 10px;border:1px solid #2a303a;border-radius:8px;background:#11151b;color:#bfc6d1;font-size:10px}.stx-intel-recommendations{margin-top:11px;padding:11px 12px;border:1px solid #2a303a;border-radius:9px;background:#11151b;color:#cbd1da;font-size:11px;line-height:1.6}.stx-intel-recommendations strong{font-size:11px;color:#f0f2f5}.stx-intel-recommendations ol{margin:7px 0 0;padding-left:19px}.stx-intel-recommendations li+li{margin-top:4px}
 .stx-timeline{margin-top:14px}.stx-timeline-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.stx-timeline-filters button{padding:6px 10px;font-size:10px;color:#aeb7c5;background:#11151b;border-color:#303743}.stx-timeline-filters button.active,.stx-timeline-filters button[aria-pressed="true"]{color:#111318;background:#e2e5ea;border-color:#e2e5ea}.stx-timeline-more{display:flex;justify-content:center;margin-top:10px}.stx-timeline-more button{min-width:150px}.stx-timeline-list{display:grid;gap:7px;margin-top:10px}.stx-timeline-item{display:grid;grid-template-columns:125px minmax(0,1fr);gap:10px;padding:10px;border:1px solid #2b323d;border-radius:9px;background:#0d1117}.stx-timeline-time{font-size:10px;color:#98a2b1;line-height:1.5}.stx-timeline-main{min-width:0}.stx-timeline-main strong{display:block;font-size:11px;color:#e4e8ee;overflow-wrap:anywhere}.stx-timeline-meta{font-size:10px;color:#9ca6b5;margin-top:4px;overflow-wrap:anywhere}.stx-timeline-details{margin-top:6px}.stx-timeline-details summary{font-size:10px;color:#aeb7c5;cursor:pointer}.stx-timeline-details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#c4ccd7;max-height:220px;overflow:auto}.stx-timeline-empty{padding:12px;border:1px dashed #343b47;border-radius:9px;color:#9ca6b5;font-size:11px}@media(max-width:560px){.stx-timeline-item{grid-template-columns:1fr;gap:3px}}
+
+
+
+.discovery-mode-panel{padding:11px;border:1px solid #3a414d;border-radius:9px;background:#10151c}.discovery-mode-panel select{border-color:#4a5361}.identity-projection{margin:12px 0;padding:12px;border:1px solid #3a414d;border-radius:9px;background:#0d1117}.identity-projection[hidden]{display:none}.identity-projection h4{margin:0 0 7px;font-size:11px}.identity-projection .identity-key{font:10px ui-monospace,monospace;color:#bfc8d5;overflow-wrap:anywhere}.identity-projection table{width:100%;border-collapse:collapse;margin-top:8px;font-size:10px}.identity-projection td,.identity-projection th{padding:6px 7px;border-bottom:1px solid #292f39;text-align:left;vertical-align:top}.identity-projection th{color:#9da7b5;font-weight:600}.identity-projection td{color:#d0d6df;overflow-wrap:anywhere}.identity-projection .ready{color:#a8e6b4}.identity-projection .missing{color:#e8c77a}
 </style>
 <script src="./stx-build-identity.js" defer></script>
 <meta name="yozora-build-commit" content="__YOZORA_BUILD_COMMIT__">
@@ -139,19 +145,22 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <div class="app-shell">
 <header class="topbar">
  <div class="brand"><div class="brand-mark">Y.</div><div class="brand-copy"><div class="eyebrow">Yozora · Engineering</div><h1>Playback Engine</h1></div></div>
- <div class="top-meta"><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
+ <div class="top-meta"><a class="pill lab-home-link" href="./player-only.html">← Player Homepage</a><span class="pill"><span class="dot"></span> Standalone preview</span><span class="pill">v0.6.0 baseline</span></div>
 </header>
 <section class="intro"><div><div class="eyebrow">Development workspace</div><h2>HLS Lab</h2><p>A modular workspace for playback testing, provider orchestration, and stream diagnostics.</p></div><div class="intro-note">INDEPENDENT TEST ENVIRONMENT<br>TSUKIRO APP NOT CONNECTED</div></section>
-<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#stx-lab-entry">STX Lab</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="./provider-compatibility.html">Provider Compatibility</a><a href="./embed-adapter.html">Embed Adapter</a><a href="./customization-studio.html">Customization Studio</a><a href="./investigation-lab.html">Investigation Lab</a><a href="./provider-workspace.html">Provider Workspace</a><a href="#diagnostics-panel">Diagnostics</a></nav>
+<nav class="workspace-nav" aria-label="Workspace sections"><a href="#workspace-overview" aria-current="page">Workspace</a><a href="#stx-lab-entry">STX Lab</a><a href="#player-panel">Playback Studio</a><a href="#provider-panel">Provider Lab</a><a href="#playlist-inspector-panel">Playlist Inspector</a><a href="#embed-explorer-panel">Embed Explorer</a><a href="./source-registry.html">Source Registry</a><a href="./proxy-compatibility.html">Proxy Compatibility</a><a href="./provider-compatibility.html">Provider Compatibility</a><a href="./embed-adapter.html">Embed Adapter</a><a href="./customization-studio.html">Customization Studio</a><a href="./investigation-lab.html">Investigation Lab</a><a href="./provider-workspace.html">Provider Workspace</a><a href="./provider-manager.html">Provider Manager</a><a href="./issue-tracker.html">Issues & Features</a><a href="#diagnostics-panel">Diagnostics</a></nav>
 <section class="workspace-overview" id="workspace-overview" aria-labelledby="workspace-tools-title">
  <div class="workspace-overview-head"><div><h3 id="workspace-tools-title">Engineering tools</h3><p>One workspace for stream testing, provider resolution, and source investigation.</p></div><span class="panel-hint">MODULE STATUS</span></div>
  <div class="tool-grid">
   <a class="tool-card stx-tool-card" href="#stx-lab-entry"><div class="tool-card-top"><strong>STX Lab · Provider Investigation</strong><span class="tool-state">GUIDED</span></div><p>Follow the nine-stage workflow to inspect playlists, understand provider mechanisms, capture evidence, validate playback, and preserve reusable knowledge.</p></a>
   <a class="tool-card" href="#player-panel"><div class="tool-card-top"><strong>Playback Studio</strong><span class="tool-state">AVAILABLE</span></div><p>Play direct HLS and normalized provider sources through the real playback SDK.</p></a>
   <a class="tool-card" href="#provider-panel"><div class="tool-card-top"><strong>Provider Lab</strong><span class="tool-state">AVAILABLE</span></div><p>Search title identities, resolve episodes, switch providers, and test failover.</p></a>
+  <a class="tool-card" href="./provider-manager.html"><div class="tool-card-top"><strong>Provider Manager</strong><span class="tool-state">NEW</span></div><p>Change provider priority, enablement, and automatic stream-lookup participation without editing resolver code.</p></a>
   <a class="tool-card" href="#diagnostics-panel"><div class="tool-card-top"><strong>Diagnostics</strong><span class="tool-state">AVAILABLE</span></div><p>Follow playback and orchestration events in the live event stream.</p></a>
+  <a class="tool-card" href="./issue-tracker.html"><div class="tool-card-top"><strong>Issue & Feature Tracker</strong><span class="tool-state">AVAILABLE</span></div><p>Record playback bugs and feature requests, attach evidence, and track progress through verification.</p></a>
   <a class="tool-card" href="#playlist-inspector-panel"><div class="tool-card-top"><strong>Playlist Inspector</strong><span class="tool-state">AVAILABLE</span></div><p>Inspect master and media playlists, variants, segments, tracks, and manifest details.</p></a>
   <a class="tool-card" href="#embed-explorer-panel"><div class="tool-card-top"><strong>Embed Explorer</strong><span class="tool-state">AVAILABLE</span></div><p>Build and test the six historical AniVerse provider embed routes, plus its separate episode-ID source.</p></a>
+
   <a class="tool-card" href="./source-registry.html"><div class="tool-card-top"><strong>Source Registry</strong><span class="tool-state">AVAILABLE</span></div><p>Store reusable HLS URL patterns, fill episode and slug variables, inspect manifests, and test playback.</p></a>
   <a class="tool-card" href="./proxy-compatibility.html"><div class="tool-card-top"><strong>Proxy Compatibility</strong><span class="tool-state">NEW</span></div><p>Compare direct and Worker delivery, inspect child variants, request media segments, and validate playback.</p></a>
   <a class="tool-card" href="./provider-compatibility.html"><div class="tool-card-top"><strong>Provider Compatibility</strong><span class="tool-state">NEW</span></div><p>Classify direct HLS, Referer, session, and embed routes using separate access and playback evidence.</p></a>
@@ -180,7 +189,9 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
   <section class="panel provider-panel" id="provider-panel">
    <div class="panel-head"><div class="panel-title"><span class="panel-index">03</span> Provider orchestration</div><span class="panel-hint">Discovery → Resolve</span></div>
    <div class="field"><label for="workerBase">HLS Proxy Worker base URL</label><input id="workerBase" value="https://yozora-hls-proxy-staging.alihaideromer.workers.dev" placeholder="https://your-worker.workers.dev"><span class="small">Dedicated Worker preview endpoint. Tsukiro is not involved.</span></div>
-   <div class="field provider-picker"><label>Providers</label><div class="provider-chips" id="providerChips" role="group" aria-label="Choose provider for title search and direct testing"><button type="button" class="provider-chip" data-provider="All" aria-pressed="false">All</button><button type="button" class="provider-chip active" data-provider="MegaPlay" aria-pressed="true">MegaPlay</button><button type="button" class="provider-chip" data-provider="Xanime" aria-pressed="false">Xanime</button><button type="button" class="provider-chip" data-provider="AnimeDunya" aria-pressed="false">AnimeDunya</button><button type="button" class="provider-chip" data-provider="AnimeGG" aria-pressed="false">AnimeGG</button><button type="button" class="provider-chip" data-provider="AniZone" aria-pressed="false">AniZone</button><button type="button" class="provider-chip" data-provider="AnimeParadise" aria-pressed="false">AnimeParadise</button></div><span class="small">Search checks the selected provider's title index. All searches every provider index. Identity sources (Kitsu and AniList) are used to attach canonical IDs where needed.</span></div>
+   <div class="field provider-picker"><label>Providers</label><div class="provider-chips" id="providerChips" role="group" aria-label="Choose provider for title search and direct testing"><button type="button" class="provider-chip" data-provider="All" aria-pressed="false">All</button><button type="button" class="provider-chip active" data-provider="MegaPlay" aria-pressed="true">MegaPlay</button><button type="button" class="provider-chip" data-provider="MegaVid" aria-pressed="false">MegaVid</button><button type="button" class="provider-chip" data-provider="Xanime" aria-pressed="false">Xanime</button><button type="button" class="provider-chip" data-provider="AnimeDunya" aria-pressed="false">AnimeDunya</button><button type="button" class="provider-chip" data-provider="AnimeGG" aria-pressed="false">AnimeGG</button><button type="button" class="provider-chip" data-provider="AniZone" aria-pressed="false">AniZone</button><button type="button" class="provider-chip" data-provider="AnimeParadise" aria-pressed="false">AnimeParadise</button></div><span class="small">Search checks the selected provider's title index. MegaVid uses AniList/Kitsu identity search and resolves by the selected AniList ID. All searches every provider index.</span></div>
+   <div class="field discovery-mode-panel"><label for="discoveryMode">Discovery mode</label><select id="discoveryMode"><option value="provider">Current method · provider discovery</option><option value="anizip">AniZip · canonical identity</option></select><span id="discoveryModeHelp" class="small">Searches the selected provider's own title index. Existing discovery and resolution behavior is preserved.</span></div>
+   <div id="identityProjection" class="identity-projection" hidden aria-live="polite"></div>
    <div class="field"><label for="animeQuery">Anime title</label><input id="animeQuery" placeholder="Search anime title…" value=""></div>
    <div id="providerStatus" class="provider-capability-grid" aria-live="polite"><p class="small">Provider capabilities and health appear after the Worker is initialized.</p></div>
    <div class="actions"><button id="searchTitle" class="primary">Search providers</button><button id="cancelSearch">Cancel request</button></div>
@@ -196,9 +207,9 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
    <div class="field"><label>Title matches · select the correct series</label><div id="results"><p class="small">No search results yet.</p></div></div>
    <div class="grid2"><div class="field"><label for="episode">Episode</label><input id="episode" type="number" min="1" step="1" value="1"></div><div class="field"><label for="mode">Audio mode</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div></div>
    <div class="actions"><button id="resolve" class="primary" disabled>Resolve episode</button><button id="alternate" disabled>Try next provider</button></div>
-   <div class="field"><label>Focused test</label><button id="resolveProvider" disabled>Resolve selected provider</button><select id="providerSelect" hidden aria-hidden="true" tabindex="-1"><option value="All">All</option><option value="MegaPlay">MegaPlay</option><option value="Xanime">Xanime</option><option value="AnimeDunya">AnimeDunya</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></div>
+   <div class="field"><label>Focused test</label><button id="resolveProvider" disabled>Resolve selected provider</button><select id="providerSelect" hidden aria-hidden="true" tabindex="-1"><option value="All">All</option><option value="MegaPlay">MegaPlay</option><option value="MegaVid">MegaVid</option><option value="Xanime">Xanime</option><option value="AnimeDunya">AnimeDunya</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></div>
    <div class="actions"><button id="retryProvider" disabled>Retry current provider</button></div>
-   <p class="small helper">Automatic order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Use direct provider testing to isolate one adapter without advancing the chain.</p>
+   <p class="small helper">Automatic order: MegaPlay → MegaVid → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise. Use direct provider testing to isolate one adapter without advancing the chain.</p>
   </section>
  </aside>
  <section class="panel diagnostics-panel" id="diagnostics-panel">
@@ -306,6 +317,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div class="embed-actions"><button id="openEmbed" disabled>Open embed in new tab</button></div>
  <p class="embed-note">External provider content may contain ads, redirects, cookies, or provider-controlled controls. This lab does not remove ads, bypass access checks, or extract hidden media from third-party pages. SupaPlay is a separate AniKoto episode-ID route and needs an actual episode embed ID, not an anime catalogue ID.</p>
 </section>
+
+
 
 <div class="footer-note"><span>Yozora Playback Engine · Preview Lab</span><span>Isolated development workspace · No production app changes</span></div>
 </div>
@@ -420,6 +433,20 @@ function renderProviderStatus(){
 function setProviderButtons(){var ready=!!(stream&&stream.selected);$('resolve').disabled=!ready;$('alternate').disabled=!ready;$('resolveProvider').disabled=!ready||$('providerSelect').value==='All';$('retryProvider').disabled=!ready;}
 function syncProviderChips(){var selected=$('providerSelect').value;document.querySelectorAll('#providerChips [data-provider]').forEach(function(chip){var active=chip.getAttribute('data-provider')===selected;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active?'true':'false');});}
 $('providerChips').addEventListener('click',function(event){var chip=event.target.closest('[data-provider]');if(!chip)return;$('providerSelect').value=chip.getAttribute('data-provider');syncProviderChips();setProviderButtons();});
+function renderIdentityProjection(canonical,selected){
+ var host=$('identityProjection');if(!host)return;host.hidden=false;host.textContent='';
+ var heading=document.createElement('h4');heading.textContent='AniZip canonical identity';host.appendChild(heading);
+ var key=document.createElement('div');key.className='identity-key';key.textContent=(canonical.canonicalId||'Identity unavailable')+' · AniList '+(canonical.ids.anilist_id||'—')+' · MAL '+(canonical.ids.mal_id||'—');host.appendChild(key);
+ var table=document.createElement('table'),thead=document.createElement('thead'),head=document.createElement('tr');
+ ['Provider','Projected identifiers','Required fields'].forEach(function(label){var th=document.createElement('th');th.textContent=label;head.appendChild(th);});thead.appendChild(head);table.appendChild(thead);
+ var body=document.createElement('tbody'),api=window.YozoraAniZipIdentityResolver;
+ ['MegaPlay','MegaVid','Xanime','AnimeDunya','AnimeGG','AniZone','AnimeParadise'].forEach(function(provider){
+  var projection=api.projectProviderIdentity(provider,selected),row=document.createElement('tr');
+  var name=document.createElement('td');name.textContent=provider;row.appendChild(name);
+  var values=document.createElement('td');values.textContent=Object.keys(projection.identity||{}).filter(function(k){return projection.identity[k]!==''&&projection.identity[k]!==0&&projection.identity[k]!==null&&projection.identity[k]!==undefined;}).map(function(k){return k+': '+projection.identity[k];}).join(' · ')||'No supported identifiers';row.appendChild(values);
+  var required=document.createElement('td');required.className=projection.ready?'ready':'missing';required.textContent=projection.ready?'Ready':'Missing '+(projection.missing||[]).join(', ');row.appendChild(required);body.appendChild(row);
+ });table.appendChild(body);host.appendChild(table);
+}
 function resolveAniListSelection(item,source){
  if(!item||item.provider!=='AniList'||aniListResolveBusy)return;
  if(!ensureOrchestrator())return;
@@ -427,12 +454,33 @@ function resolveAniListSelection(item,source){
  $('providerSelect').value='All';syncProviderChips();
  stream.episode=Math.max(1,Number($('episode').value)||1);stream.setMode($('mode').value);
  setProviderButtons();
- beginDeliveryTrace('All providers · AniList direct identity');
- status('AniList title selected · resolving episode '+stream.episode+' directly across providers…','');
- log('AniList direct-resolution started',{source:source||'selection',title:item.title,anilistId:item.id,malId:item.malId,episode:stream.episode,mode:stream.mode});
- Promise.resolve().then(function(){return stream.resolve();})
+ var useAniZip=$('discoveryMode')&&$('discoveryMode').value==='anizip';
+ beginDeliveryTrace(useAniZip?'All providers · AniZip canonical identity':'All providers · AniList direct identity');
+ status(useAniZip?'AniList identity selected · enriching with AniZip before provider resolution…':'AniList title selected · resolving episode '+stream.episode+' directly across providers…','');
+ log(useAniZip?'AniZip identity-resolution started':'AniList direct-resolution started',{source:source||'selection',title:item.title,anilistId:item.id,malId:item.malId,episode:stream.episode,mode:stream.mode});
+ Promise.resolve().then(async function(){
+  if(useAniZip){
+   var api=window.YozoraAniZipIdentityResolver;
+   if(!api||!api.AniZipIdentityResolver)throw new Error('AniZip resolver script did not load.');
+   var resolver=window.__yozoraAniZipResolver||(window.__yozoraAniZipResolver=new api.AniZipIdentityResolver({storage:window.localStorage}));
+   var mapping=await resolver.resolveByAniListId(item.id);
+   var canonical=api.normalizeCanonicalIdentity({id:item.id,malId:mapping.malId,ids:mapping.ids,titles:mapping.titles,episodes:mapping.episodes,aliases:item.synonyms||[],provenance:{source:'AniZip',resolvedAt:Date.now()}});
+   var selected=stream.selected||item;
+   selected.malId=canonical.ids.mal_id||selected.malId||0;
+   selected.externalIds=Object.assign({},selected.externalIds||{},mapping.ids||{});
+   selected.identity={canonical:canonical,titles:mapping.titles||{},episodes:mapping.episodes||{},provenance:{source:'AniZip',resolvedAt:Date.now()}};
+   selected.providerIds=selected.providerIds||{};
+   selectedResult=selected;
+   renderIdentityProjection(canonical,selected);
+   log('AniZip mapping enriched canonical identity',{canonicalId:canonical.canonicalId,ids:canonical.ids,titleCount:Object.keys(canonical.titles||{}).length,episodeCount:Object.keys(canonical.episodes||{}).length});
+   status('AniZip identity enriched · projecting provider identifiers · resolving episode '+stream.episode+'…','good');
+  }else{
+   $('identityProjection').hidden=true;
+  }
+  return stream.resolve();
+ })
   .then(function(result){if(result&&result.error)status(result.error.message,'bad');})
-  .catch(function(error){status(error.message||String(error),'bad');log('AniList direct-resolution failed',error.message||String(error));})
+  .catch(function(error){status(error.message||String(error),'bad');log(useAniZip?'AniZip identity-resolution failed':'AniList direct-resolution failed',error.message||String(error));})
   .finally(function(){aniListResolveBusy=false;setProviderButtons();});
 }
 function renderResults(items){
@@ -694,13 +742,14 @@ function makeOrchestrator(){
  return true;
 }
 function ensureOrchestrator(){if(!stream||stream.workerBase!==workerBase())return makeOrchestrator();return true;}
+$('discoveryMode').onchange=function(){var isAniZip=this.value==='anizip';$('discoveryModeHelp').textContent=isAniZip?'Searches AniList, enriches the selected AniList ID through AniZip, then projects the canonical identity into each provider adapter.':'Searches the selected provider’s own title index. Existing discovery and resolution behavior is preserved.';if(!isAniZip)$('identityProjection').hidden=true;log('Discovery mode changed',isAniZip?'AniZip canonical identity':'Current provider discovery');};
 $('searchTitle').onclick=async function(){
  if(titleSearchBusy)return;
  if(!ensureOrchestrator())return;
  selectedResult=null;setProviderButtons();renderResults([]);
  var query=$('animeQuery').value.trim();if(!query){status('Enter an anime title before searching.','bad');return;}
  titleSearchBusy=true;$('searchTitle').disabled=true;$('searchTitle').textContent='Searching…';
- try{var searchProvider=$('providerSelect').value;log('Starting title discovery',{query:query,provider:searchProvider});var result=await stream.search(query,{provider:searchProvider});if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
+ try{if($('discoveryMode').value==='anizip'){log('Discovery mode · AniZip canonical identity',{query:query});await searchAniList(query,false);return;}var searchProvider=$('providerSelect').value;log('Starting title discovery',{query:query,provider:searchProvider});var result=await stream.search(query,{provider:searchProvider});if(result&&result.failures&&result.failures.length)log('Discovery partial failures',result.failures);if(result&&result.results&&result.results.length)status(result.results.length+' title match(es). Select the correct series.','good');}
  catch(error){status(error.message,'bad');log('Search failed',error.message);}
  finally{titleSearchBusy=false;$('searchTitle').disabled=false;$('searchTitle').textContent='Search providers';}
 };
@@ -1124,6 +1173,7 @@ $('clearEmbed').onclick=function(){activeEmbedUrl='';$('embedFrameHost').classNa
 $('openEmbed').onclick=function(){if(activeEmbedUrl)window.open(activeEmbedUrl,'_blank','noopener,noreferrer');};
 
 try{var initialRepository=stxRepository();stxRefreshPlaylists(initialRepository).then(async function(catalog){if(catalog.length)await stxSelectPlaylist(initialRepository,selectedStxPlaylistId||catalog[0].playlist.id);stxStatus('STX storage ready · '+catalog.length+' saved and test playlist(s) available.','good');}).catch(function(error){stxStatus(error.message||String(error),'bad');});}catch(error){stxStatus(error.message||String(error),'bad');}
+
 syncProviderChips();
 mountPlayer();
 // Expose the narrow workspace bridge used by the separately loaded probe connector.
