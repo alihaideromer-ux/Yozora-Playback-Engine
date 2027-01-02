@@ -20,6 +20,13 @@ function makeHarness(){
     return {query:query,results:results};
   };
   Stream.prototype.select=function(item){this.selected=item;this.options.onSelected(item);return item;};
+  Stream.prototype.play=async function(query,options){
+    var discovery=await this.search(query,options);
+    if(!this.selected&&discovery.results&&discovery.results.length)this.select(discovery.results[0]);
+    if(!this.selected)return {needsSelection:true,results:discovery.results||[],discovery:discovery};
+    var resolution=await this.resolve();
+    return {selected:this.selected,discovery:discovery,resolution:resolution,provider:resolution.provider,sources:resolution.sources};
+  };
   Stream.prototype.resolve=async function(){
     var sources=[{url:'https://cdn.example/master.m3u8?token=secret-value',provider:'Xanime'}];
     this.options.onSources(sources,{provider:'Xanime',mode:this.mode,resumeAt:this.resumeAt,sessionId:'anilist-42-season-'+(this.season||1)+'-episode-'+this.episode});
@@ -85,6 +92,17 @@ testCase('discovery exposes normalized result summaries and selection delegates 
   var selected=runtime.selectResult(0);
   assert.strictEqual(selected.title,'Example Anime');
   assert.strictEqual(h.streams[0].selected.providerId,'internal-id');
+});
+testCase('automatic playback delegates discovery, confident selection and provider resolution to the shared engine',async function(){
+  var h=makeHarness(),events=[];
+  var runtime=await h.Runtime.mount({target:h.target,workerBase:'https://worker.example',context:context('1'),autoSearch:false,onEvent:function(e){events.push(e);}});
+  var result=await runtime.play('Example Anime');
+  assert.strictEqual(result.title,'Example Anime');
+  assert.strictEqual(result.provider,'Xanime');
+  assert.strictEqual(result.sourceCount,1);
+  assert.strictEqual(h.players[0].loaded.length,1);
+  assert.ok(events.some(function(e){return e.type==='discovery.selected';}));
+  assert.ok(events.some(function(e){return e.type==='playback.source-ready';}));
 });
 testCase('resolution delegates to the existing playback SDK and host events never expose signed source URLs',async function(){
   var h=makeHarness(),events=[];
