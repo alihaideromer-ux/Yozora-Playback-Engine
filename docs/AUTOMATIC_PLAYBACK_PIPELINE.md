@@ -76,9 +76,9 @@ Consumer applications provide title/episode context, worker configuration, playb
 - [x] Watch Runtime exposes the same operation.
 - [x] Runtime startup and built-in search use automatic playback by default.
 - [x] Host-facing Runtime results do not expose signed source URLs.
-- [ ] Full regression suite passes on the feature branch.
+- [x] Full regression suite passes on Node 13.14.0 and Node 22 (GitHub Actions run 53286429740).
 - [ ] Preview/browser acceptance confirms automatic startup, search, ambiguity handling, provider fallback, and player handoff.
-- [ ] Homepage consumer integration is verified against this shared API.
+- [x] Homepage consumer code now calls the same `stream.play()` API on the active homepage feature branch; preview/browser acceptance remains pending.
 - [ ] Tsukiro integration is verified through its existing Runtime contract; no separate resolver is introduced.
 
 ## Boundaries
