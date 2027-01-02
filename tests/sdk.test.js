@@ -398,6 +398,24 @@ async function runOrchestratorTests(){
   var second=await priority.resolveNextProvider('MegaPlay playback failed');
   assert.strictEqual(second.provider,'Xanime','Xanime must be the second provider after a playback-level failure');
   assert.deepStrictEqual(priorityPublished,['MegaPlay','Xanime']);
+  var fallbackPolicyCalls=[];
+  var fallbackPolicy=new Stream({workerBase:'https://worker.test'});
+  fallbackPolicy.select({id:9,malId:9,title:'Fallback Policy Series'});
+  fallbackPolicy.resolveMegaPlay=async function(){fallbackPolicyCalls.push('MegaPlay');throw new Error('MegaPlay unavailable');};
+  fallbackPolicy.resolveXanime=async function(){fallbackPolicyCalls.push('Xanime');throw new Error('Xanime unavailable');};
+  fallbackPolicy.resolveAnimeDunya=async function(){fallbackPolicyCalls.push('AnimeDunya');throw new Error('AnimeDunya unavailable');};
+  fallbackPolicy.resolveAnimeGG=async function(){fallbackPolicyCalls.push('AnimeGG');throw new Error('parked AnimeGG must not run');};
+  fallbackPolicy.resolveAniZone=async function(){fallbackPolicyCalls.push('AniZone');throw new Error('parked AniZone must not run');};
+  fallbackPolicy.resolveAnimeParadise=async function(){fallbackPolicyCalls.push('AnimeParadise');throw new Error('parked AnimeParadise must not run');};
+  fallbackPolicy.resolveMegaVid=async function(){fallbackPolicyCalls.push('MegaVid');return {provider:'MegaVid',sources:[{url:'https://megavid.test/master.m3u8'}]};};
+  var fallbackPolicyResult=await fallbackPolicy.resolve();
+  assert.strictEqual(fallbackPolicyResult.provider,'MegaVid','automatic fallback should skip all three parked providers and continue to MegaVid');
+  assert.deepStrictEqual(fallbackPolicyCalls,['MegaPlay','Xanime','AnimeDunya','MegaVid']);
+  var manualParkedCalls=[];
+  fallbackPolicy.resolveAnimeGG=async function(){manualParkedCalls.push('AnimeGG');return {provider:'AnimeGG',sources:[{url:'https://animegg.test/master.m3u8'}]};};
+  var manualParked=await fallbackPolicy.resolveProvider('AnimeGG','manual Lab check');
+  assert.strictEqual(manualParked.provider,'AnimeGG','parked providers should remain directly testable');
+  assert.deepStrictEqual(manualParkedCalls,['AnimeGG']);
   var sessionData={};
   var fakeStorage={getItem:function(key){return Object.prototype.hasOwnProperty.call(sessionData,key)?sessionData[key]:null;},setItem:function(key,value){sessionData[key]=value;},removeItem:function(key){delete sessionData[key];}};
   var firstSession=new Stream({workerBase:'https://worker.test',episode:4,mode:'sub',sessionKey:'session-test',storage:fakeStorage,fetch:async function(url){
