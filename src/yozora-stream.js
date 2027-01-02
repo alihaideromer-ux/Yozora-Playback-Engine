@@ -529,7 +529,6 @@ StreamOrchestrator.prototype.search=async function(query,options){
     if(automatic&&automatic.fastAuto&&this.current(seq)){
       this.select(automatic.candidate);
       this.rememberIdentity(value,automatic.candidate);
-      this.select(automatic.candidate);
       this.onLog('High-confidence title identity selected · '+this.selected.title+' · score '+automatic.candidate.score+' · fast '+(automatic.matchSource||'match')+'.');
       this.onLog('Fast-path auto-selection · starting playback while remaining discovery requests are discarded.');
       return {results:automatic.results,query:value,provider:automatic.candidate.provider,failures:automatic.failures,variants:automatic.variants,selected:this.selected,autoSelected:true,partial:true,pending:false};
