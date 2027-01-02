@@ -3,7 +3,13 @@ var assert=require('assert');
 var fs=require('fs');
 var vm=require('vm');
 var source=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
-var context={window:{},Promise:Promise,Date:Date,URLSearchParams:URLSearchParams,AbortController:AbortController,setTimeout:setTimeout,clearTimeout:clearTimeout};
+var AbortControllerImpl=typeof AbortController==='function'?AbortController:function(){
+ var listeners=[];
+ this.signal={aborted:false,addEventListener:function(type,listener){if(type==='abort')listeners.push(listener);},
+  removeEventListener:function(type,listener){if(type==='abort')listeners=listeners.filter(function(item){return item!==listener;});}};
+ this.abort=function(){if(this.signal.aborted)return;this.signal.aborted=true;listeners.slice().forEach(function(listener){listener();});};
+};
+var context={window:{},Promise:Promise,Date:Date,URLSearchParams:URLSearchParams,AbortController:AbortControllerImpl,setTimeout:setTimeout,clearTimeout:clearTimeout};
 vm.runInNewContext(source,context);
 var Stream=context.window.YozoraStreamOrchestrator;
 async function run(){
