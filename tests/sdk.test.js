@@ -370,7 +370,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(calls.length,0,'unknown placeholder must not trigger a provider request');
   var noMatches=await empty.search('Made Up Series',{waitForAll:true});
   assert.strictEqual(noMatches.results.length,0);
-  assert.strictEqual(calls.length,3,'discovery should use Xanime plus the two identity sources, not unstable playback providers');
+  assert.strictEqual(calls.length,2,'discovery should use the active Xanime catalogue and Kitsu identity sources, not unstable playback providers or parked AniList');
   assert.ok(!calls.some(function(url){return /animegg-search|anizone-search|animeparadise-search/.test(url);}), 'unstable providers must not participate in title discovery');
   assert.ok(states[states.length-1].indexOf('No title matches found for all providers.')===0,'empty discovery should report the current all-provider no-match state');
   calls=[];
