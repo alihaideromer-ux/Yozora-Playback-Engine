@@ -49,6 +49,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div class="field"><label for="mode">Audio</label><select id="mode"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
   <div class="field"><button class="primary" id="search">Search titles</button></div>
 </div>
+<div class="field wide" style="margin-top:14px"><label>Preset titles · run identity + provider resolution directly</label><div class="actions" id="presetTitles"><button type="button" data-title="One Piece" data-anilist="21">One Piece</button><button type="button" data-title="Bleach" data-anilist="269">Bleach</button><button type="button" data-title="Re:ZERO -Starting Life in Another World-" data-anilist="21355">Re:ZERO</button></div><p class="small">Choose a preset to skip title discovery and start AniZip identity enrichment, provider ID projection and provider resolution automatically.</p></div>
 <div class="status" id="discoveryStatus">Ready. Search a title to discover provider availability.</div>
 <div id="results" aria-live="polite"></div>
 <div class="actions"><span class="tag" id="resolveStatus">Automatic identity + provider resolution enabled</span><button id="clearResults">Clear results</button></div>
@@ -177,6 +178,21 @@ $("search").onclick=async function(){
   else setDiscoveryStatus((result.results||[]).length+" result(s) found · choose a title to start automatic resolution.");
  }catch(error){setDiscoveryStatus(error.message||String(error));log("Search error",error.message||String(error));}
 };
+$("presetTitles").addEventListener("click",function(event){
+ var button=event.target.closest("button[data-anilist]");
+ if(!button||!stream)return;
+ var title=button.getAttribute("data-title"),id=Number(button.getAttribute("data-anilist"));
+ selectedKey="id:"+id;
+ $("titleQuery").value=title;
+ renderResults([{id:id,title:title,provider:"Preset identity",score:100,providers:["Preset identity"]}]);
+ try{
+  stream.cancel();
+  stream.select({id:id,title:title,provider:"Preset identity"});
+  log("Preset selected",title+" · AniList "+id+" · discovery bypassed");
+  log("Preset workflow","Starting AniZip enrichment → canonical identity → provider projection → provider resolution");
+  resolveSelected();
+ }catch(error){setDiscoveryStatus(error.message||String(error));log("Preset resolution failed",error.message||String(error));}
+});
 $("titleQuery").addEventListener("keydown",function(event){if(event.key==="Enter")$("search").click();});
 $("clearResults").onclick=function(){results=[];selectedKey='';renderResults([]);setDiscoveryStatus("Results cleared.");};
 $("recover").onclick=function(){if(playback)playback.recover();else log("Recover unavailable","Resolve a title first.");};
