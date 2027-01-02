@@ -527,9 +527,9 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(early.partial,true,'search should return as soon as a useful provider result is available');
   assert.strictEqual(early.pending,true,'early results must identify that enrichment is still running');
   assert.strictEqual(early.results[0].title,'Fast Path Anime');
-  assert.strictEqual(pending.length,5,'the five remaining discovery sources should continue in the background');
+  assert.strictEqual(pending.length,2,'the two identity sources should continue enriching Xanime discovery in the background');
   pending.forEach(function(task,index){
-    var name=['AnimeGG','AniZone','AnimeParadise','Kitsu','AniList'][index];
+    var name=['Kitsu','AniList'][index];
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
       id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
     }]});}});
