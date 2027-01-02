@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('assert');
+const Contract=require('../src/unified-player-contract.js');
+const Adapter=require('../src/external/youtube-embed-adapter.js');
+const descriptor=Contract.create({id:'muse-spy-family-s1',playerType:'youtube-embed',identity:{canonicalId:'anilist:123',title:'SPY×FAMILY',season:1,episode:1},audio:{mode:'hi',language:'hi',evidenceState:'catalogue-declared'},availability:{state:'unknown'},external:{platform:'youtube',videoId:'1AQtGDYVs7k'}});
+assert.strictEqual(Adapter.validate(descriptor,Contract).valid,true);
+assert.strictEqual(Adapter.validate(Object.assign({},descriptor,{playerType:'hls'}),Contract).valid,false);
+assert.strictEqual(Adapter.validate(descriptor,null).valid,false);
+assert.throws(()=>Adapter.mount({descriptor:Object.assign({},descriptor,{external:{platform:'youtube',videoId:'invalid'}}),container:{appendChild:function(){}},contract:Contract}),/Invalid YouTube player descriptor/);
+console.log('Yozora YouTube adapter tests passed.');
