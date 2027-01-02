@@ -18,3 +18,10 @@ MegaPlay, Xanime, AnimeDunya, and MegaVid participate in automatic lookup. Anime
 - Settings do not synchronize across devices, browsers, or other origins.
 - Adding an entirely new provider adapter still requires engine integration; changing an existing provider's priority, enablement, or lookup participation does not.
 - Direct provider tests remain a separate action and should not be conflated with automatic lookup participation.
+
+## Isolated provider testing
+- Each provider card has a direct **Test provider** action.
+- The operator supplies an anime title, episode number, and SUB/DUB mode. The Lab performs title discovery, selects the first matched identity, then invokes only the chosen provider's direct resolver.
+- The test uses an in-memory session/health store and captures source metadata without attaching a player, so it does not start playback or overwrite the normal playback session.
+- Direct testing intentionally remains available even when a provider is disabled or excluded from automatic stream lookup. It does not modify saved provider settings or the automatic fallback order.
+- A successful test means the provider returned one or more source candidates; it does not certify that the media URL plays successfully in the browser.
