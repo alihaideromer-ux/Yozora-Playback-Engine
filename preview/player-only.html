@@ -222,7 +222,6 @@ function render(items,onPick){
   var meta=document.createElement('small');meta.textContent=(item.provider||'')+(item.year?' · '+item.year:'')+' · Play';button.appendChild(meta);
   button.addEventListener('click',function(){if(onPick)onPick(item);else selectAndResolve(item,'provider result');});host.appendChild(button);
  });
- if(!items||!items.length)say('No titles found. Try another provider or discovery method.');
 }
 function resolveSelected(provider,source){
  if(!stream||!stream.selected)return;
