@@ -34,6 +34,21 @@ test('SDK and orchestrator expose stable integration surfaces',function(){
   ['mount','load','setQuality','setAudioTrack','setSubtitleTrack','recover','reload','getVideo','getPlayer','getSkipInterval','normalizeSkipInterval','refreshSkipControls','applySkip','destroy'].forEach(function(method){assert.strictEqual(typeof Player.prototype[method],'function',method+' should be public');});
   ['search','select','resolve','resolveNextProvider','resolveAlternate','resolveProvider','retryLookup','getProviderCapabilities','getProviderStatus','supportsProviderMode','setMode','restoreSession','readSession','saveSession','clearSession','cancel'].forEach(function(method){assert.strictEqual(typeof Stream.prototype[method],'function',method+' should be public');});
 });
+test('verified canonical title identities persist and bypass repeat discovery requests',function(){
+  var context={window:{},URLSearchParams:URLSearchParams};
+  vm.runInNewContext(stream,context);
+  var Stream=context.window.YozoraStreamOrchestrator,records={},calls=0;
+  var storage={getItem:function(key){return records[key]||null;},setItem:function(key,value){records[key]=value;},removeItem:function(key){delete records[key];}};
+  var first=new Stream({workerBase:'https://worker.test',storage:storage,fetch:function(){calls++;}});
+  var identity={id:16498,malId:16498,title:'Attack on Titan',aliases:['Shingeki no Kyojin'],provider:'Kitsu',providers:['Kitsu'],score:100};
+  assert.strictEqual(first.rememberIdentity('Attack on Titan',identity),true,'a verified canonical identity should be stored');
+  assert.strictEqual(first.rememberIdentity('Unmapped Title',{title:'Unmapped Title',score:100}),false,'an identity without a canonical ID must not be cached');
+  var second=new Stream({workerBase:'https://worker.test',storage:storage,fetch:function(){calls++;}});
+  var pending=second.search('Attack on Titan',{autoSelect:true});
+  assert.strictEqual(typeof pending.then,'function','search should retain its promise interface');
+  assert.strictEqual(second.selected.title,'Attack on Titan','the remembered identity should be selected synchronously');
+  assert.strictEqual(calls,0,'a remembered identity should skip both catalogue and identity discovery requests');
+});
 test('orchestrator preserves skip metadata across legacy provider source envelopes',function(){
   var context={window:{},URLSearchParams:URLSearchParams};
   vm.runInNewContext(stream,context);
