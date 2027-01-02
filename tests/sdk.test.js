@@ -172,9 +172,9 @@ test('manual quality selection switches explicitly labelled provider renditions 
   assert.strictEqual(loaded.length,1,'invalid source quality indices must be ignored');
 });
 test('quality menu includes explicitly labelled provider variants without treating fallback sources as qualities',function(){
-  assert.ok(playback.indexOf("distinctSourceQualities.length>1")!==-1,'multiple distinct explicit source qualities should be exposed');
-  assert.ok(playback.indexOf("['source:'+item.index,item.label]")!==-1,'source quality menu entries should retain their candidate index');
-  assert.ok(playback.indexOf("self.setQuality(value)")!==-1,'quality selection must preserve source: index values');
+  assert.ok(sdk.indexOf("distinctSourceQualities.length>1")!==-1,'multiple distinct explicit source qualities should be exposed');
+  assert.ok(sdk.indexOf("['source:'+item.index,item.label]")!==-1,'source quality menu entries should retain their candidate index');
+  assert.ok(sdk.indexOf("self.setQuality(value)")!==-1,'quality selection must preserve source: index values');
 });
 test('external WebVTT parser extracts valid timed cues and ignores metadata blocks',function(){
   var proto=contextlessEnginePrototype();
