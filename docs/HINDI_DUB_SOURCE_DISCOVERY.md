@@ -163,7 +163,7 @@ Only after H0–H3 pass:
 
 ## Current next action
 
-Deploy the feature branch to a disposable Lab preview and validate the YouTube IFrame API lifecycle in a real browser: startup, play/pause, seek, playlist load, error handling, and mobile layout. Then add explicit title/episode-to-video/playlist mapping only for official catalogue entries whose identity and Hindi language evidence are established. Rish Anime and AnimeSalt remain research-only until an authorized integration path is established. No automatic Hindi fallback or Tsukiro integration is authorized by this work.
+Deploy the feature branch to a disposable Lab preview and validate the YouTube IFrame API lifecycle in a real browser: startup, selected-episode chapter seeking, play/pause, playlist load, error handling, and mobile layout. Then extend the official catalogue only with title/episode mappings whose identity and Hindi-language evidence are established. Rish Anime and AnimeSalt remain research-only until an authorized integration path is established. No automatic Hindi fallback or Tsukiro integration is authorized by this work.
 
 ## Change history
 
