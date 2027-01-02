@@ -234,7 +234,7 @@ export async function resolveMegaPlay({ anilistId, malId, anikotoId, title, ep, 
             const result = await resolveEmbed(catalogEmbed,controller.signal);
             if (result.mapped) {
               return {provider:"MegaPlay",found:true,available:true,anilistId:id||null,malId:mal||null,
-                anikotoId:catalogMatch.id,episode,type,sources:[result.source]};
+                anikotoId:catalogMatch.id,episode,type,sources:result.sources};
             }
             failures.push("Anikoto episode embed did not map to a native source.");
           } else {
