@@ -170,7 +170,7 @@ button:disabled{opacity:.5;cursor:wait}
 'use strict';
 var $=function(id){return document.getElementById(id);};
 var workerBase='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
-var playback=null,stream=null,busy=false,aniZipBusy=false,quickAutoResolve=false,logPaused=false,logEntries=[];
+var playback=null,stream=null,busy=false,aniZipBusy=false,quickAutoResolve=false,quickResolutionStarted=false,logPaused=false,logEntries=[];
 function logEvent(message,level){
  if(logPaused)return;
  var now=new Date(),stamp=now.toLocaleTimeString();
@@ -199,7 +199,16 @@ function ensureStream(){
  stream=new YozoraStreamOrchestrator({workerBase:workerBase,proxyBase:workerBase+'/proxy/stream',episode:1,mode:'sub',restoreSession:false,sessionKey:'yozora_home_provider_v1',
  onState:function(message){say(message);},
  onLog:function(message){console.debug('[Yozora]',message);logEvent(message);},
- onResults:function(items){render(items);},
+ onResults:function(items){
+  if(quickAutoResolve&&items&&items.length&&!quickResolutionStarted){
+   quickResolutionStarted=true;quickAutoResolve=false;
+   var firstMatch=items[0];
+   try{stream.select(firstMatch);render([firstMatch]);logEvent('First usable title result · '+firstMatch.title+' · starting playback immediately.','success');resolveSelected($('provider').value,'Quick test title · first usable result');}
+   catch(error){say(error.message||String(error),true);}
+   return;
+  }
+  render(items);
+ },
  onSelected:function(){},
  onSources:function(sources,detail){if(!mountPlayer())return;logEvent('Sources received · '+detail.provider+' · '+sources.length+' source(s)','success');playback.load(sources,{startTime:detail.resumeAt||0});say(detail.provider+' · '+sources.length+' source(s) · loading playback');},
  onError:function(error){say(error.message||String(error),true);logEvent(error.stack||error.message||String(error),'error');}
@@ -252,7 +261,7 @@ async function searchAniZip(query){
  return (payload.data&&payload.data.Page&&payload.data.Page.media||[]).map(mapAniListMedia).filter(function(item){return item.id&&item.title;});
 }
 $('search').addEventListener('click',async function(){
- if(busy)return;var query=$('query').value.trim(),autoResolve=quickAutoResolve;quickAutoResolve=false;if(!query){say('Enter an anime title first.',true);return;}
+ if(busy)return;var query=$('query').value.trim(),autoResolve=quickAutoResolve;quickResolutionStarted=false;if(!query){say('Enter an anime title first.',true);return;}
  if(!ensureStream())return;
  busy=true;$('search').disabled=true;$('search').textContent='Searching…';$('results').innerHTML='';
  try{
@@ -262,15 +271,15 @@ $('search').addEventListener('click',async function(){
    else{render(items,function(item){if(aniZipBusy)return;aniZipBusy=true;(async function(){try{say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();});if(items.length)say(items.length+' AniList title(s). Tap a title to resolve through the selected provider.');}
   }else{
    say('Searching '+$('provider').value+'…');
-   var result=await stream.search(query,{provider:$('provider').value,autoSelect:autoResolve,waitForAll:autoResolve});
+   var result=await stream.search(query,{provider:$('provider').value,autoSelect:false,waitForAll:false});
    if(result&&result.failures&&result.failures.length)console.warn('[Yozora] Discovery failures',result.failures);
-   if(autoResolve&&result&&result.results&&result.results.length){var quickMatch=stream.selected||result.selected||result.results[0];if(!stream.selected||stream.selected!==quickMatch)stream.select(quickMatch);render([quickMatch]);resolveSelected($('provider').value,'Quick test title · automatic top match');}
+   if(autoResolve&&!quickResolutionStarted&&result&&result.results&&result.results.length){var quickMatch=result.results[0];quickResolutionStarted=true;quickAutoResolve=false;stream.select(quickMatch);render([quickMatch]);logEvent('First usable title result · '+quickMatch.title+' · starting playback immediately.','success');resolveSelected($('provider').value,'Quick test title · first usable result');}
    if(result&&result.results&&result.results.length)say(result.results.length+' title(s). Tap a title to resolve automatically.');
   }
  }catch(error){say(error.message||String(error),true);}
- finally{busy=false;$('search').disabled=false;$('search').textContent='Search';}
+ finally{if(autoResolve&&!quickResolutionStarted)quickAutoResolve=false;busy=false;$('search').disabled=false;$('search').textContent='Search';}
 });
-document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title');quickAutoResolve=true;$('search').click(); });});
+document.querySelectorAll('.quick-title').forEach(function(button){button.addEventListener('click',function(){ $('query').value=button.getAttribute('data-title');quickAutoResolve=true;quickResolutionStarted=false;$('search').click(); });});
 $('query').addEventListener('keydown',function(event){if(event.key==='Enter')$('search').click();});
 $('log-pause').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume':'Pause';this.setAttribute('aria-pressed',String(logPaused));if(!logPaused)logEvent('Log capture resumed','success');});
 $('log-clear').addEventListener('click',function(){logEntries=[];$('log-output').innerHTML='<div class="log-empty">Log cleared. Waiting for new events…</div>';$('log-count').textContent='0 events';});
