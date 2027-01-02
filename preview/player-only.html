@@ -71,13 +71,13 @@ function ensureStream(){
  onError:function(error){say(error.message||String(error),true);}
  });return true;
 }
-function render(items){
+function render(items,onPick){
  var host=$('results');host.innerHTML='';
  (items||[]).forEach(function(item){
   var button=document.createElement('button');button.type='button';button.className='result';
   var name=document.createElement('span');name.textContent=item.title||'Untitled';button.appendChild(name);
   var meta=document.createElement('small');meta.textContent=(item.provider||'')+(item.year?' · '+item.year:'')+' · Play';button.appendChild(meta);
-  button.addEventListener('click',function(){selectAndResolve(item,'provider result');});host.appendChild(button);
+  button.addEventListener('click',function(){if(onPick)onPick(item);else selectAndResolve(item,'provider result');});host.appendChild(button);
  });
  if(!items||!items.length)say('No titles found. Try another provider or discovery method.');
 }
@@ -124,12 +124,7 @@ $('search').addEventListener('click',async function(){
  try{
   if($('discoveryMode').value==='anizip'){
    say('Searching AniList…');var items=await searchAniZip(query);
-   render(items);
-   Array.prototype.forEach.call($('results').children,function(button,index){button.addEventListener('click',async function(){
-    if(aniZipBusy)return;aniZipBusy=true;
-    try{var item=items[index];say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}
-    catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}
-   });});
+   render(items,function(item){if(aniZipBusy)return;aniZipBusy=true;(async function(){try{say('Enriching canonical identity with AniZip…');await enrichAniZip(item);stream.select(item);render([item]);resolveSelected($('provider').value,'AniZip canonical identity');}catch(error){say(error.message||String(error),true);}finally{aniZipBusy=false;}})();});
    if(items.length)say(items.length+' AniList title(s). Tap a title to resolve through the selected provider.');
   }else{
    say('Searching '+$('provider').value+'…');
