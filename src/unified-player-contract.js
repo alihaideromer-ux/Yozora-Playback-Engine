@@ -25,8 +25,10 @@ function validate(descriptor){
  else{
   if(!string(descriptor.identity.canonicalId))errors.push('identity.canonicalId is required');
   if(!string(descriptor.identity.title))errors.push('identity.title is required');
-  if(!Number.isInteger(descriptor.identity.season)||descriptor.identity.season<1)errors.push('identity.season must be a positive integer');
-  if(!Number.isInteger(descriptor.identity.episode)||descriptor.identity.episode<1)errors.push('identity.episode must be a positive integer');
+  var scope=descriptor.identity.scope||'episode';
+  if(['series','season','episode'].indexOf(scope)===-1)errors.push('identity.scope is invalid');
+  if(scope!=='series'&&(!Number.isInteger(descriptor.identity.season)||descriptor.identity.season<1))errors.push('identity.season must be a positive integer');
+  if(scope==='episode'&&(!Number.isInteger(descriptor.identity.episode)||descriptor.identity.episode<1))errors.push('identity.episode must be a positive integer');
  }
  if(PLAYER_TYPES.indexOf(descriptor.playerType)===-1)errors.push('playerType is unsupported');
  if(!object(descriptor.audio))errors.push('audio is required');
@@ -39,7 +41,10 @@ function validate(descriptor){
  if(!object(descriptor.availability)||AVAILABILITY.indexOf(descriptor.availability.state)===-1)errors.push('availability.state is invalid');
  if(descriptor.playerType==='youtube-embed'){
   if(!descriptor.external||descriptor.external.platform!=='youtube')errors.push('YouTube player requires external.platform=youtube');
-  if(!/^[A-Za-z0-9_-]{11}$/.test(String(descriptor.external&&descriptor.external.videoId||'')))errors.push('YouTube player requires an 11-character videoId');
+  var videoId=String(descriptor.external&&descriptor.external.videoId||''),playlistId=String(descriptor.external&&descriptor.external.playlistId||'');
+  if(videoId&&!/^[A-Za-z0-9_-]{11}$/.test(videoId))errors.push('YouTube videoId must be 11 characters');
+  if(playlistId&&!/^[A-Za-z0-9_-]{10,}$/.test(playlistId))errors.push('YouTube playlistId is invalid');
+  if(!videoId&&!playlistId)errors.push('YouTube player requires videoId or playlistId');
   if(descriptor.source)errors.push('external players must not provide a normalized HLS/MP4 source');
  }else{
   if(!object(descriptor.source))errors.push('HLS/progressive players require source metadata');
