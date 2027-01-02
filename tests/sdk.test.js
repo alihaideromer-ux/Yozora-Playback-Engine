@@ -613,13 +613,13 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
   assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
   assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
-  assert.strictEqual(pending.length,2,'the two identity sources should already be running concurrently');
+  assert.strictEqual(pending.length,1,'the active Kitsu identity source should already be running concurrently');
   assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
   pending.forEach(function(task){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
   });
   await new Promise(function(resolve){setTimeout(resolve,20);});
-  assert.strictEqual(calls.length,3,'a fast selected catalogue match must prevent a second alias-search round');
+  assert.strictEqual(calls.length,2,'a fast selected catalogue match must prevent a second alias-search round and cancel Kitsu');
 
   var kitsuPending=[];
   var kitsuFast=new Stream({workerBase:'https://worker.test',fetch:function(url){
@@ -631,7 +631,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,1,'only AniList should remain pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,0,'Kitsu fast-selection should not wait for a parked second identity source');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
